@@ -78,7 +78,7 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Chưa quét phần cứng",
             ["dashboard.scanStatusReady"] = "Đã quét phần cứng",
             // WhatsNew bullets (localized; versioned keys)
-            ["whatsnew.v3821.1"] = "Ổn định vòng đời Quick Test, Shop Checkout, Camera, Loa, Nhiệt độ và Sạc khi chuyển tab",
+            ["whatsnew.v3821.1"] = "Phiên bản mã nguồn mở GNU GPL v3.0 (mở khóa 100%) — sửa cảm biến user-mode, SMART NVMe, Anti-Fake/Surface và updater kiểm tra SHA-256",
             ["whatsnew.v3821.2"] = "Đồng bộ Lịch sử tức thì, chuẩn hóa khóa Báo cáo & lọc nguồn, thống nhất ngưỡng Pin và cảnh báo SMART",
             ["whatsnew.v3821.3"] = "Màu Benchmark theo theme, xác nhận trước khi Stress Test pin và đo phần cứng bất đồng bộ mượt hơn",
             ["whatsnew.v3820.1"] = "Mở nguồn GNU GPL v3.0 — 100% tính năng mở khóa, cập nhật trực tiếp từ GitHub Releases kèm kiểm tra SHA-256",
