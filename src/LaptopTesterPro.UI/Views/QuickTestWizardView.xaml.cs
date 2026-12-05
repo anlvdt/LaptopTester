@@ -403,7 +403,7 @@ public partial class QuickTestWizardView : UserControl
         closeTemplate.VisualTree = closeBorder;
         
         var closeHoverBrush = Application.Current?.TryFindResource("CloseHover") as Brush ?? new SolidColorBrush(Color.FromRgb(0xE8, 0x11, 0x23));
-        var closeHoverFg = Application.Current?.TryFindResource("TextOnAccent") as Brush ?? Brushes.White;
+        var closeHoverFg = Application.Current?.TryFindResource("TextOnAccent") as Brush ?? new SolidColorBrush(Color.FromRgb(255, 255, 255));
         var closeTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
         closeTrigger.Setters.Add(new Setter(Border.BackgroundProperty, closeHoverBrush, "Border"));
         closeTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, closeHoverFg));
