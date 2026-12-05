@@ -42,7 +42,7 @@ public sealed class UsageMetricsService : IUsageMetricsService
     public async Task<CommunityUsageMetricsResult?> SyncAsync(string? tier, IEnumerable<string> testSessionIds,
         CancellationToken cancellationToken = default)
     {
-        if (_settingsService?.Settings.EnableAnonymousUsageMetrics == false)
+        if (_settingsService?.Settings.EnableAnonymousUsageMetrics != true)
             return null;
         var sessionHashes = (testSessionIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id)).Select(HashSessionId)
@@ -76,7 +76,7 @@ public sealed class UsageMetricsService : IUsageMetricsService
 
     public void TrackTestSession(string sessionId)
     {
-        if (_settingsService?.Settings.EnableAnonymousUsageMetrics == false)
+        if (_settingsService?.Settings.EnableAnonymousUsageMetrics != true)
             return;
 
         if (!string.IsNullOrWhiteSpace(sessionId))

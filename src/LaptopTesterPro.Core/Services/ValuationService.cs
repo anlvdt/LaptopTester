@@ -81,8 +81,8 @@ public class ValuationService : IValuationService
         basePrice += storageVal;
         details += $"- Storage ({storageGB:F0}GB): +{storageVal/1_000_000:F2}{unit}\n";
         
-        // 5. Battery Penalty
-        if (batteryHealthPercent < 80)
+        // 5. Battery Penalty (skip unknown / unavailable readings such as -1%)
+        if (batteryHealthPercent >= 0 && batteryHealthPercent < 80)
         {
             decimal penalty = 1_000_000m * (decimal)((80 - batteryHealthPercent) / 100.0);
             basePrice -= penalty;
@@ -116,11 +116,13 @@ public class ValuationService : IValuationService
         if (name.Contains("i9-14")) return 16_000_000m;
         if (name.Contains("i7-14")) return 13_000_000m;
         if (name.Contains("i5-14")) return 10_000_000m;
+        if (name.Contains("i3-14")) return 6_500_000m;
         
         // Intel 13th Gen
         if (name.Contains("i9-13")) return 14_000_000m;
         if (name.Contains("i7-13")) return 11_000_000m;
         if (name.Contains("i5-13")) return 8_000_000m;
+        if (name.Contains("i3-13")) return 5_000_000m;
         
         // Intel 12th Gen
         if (name.Contains("i9-12")) return 10_000_000m;
@@ -129,15 +131,22 @@ public class ValuationService : IValuationService
         if (name.Contains("i3-12")) return 4_000_000m;
         
         // Intel 11th Gen
+        if (name.Contains("i9-11")) return 7_500_000m;
         if (name.Contains("i7-11")) return 6_000_000m;
         if (name.Contains("i5-11")) return 4_500_000m;
         if (name.Contains("i3-11")) return 3_000_000m;
         
         // Intel 10th Gen (common in used laptops)
+        if (name.Contains("i9-10")) return 5_500_000m;
         if (name.Contains("i7-10")) return 4_000_000m;
         if (name.Contains("i5-10")) return 3_000_000m;
         if (name.Contains("i3-10")) return 2_000_000m;
         
+        // AMD Ryzen AI 300 (2024) — check before generic Ryzen 9/7/5
+        if (name.Contains("ryzen ai 9")) return 20_000_000m;
+        if (name.Contains("ryzen ai 7")) return 15_000_000m;
+        if (name.Contains("ryzen ai 5")) return 11_000_000m;
+
         // AMD Ryzen 9000
         if (name.Contains("ryzen 9 9")) return 25_000_000m;
         if (name.Contains("ryzen 7 9")) return 20_000_000m;
@@ -165,24 +174,19 @@ public class ValuationService : IValuationService
         if (name.Contains("5800") || name.Contains("5850")) return 5_000_000m;
         if (name.Contains("5600") || name.Contains("5650") || name.Contains("5500")) return 4_000_000m;
         
-        // Apple Silicon
-        if (name.Contains("m4 max")) return 45_000_000m;
-        if (name.Contains("m4 pro")) return 35_000_000m;
-        if (name.Contains("m4")) return 25_000_000m;
-        if (name.Contains("m3 max")) return 35_000_000m;
-        if (name.Contains("m3 pro")) return 28_000_000m;
-        if (name.Contains("m3")) return 20_000_000m;
-        if (name.Contains("m2")) return 15_000_000m;
-        if (name.Contains("m1")) return 10_000_000m;
+        // Apple Silicon — require "apple m*" so Intel "Core m3-8100Y" never matches Apple M3
+        if (name.Contains("apple m4 max")) return 45_000_000m;
+        if (name.Contains("apple m4 pro")) return 35_000_000m;
+        if (name.Contains("apple m4")) return 25_000_000m;
+        if (name.Contains("apple m3 max")) return 35_000_000m;
+        if (name.Contains("apple m3 pro")) return 28_000_000m;
+        if (name.Contains("apple m3")) return 20_000_000m;
+        if (name.Contains("apple m2")) return 15_000_000m;
+        if (name.Contains("apple m1")) return 10_000_000m;
         
         // Qualcomm Snapdragon X (2024)
         if (name.Contains("snapdragon x elite")) return 18_000_000m;
         if (name.Contains("snapdragon x plus")) return 14_000_000m;
-        
-        // AMD Ryzen AI 300 (2024)
-        if (name.Contains("ryzen ai 9")) return 20_000_000m;
-        if (name.Contains("ryzen ai 7")) return 15_000_000m;
-        if (name.Contains("ryzen ai 5")) return 11_000_000m;
         
         // Intel N-Series Budget (2023-2024)
         if (name.Contains("n305") || name.Contains("n200") || name.Contains("n100") || name.Contains("n97")) return 2_500_000m;
@@ -191,18 +195,22 @@ public class ValuationService : IValuationService
         if (name.Contains("i9-9")) return 3_500_000m;
         if (name.Contains("i7-9")) return 2_500_000m;
         if (name.Contains("i5-9")) return 2_000_000m;
+        if (name.Contains("i3-9")) return 1_400_000m;
         
         // Intel 8th Gen (still in circulation)
         if (name.Contains("i7-8")) return 2_000_000m;
         if (name.Contains("i5-8")) return 1_500_000m;
         if (name.Contains("i3-8")) return 1_000_000m;
+        if (name.Contains("core m3") || name.Contains("core m5") || name.Contains("core m7")) return 1_500_000m;
         
         // Intel Celeron / Pentium
         if (name.Contains("celeron") || name.Contains("pentium")) return 1_500_000m;
 
-        // Fallback for older/budget
-        if (name.Contains("i7")) return 3_000_000m;
-        if (name.Contains("i5")) return 2_000_000m;
+        // Fallback for older (7th gen & earlier) — strictly below 8th/9th gen prices
+        if (name.Contains("i9")) return 2_500_000m;
+        if (name.Contains("i7")) return 1_800_000m;
+        if (name.Contains("i5")) return 1_300_000m;
+        if (name.Contains("i3")) return 900_000m;
         
         return 1_000_000m;
     }

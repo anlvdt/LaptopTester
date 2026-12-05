@@ -16,6 +16,10 @@ public static class ThemeManager
     public const string System = "System";
 
     private static ResourceDictionary? _overlay;
+    private static ResourceDictionary? _highContrastOverlay;
+    private static string _currentMode = Dark;
+    private static bool _subscribedToSystemEvents;
+    private static readonly string[] HighContrastKeys = ["BorderBrush", "TextPrimary", "TextSecondary", "Accent"];
 
     /// <summary>Effective visual theme after resolving System.</summary>
     public static string CurrentEffective { get; private set; } = Dark;
@@ -30,13 +34,17 @@ public static class ThemeManager
     {
         try
         {
-            var effective = ResolveEffective(mode);
+            _currentMode = string.IsNullOrWhiteSpace(mode) ? Dark : mode;
+            UpdateSystemEventsSubscription(_currentMode);
+
+            var effective = ResolveEffective(_currentMode);
             CurrentEffective = effective;
 
             var app = Application.Current;
             if (app == null) return;
 
-            // Remove previous theme overlay
+            // Remove previous overlays cleanly so neither Light nor HighContrast leaks into subsequent modes.
+            RemoveHighContrastBoost(app);
             if (_overlay != null)
             {
                 app.Resources.MergedDictionaries.Remove(_overlay);
@@ -53,19 +61,81 @@ public static class ThemeManager
                 app.Resources.MergedDictionaries.Add(_overlay);
             }
 
-            // High-contrast: force stronger borders/text when Windows high-contrast is on
+            // High-contrast: overlay stronger borders/text in a removable dictionary when Windows high-contrast is on
             if (SystemParameters.HighContrast)
             {
                 ApplyHighContrastBoost(app);
             }
 
             Log.Information("Theme applied: mode={Mode} effective={Effective} highContrast={Hc}",
-                mode, effective, SystemParameters.HighContrast);
+                _currentMode, effective, SystemParameters.HighContrast);
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "Theme apply failed for mode {Mode}", mode);
         }
+    }
+
+    public static void DetachSystemEvents()
+    {
+        if (!_subscribedToSystemEvents) return;
+        try
+        {
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Failed to unsubscribe SystemEvents.UserPreferenceChanged");
+        }
+        finally
+        {
+            _subscribedToSystemEvents = false;
+        }
+    }
+
+    private static void UpdateSystemEventsSubscription(string mode)
+    {
+        var shouldSubscribe = string.Equals(mode, System, StringComparison.OrdinalIgnoreCase);
+        if (shouldSubscribe && !_subscribedToSystemEvents)
+        {
+            try
+            {
+                SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+                _subscribedToSystemEvents = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "Failed to subscribe SystemEvents.UserPreferenceChanged");
+            }
+        }
+        else if (!shouldSubscribe && _subscribedToSystemEvents)
+        {
+            DetachSystemEvents();
+        }
+    }
+
+    private static void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (!string.Equals(_currentMode, System, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (e.Category is not (UserPreferenceCategory.General
+            or UserPreferenceCategory.Accessibility
+            or UserPreferenceCategory.Color
+            or UserPreferenceCategory.VisualStyle))
+        {
+            return;
+        }
+
+        var app = Application.Current;
+        if (app?.Dispatcher == null || app.Dispatcher.HasShutdownStarted)
+            return;
+
+        app.Dispatcher.BeginInvoke(() =>
+        {
+            if (string.Equals(_currentMode, System, StringComparison.OrdinalIgnoreCase))
+                Apply(System);
+        });
     }
 
     public static string ResolveEffective(string mode)
@@ -95,15 +165,39 @@ public static class ThemeManager
         return false;
     }
 
-    private static void ApplyHighContrastBoost(Application app)
+    internal static void RemoveHighContrastBoost(Application app)
     {
+        if (_highContrastOverlay != null)
+        {
+            app.Resources.MergedDictionaries.Remove(_highContrastOverlay);
+            _highContrastOverlay = null;
+        }
+
+        // Defensively clear any direct app.Resources overrides if present
+        foreach (var key in HighContrastKeys)
+        {
+            if (app.Resources.Contains(key))
+                app.Resources.Remove(key);
+        }
+    }
+
+    internal static void ApplyHighContrastBoost(Application app)
+    {
+        RemoveHighContrastBoost(app);
+
         // Match ink to the effective theme — white text on Light High Contrast is unreadable.
         var isLight = string.Equals(CurrentEffective, Light, StringComparison.OrdinalIgnoreCase);
         var ink = isLight ? Colors.Black : Colors.White;
-        app.Resources["BorderBrush"] = new SolidColorBrush(ink);
-        app.Resources["TextPrimary"] = new SolidColorBrush(ink);
-        app.Resources["TextSecondary"] = new SolidColorBrush(ink);
-        app.Resources["Accent"] = new SolidColorBrush(
-            isLight ? Color.FromRgb(0x00, 0x6B, 0x00) : Color.FromRgb(0x00, 0xFF, 0x00));
+        var hcDict = new ResourceDictionary
+        {
+            ["BorderBrush"] = new SolidColorBrush(ink),
+            ["TextPrimary"] = new SolidColorBrush(ink),
+            ["TextSecondary"] = new SolidColorBrush(ink),
+            ["Accent"] = new SolidColorBrush(
+                isLight ? Color.FromRgb(0x00, 0x6B, 0x00) : Color.FromRgb(0x00, 0xFF, 0x00))
+        };
+
+        _highContrastOverlay = hcDict;
+        app.Resources.MergedDictionaries.Add(hcDict);
     }
 }

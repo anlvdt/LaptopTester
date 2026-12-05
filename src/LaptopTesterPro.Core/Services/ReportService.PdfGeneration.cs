@@ -20,7 +20,13 @@ public partial class ReportService
         return t[..(PdfDetailMaxChars - 1)] + "…";
     }
 
-    private void GeneratePdfDocument(FullTestReport report, string outputPath, string? notes = null, bool watermark = false)
+    private void GeneratePdfDocument(
+        FullTestReport report,
+        string outputPath,
+        string? notes = null,
+        bool watermark = false,
+        CpuInfo? cpuInfo = null,
+        RamInfo? ramInfo = null)
     {
         var passRate = CalculatePassRate(report);
         var overallStatus = GetOverallStatus(report, passRate);
@@ -36,7 +42,7 @@ public partial class ReportService
                 page.DefaultTextStyle(x => x.FontSize(10).FontFamily("Segoe UI").FontColor(ReportColors.Text));
                 
                 page.Header().Element(c => PdfHeader(c, report));
-                page.Content().Element(c => PdfContent(c, report, overallStatus, passRate, notes, tests));
+                page.Content().Element(c => PdfContent(c, report, overallStatus, passRate, notes, tests, cpuInfo, ramInfo));
                 page.Footer().Element(c => PdfFooter(c, report));
             });
         }).GeneratePdf(outputPath);
@@ -65,7 +71,15 @@ public partial class ReportService
         });
     }
 
-    private void PdfContent(IContainer container, FullTestReport report, string overallStatus, double passRate, string? notes, List<TestResult>? testsOverride = null)
+    private void PdfContent(
+        IContainer container,
+        FullTestReport report,
+        string overallStatus,
+        double passRate,
+        string? notes,
+        List<TestResult>? testsOverride = null,
+        CpuInfo? cpuInfo = null,
+        RamInfo? ramInfo = null)
     {
         var tests = testsOverride ?? report.TestResults;
         container.PaddingTop(15).Column(column =>
@@ -86,13 +100,13 @@ public partial class ReportService
                     table.Cell().Padding(4).Text(t => { t.Span("Model: ").FontColor(ReportColors.TextMuted); t.Span(report.System.Model).Bold(); });
                     table.Cell().Padding(4).Text(t => { t.Span("BIOS: ").FontColor(ReportColors.TextMuted); t.Span(report.System.BiosVersion); });
                     table.Cell().Padding(4).Text(t => { t.Span("OS: ").FontColor(ReportColors.TextMuted); t.Span(report.System.OsVersion); });
-                    if (_cachedCpuInfo != null)
-                        table.Cell().Padding(4).Text(t => { t.Span("CPU: ").FontColor(ReportColors.TextMuted); t.Span(_cachedCpuInfo.Name).Bold(); });
-                    if (_cachedRamInfo != null)
+                    if (cpuInfo != null)
+                        table.Cell().Padding(4).Text(t => { t.Span("CPU: ").FontColor(ReportColors.TextMuted); t.Span(cpuInfo.Name).Bold(); });
+                    if (ramInfo != null)
                         table.Cell().Padding(4).Text(t =>
                         {
                             t.Span("RAM: ").FontColor(ReportColors.TextMuted);
-                            t.Span(FormatRamSummary(_cachedRamInfo)).Bold();
+                            t.Span(FormatRamSummary(ramInfo)).Bold();
                         });
                 });
             });

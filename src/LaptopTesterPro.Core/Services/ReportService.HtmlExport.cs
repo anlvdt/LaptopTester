@@ -25,13 +25,24 @@ public partial class ReportService
     private async Task<string> ExportHtmlCoreAsync(
         FullTestReport report, string outputPath, string? notes, bool watermark, bool maskSensitiveData)
     {
+        CpuInfo? cpuInfo = null;
+        RamInfo? ramInfo = null;
+        if (_hardwareService != null)
+        {
+            try { cpuInfo = await _hardwareService.GetCpuInfoAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] HTML CPU info failed: {ex.Message}"); }
+            try { ramInfo = await _hardwareService.GetRamInfoAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] HTML RAM info failed: {ex.Message}"); }
+        }
+
         // Keep sync context (WPF UI) after await — callers update StatusMessage / open files.
         return await Task.Run(() =>
         {
             var masked = ReportPrivacyHelper.MaybeMask(report, maskSensitiveData);
-            var html = GenerateHtmlReport(masked, notes, watermark);
+            var html = GenerateHtmlReport(masked, notes, watermark, cpuInfo, ramInfo);
             var htmlPath = Path.ChangeExtension(outputPath, ".html");
-            Directory.CreateDirectory(Path.GetDirectoryName(htmlPath)!);
+            var dir = Path.GetDirectoryName(htmlPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllText(htmlPath, html);
             return htmlPath;
         });
@@ -53,7 +64,8 @@ public partial class ReportService
             };
             var json = JsonSerializer.Serialize(dto, options);
             var jsonPath = Path.ChangeExtension(outputPath, ".json");
-            Directory.CreateDirectory(Path.GetDirectoryName(jsonPath)!);
+            var dir = Path.GetDirectoryName(jsonPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllText(jsonPath, json);
             return jsonPath;
         });

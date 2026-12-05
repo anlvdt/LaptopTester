@@ -175,10 +175,16 @@ public static class AiResponseParser
         { "TEMPERATURE", ("\uE9CA", "TEMPERATURE", "Info") },
     };
 
+    private static readonly List<(string Key, (string Icon, string Title, string Color) Value)> OrderedSectionPatterns =
+        SectionPatterns
+            .OrderByDescending(kv => kv.Key.Length)
+            .Select(kv => (kv.Key.ToUpperInvariant(), kv.Value))
+            .ToList();
+
     /// <summary>
     /// Parse AI response into structured sections.
-    /// Supports Vietnamese (with and without diacritics) and English section headers.
-    /// Uses the most advanced matching from HardwareViewModel: strips brackets, stars, etc.
+    /// Matches section patterns only on heading-like lines ([...], **...**, ###, or short lines <= 40 chars)
+    /// using longest key first with word boundaries so ordinary sentences containing "CPU"/"RAM" aren't treated as headers.
     /// </summary>
     public static List<Section> Parse(string rawResponse)
     {
@@ -194,34 +200,38 @@ public static class AiResponseParser
             var trimmedLine = line.Trim();
             if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
 
-            // Clean header for matching: remove [, ], ★, **, :
-            var cleanHeader = trimmedLine.ToUpper()
-                .Replace("[", "").Replace("]", "")
-                .Replace("★", "").Replace("**", "")
-                .Replace(":", "").Trim();
-
             bool isNewSection = false;
-            foreach (var pattern in SectionPatterns)
+            if (IsHeadingLikeLine(trimmedLine))
             {
-                if (cleanHeader.Contains(pattern.Key.ToUpper()))
-                {
-                    // Save previous section
-                    if (currentSection != null)
-                    {
-                        currentSection.Content = contentBuilder.ToString().Trim();
-                        if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                            sections.Add(currentSection);
-                    }
+                // Clean header for matching: remove [, ], #, ★, **, :
+                var cleanHeader = trimmedLine.ToUpperInvariant()
+                    .Replace("[", "").Replace("]", "")
+                    .Replace("#", "")
+                    .Replace("★", "").Replace("**", "")
+                    .Replace(":", "").Trim();
 
-                    currentSection = new Section
+                foreach (var pattern in OrderedSectionPatterns)
+                {
+                    if (ContainsWordBoundary(cleanHeader, pattern.Key))
                     {
-                        Icon = pattern.Value.Icon,
-                        Title = pattern.Value.Title,
-                        IconColor = pattern.Value.Color
-                    };
-                    contentBuilder.Clear();
-                    isNewSection = true;
-                    break;
+                        // Save previous section
+                        if (currentSection != null)
+                        {
+                            currentSection.Content = contentBuilder.ToString().Trim();
+                            if (!string.IsNullOrWhiteSpace(currentSection.Content))
+                                sections.Add(currentSection);
+                        }
+
+                        currentSection = new Section
+                        {
+                            Icon = pattern.Value.Icon,
+                            Title = pattern.Value.Title,
+                            IconColor = pattern.Value.Color
+                        };
+                        contentBuilder.Clear();
+                        isNewSection = true;
+                        break;
+                    }
                 }
             }
 
@@ -245,5 +255,69 @@ public static class AiResponseParser
         }
 
         return sections;
+    }
+
+    private static bool IsHeadingLikeLine(string trimmedLine)
+    {
+        if (trimmedLine.StartsWith('[') &&
+            (trimmedLine.EndsWith(']') || trimmedLine.EndsWith("]:", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        if (trimmedLine.StartsWith("**", StringComparison.Ordinal) &&
+            trimmedLine.TrimEnd(':').EndsWith("**", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (trimmedLine.StartsWith('#'))
+        {
+            return true;
+        }
+
+        if (trimmedLine.Length <= 40)
+        {
+            // Exclude bulleted body lines and sentences ending with sentence punctuation.
+            if (trimmedLine.StartsWith("- ", StringComparison.Ordinal) ||
+                trimmedLine.StartsWith("+ ", StringComparison.Ordinal) ||
+                trimmedLine.StartsWith("* ", StringComparison.Ordinal) ||
+                trimmedLine.StartsWith("•", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (trimmedLine.EndsWith('.') || trimmedLine.EndsWith('!') || trimmedLine.EndsWith('?'))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool ContainsWordBoundary(string text, string key)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(key))
+            return false;
+
+        int start = 0;
+        while (start <= text.Length - key.Length)
+        {
+            int idx = text.IndexOf(key, start, StringComparison.Ordinal);
+            if (idx < 0) return false;
+
+            bool leftOk = idx == 0 || !char.IsLetterOrDigit(text[idx - 1]);
+            int afterIdx = idx + key.Length;
+            bool rightOk = afterIdx >= text.Length || !char.IsLetterOrDigit(text[afterIdx]);
+            if (leftOk && rightOk)
+                return true;
+
+            start = idx + 1;
+        }
+
+        return false;
     }
 }

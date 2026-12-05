@@ -188,7 +188,7 @@ public static class DisplayQualityEvaluator
         if (capability == null)
         {
             codes.Add("capability.missing");
-            return 9;
+            return 4;
         }
 
         var score = capability.BitsPerColor switch
@@ -210,12 +210,12 @@ public static class DisplayQualityEvaluator
         if (capability.Hdr || fullFrameLuminance >= 600f)
         {
             codes.Add("hdr.reported");
-            score += 0;
+            score += 6;
         }
         else if (fullFrameLuminance >= 350f)
         {
             codes.Add("luminance.bright");
-            score += 0;
+            score += 3;
         }
 
         return score;

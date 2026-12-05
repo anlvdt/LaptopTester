@@ -180,17 +180,24 @@ public class UpdateService
             };
         }
 
-        Uri? sumsUri = null;
-        if (!string.IsNullOrWhiteSpace(checksumsUrl))
+        if (!IsSupportedPackagePath(uri.AbsolutePath))
         {
-            if (!IsAllowedDownloadUrl(checksumsUrl, out sumsUri) || sumsUri == null)
+            return new AutoUpdateResult
             {
-                return new AutoUpdateResult
-                {
-                    Success = false,
-                    ErrorMessage = "Checksums link is not trusted."
-                };
-            }
+                Success = false,
+                ErrorMessage = "Download link must point to a .zip or .exe release asset."
+            };
+        }
+
+        if (string.IsNullOrWhiteSpace(checksumsUrl) ||
+            !IsAllowedDownloadUrl(checksumsUrl, out var sumsUri) ||
+            sumsUri == null)
+        {
+            return new AutoUpdateResult
+            {
+                Success = false,
+                ErrorMessage = "SHA-256 checksums URL is required and must be trusted."
+            };
         }
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -200,6 +207,7 @@ public class UpdateService
         var stagingRoot = Path.Combine(stagingBase, Guid.NewGuid().ToString("N"));
         var packagePath = Path.Combine(stagingRoot, "package.bin");
         var extractDir = Path.Combine(stagingRoot, "extract");
+        var restartScheduled = false;
 
         try
         {
@@ -209,49 +217,57 @@ public class UpdateService
             Log.Information("[Update] Downloading {Url} → {Path}", uri.AbsoluteUri, packagePath);
             await DownloadFileAsync(uri.AbsoluteUri, packagePath, progress, cancellationToken).ConfigureAwait(false);
 
-            if (sumsUri != null)
+            var assetName = Path.GetFileName(uri.AbsolutePath);
+            var checksumsText = await SharedHttpClient.GetStringAsync(sumsUri, cancellationToken).ConfigureAwait(false);
+            var expectedSha256 = ParseExpectedSha256(checksumsText, assetName);
+            if (string.IsNullOrEmpty(expectedSha256))
             {
-                var assetName = Path.GetFileName(uri.AbsolutePath);
-                var checksumsText = await SharedHttpClient.GetStringAsync(sumsUri, cancellationToken).ConfigureAwait(false);
-                var expectedSha256 = ParseExpectedSha256(checksumsText, assetName);
-                if (string.IsNullOrEmpty(expectedSha256))
-                {
-                    throw new InvalidOperationException($"SHA-256 entry missing for '{assetName}'.");
-                }
-
-                string actualSha256;
-                await using (var pkgStream = File.OpenRead(packagePath))
-                {
-                    var hashBytes = await SHA256.HashDataAsync(pkgStream, cancellationToken).ConfigureAwait(false);
-                    actualSha256 = Convert.ToHexString(hashBytes).ToLowerInvariant();
-                }
-
-                if (!CryptographicOperations.FixedTimeEquals(
-                        Encoding.ASCII.GetBytes(actualSha256),
-                        Encoding.ASCII.GetBytes(expectedSha256)))
-                {
-                    throw new InvalidOperationException("Update package SHA-256 verification failed.");
-                }
-
-                Log.Information("[Update] SHA-256 verified for {Asset}", assetName);
+                throw new InvalidOperationException($"SHA-256 entry missing for '{assetName}'.");
             }
 
-            // Identify package type
+            string actualSha256;
+            await using (var pkgStream = File.OpenRead(packagePath))
+            {
+                var hashBytes = await SHA256.HashDataAsync(pkgStream, cancellationToken).ConfigureAwait(false);
+                actualSha256 = Convert.ToHexString(hashBytes).ToLowerInvariant();
+            }
+
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Encoding.ASCII.GetBytes(actualSha256),
+                    Encoding.ASCII.GetBytes(expectedSha256)))
+            {
+                throw new InvalidOperationException("Update package SHA-256 verification failed.");
+            }
+
+            Log.Information("[Update] SHA-256 verified for {Asset}", assetName);
+
+            // Identify package type (fail closed if neither valid ZIP nor .exe asset)
             var isZip = IsZipFile(packagePath) ||
                         uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
             if (isZip)
             {
+                if (!IsZipFile(packagePath))
+                {
+                    return new AutoUpdateResult
+                    {
+                        Success = false,
+                        ErrorMessage = "Downloaded archive is not a valid ZIP package."
+                    };
+                }
                 ZipFile.ExtractToDirectory(packagePath, extractDir, overwriteFiles: true);
             }
             else
             {
-                // Single-file exe payload — keep original filename when possible (versioned name)
                 var payloadName = Path.GetFileName(uri.AbsolutePath);
                 if (string.IsNullOrWhiteSpace(payloadName) ||
                     !payloadName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    payloadName = $"LaptopTester-v{CurrentVersion}.exe";
+                    return new AutoUpdateResult
+                    {
+                        Success = false,
+                        ErrorMessage = "Downloaded package must be a .zip archive or .exe binary."
+                    };
                 }
                 var destExe = Path.Combine(extractDir, payloadName);
                 File.Copy(packagePath, destExe, overwrite: true);
@@ -271,12 +287,22 @@ public class UpdateService
                 };
             }
 
+            if (!IsValidPeExecutable(newExe))
+            {
+                return new AutoUpdateResult
+                {
+                    Success = false,
+                    ErrorMessage = "Update executable failed PE header verification."
+                };
+            }
+
             var newExeName = Path.GetFileName(newExe);
             var appDir = App.ExeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var currentProcessName = Process.GetCurrentProcess().ProcessName;
 
             // Also write a .ps1 on disk for support/debug; primary launch uses -EncodedCommand.
             var ps1Path = Path.Combine(stagingRoot, "apply-update.ps1");
-            var applyScript = BuildApplyPowerShell(Environment.ProcessId, appDir, extractDir, newExeName);
+            var applyScript = BuildApplyPowerShell(Environment.ProcessId, currentProcessName, appDir, extractDir, newExeName);
             File.WriteAllText(ps1Path, applyScript, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
             Log.Information("[Update] Launching apply PowerShell; app dir={AppDir}; exe={Exe}; staging={Staging}",
@@ -291,6 +317,8 @@ public class UpdateService
                 };
             }
 
+            restartScheduled = true;
+
             // Brief pause so the detached host process is fully spawned before we exit
             await Task.Delay(800, cancellationToken).ConfigureAwait(false);
 
@@ -302,23 +330,26 @@ public class UpdateService
         }
         catch (OperationCanceledException)
         {
+            restartScheduled = false;
+            CleanupStaging(stagingRoot);
             return new AutoUpdateResult { Success = false, ErrorMessage = "Update cancelled." };
         }
         catch (Exception ex)
         {
+            restartScheduled = false;
             Log.Error(ex, "[Update] Download/apply failed");
-            try
-            {
-                if (Directory.Exists(stagingRoot))
-                    Directory.Delete(stagingRoot, recursive: true);
-            }
-            catch { /* ignore cleanup */ }
+            CleanupStaging(stagingRoot);
 
             return new AutoUpdateResult
             {
                 Success = false,
                 ErrorMessage = ex.Message
             };
+        }
+        finally
+        {
+            if (!restartScheduled)
+                CleanupStaging(stagingRoot);
         }
     }
 
@@ -358,6 +389,38 @@ public class UpdateService
         }
 
         progress?.Report(100);
+    }
+
+    public static bool IsSupportedPackagePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        return path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+               path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsValidPeExecutable(string path)
+    {
+        try
+        {
+            Span<byte> header = stackalloc byte[2];
+            using var fs = File.OpenRead(path);
+            if (fs.Read(header) < 2) return false;
+            return header[0] == 0x4D && header[1] == 0x5A; // "MZ"
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void CleanupStaging(string stagingRoot)
+    {
+        try
+        {
+            if (Directory.Exists(stagingRoot))
+                Directory.Delete(stagingRoot, recursive: true);
+        }
+        catch { /* ignore cleanup */ }
     }
 
     private static bool IsZipFile(string path)
@@ -436,10 +499,15 @@ public class UpdateService
         "'" + (value ?? string.Empty).Replace("'", "''") + "'";
 
     /// <summary>
-    /// PowerShell apply script: wait for PID exit → copy exe → start new → cleanup.
+    /// PowerShell apply script: wait for PID exit → copy directory tree → start new → cleanup.
     /// Logs to %TEMP%\LaptopTester-update-apply.log and {AppDir}\logs\update-apply.log.
     /// </summary>
-    private static string BuildApplyPowerShell(int pid, string appDir, string sourceDir, string newExeName)
+    public static string BuildApplyPowerShell(
+        int pid,
+        string expectedProcessName,
+        string appDir,
+        string sourceDir,
+        string newExeName)
     {
         var safeName = Path.GetFileName(newExeName);
         if (string.IsNullOrWhiteSpace(safeName) ||
@@ -450,6 +518,7 @@ public class UpdateService
 
         // Bake literals — no untrusted input beyond our own paths
         var qPid = pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var qProcName = PsSingleQuote(expectedProcessName ?? string.Empty);
         var qApp = PsSingleQuote(appDir);
         var qSrc = PsSingleQuote(sourceDir);
         var qExe = PsSingleQuote(safeName);
@@ -457,11 +526,11 @@ public class UpdateService
         var sb = new StringBuilder();
         sb.AppendLine("$ErrorActionPreference = 'Continue'");
         sb.AppendLine($"$WaitPid = {qPid}");
+        sb.AppendLine($"$WaitProcName = {qProcName}");
         sb.AppendLine($"$AppDir = {qApp}");
         sb.AppendLine($"$SourceDir = {qSrc}");
         sb.AppendLine($"$ExeName = {qExe}");
         sb.AppendLine("$Target = Join-Path $AppDir $ExeName");
-        sb.AppendLine("$SrcExe = Join-Path $SourceDir $ExeName");
         sb.AppendLine("$TempLog = Join-Path $env:TEMP 'LaptopTester-update-apply.log'");
         sb.AppendLine("$AppLog = Join-Path $AppDir 'logs\\update-apply.log'");
         sb.AppendLine("function Log([string]$m) {");
@@ -473,27 +542,31 @@ public class UpdateService
         sb.AppendLine("    Add-Content -LiteralPath $AppLog -Value $line -Encoding UTF8");
         sb.AppendLine("  } catch {}");
         sb.AppendLine("}");
-        sb.AppendLine("Log \"apply start pid=$WaitPid target=$Target\"");
+        sb.AppendLine("Log \"apply start pid=$WaitPid proc=$WaitProcName target=$Target\"");
         sb.AppendLine("Log \"source=$SourceDir exe=$ExeName\"");
         // Wait up to 120s for old process to exit
+        sb.AppendLine("$exited = $false");
         sb.AppendLine("$deadline = (Get-Date).AddSeconds(120)");
         sb.AppendLine("while ((Get-Date) -lt $deadline) {");
-        sb.AppendLine("  if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { break }");
+        sb.AppendLine("  $p = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue");
+        sb.AppendLine("  if (-not $p -or ($WaitProcName -and ($p.ProcessName -ne $WaitProcName))) { $exited = $true; break }");
         sb.AppendLine("  Start-Sleep -Milliseconds 400");
         sb.AppendLine("}");
-        sb.AppendLine("try { Stop-Process -Id $WaitPid -Force -ErrorAction SilentlyContinue } catch {}");
+        sb.AppendLine("if (-not $exited) {");
+        sb.AppendLine("  $p = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue");
+        sb.AppendLine("  if ($p -and (-not $WaitProcName -or ($p.ProcessName -eq $WaitProcName))) {");
+        sb.AppendLine("    Log \"wait timed out; stopping process pid=$WaitPid name=$($p.ProcessName)\"");
+        sb.AppendLine("    try { Stop-Process -Id $WaitPid -Force -ErrorAction SilentlyContinue } catch {}");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
         sb.AppendLine("Start-Sleep -Seconds 2");
-        sb.AppendLine("Log 'process exited; copying'");
-        // Copy with retries (file lock)
+        sb.AppendLine("Log 'process exited; copying full directory tree'");
+        // Copy full directory tree with retries (file lock)
         sb.AppendLine("$copied = $false");
         sb.AppendLine("for ($i = 1; $i -le 20; $i++) {");
         sb.AppendLine("  try {");
-        sb.AppendLine("    if (Test-Path -LiteralPath $SrcExe) {");
-        sb.AppendLine("      Copy-Item -LiteralPath $SrcExe -Destination $Target -Force -ErrorAction Stop");
-        sb.AppendLine("    } else {");
-        sb.AppendLine("      Get-ChildItem -LiteralPath $SourceDir -File -ErrorAction Stop | ForEach-Object {");
-        sb.AppendLine("        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $AppDir $_.Name) -Force -ErrorAction Stop");
-        sb.AppendLine("      }");
+        sb.AppendLine("    Get-ChildItem -LiteralPath $SourceDir -Force -ErrorAction Stop | ForEach-Object {");
+        sb.AppendLine("      Copy-Item -LiteralPath $_.FullName -Destination $AppDir -Recurse -Force -ErrorAction Stop");
         sb.AppendLine("    }");
         sb.AppendLine("    if (Test-Path -LiteralPath $Target) { $copied = $true; Log \"copy ok try=$i\"; break }");
         sb.AppendLine("  } catch { Log \"copy try=$i fail: $($_.Exception.Message)\" }");
@@ -661,8 +734,7 @@ public class UpdateService
                 return null;
 
             var versionCode = ComputeVersionCode(version);
-            var downloadUrl = SelectAssetDownloadUrl(root, isArm64)
-                ?? (root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? "" : "");
+            var downloadUrl = SelectAssetDownloadUrl(root, isArm64) ?? "";
             var sha256Url = SelectAssetUrlByName(root, "SHA256SUMS.txt") ?? "";
 
             var releaseDate = "";
@@ -768,20 +840,27 @@ public class UpdateService
         if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
             return null;
 
-        var preferredSuffix = isArm64 ? "-win-arm64.zip" : "-win-x64.zip";
+        var preferredZipSuffix = isArm64 ? "-win-arm64.zip" : "-win-x64.zip";
+        var preferredExeSuffix = isArm64 ? "-win-arm64.exe" : "-win-x64.exe";
         string? firstZip = null;
+        string? preferredExe = null;
+        string? firstExe = null;
         foreach (var asset in assets.EnumerateArray())
         {
             var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
             if (string.IsNullOrWhiteSpace(url))
                 continue;
-            if (name.EndsWith(preferredSuffix, StringComparison.OrdinalIgnoreCase))
+            if (name.EndsWith(preferredZipSuffix, StringComparison.OrdinalIgnoreCase))
                 return url;
             if (firstZip == null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 firstZip = url;
+            if (preferredExe == null && name.EndsWith(preferredExeSuffix, StringComparison.OrdinalIgnoreCase))
+                preferredExe = url;
+            if (firstExe == null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                firstExe = url;
         }
-        return firstZip;
+        return firstZip ?? preferredExe ?? firstExe;
     }
 
     private static string[] ExtractChangelogLines(string? body)

@@ -31,7 +31,7 @@ public partial class ReportService
 
         return $$"""
         <!DOCTYPE html>
-        <html lang="{(_localization.CurrentLanguage == "en" ? "en" : "vi")}">
+        <html lang="{{(_localization.CurrentLanguage == "en" ? "en" : "vi")}}">
         <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -98,8 +98,12 @@ public partial class ReportService
 
     internal static (string Text, string Color) BuyerVerdict(FullTestReport report)
     {
-        if (report.TotalTests <= 0)
-            return ("Chưa có dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
+        var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
+        var completionRate = report.TotalTests > 0
+            ? (double)testedCount / report.TotalTests * 100
+            : 0;
+        if (testedCount == 0 || completionRate < VerdictBands.InsufficientCompletionPercent)
+            return ("Chưa có đủ dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
         var hasFailedCritical = report.TestResults.Any(r =>
             r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
         if (hasFailedCritical)

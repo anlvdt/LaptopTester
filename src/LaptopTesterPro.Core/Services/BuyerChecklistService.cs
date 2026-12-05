@@ -31,23 +31,40 @@ public class BuyerChecklistService : IBuyerChecklistService
         AddItem(items, "Cấu hình khớp quảng cáo",
             antiFake != null ? $"Risk: {antiFake.OverallRisk}" : "Chưa kiểm tra",
             antiFakeOk,
-            antiFakeOk == true ? "Cấu hình phần cứng khớp từ nhiều nguồn" : "Phát hiện nghi ngờ giả mạo phần cứng",
+            antiFakeOk switch
+            {
+                true => "Cấu hình phần cứng khớp từ nhiều nguồn",
+                false => "Phát hiện nghi ngờ giả mạo phần cứng",
+                null => "Kiểm tra đối chiếu cấu hình phần cứng từ nhiều nguồn"
+            },
             ref passCount, ref totalItems);
 
         // 2. Battery health
-        var batteryTest = FindTest(report, "battery", "health");
+        var batteryTest = FindTest(report, "battery", "pin");
+        var batteryOk = PassedIfTested(batteryTest);
         AddItem(items, "Pin > 80% sức khỏe",
             batteryTest?.Message ?? "Chưa kiểm tra",
-            PassedIfTested(batteryTest),
-            batteryTest?.Status == TestStatus.Passed ? "Pin trong tình trạng tốt" : "Pin đã chai đáng kể",
+            batteryOk,
+            batteryOk switch
+            {
+                true => "Pin trong tình trạng tốt",
+                false => "Pin đã chai đáng kể hoặc cần kiểm tra lại",
+                null => "Kiểm tra mức độ chai pin và dung lượng thực tế"
+            },
             ref passCount, ref totalItems);
 
         // 3. Storage SMART healthy
-        var storageTest = FindTest(report, "storage", "health", "smart", "disk");
+        var storageTest = FindTest(report, "storage", "smart", "disk", "ssd", "hdd", "ổ cứng");
+        var storageOk = PassedIfTested(storageTest);
         AddItem(items, "Ổ cứng SMART healthy",
             storageTest?.Message ?? "Chưa kiểm tra",
-            PassedIfTested(storageTest),
-            storageTest?.Status == TestStatus.Passed ? "SMART data không có lỗi" : "Phát hiện bad sector hoặc wear level cao",
+            storageOk,
+            storageOk switch
+            {
+                true => "SMART data không có lỗi",
+                false => "Phát hiện bad sector, lỗi SMART hoặc wear level cao",
+                null => "Kiểm tra tình trạng sức khỏe SMART của ổ cứng"
+            },
             ref passCount, ref totalItems);
 
         // 4. System stability (no recent BSOD/WHEA)
@@ -57,13 +74,16 @@ public class BuyerChecklistService : IBuyerChecklistService
                 ? $"Score: {stability.StabilityScore}/100 | BSOD: {stability.BsodCount} | WHEA: {stability.WheaErrorCount}"
                 : "Chưa kiểm tra",
             stabilityOk,
-            stability != null && stabilityOk == false
-                ? $"{stability.BsodCount} BSOD, {stability.WheaErrorCount} WHEA errors trong {stability.ScanDays} ngày"
-                : "Không phát hiện lỗi hệ thống nghiêm trọng",
+            stabilityOk switch
+            {
+                true => "Không phát hiện lỗi hệ thống nghiêm trọng",
+                false => $"{stability!.BsodCount} BSOD, {stability.WheaErrorCount} WHEA errors trong {stability.ScanDays} ngày",
+                null => "Kiểm tra nhật ký BSOD và lỗi phần cứng WHEA"
+            },
             ref passCount, ref totalItems);
 
         // 5. Display - no dead pixels
-        var displayTest = FindTest(report, "display", "pixel", "screen");
+        var displayTest = FindTest(report, "display", "pixel", "screen", "màn hình");
         AddItem(items, "Màn hình không dead pixel",
             displayTest?.Message ?? "Chưa kiểm tra",
             PassedIfTested(displayTest),
@@ -71,20 +91,27 @@ public class BuyerChecklistService : IBuyerChecklistService
             ref passCount, ref totalItems);
 
         // 6. Keyboard
-        var keyboardTest = FindTest(report, "keyboard", "key");
+        var keyboardTest = FindTest(report, "keyboard", "key", "bàn phím");
+        var keyboardOk = PassedIfTested(keyboardTest);
         AddItem(items, "Bàn phím hoạt động tốt",
             keyboardTest?.Message ?? "Chưa kiểm tra",
-            PassedIfTested(keyboardTest),
-            keyboardTest?.Status == TestStatus.Passed ? "Tất cả phím phản hồi bình thường" : "Có phím không hoạt động",
+            keyboardOk,
+            keyboardOk switch
+            {
+                true => "Tất cả phím phản hồi bình thường",
+                false => "Có phím không hoạt động hoặc phản hồi bất thường",
+                null => "Kiểm tra độ phản hồi các phím bấm"
+            },
             ref passCount, ref totalItems);
 
         // 7. WiFi/BT/USB
         var networkTest = FindTest(report, "wifi", "network", "bluetooth");
         var usbTest = FindTest(report, "usb", "port");
-        bool? connectivityOk = (networkTest == null && usbTest == null)
+        var networkOk = PassedIfTested(networkTest);
+        var usbOk = PassedIfTested(usbTest);
+        bool? connectivityOk = (networkOk == null && usbOk == null)
             ? null
-            : (networkTest == null || networkTest.Status == TestStatus.Passed)
-              && (usbTest == null || usbTest.Status == TestStatus.Passed);
+            : (networkOk ?? true) && (usbOk ?? true);
         AddItem(items, "WiFi/Bluetooth/USB hoạt động",
             $"WiFi: {StatusIcon(networkTest)} | USB: {StatusIcon(usbTest)}",
             connectivityOk,
@@ -93,11 +120,12 @@ public class BuyerChecklistService : IBuyerChecklistService
 
         // 8. Camera/Mic/Speaker
         var cameraTest = FindTest(report, "camera", "webcam");
-        var audioTest = FindTest(report, "audio", "speaker", "mic");
-        bool? multimediaOk = (cameraTest == null && audioTest == null)
+        var audioTest = FindTest(report, "audio", "speaker", "mic", "loa");
+        var cameraOk = PassedIfTested(cameraTest);
+        var audioOk = PassedIfTested(audioTest);
+        bool? multimediaOk = (cameraOk == null && audioOk == null)
             ? null
-            : (cameraTest == null || cameraTest.Status == TestStatus.Passed)
-              && (audioTest == null || audioTest.Status == TestStatus.Passed);
+            : (cameraOk ?? true) && (audioOk ?? true);
         AddItem(items, "Camera/Mic/Loa hoạt động",
             $"Camera: {StatusIcon(cameraTest)} | Audio: {StatusIcon(audioTest)}",
             multimediaOk,
@@ -113,29 +141,41 @@ public class BuyerChecklistService : IBuyerChecklistService
             ref passCount, ref totalItems);
 
         // 10. Charger wattage
-        var chargerTest = FindTest(report, "charger", "adapter", "power");
+        var chargerTest = FindTest(report, "charger", "adapter", "power", "sạc");
+        var chargerOk = PassedIfTested(chargerTest);
         AddItem(items, "Sạc đúng wattage & tương thích",
             chargerTest?.Message ?? "Chưa kiểm tra",
-            PassedIfTested(chargerTest),
-            chargerTest?.Status == TestStatus.Passed ? "Sạc hoạt động bình thường" : "Sạc không phù hợp hoặc lỗi",
+            chargerOk,
+            chargerOk switch
+            {
+                true => "Sạc hoạt động bình thường",
+                false => "Sạc không phù hợp hoặc gặp sự cố",
+                null => "Kiểm tra công suất và trạng thái bộ sạc"
+            },
             ref passCount, ref totalItems);
 
         // 11. No overheating under stress
-        var stressTest = FindTest(report, "stress", "thermal", "throttl");
+        var stressTest = FindTest(report, "stress", "thermal", "throttl", "nhiệt độ");
+        var stressOk = PassedIfTested(stressTest);
         AddItem(items, "Không quá nhiệt khi stress test",
             stressTest?.Message ?? "Chưa kiểm tra",
-            PassedIfTested(stressTest),
-            stressTest?.Status == TestStatus.Passed ? "Nhiệt độ trong ngưỡng an toàn" : "Phát hiện quá nhiệt hoặc thermal throttling",
+            stressOk,
+            stressOk switch
+            {
+                true => "Nhiệt độ trong ngưỡng an toàn",
+                false => "Phát hiện quá nhiệt hoặc thermal throttling",
+                null => "Kiểm tra nhiệt độ và hiện tượng giảm xung khi tải nặng"
+            },
             ref passCount, ref totalItems);
 
         // 12. Panel not swapped (EDID) — AntiFake stores Component as "Panel: {name}"
         bool? panelOk = antiFake == null
             ? null
             : !antiFake.Indicators.Any(IsPanelIndicator);
-        AddItem(items, "Panel màn hình chưa bị thay",
-            panelOk == false ? "Phát hiện dấu hiệu thay panel" : antiFake == null ? "Chưa kiểm tra" : "Panel nguyên bản",
+        AddItem(items, "Panel màn hình chưa có dấu hiệu thay thế",
+            panelOk == false ? "Phát hiện dấu hiệu thay panel" : antiFake == null ? "Chưa kiểm tra" : "Không phát hiện dấu hiệu bất thường",
             panelOk,
-            "So sánh EDID manufacture date với BIOS date",
+            "So sánh EDID manufacture date với BIOS date (chỉ mang tính tham chiếu)",
             ref passCount, ref totalItems);
 
         // 13. No BitLocker encryption
@@ -147,9 +187,12 @@ public class BuyerChecklistService : IBuyerChecklistService
             encryption == null ? "Chưa kiểm tra"
                 : encryptionOk == false ? $"Mã hóa: {string.Join(", ", encryptedDrives!)}" : "Không mã hóa",
             encryptionOk,
-            encryptionOk == false
-                ? "Cần recovery key sau khi cài lại Windows"
-                : "Ổ đĩa không bị mã hóa — an toàn cài lại OS",
+            encryptionOk switch
+            {
+                true => "Ổ đĩa không bị mã hóa — an toàn cài lại OS",
+                false => "Cần recovery key sau khi cài lại Windows",
+                null => "Kiểm tra trạng thái mã hóa BitLocker trên các phân vùng"
+            },
             ref passCount, ref totalItems);
 
         // 14. BIOS age reasonable
@@ -165,30 +208,46 @@ public class BuyerChecklistService : IBuyerChecklistService
             ref passCount, ref totalItems);
 
         // 15. Overall system score — only counted when tests actually ran
-        bool? overallOk = report.TotalTests > 0
-            ? (double)report.PassedTests / report.TotalTests * 100 >= VerdictBands.FairMin
+        var testedOverallCount = report.PassedTests + report.FailedTests + report.WarningTests;
+        bool? overallOk = testedOverallCount > 0
+            ? (double)report.PassedTests / testedOverallCount * 100 >= VerdictBands.FairMin
             : null;
-        var overallScore = report.TotalTests > 0
-            ? (double)report.PassedTests / report.TotalTests * 100
+        var overallScore = testedOverallCount > 0
+            ? (double)report.PassedTests / testedOverallCount * 100
             : 0;
         AddItem(items, "Điểm tổng hệ thống ≥ 60%",
-            report.TotalTests > 0
-                ? $"{overallScore:F0}% ({report.PassedTests}/{report.TotalTests} passed)"
+            testedOverallCount > 0
+                ? $"{overallScore:F0}% ({report.PassedTests}/{testedOverallCount} passed)"
                 : "Chưa kiểm tra",
             overallOk,
-            overallOk == true
-                ? "Hệ thống đạt tiêu chuẩn sử dụng"
-                : "Nhiều test không đạt — cần kiểm tra kỹ",
+            overallOk switch
+            {
+                true => "Hệ thống đạt tiêu chuẩn sử dụng",
+                false => "Nhiều test không đạt — cần kiểm tra kỹ",
+                null => "Tổng hợp tỷ lệ đạt trên các bài kiểm tra đã chạy"
+            },
             ref passCount, ref totalItems);
 
         var checklistScore = totalItems > 0 ? (int)Math.Round(100.0 * passCount / totalItems) : 0;
+        var completionRate = items.Count > 0 ? (double)totalItems / items.Count * 100 : 0;
+        var hasFailedCritical =
+            antiFakeOk == false ||
+            batteryTest?.Status == TestStatus.Failed ||
+            storageTest?.Status == TestStatus.Failed ||
+            keyboardTest?.Status == TestStatus.Failed ||
+            report.TestResults.Any(r => r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
+        var hasWarningTests =
+            checklistScore < VerdictBands.GoodMin ||
+            passCount < totalItems ||
+            report.WarningTests > 0 ||
+            report.TestResults.Any(r => r.Status == TestStatus.Warning);
 
         return new BuyerChecklist(
             Items: items,
             PassedCount: passCount,
             TotalCount: totalItems,
             ChecklistScore: checklistScore,
-            Verdict: VerdictBands.GetVerdictKey(checklistScore, hasFailedCritical: false, hasWarningTests: checklistScore < VerdictBands.GoodMin)
+            Verdict: VerdictBands.GetVerdictKey(checklistScore, hasFailedCritical, hasWarningTests, completionRate)
         );
     }
 
@@ -201,8 +260,12 @@ public class BuyerChecklistService : IBuyerChecklistService
             keywords.Any(k => t.TestName.Contains(k, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static bool? PassedIfTested(TestResult? test) =>
-        test == null ? null : test.Status == TestStatus.Passed;
+    private static bool? PassedIfTested(TestResult? test)
+    {
+        if (test == null || test.Status is TestStatus.NotStarted or TestStatus.Skipped)
+            return null;
+        return test.Status == TestStatus.Passed;
+    }
 
     internal static bool IsPanelIndicator(SpoofingIndicator indicator) =>
         indicator.Component.StartsWith("Panel", StringComparison.OrdinalIgnoreCase)
@@ -210,7 +273,7 @@ public class BuyerChecklistService : IBuyerChecklistService
 
     private static string StatusIcon(TestResult? test)
     {
-        if (test == null) return "?";
+        if (test == null || test.Status is TestStatus.NotStarted or TestStatus.Skipped) return "?";
         return test.Status == TestStatus.Passed ? "✓" : "✗";
     }
 
