@@ -214,6 +214,13 @@ public class GameCompatibilityService : IGameCompatibilityService
         if (name.Contains("PENTIUM")) return 3000;
         if (name.Contains("CELERON")) return 2000;
         
+        // AMD APU (Laptop) — must run BEFORE generic "5600" and generic "RYZEN 9/7/5/3"
+        if (name.Contains("8845HS")) return 28000;
+        if (name.Contains("7840HS")) return 25000;
+        if (name.Contains("6800H")) return 22000;
+        if (name.Contains("5800H")) return 20000;
+        if (name.Contains("5600H")) return 17000;
+
         // AMD Ryzen 9000 series
         if (name.Contains("9950X")) return 65000;
         if (name.Contains("9900X")) return 55000;
@@ -236,13 +243,6 @@ public class GameCompatibilityService : IGameCompatibilityService
         if (name.Contains("5600X")) return 22000;
         if (name.Contains("5600")) return 20000;
         if (name.Contains("5500")) return 17000;
-        
-        // AMD APU (Laptop) — must run BEFORE generic "RYZEN 7"/"RYZEN 5"
-        if (name.Contains("8845HS")) return 28000;
-        if (name.Contains("7840HS")) return 25000;
-        if (name.Contains("6800H")) return 22000;
-        if (name.Contains("5800H")) return 20000;
-        if (name.Contains("5600H")) return 17000;
 
         // AMD Ryzen 4000/3000 series (generic fallback)
         if (name.Contains("RYZEN 9")) return 30000;

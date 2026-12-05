@@ -216,7 +216,8 @@ public class ScoringReportsUpdaterAuditFixTests
         // Battery item must still be untested, NOT matched by "Storage Health"
         var batteryItem = checklist.Items.Single(i => i.Name.Contains("Pin"));
         batteryItem.Detail.Should().Be("Chưa kiểm tra");
-        batteryItem.Note.Should().NotContain("chai");
+        batteryItem.Note.Should().NotContain("Pin đã chai đáng kể");
+        batteryItem.Note.Should().Contain("Kiểm tra");
 
         // Panel item must never claim "Panel nguyên bản"
         var panelItem = checklist.Items.Single(i => i.Name.Contains("Panel"));
