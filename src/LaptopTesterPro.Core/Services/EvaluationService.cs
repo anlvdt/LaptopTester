@@ -10,7 +10,7 @@ public class EvaluationService : IEvaluationService
     /// Point values for each test category.
     /// Total: 100 points.
     /// </summary>
-    public static readonly Dictionary<string, int> TestPoints = new()
+    public static readonly Dictionary<string, int> TestPoints = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Hardware"] = 15,    // CPU, RAM, GPU detection
         ["Storage"] = 15,     // Storage health (SMART)
@@ -23,18 +23,30 @@ public class EvaluationService : IEvaluationService
         ["Camera"] = 7        // Camera functionality
     };
 
+    internal static string NormalizeStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return "Pending";
+        var trimmed = status.Trim();
+        if (trimmed.Equals("Passed", StringComparison.OrdinalIgnoreCase)) return "Passed";
+        if (trimmed.Equals("Warning", StringComparison.OrdinalIgnoreCase)) return "Warning";
+        if (trimmed.Equals("Failed", StringComparison.OrdinalIgnoreCase)) return "Failed";
+        if (trimmed.Equals("Skipped", StringComparison.OrdinalIgnoreCase)) return "Skipped";
+        if (trimmed.Equals("Pending", StringComparison.OrdinalIgnoreCase)) return "Pending";
+        return trimmed;
+    }
+
     public EvaluationResult Evaluate(Dictionary<string, string> testStatuses)
     {
         var result = new EvaluationResult { TotalScore = 100 };
         int testedCount = 0;
-        int totalKnown = 0;
         int earnedPoints = 0;
         int testedMaxPoints = 0;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         
-        foreach (var (testName, status) in testStatuses)
+        foreach (var (testName, rawStatus) in testStatuses)
         {
-            if (!TestPoints.TryGetValue(testName, out var maxPoints)) continue;
-            totalKnown++;
+            if (!TestPoints.TryGetValue(testName, out var maxPoints) || !seen.Add(testName)) continue;
+            var status = NormalizeStatus(rawStatus);
             
             switch (status)
             {
@@ -86,9 +98,9 @@ public class EvaluationService : IEvaluationService
             }
         }
         
-        // Track completion metrics
+        // Track completion metrics against total Quick Test categories (9)
         result.TestedCount = testedCount;
-        result.CompletionRate = totalKnown > 0 ? (double)testedCount / totalKnown * 100 : 0;
+        result.CompletionRate = TestPoints.Count > 0 ? (double)testedCount / TestPoints.Count * 100 : 0;
         
         // Proportional scoring: score = (earned / tested) × 100
         // If no tests were run, score is 0
@@ -105,8 +117,9 @@ public class EvaluationService : IEvaluationService
         int earnedPoints = 0;
         int testedMaxPoints = 0;
         
-        foreach (var (testName, status) in testStatuses)
+        foreach (var (testName, rawStatus) in testStatuses)
         {
+            var status = NormalizeStatus(rawStatus);
             if (status is "Pending" or "Skipped"
                 || !TestPoints.TryGetValue(testName, out var maxPoints))
                 continue;

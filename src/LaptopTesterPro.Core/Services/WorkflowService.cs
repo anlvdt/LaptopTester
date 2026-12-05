@@ -10,6 +10,7 @@ public class WorkflowService : IWorkflowService
 {
     private const string StateFileName = "workflow_state.json";
     private readonly string _stateFilePath;
+    private readonly object _stateLock = new();
     private WorkflowProgress? _currentProgress;
 
     public WorkflowProgress? CurrentProgress => _currentProgress;
@@ -42,108 +43,142 @@ public class WorkflowService : IWorkflowService
     public WorkflowProgress StartWorkflow(WorkflowType type)
     {
         var definition = GetWorkflow(type);
-        _currentProgress = new WorkflowProgress(definition);
-        SaveWorkflowState();
-        return _currentProgress;
+        WorkflowProgress progress;
+        lock (_stateLock)
+        {
+            _currentProgress = new WorkflowProgress(definition);
+            progress = _currentProgress;
+            SaveWorkflowStateLocked();
+        }
+        return progress;
     }
 
     public void UpdateTestStatus(string testId, WorkflowStepStatus status, string details)
     {
-        if (_currentProgress == null) return;
+        TestCompletedEventArgs? stepArgs = null;
+        WorkflowCompletedEventArgs? completedArgs = null;
 
-        _currentProgress.UpdateStepResult(testId, status, details);
-        
-        // Fire test completed event
-        TestCompleted?.Invoke(this, new TestCompletedEventArgs(
-            testId,
-            status,
-            details,
-            _currentProgress.CurrentStepIndex,
-            _currentProgress.TotalSteps
-        ));
+        lock (_stateLock)
+        {
+            if (_currentProgress == null) return;
 
-        // Check if workflow is complete
-        if (_currentProgress.IsComplete)
-        {
-            WorkflowCompleted?.Invoke(this, new WorkflowCompletedEventArgs(_currentProgress));
-            // Save state async to avoid blocking
-            Task.Run(() => ClearWorkflowState());
+            _currentProgress.UpdateStepResult(testId, status, details);
+            stepArgs = new TestCompletedEventArgs(
+                testId,
+                status,
+                details,
+                _currentProgress.CurrentStepIndex,
+                _currentProgress.TotalSteps
+            );
+
+            if (_currentProgress.IsComplete)
+            {
+                completedArgs = new WorkflowCompletedEventArgs(_currentProgress);
+                ClearWorkflowStateLocked();
+            }
+            else
+            {
+                SaveWorkflowStateLocked();
+            }
         }
-        else
-        {
-            // Save state async to avoid blocking
-            Task.Run(() => SaveWorkflowState());
-        }
+
+        TestCompleted?.Invoke(this, stepArgs);
+        if (completedArgs != null)
+            WorkflowCompleted?.Invoke(this, completedArgs);
     }
 
     public void SkipCurrentTest()
     {
-        if (_currentProgress?.CurrentStep == null) return;
+        TestCompletedEventArgs? stepArgs = null;
+        WorkflowCompletedEventArgs? completedArgs = null;
 
-        var testId = _currentProgress.CurrentStep.TestId;
-        _currentProgress.SkipCurrentStep();
-        
-        TestCompleted?.Invoke(this, new TestCompletedEventArgs(
-            testId,
-            WorkflowStepStatus.Skipped,
-            "Skipped", // Will be localized in UI layer
-            _currentProgress.CurrentStepIndex,
-            _currentProgress.TotalSteps
-        ));
+        lock (_stateLock)
+        {
+            if (_currentProgress?.CurrentStep == null) return;
 
-        if (_currentProgress.IsComplete)
-        {
-            WorkflowCompleted?.Invoke(this, new WorkflowCompletedEventArgs(_currentProgress));
-            Task.Run(() => ClearWorkflowState());
+            var testId = _currentProgress.CurrentStep.TestId;
+            _currentProgress.SkipCurrentStep();
+
+            stepArgs = new TestCompletedEventArgs(
+                testId,
+                WorkflowStepStatus.Skipped,
+                "Skipped", // Will be localized in UI layer
+                _currentProgress.CurrentStepIndex,
+                _currentProgress.TotalSteps
+            );
+
+            if (_currentProgress.IsComplete)
+            {
+                completedArgs = new WorkflowCompletedEventArgs(_currentProgress);
+                ClearWorkflowStateLocked();
+            }
+            else
+            {
+                SaveWorkflowStateLocked();
+            }
         }
-        else
-        {
-            Task.Run(() => SaveWorkflowState());
-        }
+
+        TestCompleted?.Invoke(this, stepArgs);
+        if (completedArgs != null)
+            WorkflowCompleted?.Invoke(this, completedArgs);
     }
 
     public void CancelWorkflow()
     {
-        _currentProgress = null;
-        ClearWorkflowState();
+        lock (_stateLock)
+        {
+            _currentProgress = null;
+            ClearWorkflowStateLocked();
+        }
         WorkflowCancelled?.Invoke(this, EventArgs.Empty);
     }
 
     public bool RestoreWorkflow()
     {
-        try
+        lock (_stateLock)
         {
-            if (!File.Exists(_stateFilePath)) return false;
+            try
+            {
+                if (!File.Exists(_stateFilePath)) return false;
 
-            var json = File.ReadAllText(_stateFilePath);
-            var state = JsonSerializer.Deserialize<WorkflowStateDto>(json);
-            
-            if (state == null) return false;
+                var json = File.ReadAllText(_stateFilePath);
+                var state = JsonSerializer.Deserialize<WorkflowStateDto>(json);
 
-            var definition = GetWorkflow(state.Type);
-            _currentProgress = new WorkflowProgress(
-                state.Type,
-                definition,
-                state.StartedAt,
-                state.CompletedAt,
-                state.CurrentStepIndex,
-                state.Results.Select(r => new WorkflowStepResult(
-                    r.TestId,
-                    r.Status,
-                    r.Details,
-                    r.CompletedAt
-                )).ToList()
-            );
+                if (state == null) return false;
 
-            return true;
-        }
-        catch
-        {
-            return false;
+                var definition = GetWorkflow(state.Type);
+                _currentProgress = new WorkflowProgress(
+                    state.Type,
+                    definition,
+                    state.StartedAt,
+                    state.CompletedAt,
+                    state.CurrentStepIndex,
+                    state.Results.Select(r => new WorkflowStepResult(
+                        r.TestId,
+                        r.Status,
+                        r.Details,
+                        r.CompletedAt
+                    )).ToList()
+                );
+
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 
     public void SaveWorkflowState()
+    {
+        lock (_stateLock)
+        {
+            SaveWorkflowStateLocked();
+        }
+    }
+
+    private void SaveWorkflowStateLocked()
     {
         if (_currentProgress == null) return;
 
@@ -165,7 +200,9 @@ public class WorkflowService : IWorkflowService
             };
 
             var json = JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_stateFilePath, json);
+            var tempPath = _stateFilePath + ".tmp";
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _stateFilePath, overwrite: true);
         }
         catch
         {
@@ -173,7 +210,7 @@ public class WorkflowService : IWorkflowService
         }
     }
 
-    private void ClearWorkflowState()
+    private void ClearWorkflowStateLocked()
     {
         try
         {

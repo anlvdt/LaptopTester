@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using LaptopTesterPro.Core.Models;
@@ -18,11 +19,15 @@ public partial class ReportService
             try { system = await _hardwareService.GetSystemInfoAsync(); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] Stress HTML system info failed: {ex.Message}"); }
         }
-        system ??= new SystemInfo(Environment.MachineName, "N/A", "N/A", "N/A", Environment.OSVersion.ToString());
+        system ??= new SystemInfo(
+            maskSensitiveData ? ReportPrivacyHelper.MaskSerial(Environment.MachineName) : Environment.MachineName,
+            "N/A", "N/A", "N/A", Environment.OSVersion.ToString());
         system = ReportPrivacyHelper.MaybeMask(system, maskSensitiveData);
 
         var html = GenerateStressTestHtmlReport(result, system, watermark);
         var htmlPath = Path.ChangeExtension(outputPath, ".html");
+        var dir = Path.GetDirectoryName(htmlPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         await File.WriteAllTextAsync(htmlPath, html);
         return htmlPath;
     }
@@ -35,12 +40,16 @@ public partial class ReportService
             try { system = await _hardwareService.GetSystemInfoAsync(); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] Stress PDF system info failed: {ex.Message}"); }
         }
-        system ??= new SystemInfo(Environment.MachineName, "N/A", "N/A", "N/A", Environment.OSVersion.ToString());
+        system ??= new SystemInfo(
+            maskSensitiveData ? ReportPrivacyHelper.MaskSerial(Environment.MachineName) : Environment.MachineName,
+            "N/A", "N/A", "N/A", Environment.OSVersion.ToString());
         system = ReportPrivacyHelper.MaybeMask(system, maskSensitiveData);
 
         return await Task.Run(() =>
         {
             var pdfPath = Path.ChangeExtension(outputPath, ".pdf");
+            var dir = Path.GetDirectoryName(pdfPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             GenerateStressTestPdfDocument(result, system, pdfPath, watermark);
             return pdfPath;
         });
@@ -347,15 +356,16 @@ body {{
         var range = Math.Max(maxVal - minVal, 1);
 
         var sb = new StringBuilder();
-        sb.AppendLine($@"<svg width=""100%"" viewBox=""0 0 {W} {H}"" xmlns=""http://www.w3.org/2000/svg"">");
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine(string.Create(inv, $@"<svg width=""100%"" viewBox=""0 0 {W} {H}"" xmlns=""http://www.w3.org/2000/svg"">"));
 
         // Grid lines
         for (int i = 0; i <= 4; i++)
         {
             var y = padT + plotH * i / 4.0;
             var val = maxVal - range * i / 4.0;
-            sb.AppendLine($@"<line x1=""{padL}"" y1=""{y:F0}"" x2=""{padL + plotW}"" y2=""{y:F0}"" stroke=""#e5e7eb"" stroke-width=""0.5""/>");
-            sb.AppendLine($@"<text x=""{padL - 4}"" y=""{y + 4:F0}"" text-anchor=""end"" fill=""#999"" font-size=""9"">{val:F0}</text>");
+            sb.AppendLine(string.Create(inv, $@"<line x1=""{padL}"" y1=""{y:F0}"" x2=""{padL + plotW}"" y2=""{y:F0}"" stroke=""#e5e7eb"" stroke-width=""0.5""/>"));
+            sb.AppendLine(string.Create(inv, $@"<text x=""{padL - 4}"" y=""{y + 4:F0}"" text-anchor=""end"" fill=""#999"" font-size=""9"">{val:F0}</text>"));
         }
 
         // X-axis labels
@@ -364,7 +374,7 @@ body {{
         {
             var x = padL + plotW * i / 4.0;
             var min = totalMin * i / 4;
-            sb.AppendLine($@"<text x=""{x:F0}"" y=""{H - 4}"" text-anchor=""middle"" fill=""#999"" font-size=""9"">{min:F0}m</text>");
+            sb.AppendLine(string.Create(inv, $@"<text x=""{x:F0}"" y=""{H - 4}"" text-anchor=""middle"" fill=""#999"" font-size=""9"">{min:F0}m</text>"));
         }
 
         // Line path
@@ -375,13 +385,13 @@ body {{
             var x = padL + ((entry.Time - startTime).TotalSeconds / totalSeconds) * plotW;
             var val = type == "charge" ? entry.ChargePercent : entry.Wattage;
             var y = padT + plotH - ((val - minVal) / range) * plotH;
-            points.Append($"{x:F1},{y:F1} ");
+            points.Append(string.Create(inv, $"{x:F1},{y:F1} "));
         }
 
         // Fill area
         var lastX = padL + plotW;
-        sb.AppendLine($@"<polygon points=""{padL:F1},{padT + plotH:F0} {points}{lastX:F1},{padT + plotH:F0}"" fill=""{color}"" fill-opacity=""0.1""/>");
-        sb.AppendLine($@"<polyline points=""{points}"" fill=""none"" stroke=""{color}"" stroke-width=""2""/>");
+        sb.AppendLine(string.Create(inv, $@"<polygon points=""{padL:F1},{padT + plotH:F0} {points}{lastX:F1},{padT + plotH:F0}"" fill=""{color}"" fill-opacity=""0.1""/>"));
+        sb.AppendLine(string.Create(inv, $@"<polyline points=""{points}"" fill=""none"" stroke=""{color}"" stroke-width=""2""/>"));
 
         sb.AppendLine("</svg>");
         return sb.ToString();

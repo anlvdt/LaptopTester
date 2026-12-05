@@ -67,16 +67,18 @@ public class QuickTestScoreEngine : IQuickTestScoreEngine
 
         foreach (var (testName, maxPoints) in TestPoints)
         {
-            if (!testStatuses.TryGetValue(testName, out var status))
-                status = "Skipped";
+            if (!TryGetStatusIgnoreCase(testStatuses, testName, out var rawStatus))
+                rawStatus = "Skipped";
 
-            var deduction = status switch
+            var status = EvaluationService.NormalizeStatus(rawStatus);
+            var earned = status switch
             {
-                "Passed" => 0,
-                "Skipped" => 0,       // Skipped tests don't penalize — consistent with EvaluationService
+                "Passed" => maxPoints,
+                "Skipped" or "Pending" => maxPoints,
                 "Warning" => maxPoints / 2,
-                _ => maxPoints        // Failed or unknown
+                _ => 0        // Failed or unknown
             };
+            var deduction = maxPoints - earned;
 
             if (deduction > 0)
             {
@@ -94,6 +96,22 @@ public class QuickTestScoreEngine : IQuickTestScoreEngine
         return deductions;
     }
 
+    private static bool TryGetStatusIgnoreCase(Dictionary<string, string> testStatuses, string testName, out string? status)
+    {
+        if (testStatuses.TryGetValue(testName, out status))
+            return true;
+        foreach (var kv in testStatuses)
+        {
+            if (string.Equals(kv.Key, testName, StringComparison.OrdinalIgnoreCase))
+            {
+                status = kv.Value;
+                return true;
+            }
+        }
+        status = null;
+        return false;
+    }
+
     /// <summary>
     /// Calculate running score after N tests completed.
     /// </summary>
@@ -104,7 +122,7 @@ public class QuickTestScoreEngine : IQuickTestScoreEngine
     {
         // Return a localization-friendly key format
         // The consumer should resolve "evaluation.testName.{testName}" for the localized name
-        return status switch
+        return EvaluationService.NormalizeStatus(status) switch
         {
             "Warning" => $"evaluation.deduction.warning|{testName}|{deduction}",
             "Failed" => $"evaluation.deduction.failed|{testName}|{deduction}",

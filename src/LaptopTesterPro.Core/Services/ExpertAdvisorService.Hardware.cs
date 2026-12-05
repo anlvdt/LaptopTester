@@ -228,7 +228,26 @@ public partial class ExpertAdvisorService
     {
         var designWh = designCapacityMWh / 1000.0;
         var currentWh = fullChargeCapacityMWh / 1000.0;
-        var healthPercent = designCapacityMWh > 0 ? (fullChargeCapacityMWh * 100.0 / designCapacityMWh) : 0;
+        var isUnavailable = designCapacityMWh <= 0 || fullChargeCapacityMWh < 0;
+        var healthPercent = isUnavailable ? 0 : (fullChargeCapacityMWh * 100.0 / designCapacityMWh);
+
+        if (isUnavailable)
+        {
+            return new BatteryAssessment(
+                DesignCapacityWh: designWh,
+                CurrentCapacityWh: currentWh,
+                HealthPercent: 0,
+                CycleCount: cycleCount,
+                Chemistry: chemistry,
+                Tier: BatteryTier.Fair,
+                UseCases: GetBatteryUseCases(BatteryTier.Fair, currentWh),
+                Warnings: new List<string> { _l.Get("battery.healthUnavailable") },
+                Recommendation: _l.Get("battery.healthUnavailable"),
+                EstimatedLifespan: _l.Get("battery.healthUnavailable"),
+                ShouldReplace: false
+            );
+        }
+
         var tier = DetermineBatteryTier(healthPercent, cycleCount);
         var useCases = GetBatteryUseCases(tier, currentWh);
         var warnings = GetBatteryWarnings(healthPercent, cycleCount);

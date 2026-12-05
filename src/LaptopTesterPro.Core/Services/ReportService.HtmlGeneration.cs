@@ -10,19 +10,24 @@ namespace LaptopTesterPro.Core.Services;
 public partial class ReportService
 {
 
-    private string GenerateHtmlReport(FullTestReport report, string? notes, bool watermark = false)
+    private string GenerateHtmlReport(
+        FullTestReport report,
+        string? notes,
+        bool watermark = false,
+        CpuInfo? cpuInfo = null,
+        RamInfo? ramInfo = null)
     {
         var passRate = CalculatePassRate(report);
         var overallStatus = GetOverallStatus(report, passRate);
         var statusColor = GetOverallStatusColor(report, passRate);
 
-        var cpuHtml = _cachedCpuInfo != null
-            ? $"<div class=\"device-item\"><span class=\"label\">CPU:</span><span class=\"value\">{EscapeHtml(_cachedCpuInfo.Name)}</span></div>"
+        var cpuHtml = cpuInfo != null
+            ? $"<div class=\"device-item\"><span class=\"label\">CPU:</span><span class=\"value\">{EscapeHtml(cpuInfo.Name)}</span></div>"
             : "";
         var ramHtml = "";
-        if (_cachedRamInfo != null)
+        if (ramInfo != null)
         {
-            ramHtml = $"<div class=\"device-item\"><span class=\"label\">RAM:</span><span class=\"value\">{EscapeHtml(FormatRamSummary(_cachedRamInfo))}</span></div>";
+            ramHtml = $"<div class=\"device-item\"><span class=\"label\">RAM:</span><span class=\"value\">{EscapeHtml(FormatRamSummary(ramInfo))}</span></div>";
         }
 
         var sb = new StringBuilder();

@@ -135,10 +135,10 @@ public partial class AIAdvisorService : IAIAdvisorService, IDisposable
             return AIAnalysisResult.NotConfigured();
         }
 
-        var cacheKey = category + ":" + Hash(prompt);
+        var cacheKey = $"{config.ProviderId}:{config.Model}:{category}:{Hash(prompt)}";
         if (_cache.TryGetValue(cacheKey, out var cached) && DateTime.UtcNow - cached.At < CacheTtl)
         {
-            return Success(category, cached.Response);
+            return Success(category, cached.Response, config.ProviderDisplayName);
         }
 
         var systemPrompt = IsVietnamese

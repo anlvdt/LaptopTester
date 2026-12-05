@@ -43,7 +43,6 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
         ["Core i5-14450HX"] = (14000, CpuTier.MidRange, "Intel 14th Gen"),
         ["Core i7-1365U"] = (9500, CpuTier.HighEnd, "Intel 14th Gen U"),
         ["Core i5-1345U"] = (8200, CpuTier.MidRange, "Intel 14th Gen U"),
-        ["Core i5-1335U"] = (8000, CpuTier.MidRange, "Intel 14th Gen U"),
         ["Core i3-1315U"] = (5500, CpuTier.Budget, "Intel 14th Gen U"),
         
         // Intel 13th Gen - 2022-2023
@@ -621,7 +620,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
             Warnings: warnings,
             Recommendation: recommendation,
             EstimatedLifespan: lifespan,
-            ShouldReplace: healthPercent < 50
+            ShouldReplace: healthPercent > 0 && healthPercent < 50
         );
     }
     
@@ -698,9 +697,14 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
     {
         var warnings = new List<string>();
         
-        if (healthPercent < 30) warnings.Add(_l.Get("advisor.storage.warn.critical"));
-        else if (healthPercent < 50) warnings.Add(_l.Get("advisor.storage.warn.degraded"));
-        else if (healthPercent < 70) warnings.Add(_l.Get("advisor.storage.warn.aging"));
+        if (healthPercent <= 0)
+            warnings.Add(_l.Get("storage.smartUnavailable"));
+        else if (healthPercent < 30)
+            warnings.Add(_l.Get("advisor.storage.warn.critical"));
+        else if (healthPercent < 50)
+            warnings.Add(_l.Get("advisor.storage.warn.degraded"));
+        else if (healthPercent < 70)
+            warnings.Add(_l.Get("advisor.storage.warn.aging"));
         
         if (type == StorageType.HDD) warnings.Add(_l.Get("advisor.storage.warn.hdd"));
         if (capacityGB < 256) warnings.Add(_l.Get("advisor.storage.warn.lowcapacity"));
@@ -736,6 +740,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
 
     private string GetStorageRecommendation(StorageTier tier, int healthPercent)
     {
+        if (healthPercent <= 0) return _l.Get("storage.smartUnavailable");
         if (healthPercent < 30) return _l.Get("advisor.storage.rec.replace");
         if (healthPercent < 50) return _l.Get("advisor.storage.rec.backup");
         if (tier >= StorageTier.HighEnd && healthPercent >= 80)
@@ -747,6 +752,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
 
     private string EstimateStorageLifespan(int healthPercent)
     {
+        if (healthPercent <= 0) return _l.Get("storage.smartUnavailable");
         if (healthPercent >= 90) return _l.Get("advisor.storageNew");
         if (healthPercent >= 70) return _l.Get("advisor.storageGood");
         if (healthPercent >= 50) return _l.Get("advisor.storageOld");

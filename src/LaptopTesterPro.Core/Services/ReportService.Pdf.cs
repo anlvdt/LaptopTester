@@ -26,16 +26,27 @@ public partial class ReportService
     private async Task<string> ExportPdfCoreAsync(
         FullTestReport report, string outputPath, string? notes, bool watermark, bool maskSensitiveData)
     {
+        CpuInfo? cpuInfo = null;
+        RamInfo? ramInfo = null;
+        if (_hardwareService != null)
+        {
+            try { cpuInfo = await _hardwareService.GetCpuInfoAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] PDF CPU info failed: {ex.Message}"); }
+            try { ramInfo = await _hardwareService.GetRamInfoAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] PDF RAM info failed: {ex.Message}"); }
+        }
+
         // Mask + generate on thread pool so UI stays responsive.
         // Do not ConfigureAwait(false): WPF callers set StatusMessage / open the file on the UI thread.
         return await Task.Run(() =>
         {
             var masked = ReportPrivacyHelper.MaybeMask(report, maskSensitiveData);
             var pdfPath = Path.ChangeExtension(outputPath, ".pdf");
-            Directory.CreateDirectory(Path.GetDirectoryName(pdfPath)!);
+            var dir = Path.GetDirectoryName(pdfPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             // Warm branding cache off the UI thread
             _ = ReportBranding.LogoPngBytes;
-            GeneratePdfDocument(masked, pdfPath, notes, watermark);
+            GeneratePdfDocument(masked, pdfPath, notes, watermark, cpuInfo, ramInfo);
             return pdfPath;
         });
     }

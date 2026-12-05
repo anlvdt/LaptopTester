@@ -14,10 +14,6 @@ public partial class ReportService : IReportService
 {
     private readonly ILocalizationService _localization;
     private readonly IHardwareService? _hardwareService;
-    
-    // Cached hardware data for report generation
-    private CpuInfo? _cachedCpuInfo;
-    private RamInfo? _cachedRamInfo;
 
     static ReportService()
     {
@@ -81,10 +77,6 @@ public partial class ReportService : IReportService
         if (_hardwareService != null)
         {
             systemInfo = await _hardwareService.GetSystemInfoAsync();
-            try { _cachedCpuInfo = await _hardwareService.GetCpuInfoAsync(); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] Cache CPU info failed: {ex.Message}"); }
-            try { _cachedRamInfo = await _hardwareService.GetRamInfoAsync(); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportService] Cache RAM info failed: {ex.Message}"); }
         }
         else
         {

@@ -111,7 +111,7 @@ public class QuickTestScoreEnginePropertyTests
             var status = testStatuses.GetValueOrDefault(deduction.TestName, "Skipped");
             var expectedDeduction = status switch
             {
-                "Warning" => maxPoints / 2,
+                "Warning" => maxPoints - (maxPoints / 2),
                 "Failed" => maxPoints,
                 _ => maxPoints
             };

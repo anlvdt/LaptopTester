@@ -19,6 +19,8 @@ public partial class ReportService
         return await Task.Run(() =>
         {
             var pdfPath = Path.ChangeExtension(outputPath, ".pdf");
+            var dir = Path.GetDirectoryName(pdfPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             GenerateQuickPdfDocument(session, pdfPath, watermark);
             return pdfPath;
         });
@@ -32,14 +34,70 @@ public partial class ReportService
         session = ReportPrivacyHelper.MaybeMask(session, maskSensitiveData);
         var html = GenerateQuickHtmlReport(session, watermark);
         var htmlPath = Path.ChangeExtension(outputPath, ".html");
+        var dir = Path.GetDirectoryName(htmlPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         await File.WriteAllTextAsync(htmlPath, html);
         return htmlPath;
     }
 
+    private string ResolveQuickVerdictColor(QuickTestSession session)
+    {
+        var results = session.Results;
+        var hasFailedCritical = results?.Any(r =>
+            string.Equals(EvaluationService.NormalizeStatus(r.Status), "Failed", StringComparison.OrdinalIgnoreCase) &&
+            VerdictBands.IsCriticalTestName(r.TestName)) ?? false;
+
+        double completionRate = 100;
+        if (results is { Count: > 0 })
+        {
+            var testedCount = results.Count(r =>
+                EvaluationService.NormalizeStatus(r.Status) is "Passed" or "Warning" or "Failed");
+            var denominator = Math.Max(EvaluationService.TestPoints.Count, results.Count);
+            completionRate = (double)testedCount / denominator * 100;
+        }
+
+        return EvaluationService.GetVerdictColorCore(session.Score, hasFailedCritical, completionRate);
+    }
+
+    private string ResolveQuickVerdictText(string? verdict)
+    {
+        if (string.IsNullOrWhiteSpace(verdict)) return string.Empty;
+        if (verdict.StartsWith("evaluation.", StringComparison.Ordinal))
+        {
+            var localized = _localization.Get(verdict);
+            if (!string.IsNullOrEmpty(localized) && localized != verdict)
+                return localized;
+        }
+        return verdict;
+    }
+
+    private string FormatDeductionReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) return string.Empty;
+        var parts = reason.Split('|');
+        if (parts.Length >= 3 && parts[0].StartsWith("evaluation.deduction.", StringComparison.Ordinal))
+        {
+            var testKey = $"evaluation.testName.{parts[1].ToLowerInvariant()}";
+            var testDisplay = _localization.Get(testKey);
+            if (string.IsNullOrEmpty(testDisplay) || testDisplay == testKey)
+            {
+                testDisplay = _localization.CurrentLanguage == "en"
+                    ? parts[1]
+                    : GetQuickTestNameVi(parts[1]);
+            }
+
+            var fmt = _localization.Get(parts[0]);
+            if (!string.IsNullOrEmpty(fmt) && fmt != parts[0])
+                return string.Format(fmt, testDisplay, parts[2]);
+
+            return $"{testDisplay} (-{parts[2]} pts)";
+        }
+        return reason;
+    }
+
     private void GenerateQuickPdfDocument(QuickTestSession session, string outputPath, bool watermark = false)
     {
-        var scoreEngine = new QuickTestScoreEngine();
-        var verdictColor = scoreEngine.GetVerdictColor(session.Score);
+        var verdictColor = ResolveQuickVerdictColor(session);
 
         Document.Create(container =>
         {
@@ -119,7 +177,7 @@ public partial class ReportService
                     });
                     row.ConstantItem(200).AlignRight().Column(c =>
                     {
-                        c.Item().Text(session.Verdict).FontSize(16).Bold().FontColor(verdictColor);
+                        c.Item().Text(ResolveQuickVerdictText(session.Verdict)).FontSize(16).Bold().FontColor(verdictColor);
                     });
                 });
             });
@@ -139,7 +197,7 @@ public partial class ReportService
                         {
                             foreach (var d in session.Deductions)
                             {
-                                dc.Item().Text(d.Reason).FontSize(9).FontColor(ReportColors.TextSecondary);
+                                dc.Item().Text(FormatDeductionReason(d.Reason)).FontSize(9).FontColor(ReportColors.TextSecondary);
                             }
                         });
                 });
@@ -179,7 +237,7 @@ public partial class ReportService
             int index = 1;
             foreach (var result in results)
             {
-                var status = result.Status switch
+                var status = EvaluationService.NormalizeStatus(result.Status) switch
                 {
                     "Passed" => TestStatus.Passed,
                     "Warning" => TestStatus.Warning,
@@ -226,8 +284,8 @@ public partial class ReportService
 
     private string GenerateQuickHtmlReport(QuickTestSession session, bool watermark = false)
     {
-        var scoreEngine = new QuickTestScoreEngine();
-        var verdictColor = scoreEngine.GetVerdictColor(session.Score);
+        var verdictColor = ResolveQuickVerdictColor(session);
+        var verdictText = ResolveQuickVerdictText(session.Verdict);
 
         var sb = new StringBuilder();
         sb.AppendLine($@"<!DOCTYPE html>
@@ -409,7 +467,7 @@ body {{
                 <h3>ĐIỂM ĐÁNH GIÁ</h3>
                 <div class=""score"">{session.Score}/100 điểm</div>
             </div>
-            <div class=""verdict"">{EscapeHtml(session.Verdict)}</div>
+            <div class=""verdict"">{EscapeHtml(verdictText)}</div>
         </div>
     </div>
 
@@ -430,15 +488,16 @@ body {{
         int index = 1;
         foreach (var result in session.Results)
         {
-            var statusClass = result.Status.ToLower();
-            var statusIcon = result.Status switch
+            var normalizedStatus = EvaluationService.NormalizeStatus(result.Status);
+            var statusClass = normalizedStatus.ToLowerInvariant();
+            var statusIcon = normalizedStatus switch
             {
                 "Passed" => "✓",
                 "Warning" => "⚠",
                 "Failed" => "✗",
                 _ => "—"
             };
-            var statusText = result.Status switch
+            var statusText = normalizedStatus switch
             {
                 "Passed" => "Đạt",
                 "Warning" => "Cảnh báo",
@@ -473,7 +532,7 @@ body {{
             <ul>");
             foreach (var d in session.Deductions)
             {
-                sb.AppendLine($@"                <li>{EscapeHtml(d.Reason)}</li>");
+                sb.AppendLine($@"                <li>{EscapeHtml(FormatDeductionReason(d.Reason))}</li>");
             }
             sb.AppendLine(@"            </ul>
         </div>

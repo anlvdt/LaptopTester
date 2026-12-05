@@ -137,6 +137,12 @@ public class SettingsService : ISettingsService
             try
             {
                 var protectedToken = ProtectToken(Settings.CloudflareApiToken);
+                if (!string.IsNullOrEmpty(Settings.CloudflareApiToken) &&
+                    !protectedToken.StartsWith(DpapiPrefix, StringComparison.Ordinal))
+                {
+                    System.Diagnostics.Debug.WriteLine("[SettingsService] DPAPI unavailable; refusing to write plaintext API key to disk.");
+                    protectedToken = string.Empty;
+                }
                 var diskSnapshot = Settings.CreateDiskCopy(protectedToken);
                 var json = JsonSerializer.Serialize(diskSnapshot, new JsonSerializerOptions { WriteIndented = true });
                 var tempPath = _settingsPath + ".tmp";
@@ -205,8 +211,8 @@ public class SettingsService : ISettingsService
         
         if (changed)
         {
-            Save();
-            System.Diagnostics.Debug.WriteLine("[SettingsService] Settings updated from environment variables");
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+            System.Diagnostics.Debug.WriteLine("[SettingsService] Settings updated in memory from environment variables");
         }
     }
 
@@ -240,8 +246,14 @@ public class SettingsService : ISettingsService
         }
         catch (Exception ex)
         {
-            // Non-Windows build hosts or DPAPI unavailable — keep plaintext rather than lose the token.
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] DPAPI protect failed, storing plaintext: {ex.Message}");
+            if (OperatingSystem.IsWindows())
+            {
+                // Fail closed on Windows — never return plaintext API key when DPAPI fails.
+                System.Diagnostics.Debug.WriteLine($"[SettingsService] DPAPI protect failed on Windows: {ex.Message}");
+                return string.Empty;
+            }
+            // Non-Windows build/test hosts don't have DPAPI; Save() still refuses to persist non-dpapi tokens.
+            System.Diagnostics.Debug.WriteLine($"[SettingsService] DPAPI protect unavailable on non-Windows host: {ex.Message}");
             return plain;
         }
     }

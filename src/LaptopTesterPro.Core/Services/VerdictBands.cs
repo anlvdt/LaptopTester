@@ -99,4 +99,15 @@ public static class VerdictBands
         if (testedMaxPoints <= 0) return 0;
         return Math.Clamp((int)Math.Round(earnedPoints * 100.0 / testedMaxPoints), 0, 100);
     }
+
+    public static string EvaluateBatteryHealthStatus(double healthPercent)
+    {
+        if (double.IsNaN(healthPercent) || healthPercent <= 0)
+            return "Warning";
+        if (healthPercent >= 80)
+            return "Passed";
+        if (healthPercent >= 60)
+            return "Warning";
+        return "Failed";
+    }
 }

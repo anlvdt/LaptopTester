@@ -90,45 +90,56 @@ public static class VmDetectionService
                 }
             }
 
-            var vmIndicators = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "VMware", "VMware" },
-                { "VirtualBox", "VirtualBox" },
-                { "Virtual Machine", "Hyper-V" },
-                { "Hyper-V", "Hyper-V" },
-                { "QEMU", "QEMU/KVM" },
-                { "Xen", "Xen" },
-                { "Parallels", "Parallels" },
-                { "KVM", "KVM" },
-                { "Microsoft Corporation", "Hyper-V" }
-            };
-
-            foreach (var indicator in vmIndicators)
-            {
-                if (manufacturer.Contains(indicator.Key, StringComparison.OrdinalIgnoreCase) ||
-                    model.Contains(indicator.Key, StringComparison.OrdinalIgnoreCase))
-                {
-                    _isVirtualMachine = true;
-                    _vmType = indicator.Value;
-                    return;
-                }
-            }
-
-            // Additional check for Hyper-V
-            if (model.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
-            {
-                _isVirtualMachine = true;
-                _vmType = "Virtual Machine";
-                return;
-            }
-
-            _isVirtualMachine = false;
-            _vmType = "";
+            var (isVm, vmType) = ClassifyMachine(manufacturer, model);
+            _isVirtualMachine = isVm;
+            _vmType = vmType;
         }
         catch
         {
             _isVirtualMachine = false;
             _vmType = "";
         }
+    }
+
+    public static (bool IsVm, string VmType) ClassifyMachine(string? manufacturer, string? model)
+    {
+        var mfg = manufacturer ?? "";
+        var mdl = model ?? "";
+
+        // Hyper-V: Microsoft host ONLY when model explicitly indicates a virtual machine.
+        // Physical Microsoft Surface devices (Manufacturer="Microsoft Corporation", Model="Surface Laptop ...") must NOT match.
+        if (mfg.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
+            mdl.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
+        {
+            return (true, "Hyper-V");
+        }
+
+        var vmIndicators = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "VMware", "VMware" },
+            { "VirtualBox", "VirtualBox" },
+            { "Virtual Machine", "Hyper-V" },
+            { "Hyper-V", "Hyper-V" },
+            { "QEMU", "QEMU/KVM" },
+            { "Xen", "Xen" },
+            { "Parallels", "Parallels" },
+            { "KVM", "KVM" }
+        };
+
+        foreach (var indicator in vmIndicators)
+        {
+            if (mfg.Contains(indicator.Key, StringComparison.OrdinalIgnoreCase) ||
+                mdl.Contains(indicator.Key, StringComparison.OrdinalIgnoreCase))
+            {
+                return (true, indicator.Value);
+            }
+        }
+
+        if (mdl.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
+        {
+            return (true, "Virtual Machine");
+        }
+
+        return (false, "");
     }
 }
