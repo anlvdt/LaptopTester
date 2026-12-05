@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.8.21 (2026-12-05)
+
+- - Open-source GNU GPL v3.0 (100% unlocked) with SignPath Code Signing Policy
+- - Core & Diagnostics: user-mode NVMe SMART & CPU clock fallbacks, fixed SmartThresholds (ID 10/184), fixed AntiFake false positives on Intel U/G7 ultrabooks & Microsoft Surface, fixed multi-partition SSD fake-capacity alerts, fixed fail-closed SHA-256 + PE validation in auto-updater
+- - ViewModels & Reports: fixed Singleton Camera/Speaker/QuickTestWizard/Temperature/Charger lifecycles, synced Display/Touchpad/Storage health to TestResultsStore, unified battery thresholds & ReportViewModel, fixed vi-VN SVG charts and full ReportPrivacyHelper masking
+- - UI/UX & Accessibility: fixed Light/Dark WCAG AA contrast, fixed TempToColorConverter (80-94C) & fan RPM display, fixed DarkComboBox full-width hit area, animated loading banners, responsive Grid text wrapping & localized AutomationProperties
+
 ## v3.8.20 (2026-12-05)
 
 - - Security hardening: SHA-256 fail-closed updater verification, HTTP(S)-only UrlHelper, Authenticode-verified DiskSpd execution, atomic DPAPI Settings save
