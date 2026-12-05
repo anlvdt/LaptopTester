@@ -15,7 +15,8 @@ public class UiThemeLayoutAuditFixTests
         Path.Combine(AuditHelper.GetSourceRoot(), "LaptopTesterPro.UI");
 
     private static string ReadUi(params string[] parts) =>
-        File.ReadAllText(Path.Combine(new[] { UiRoot }.Concat(parts).ToArray()));
+        File.ReadAllText(Path.Combine(new[] { UiRoot }.Concat(parts).ToArray()))
+            .Replace("\r\n", "\n");
 
     [Fact]
     public void TempToColorConverter_HotTemperatures_NeverReturnGreenAccentLight()
@@ -214,7 +215,7 @@ public class UiThemeLayoutAuditFixTests
         var viewsDir = Path.Combine(UiRoot, "Views");
         foreach (var file in Directory.EnumerateFiles(viewsDir, "*.xaml"))
         {
-            var xaml = File.ReadAllText(file);
+            var xaml = File.ReadAllText(file).Replace("\r\n", "\n");
             foreach (Match m in Regex.Matches(xaml, @"<StackPanel[^>]*Orientation=""Horizontal""[^>]*>([\s\S]*?)</StackPanel>"))
             {
                 if (!m.Groups[1].Value.Contains("<StackPanel", StringComparison.Ordinal))
