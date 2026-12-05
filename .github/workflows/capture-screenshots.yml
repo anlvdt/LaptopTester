@@ -26,7 +26,7 @@ jobs:
       - name: Capture application screenshots
         shell: powershell
         run: |
-          $exe = (Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTester.exe" | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTester*.exe" | Select-Object -First 1).FullName
           if (-not $exe) {
             $exe = (Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTesterPro.UI.exe" | Select-Object -First 1).FullName
           }
