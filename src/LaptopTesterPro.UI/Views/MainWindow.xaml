@@ -310,7 +310,7 @@
                         <TextBlock Grid.Column="1"
                                    Text="{DynamicResource MainWindow.CommandPaletteSearchHint}"
                                    Foreground="{DynamicResource TextMuted}"
-                                   FontSize="15"
+                                   FontSize="{DynamicResource BodyFontSize}"
                                    Margin="13,0,12,0"
                                    VerticalAlignment="Center"
                                    IsHitTestVisible="False">

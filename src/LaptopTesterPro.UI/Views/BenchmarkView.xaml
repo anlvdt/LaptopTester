@@ -135,28 +135,26 @@
 
                         <!-- Mini Comparison -->
                         <Border Grid.Row="2" Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,8,0,0">
-                            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding CpuComparisons}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,2">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="70"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto" MinWidth="56"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                <Grid Grid.Column="1" Margin="4,0">
-                                                    <Border Background="{DynamicResource AppBackground}" Height="4" CornerRadius="2"/>
-                                                    <Border Background="{Binding Color}" Height="4" CornerRadius="2" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
-                                                </Grid>
-                                                <TextBlock Grid.Column="2" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="{DynamicResource BodyFontSize}"
-                                                           HorizontalAlignment="Right" FontWeight="{Binding FontWeight}" Foreground="{Binding TextColor}"/>
+                            <ItemsControl ItemsSource="{Binding CpuComparisons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="70"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto" MinWidth="56"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            <Grid Grid.Column="1" Margin="4,0">
+                                                <Border Background="{DynamicResource AppBackground}" Height="4" CornerRadius="2"/>
+                                                <Border Background="{Binding Color}" Height="4" CornerRadius="2" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
                                             </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                                            <TextBlock Grid.Column="2" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="{DynamicResource BodyFontSize}"
+                                                       HorizontalAlignment="Right" FontWeight="{Binding FontWeight}" Foreground="{Binding TextColor}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </Border>
                     </Grid>
                 </Border>
