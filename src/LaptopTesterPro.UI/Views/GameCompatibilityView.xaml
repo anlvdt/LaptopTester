@@ -14,7 +14,7 @@
 
         <!-- Header -->
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock  AutomationProperties.Name="Game Compatibility" AutomationProperties.AutomationId="GameTitle" Text="{DynamicResource Game.Title}" Style="{DynamicResource PageTitle}"/>
+            <TextBlock AutomationProperties.Name="{DynamicResource Game.Title}" AutomationProperties.AutomationId="GameTitle" Text="{DynamicResource Game.Title}" Style="{DynamicResource PageTitle}"/>
             <TextBlock Text="{DynamicResource Game.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             <TextBlock Text="{DynamicResource Game.EstimateDisclaimer}"
                        Style="{DynamicResource SmallText}"
@@ -64,7 +64,7 @@
                     </TextBlock>
                 </StackPanel>
 
-                <Button  AutomationProperties.Name="EvaluateGames" AutomationProperties.AutomationId="GameEvaluateButton" Grid.Column="4" Content="{DynamicResource Game.Evaluate}" Command="{Binding EvaluateGamesCommand}"
+                <Button AutomationProperties.Name="{DynamicResource Game.Evaluate}" AutomationProperties.AutomationId="GameEvaluateButton" Grid.Column="4" Content="{DynamicResource Game.Evaluate}" Command="{Binding EvaluateGamesCommand}"
                         Style="{DynamicResource PrimaryButton}" VerticalAlignment="Center" Padding="20,10"/>
             </Grid>
         </Border>

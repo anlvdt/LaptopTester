@@ -23,7 +23,7 @@
             <!-- Header -->
             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,20">
                 <Border Background="{DynamicResource InfoSubtle}" Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0">
-                    <TextBlock Text="&#xEDE1;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="&#xEDE1;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Export.Title}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
@@ -79,7 +79,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="OutputPathTextBox" Grid.Column="0" Background="{DynamicResource Surface}" Foreground="{DynamicResource TextPrimary}"
                              BorderBrush="{DynamicResource BorderBrush}" Padding="10,8" FontSize="{DynamicResource SmallFontSize}" IsReadOnly="True"/>
-                    <Button  AutomationProperties.Name="BrowseButton" AutomationProperties.AutomationId="ExportBrowseButton" x:Name="BrowseButton" Grid.Column="1" Content="{DynamicResource Export.Browse}" Style="{DynamicResource SecondaryButton}" Padding="12,8" Margin="8,0,0,0" Click="BrowseButton_Click"/>
+                    <Button AutomationProperties.Name="{DynamicResource Export.Browse}" AutomationProperties.AutomationId="ExportBrowseButton" x:Name="BrowseButton" Grid.Column="1" Content="{DynamicResource Export.Browse}" Style="{DynamicResource SecondaryButton}" Padding="12,8" Margin="8,0,0,0" Click="BrowseButton_Click"/>
                 </Grid>
             </StackPanel>
 

@@ -377,12 +377,16 @@
                         <ItemsControl ItemsSource="{Binding RiskBullets}" Margin="0,0,0,16">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
                                         <TextBlock Text="•" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}"
                                                    Margin="0,0,10,0" VerticalAlignment="Top"/>
-                                        <TextBlock Text="{Binding}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"
+                                        <TextBlock Grid.Column="1" Text="{Binding}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"
                                                    TextWrapping="Wrap"/>
-                                    </StackPanel>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

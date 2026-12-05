@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using LaptopTesterPro.UI.ViewModels;
+using Serilog;
 
 namespace LaptopTesterPro.UI.Views;
 
@@ -143,13 +144,20 @@ public partial class ReportView : UserControl
         Grid.SetRowSpan(element, rowSpan);
         Grid.SetColumnSpan(element, columnSpan);
     }
-    
-    private async void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // Refresh data from TestResultsStore each time view is shown
-        if (DataContext is ReportViewModel vm)
+        try
         {
-            await vm.RefreshFromStoreAsync();
+            // Refresh data from TestResultsStore each time view is shown
+            if (DataContext is ReportViewModel vm)
+            {
+                await vm.RefreshFromStoreAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[ReportView] Failed to refresh report on load");
         }
     }
 }

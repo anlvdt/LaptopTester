@@ -3056,5 +3056,12 @@
     <system:String x:Key="Evaluation.VerdictInsufficientData">INSUFFICIENT DATA</system:String>
     <system:String x:Key="Settings.UsageMetrics">Anonymous usage statistics</system:String>
     <system:String x:Key="Settings.UsageMetricsDesc">Send only one-way anonymous hashes to count community runs (never collects serials or personal data)</system:String>
+    <system:String x:Key="Common.Info">Information</system:String>
+    <system:String x:Key="Display.FullScreenTestTitle">Full Screen Test</system:String>
+    <system:String x:Key="MainWindow.CommandPaletteSearchHint">Type a test or page name...</system:String>
+    <system:String x:Key="Report.SourceFilter">Test source filter</system:String>
+    <system:String x:Key="Temperature.NoSensorsTitle">No temperature sensors loaded yet</system:String>
+    <system:String x:Key="Temperature.NoSensorsDesc">Click Read Once or Start Monitoring to read CPU/GPU temperatures (some VMs/hardware restrict sensors).</system:String>
+    <system:String x:Key="Touchpad.TestedOk">✓ OK</system:String>
 
 </ResourceDictionary>

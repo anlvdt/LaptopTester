@@ -3072,5 +3072,12 @@
     <system:String x:Key="Evaluation.VerdictInsufficientData">CHƯA ĐỦ DỮ LIỆU</system:String>
     <system:String x:Key="Settings.UsageMetrics">Thống kê sử dụng ẩn danh</system:String>
     <system:String x:Key="Settings.UsageMetricsDesc">Chỉ gửi mã hash ẩn danh đếm lượt mở/test cộng đồng (không gửi serial hay dữ liệu cá nhân)</system:String>
+    <system:String x:Key="Common.Info">Thông tin</system:String>
+    <system:String x:Key="Display.FullScreenTestTitle">Kiểm tra toàn màn hình</system:String>
+    <system:String x:Key="MainWindow.CommandPaletteSearchHint">Nhập tên bài test hoặc trang...</system:String>
+    <system:String x:Key="Report.SourceFilter">Lọc nguồn kiểm tra</system:String>
+    <system:String x:Key="Temperature.NoSensorsTitle">Chưa có dữ liệu cảm biến nhiệt độ</system:String>
+    <system:String x:Key="Temperature.NoSensorsDesc">Bấm Đọc 1 lần hoặc Bắt đầu theo dõi để đọc nhiệt độ CPU/GPU (một số máy ảo/phần cứng chặn cảm biến).</system:String>
+    <system:String x:Key="Touchpad.TestedOk">✓ Đạt</system:String>
 
 </ResourceDictionary>

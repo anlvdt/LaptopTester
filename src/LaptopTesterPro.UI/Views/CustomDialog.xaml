@@ -16,16 +16,22 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16">
-                <Border x:Name="IconBorder" Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0">
+            <Grid Grid.Row="0" Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="IconBorder" Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top">
                     <TextBlock x:Name="IconText" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-                <TextBlock x:Name="TitleText" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <TextBlock x:Name="MessageText" Grid.Row="1" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,16" MaxWidth="400"/>
+                <TextBlock x:Name="TitleText" Grid.Column="1" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Grid>
+            <ScrollViewer Grid.Row="1" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,16">
+                <TextBlock x:Name="MessageText" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="400"/>
+            </ScrollViewer>
             <StackPanel x:Name="ButtonPanel" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button  AutomationProperties.Name="{DynamicResource Export.Cancel}" AutomationProperties.AutomationId="CustomDialogNoButton" x:Name="SecondaryButton" Content="{DynamicResource Export.Cancel}" Visibility="Collapsed" Style="{DynamicResource SecondaryButton}" MinHeight="44" IsCancel="True" Margin="0,0,8,0" Click="SecondaryButton_Click"/>
-                <Button  AutomationProperties.Name="{DynamicResource Common.Ok}" AutomationProperties.AutomationId="CustomDialogOkButton" x:Name="PrimaryButton" Content="{DynamicResource Common.Ok}" Style="{DynamicResource PrimaryButton}" MinHeight="44" IsDefault="True" Click="PrimaryButton_Click"/>
+                <Button AutomationProperties.Name="{DynamicResource Export.Cancel}" AutomationProperties.AutomationId="CustomDialogNoButton" x:Name="SecondaryButton" Content="{DynamicResource Export.Cancel}" Visibility="Collapsed" Style="{DynamicResource SecondaryButton}" MinHeight="44" IsCancel="True" Margin="0,0,8,0" Click="SecondaryButton_Click"/>
+                <Button AutomationProperties.Name="{DynamicResource Common.Ok}" AutomationProperties.AutomationId="CustomDialogOkButton" x:Name="PrimaryButton" Content="{DynamicResource Common.Ok}" Style="{DynamicResource PrimaryButton}" MinHeight="44" IsDefault="True" Click="PrimaryButton_Click"/>
             </StackPanel>
         </Grid>
     </Border>

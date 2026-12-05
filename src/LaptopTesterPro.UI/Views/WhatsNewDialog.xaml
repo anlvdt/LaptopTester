@@ -26,8 +26,8 @@
             <Border Grid.Row="0" Background="{DynamicResource AccentSubtle}" CornerRadius="14,14,0,0" Padding="24,20">
                 <StackPanel>
                     <TextBlock Text="&#xE789;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}"
-                               Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                    <TextBlock  AutomationProperties.Name="What's New" AutomationProperties.AutomationId="WhatsNewTitle" x:Name="TitleText" Text="{DynamicResource WhatsNew.Title}"
+                               Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock AutomationProperties.Name="{DynamicResource WhatsNew.Title}" AutomationProperties.AutomationId="WhatsNewTitle" x:Name="TitleText" Text="{DynamicResource WhatsNew.Title}"
                                FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
                                HorizontalAlignment="Center" TextAlignment="Center"
                                TextWrapping="Wrap"/>
@@ -49,7 +49,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                           Foreground="{DynamicResource Accent}" Margin="0,3,0,0"
+                                           Foreground="{DynamicResource AccentLight}" Margin="0,3,0,0"
                                            VerticalAlignment="Top"/>
                                 <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"
                                            Foreground="{DynamicResource TextSecondary}" LineHeight="20"/>

@@ -128,13 +128,13 @@ public partial class TestStateBanner : UserControl
                 IsLoading = true;
                 IconGlyph = "\uE895";
                 IconBackground = Brush("AccentSubtle");
-                IconForeground = Brush("Accent");
+                IconForeground = Brush("AccentLight");
                 break;
             case "error":
                 IsLoading = false;
                 IconGlyph = "\uE783";
                 IconBackground = Brush("ErrorSubtle");
-                IconForeground = Brush("Error");
+                IconForeground = Brush("ErrorOnSubtle");
                 break;
             case "warning":
                 IsLoading = false;

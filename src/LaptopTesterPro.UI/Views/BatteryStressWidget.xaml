@@ -60,7 +60,7 @@
                     </Ellipse.Triggers>
                 </Ellipse>
 
-                <TextBlock  AutomationProperties.Name="Battery Stress Test" AutomationProperties.AutomationId="BatteryStressTitle" Grid.Column="1" Text="{DynamicResource BatteryStress.Title}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
+                <TextBlock AutomationProperties.Name="{DynamicResource BatteryStress.Title}" AutomationProperties.AutomationId="BatteryStressTitle" Grid.Column="1" Text="{DynamicResource BatteryStress.Title}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
                            FontFamily="Segoe UI Variable Text, Segoe UI"/>
 
@@ -70,15 +70,15 @@
                         Focusable="True">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="cb" Background="Transparent" CornerRadius="4" Width="20" Height="20">
+                            <Border x:Name="cb" Background="Transparent" CornerRadius="6" Width="32" Height="32">
                                 <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
                                            Foreground="{DynamicResource TextMuted}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" x:Name="ci"/>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="cb" Property="Background" Value="#30E91429"/>
-                                    <Setter TargetName="ci" Property="Foreground" Value="#E91429"/>
+                                    <Setter TargetName="cb" Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                    <Setter TargetName="ci" Property="Foreground" Value="{DynamicResource ErrorOnSubtle}"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -171,7 +171,7 @@
                         <TextBlock Text="{DynamicResource BatteryStress.EstTotal}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
                                    VerticalAlignment="Center" FontFamily="Segoe UI Variable Text, Segoe UI"/>
                         <TextBlock Grid.Column="1" Text="{Binding StressTestEstimatedRuntime}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"
                                    FontFamily="Segoe UI Variable Text, Segoe UI"/>
                     </Grid>
                 </Border>

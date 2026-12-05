@@ -32,35 +32,35 @@ public partial class CustomDialog : Window
         TitleText.Text = title;
         MessageText.Text = message;
 
-        var onAccent = ThemeBrush("TextOnAccent", Brushes.White);
         switch (type)
         {
             case DialogType.Success:
-                IconBorder.Background = ThemeBrush("Success", Brushes.LimeGreen);
+                IconBorder.Background = ThemeBrush("SuccessSubtle", Brushes.DarkGreen);
                 IconText.Text = "\uE73E";
-                IconText.Foreground = onAccent;
+                IconText.Foreground = ThemeBrush("Success", Brushes.LimeGreen);
                 break;
             case DialogType.Warning:
-                IconBorder.Background = ThemeBrush("Warning", Brushes.Orange);
+                IconBorder.Background = ThemeBrush("WarningSubtle", Brushes.SaddleBrown);
                 IconText.Text = "\uE7BA";
-                IconText.Foreground = onAccent;
+                IconText.Foreground = ThemeBrush("Warning", Brushes.Orange);
                 break;
             case DialogType.Error:
-                IconBorder.Background = ThemeBrush("Error", Brushes.IndianRed);
+                IconBorder.Background = ThemeBrush("ErrorSubtle", Brushes.DarkRed);
                 IconText.Text = "\uE711";
-                IconText.Foreground = onAccent;
-                PrimaryButton.Background = ThemeBrush("Error", Brushes.IndianRed);
+                IconText.Foreground = ThemeBrush("ErrorOnSubtle", Brushes.LightCoral);
+                PrimaryButton.Background = ThemeBrush("ErrorAction", Brushes.Firebrick);
+                PrimaryButton.Foreground = ThemeBrush("TextOnAccent", Brushes.White);
                 break;
             case DialogType.Confirm:
-                IconBorder.Background = ThemeBrush("Accent", Brushes.LimeGreen);
+                IconBorder.Background = ThemeBrush("AccentSubtle", Brushes.DarkGreen);
                 IconText.Text = "\uE897";
-                IconText.Foreground = onAccent;
+                IconText.Foreground = ThemeBrush("AccentLight", Brushes.LimeGreen);
                 SecondaryButton.Visibility = Visibility.Visible;
                 break;
             default: // Info
-                IconBorder.Background = ThemeBrush("Info", Brushes.DodgerBlue);
+                IconBorder.Background = ThemeBrush("InfoSubtle", Brushes.MidnightBlue);
                 IconText.Text = "\uE946";
-                IconText.Foreground = onAccent;
+                IconText.Foreground = ThemeBrush("InfoLight", Brushes.LightSkyBlue);
                 break;
         }
     }

@@ -125,7 +125,7 @@
                                     CornerRadius="8"
                                     Padding="12,10"
                                     Margin="0,16,0,0"
-                                    BorderBrush="{DynamicResource Accent}"
+                                    BorderBrush="{DynamicResource Info}"
                                     BorderThickness="1">
                                 <StackPanel Background="Transparent">
                                     <TextBlock x:Name="StatusText"
@@ -210,22 +210,23 @@
                         Padding="20,12"
                         ClipToBounds="True">
                     <StackPanel Background="Transparent">
-                        <Button AutomationProperties.Name="UpdateBtn" AutomationProperties.AutomationId="UpdateNowButton"
+                        <Button AutomationProperties.Name="{DynamicResource Update.Now}" AutomationProperties.AutomationId="UpdateNowButton"
                                 x:Name="UpdateBtn" Click="UpdateBtn_Click"
                                 Content="{DynamicResource Update.Now}" Height="44"
                                 Visibility="Collapsed"
                                 Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch"/>
-                        <Button AutomationProperties.Name="LaterBtn" AutomationProperties.AutomationId="UpdateLaterButton"
+                        <Button AutomationProperties.Name="{DynamicResource Update.Later}" AutomationProperties.AutomationId="UpdateLaterButton"
                                 x:Name="LaterBtn" Click="LaterBtn_Click"
                                 Content="{DynamicResource Update.Later}" Height="44"
+                                IsCancel="True"
                                 Visibility="Collapsed"
                                 Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch"
                                 Margin="0,10,0,0"/>
-                        <Button  AutomationProperties.Name="RetryBtn" AutomationProperties.AutomationId="UpdateRetryButton" x:Name="RetryBtn" Click="RetryBtn_Click"
+                        <Button AutomationProperties.Name="{DynamicResource Update.Retry}" AutomationProperties.AutomationId="UpdateRetryButton" x:Name="RetryBtn" Click="RetryBtn_Click"
                                 Content="{DynamicResource Update.Retry}" Height="44"
                                 Visibility="Collapsed"
                                 Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch"/>
-                        <Button  AutomationProperties.Name="ManualBtn" AutomationProperties.AutomationId="UpdateManualButton" x:Name="ManualBtn" Click="ManualBtn_Click"
+                        <Button AutomationProperties.Name="{DynamicResource Update.ManualDownload}" AutomationProperties.AutomationId="UpdateManualButton" x:Name="ManualBtn" Click="ManualBtn_Click"
                                 Content="{DynamicResource Update.ManualDownload}" Height="44"
                                 Visibility="Collapsed"
                                 Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch"

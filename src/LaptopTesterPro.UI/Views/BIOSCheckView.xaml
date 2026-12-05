@@ -22,16 +22,20 @@
 
         <!-- Header -->
         <StackPanel Grid.Row="1" Margin="0,0,0,12">
-            <TextBlock  AutomationProperties.Name="BIOS Check" AutomationProperties.AutomationId="BiosTitle" Text="{DynamicResource BIOS.Title}" Style="{DynamicResource PageTitle}"/>
+            <TextBlock AutomationProperties.Name="{DynamicResource BIOS.Title}" AutomationProperties.AutomationId="BiosTitle" Text="{DynamicResource BIOS.Title}" Style="{DynamicResource PageTitle}"/>
             <TextBlock Text="{DynamicResource BIOS.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
         </StackPanel>
 
         <!-- Disclaimer -->
-        <Border Grid.Row="2" Background="{DynamicResource InfoSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource AccentLight}" BorderThickness="1">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Text="{DynamicResource BIOS.Disclaimer}"/>
-            </StackPanel>
+        <Border Grid.Row="2" Background="{DynamicResource InfoSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource Info}" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Text="{DynamicResource BIOS.Disclaimer}"/>
+            </Grid>
         </Border>
 
         <!-- 3 Column Layout -->
@@ -118,7 +122,7 @@
                 <!-- ThinkPad đặc biệt -->
                 <Border Background="{DynamicResource InfoSubtle}" Padding="14" CornerRadius="8" BorderBrush="{DynamicResource Info}" BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource BIOS.ThinkPadSettings}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource BIOS.ThinkPadSettings}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                         <TextBlock Text="{DynamicResource BIOS.BatteryThreshold}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
                         <TextBlock Text="{DynamicResource BIOS.RapidCharge}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
                         <TextBlock Text="{DynamicResource BIOS.AlwaysOnUSB}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>

@@ -421,7 +421,6 @@ public class TempToColorConverter : IValueConverter
         {
             < 60 => "Success",
             < 80 => "Warning",
-            < 95 => "AccentLight",
             _ => "Error"
         };
 

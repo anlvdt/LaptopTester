@@ -151,34 +151,43 @@
                                 BorderThickness="{TemplateBinding BorderThickness}" 
                                 CornerRadius="4">
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="32"/>
-                                </Grid.ColumnDefinitions>
-                                <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" 
-                                                  Content="{TemplateBinding SelectionBoxItem}"
-                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  VerticalAlignment="Center"/>
-                                <TextBlock x:Name="Placeholder" Grid.Column="0" 
-                                           Text="{DynamicResource Common.Select}" 
-                                           Foreground="{DynamicResource TextMuted}"
-                                           Margin="{TemplateBinding Padding}"
-                                           VerticalAlignment="Center"
-                                           Visibility="Collapsed"/>
-                                <ToggleButton Grid.Column="1" 
+                                <ToggleButton Grid.ColumnSpan="2"
                                               IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                              Focusable="False" ClickMode="Press">
+                                              Focusable="False" ClickMode="Press"
+                                              Cursor="Hand">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
                                             <Border Background="Transparent">
-                                                <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12" 
-                                                           Foreground="{DynamicResource TextSecondary}" 
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="32"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                               Foreground="{DynamicResource TextSecondary}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Grid>
                                             </Border>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                 </ToggleButton>
+                                <Grid IsHitTestVisible="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="32"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                                      Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="Placeholder" Grid.Column="0" IsHitTestVisible="False"
+                                               Text="{DynamicResource Common.Select}"
+                                               Foreground="{DynamicResource TextMuted}"
+                                               Margin="{TemplateBinding Padding}"
+                                               VerticalAlignment="Center"
+                                               Visibility="Collapsed"/>
+                                </Grid>
                             </Grid>
                         </Border>
                         <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" 
@@ -230,7 +239,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentSubtle}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentLight}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -336,7 +345,7 @@
                         <Border x:Name="watermark_decorator" BorderThickness="0" Padding="2,0">
                             <ContentControl x:Name="PART_Watermark"
                                             Content="{DynamicResource DatePicker.Placeholder}"
-                                            Foreground="{DynamicResource TextPrimary}"
+                                            Foreground="{DynamicResource TextMuted}"
                                             Focusable="False"
                                             IsHitTestVisible="False"
                                             Opacity="0"
@@ -410,7 +419,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentSubtle}"/>
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentLight}"/>
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -478,8 +487,8 @@
     </Style>
 
     <Style x:Key="StatusChipInfo" TargetType="Border" BasedOn="{StaticResource StatusChip}">
-        <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Background" Value="{DynamicResource InfoSubtle}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Info}"/>
     </Style>
 
     <!-- Do not base these styles on Typography.xaml resources. Theme.xaml

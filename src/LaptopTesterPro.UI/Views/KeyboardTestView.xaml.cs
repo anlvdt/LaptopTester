@@ -15,74 +15,89 @@ namespace LaptopTesterPro.UI.Views;
 ///   - Untested: default/dark background (CardBackground)
 ///   - Pressing: accent color while key is physically held down
 ///   - Tested:   green (Success) after key is released — persists permanently
-///   
+///
 /// API-DRIVEN ARCHITECTURE:
-///   This view subscribes to IKeyboardTestService events (triggered by Global Hook).
-///   This ensures the visual feedback works REGARDLESS of where focus is (even if modal loses focus).
+///   This view captures focused native messages via ComponentDispatcher.
+///   Uses dynamic theme resource references so Light/Dark theme switches stay readable.
 /// </summary>
 public partial class KeyboardTestView : UserControl
 {
     private readonly HashSet<string> _testedKeys = new();    // Keys that have been pressed & released at least once
     private readonly HashSet<string> _heldKeyNames = new();  // Keys currently physically held down
-    private Brush _testedBrush = Brushes.Transparent;        // Green — after release
-    private Brush _pressingBrush = Brushes.Transparent;      // Accent — while held
-    private Brush _untestedBrush = Brushes.Transparent;      // Dark — never pressed
     private readonly Dictionary<string, Border> _keyBorderCache = new(); // Cache FindName results for performance
-    
+    private ScrollViewer? _attachedScrollViewer;
+
     private readonly IKeyboardTestService? _keyboardService;
 
     public KeyboardTestView()
     {
         InitializeComponent();
-        UpdateBrushes();
-        
-        // Resolve service for API-driven events 
-        // Note: This assumes App.Services is built. If null, it will crash or remain null.
+
         if (App.Services != null)
         {
-            _keyboardService = App.Services.GetService<IKeyboardTestService>()!;
+            _keyboardService = App.Services.GetService<IKeyboardTestService>();
         }
         else
         {
             System.Diagnostics.Debug.WriteLine("[KeyboardTestView] App.Services is NULL.");
         }
-        
+
         this.Loaded += OnLoaded;
         this.Unloaded += OnUnloaded;
     }
 
-    private void UpdateBrushes()
+    private Brush ResolveThemeBrush(string key, Brush fallback) =>
+        TryFindResource(key) as Brush
+        ?? Application.Current?.TryFindResource(key) as Brush
+        ?? fallback;
+
+    private static void SetChildTextForeground(DependencyObject parent, string foregroundKey)
     {
-        _testedBrush = Application.Current.TryFindResource("Success") as Brush ?? new SolidColorBrush(Color.FromRgb(16, 185, 129));
-        _pressingBrush = Application.Current.TryFindResource("Accent") as Brush ?? new SolidColorBrush(Color.FromRgb(99, 102, 241));
-        _untestedBrush = Application.Current.TryFindResource("CardBackground") as Brush ?? new SolidColorBrush(Color.FromRgb(45, 45, 68));
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is TextBlock tb)
+            {
+                tb.SetResourceReference(TextBlock.ForegroundProperty, foregroundKey);
+            }
+            SetChildTextForeground(child, foregroundKey);
+        }
+    }
+
+    private static void ApplyKeyVisualState(Border border, string backgroundKey, string foregroundKey)
+    {
+        border.SetResourceReference(Border.BackgroundProperty, backgroundKey);
+        SetChildTextForeground(border, foregroundKey);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // Use WPF Native Message Loop to capture keys reliably when app is focused
+        // Guard against duplicate Loaded subscriptions when re-entering view
+        ComponentDispatcher.ThreadFilterMessage -= ComponentDispatcher_ThreadFilterMessage;
         ComponentDispatcher.ThreadFilterMessage += ComponentDispatcher_ThreadFilterMessage;
-        
-        // Auto-start the keyboard service monitoring so metrics (N-Key rollover, 
-        // response time, bounce detection) actually track key presses via global hook
+
         // Auto-start the ViewModel test (populates report metrics via KeyTested events)
         if (DataContext is ViewModels.KeyboardTestViewModel vm && !vm.IsTesting)
         {
             vm.StartTestCommand.Execute(null);
         }
-        
+
         // CRITICAL: Stop global hook to prevent double-counting (we rely on ComponentDispatcher)
         _keyboardService?.StopMonitoring();
-        
-        // Subscribe to scroll events to reapply tested key colors 
+
+        // Subscribe to scroll events to reapply tested key colors
         // (WPF may reset Border.Background from StaticResource when scrolling out of view)
-        var scrollViewer = FindScrollViewer(this);
-        if (scrollViewer != null)
+        if (_attachedScrollViewer != null)
         {
-            scrollViewer.ScrollChanged += OnScrollChanged;
+            _attachedScrollViewer.ScrollChanged -= OnScrollChanged;
         }
-        
-        // Focus is less critical now due to global hook, but good for UX
+        _attachedScrollViewer = FindScrollViewer(this);
+        if (_attachedScrollViewer != null)
+        {
+            _attachedScrollViewer.ScrollChanged += OnScrollChanged;
+        }
+
+        ReapplyTestedKeyColors();
         Focus();
     }
 
@@ -90,13 +105,13 @@ public partial class KeyboardTestView : UserControl
     {
         ComponentDispatcher.ThreadFilterMessage -= ComponentDispatcher_ThreadFilterMessage;
         _keyboardService?.StopMonitoring();
-        
-        var scrollViewer = FindScrollViewer(this);
-        if (scrollViewer != null)
+
+        if (_attachedScrollViewer != null)
         {
-            scrollViewer.ScrollChanged -= OnScrollChanged;
+            _attachedScrollViewer.ScrollChanged -= OnScrollChanged;
+            _attachedScrollViewer = null;
         }
-        
+
         // Stop the ViewModel test if still running
         if (DataContext is ViewModels.KeyboardTestViewModel vm && vm.IsTesting)
         {
@@ -120,7 +135,7 @@ public partial class KeyboardTestView : UserControl
             var border = GetCachedBorder(keyName);
             if (border != null && !_heldKeyNames.Contains(keyName))
             {
-                border.Background = _testedBrush;
+                ApplyKeyVisualState(border, "Success", "TextOnAccent");
             }
         }
     }
@@ -139,10 +154,7 @@ public partial class KeyboardTestView : UserControl
 
     private void ComponentDispatcher_ThreadFilterMessage(ref MSG msg, ref bool handled)
     {
-        // ComponentDispatcher is thread-wide. If WPF delays (or misses) the
-        // Unloaded notification while swapping the ContentControl, this view's
-        // handler can otherwise keep swallowing F1-F7/Esc after navigation.
-        // Never capture input unless the keyboard surface is actually active.
+        // ComponentDispatcher is thread-wide. Never capture input unless the keyboard surface is active.
         if (!IsLoaded || !IsVisible)
             return;
 
@@ -151,8 +163,7 @@ public partial class KeyboardTestView : UserControl
         const int WM_SYSKEYDOWN = 0x0104;
         const int WM_SYSKEYUP = 0x0105;
 
-        // Let the command palette own its input. Capturing these messages here
-        // previously swallowed search text and counted its closing Enter key.
+        // Let the command palette own its input.
         if (Application.Current?.MainWindow?.DataContext is ViewModels.MainViewModel
             { IsCommandPaletteOpen: true })
             return;
@@ -161,18 +172,13 @@ public partial class KeyboardTestView : UserControl
         {
             int vkCode = (int)msg.wParam;
             int mappedVk = MapExtendedVk(vkCode, msg.lParam);
-            // Forward to service for metrics tracking (N-Key, response time, bounce)
             _keyboardService?.RecordKeyPress(mappedVk, msg.time);
             HandleKeyDown(mappedVk);
-            // Pause/Break and PrintScreen are special Windows keys that may not
-            // produce a normal WM_KEYUP for the focused WPF window. Count them
-            // on key-down so they cannot remain blue forever.
             if (mappedVk is 0x13 or 0x2C)
             {
                 _keyboardService?.RecordKeyRelease(mappedVk);
                 HandleKeyUp(mappedVk);
             }
-            // Prevent WPF from processing keys (e.g. Enter activating focused buttons)
             handled = true;
         }
         else if (msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP)
@@ -233,7 +239,6 @@ public partial class KeyboardTestView : UserControl
 
     private void HandleKeyDown(int vkCode)
     {
-        // Try direct VK mapping first (for L/R modifiers), then fall back to KeyInterop
         var keyName = GetKeyNameFromVk(vkCode);
         if (keyName == null)
         {
@@ -252,15 +257,14 @@ public partial class KeyboardTestView : UserControl
         // Track physically held key
         _heldKeyNames.Add(keyName);
 
-        // Apply pressing color — cached lookup
+        // Apply pressing color — dynamic theme resource + readable foreground
         var border = GetCachedBorder(keyName);
         if (border != null)
-            border.Background = _pressingBrush;
+            ApplyKeyVisualState(border, "Accent", "TextOnAccent");
     }
 
     private void HandleKeyUp(int vkCode)
     {
-        // Try direct VK mapping first (for L/R modifiers), then fall back to KeyInterop
         var keyName = GetKeyNameFromVk(vkCode);
         if (keyName == null)
         {
@@ -271,15 +275,13 @@ public partial class KeyboardTestView : UserControl
         }
         if (string.IsNullOrEmpty(keyName)) return;
 
-        // Key released — remove from held set
         if (_heldKeyNames.Remove(keyName))
             MarkKeyTestedWithFlash(keyName);
     }
 
     /// <summary>
-    /// Mark key as tested. On first press, just set green.
-    /// On subsequent presses, animate from bright white flash back to green
-    /// so the user sees clear visual feedback every time.
+    /// Mark key as tested. On first press, apply Success + TextOnAccent.
+    /// On subsequent presses, pulse Accent -> Success without a harsh white flash.
     /// </summary>
     private void MarkKeyTestedWithFlash(string keyName)
     {
@@ -292,27 +294,32 @@ public partial class KeyboardTestView : UserControl
             var requiredCount = _testedKeys.Count(name => !KeyboardTestService.OptionalKeyNames.Contains(name));
             TestedCountText.Text = requiredCount.ToString();
             ProgressBar.Value = requiredCount;
-            border.Background = _testedBrush;
+            ApplyKeyVisualState(border, "Success", "TextOnAccent");
         }
         else
         {
-            // Already tested — flash white then animate back to green
             FlashKey(border);
         }
     }
 
     private void FlashKey(Border border)
     {
-        var flashBrush = new SolidColorBrush(Colors.White);
+        var accentBrush = ResolveThemeBrush("Accent", new SolidColorBrush(Color.FromRgb(21, 128, 61)));
+        var testedBrush = ResolveThemeBrush("Success", new SolidColorBrush(Color.FromRgb(61, 155, 106)));
+        var fromColor = (accentBrush as SolidColorBrush)?.Color ?? Color.FromRgb(21, 128, 61);
+        var toColor = (testedBrush as SolidColorBrush)?.Color ?? Color.FromRgb(61, 155, 106);
+
+        var flashBrush = new SolidColorBrush(fromColor);
         border.Background = flashBrush;
+        SetChildTextForeground(border, "TextOnAccent");
 
         var animation = new ColorAnimation
         {
-            To = (_testedBrush is SolidColorBrush scb) ? scb.Color : Color.FromRgb(16, 185, 129),
-            Duration = TimeSpan.FromMilliseconds(250),
+            To = toColor,
+            Duration = TimeSpan.FromMilliseconds(220),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
-        animation.Completed += (_, _) => border.Background = _testedBrush;
+        animation.Completed += (_, _) => ApplyKeyVisualState(border, "Success", "TextOnAccent");
         flashBrush.BeginAnimation(SolidColorBrush.ColorProperty, animation);
     }
 
@@ -329,8 +336,6 @@ public partial class KeyboardTestView : UserControl
         {
             vm.ResetTestCommand.Execute(null);
             vm.StartTestCommand.Execute(null);
-            // The view uses focused native messages to avoid counting keys typed
-            // in other applications; keep the global hook disabled.
             _keyboardService?.StopMonitoring();
         }
         Focus();
@@ -338,8 +343,8 @@ public partial class KeyboardTestView : UserControl
 
     private void OnHelpClick(object sender, RoutedEventArgs e)
     {
-        HelpPanel.Visibility = HelpPanel.Visibility == Visibility.Visible 
-            ? Visibility.Collapsed 
+        HelpPanel.Visibility = HelpPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
             : Visibility.Visible;
         HelpArrow.Text = HelpPanel.Visibility == Visibility.Visible ? "\uE76B" : "\uE76C";
     }
@@ -350,7 +355,7 @@ public partial class KeyboardTestView : UserControl
         {
             var child = VisualTreeHelper.GetChild(parent, i);
             if (child is Border border && border.Name.StartsWith("Key_"))
-                border.Background = _untestedBrush;
+                ApplyKeyVisualState(border, "CardBackground", "TextPrimary");
             ResetKeyBackgrounds(child);
         }
     }
@@ -411,7 +416,7 @@ public partial class KeyboardTestView : UserControl
         "PrintScreen" => "PrtSc", "Scroll" => "ScrLk",
         "Insert" => "Ins", "Delete" => "Delete",
         "PageUp" => "PgUp", "PageDown" => "PgDn", "NumLock" => "NumLk",
-        "Divide" => "Num/", "Multiply" => "Num*", "Subtract" => "Num-", 
+        "Divide" => "Num/", "Multiply" => "Num*", "Subtract" => "Num-",
         "Add" => "Num+", "Decimal" => "Num.",
         "NumPadEnter" => "Num↵",
         _ => keyName

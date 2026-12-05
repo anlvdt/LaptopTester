@@ -54,8 +54,12 @@
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.35" Color="Black"/>
                     </Border.Effect>
-                    <StackPanel x:Name="OptionsPanel"
-                                KeyboardNavigation.TabNavigation="Cycle"/>
+                    <ScrollViewer MaxHeight="280"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="OptionsPanel"
+                                    KeyboardNavigation.TabNavigation="Cycle"/>
+                    </ScrollViewer>
                 </Border>
             </Popup>
         </Grid>

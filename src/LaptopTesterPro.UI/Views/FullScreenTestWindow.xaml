@@ -1,8 +1,8 @@
-﻿<Window  AutomationProperties.Name="Full Screen Test" AutomationProperties.AutomationId="FullScreenTestWindow" x:Class="LaptopTesterPro.UI.Views.FullScreenTestWindow"
+﻿<Window AutomationProperties.Name="{DynamicResource Display.FullScreenTestTitle}" AutomationProperties.AutomationId="FullScreenTestWindow" x:Class="LaptopTesterPro.UI.Views.FullScreenTestWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:LaptopTesterPro.UI.Converters"
-        Title="Display Test"
+        Title="{DynamicResource Display.Title}"
         WindowStyle="None"
         WindowState="Maximized"
         AllowsTransparency="False"
@@ -22,37 +22,37 @@
         <Canvas x:Name="GridCanvas" IsHitTestVisible="False"
                 Visibility="{Binding ShowGrid, Converter={StaticResource LocalBoolToVisibility}}"/>
 
-        <!-- Control Overlay -->
+        <!-- Control Overlay: fixed dark translucent background so white text + Esc shortcuts remain readable over White/Yellow/Cyan screens in LightTheme -->
         <Border x:Name="InstructionsOverlay"
-                Background="{DynamicResource OverlayDark}"
+                Background="#CC000000"
                 VerticalAlignment="Bottom"
                 HorizontalAlignment="Center"
                 Padding="32,20"
                 CornerRadius="8"
-                Margin="0,0,0,60"
-                BorderBrush="{DynamicResource BorderBrush}"
+                Margin="24,0,24,60"
+                BorderBrush="#40FFFFFF"
                 BorderThickness="1">
             <StackPanel>
                 <TextBlock Text="{DynamicResource Display.Shortcuts}"
-                          Foreground="#99FFFFFF" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                          Foreground="#CCFFFFFF" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                 <TextBlock x:Name="ColorNameText" Text="{Binding CurrentColorName}"
                           Foreground="White" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,16"/>
 
                 <!-- Confirmation Buttons -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Content="{DynamicResource Display.ScreenGood}" Click="OnPassClick"
                             Style="{DynamicResource SuccessButton}"
-                            Width="180" Margin="0,0,15,0"/>
+                            MinWidth="160" Margin="6" AutomationProperties.Name="{DynamicResource Display.ScreenGood}"/>
 
                     <Button Content="{DynamicResource Display.HasIssue}" Click="OnFailClick"
                             Style="{DynamicResource DangerButton}"
-                            Width="180" Margin="0,0,15,0"/>
+                            MinWidth="160" Margin="6" AutomationProperties.Name="{DynamicResource Display.HasIssue}"/>
 
                     <Button Content="{DynamicResource Btn.Skip}" Click="OnCancelClick"
                             Style="{DynamicResource SecondaryButton}"
-                            Width="160"/>
-                </StackPanel>
+                            MinWidth="140" Margin="6" AutomationProperties.Name="{DynamicResource Btn.Skip}"/>
+                </WrapPanel>
             </StackPanel>
         </Border>
 

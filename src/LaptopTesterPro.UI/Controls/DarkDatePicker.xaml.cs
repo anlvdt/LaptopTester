@@ -54,10 +54,23 @@ public partial class DarkDatePicker : UserControl
         }
     }
 
+    private void MainBorder_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (!CalendarPopup.IsOpen)
+        {
+            BuildCalendar();
+            CalendarPopup.IsOpen = true;
+        }
+        else
+        {
+            CalendarPopup.IsOpen = false;
+        }
+    }
+
     private void CalendarButton_Click(object sender, RoutedEventArgs e)
     {
         BuildCalendar();
-        CalendarPopup.IsOpen = true;
+        CalendarPopup.IsOpen = !CalendarPopup.IsOpen;
     }
 
     private void PrevMonth_Click(object sender, RoutedEventArgs e)
@@ -76,6 +89,7 @@ public partial class DarkDatePicker : UserControl
     {
         MonthYearText.Text = _displayMonth.ToString("MMMM yyyy", ActiveCulture);
         DaysGrid.Children.Clear();
+        var dayStyle = CreateFlatDayButtonStyle();
 
         var firstDay = new DateTime(_displayMonth.Year, _displayMonth.Month, 1);
         var daysInMonth = DateTime.DaysInMonth(_displayMonth.Year, _displayMonth.Month);
@@ -88,14 +102,14 @@ public partial class DarkDatePicker : UserControl
         {
             var day = daysInPrevMonth - i;
             var date = new DateTime(prevMonth.Year, prevMonth.Month, day);
-            DaysGrid.Children.Add(CreateDayButton(day, date, isCurrentMonth: false));
+            DaysGrid.Children.Add(CreateDayButton(day, date, isCurrentMonth: false, dayStyle));
         }
 
         // Current month days
         for (int day = 1; day <= daysInMonth; day++)
         {
             var date = new DateTime(_displayMonth.Year, _displayMonth.Month, day);
-            DaysGrid.Children.Add(CreateDayButton(day, date, isCurrentMonth: true));
+            DaysGrid.Children.Add(CreateDayButton(day, date, isCurrentMonth: true, dayStyle));
         }
 
         // Next month days
@@ -104,11 +118,27 @@ public partial class DarkDatePicker : UserControl
         for (int day = 1; day <= remaining; day++)
         {
             var date = new DateTime(nextMonth.Year, nextMonth.Month, day);
-            DaysGrid.Children.Add(CreateDayButton(day, date, isCurrentMonth: false));
+            DaysGrid.Children.Add(CreateDayButton(day, date, isCurrentMonth: false, dayStyle));
         }
     }
 
-    private Button CreateDayButton(int day, DateTime date, bool isCurrentMonth)
+    private static Style CreateFlatDayButtonStyle()
+    {
+        var style = new Style(typeof(Button));
+        var template = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+        template.VisualTree = border;
+        style.Setters.Add(new Setter(TemplateProperty, template));
+        return style;
+    }
+
+    private Button CreateDayButton(int day, DateTime date, bool isCurrentMonth, Style dayStyle)
     {
         var isToday = date.Date == DateTime.Today;
         var isSelected = SelectedDate.HasValue && date.Date == SelectedDate.Value.Date;
@@ -121,13 +151,13 @@ public partial class DarkDatePicker : UserControl
             FontSize = 14,
             Cursor = Cursors.Hand,
             BorderThickness = new Thickness(0),
+            Style = dayStyle,
             Tag = date
         };
         System.Windows.Automation.AutomationProperties.SetName(
             btn,
             date.ToString("D", ActiveCulture));
 
-        // Set colors based on state
         if (isSelected)
         {
             btn.Background = FindBrush("AccentSubtle", Brushes.Transparent);
@@ -151,13 +181,12 @@ public partial class DarkDatePicker : UserControl
             btn.Foreground = FindBrush("TextMuted", Brushes.Gray);
         }
 
-        // Hover effect
-        btn.MouseEnter += (s, e) =>
+        btn.MouseEnter += (_, _) =>
         {
             if (!isSelected && !isToday)
                 btn.Background = FindBrush("SurfaceHover", Brushes.LightGray);
         };
-        btn.MouseLeave += (s, e) =>
+        btn.MouseLeave += (_, _) =>
         {
             if (!isSelected && !isToday)
                 btn.Background = Brushes.Transparent;

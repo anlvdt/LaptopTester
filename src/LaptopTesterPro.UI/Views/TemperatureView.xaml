@@ -23,20 +23,20 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Temperature" AutomationProperties.AutomationId="TemperatureTitle" Text="{DynamicResource Temperature.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Temperature.Title}" AutomationProperties.AutomationId="TemperatureTitle" Text="{DynamicResource Temperature.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Temperature.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button Content="{DynamicResource Temperature.ReadOnce}" Command="{Binding RefreshOnceCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"/>
-                <Button Content="{DynamicResource Temperature.StartMonitor}" Command="{Binding StartMonitoringCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <Button Content="{DynamicResource Temperature.ReadOnce}" Command="{Binding RefreshOnceCommand}" Style="{DynamicResource SecondaryButton}" Margin="4"/>
+                <Button Content="{DynamicResource Temperature.StartMonitor}" Command="{Binding StartMonitoringCommand}" Style="{DynamicResource PrimaryButton}" Margin="4"
                        Visibility="{Binding IsMonitoring, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                <Button Content="{DynamicResource Temperature.StopMonitor}" Command="{Binding StopMonitoringCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
+                <Button Content="{DynamicResource Temperature.StopMonitor}" Command="{Binding StopMonitoringCommand}" Style="{DynamicResource SecondaryButton}" Margin="4"
                        Visibility="{Binding IsMonitoring, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                <Button Content="{DynamicResource Temperature.StressTest}" Command="{Binding StartStressTestCommand}" Style="{DynamicResource DangerButton}"
+                <Button Content="{DynamicResource Temperature.StressTest}" Command="{Binding StartStressTestCommand}" Style="{DynamicResource DangerButton}" Margin="4"
                        Visibility="{Binding IsStressTesting, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                <Button Content="{DynamicResource Temperature.StopStress}" Command="{Binding StopStressTestCommand}" Style="{DynamicResource DangerButton}"
+                <Button Content="{DynamicResource Temperature.StopStress}" Command="{Binding StopStressTestCommand}" Style="{DynamicResource DangerButton}" Margin="4"
                        Visibility="{Binding IsStressTesting, Converter={StaticResource BoolToVisibilityConverter}}"/>
-            </StackPanel>
+            </WrapPanel>
         </Grid>
 
         <!-- Status -->
@@ -45,10 +45,14 @@
                 <!-- VM Warning -->
                 <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
                         Visibility="{Binding IsVirtualMachine, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </Grid>
                 </Border>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{DynamicResource Temperature.Status}" Style="{DynamicResource CardDescription}"/>
@@ -197,9 +201,27 @@
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Temperature.Components}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
 
-                    <!-- Skeleton when no readings -->
+                    <!-- Empty sensor state + helpful CTA when no readings -->
                     <StackPanel Visibility="{Binding Readings.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=inverse, FallbackValue=Visible}">
-                        <Border Background="{DynamicResource Surface}" Padding="14" Margin="0,0,0,8" CornerRadius="6">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="8" Padding="16" Margin="0,0,0,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE9CA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
+                                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{DynamicResource Temperature.NoSensorsTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource Temperature.NoSensorsDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="{DynamicResource Temperature.ReadOnce}" Command="{Binding RefreshOnceCommand}"
+                                        Style="{DynamicResource SecondaryButton}" VerticalAlignment="Center"
+                                        AutomationProperties.Name="{DynamicResource Temperature.ReadOnce}"/>
+                            </Grid>
+                        </Border>
+                        <Border Background="{DynamicResource Surface}" Padding="14" CornerRadius="6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -209,23 +231,6 @@
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                     <Border Background="{DynamicResource BorderBrush}" Height="16" Width="100" CornerRadius="3" HorizontalAlignment="Left"/>
                                     <Border Background="{DynamicResource BorderBrush}" Height="12" Width="60" CornerRadius="3" HorizontalAlignment="Left" Margin="0,6,0,0"/>
-                                </StackPanel>
-                                <Border Grid.Column="1" Height="6" Background="{DynamicResource BorderBrush}" CornerRadius="3" VerticalAlignment="Center" Margin="12,0"/>
-                                <Border Grid.Column="2" Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="10,5" VerticalAlignment="Center">
-                                    <TextBlock Text="--°C" FontWeight="Bold" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
-                            </Grid>
-                        </Border>
-                        <Border Background="{DynamicResource Surface}" Padding="14" Margin="0,0,0,8" CornerRadius="6">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="80"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <Border Background="{DynamicResource BorderBrush}" Height="16" Width="80" CornerRadius="3" HorizontalAlignment="Left"/>
-                                    <Border Background="{DynamicResource BorderBrush}" Height="12" Width="50" CornerRadius="3" HorizontalAlignment="Left" Margin="0,6,0,0"/>
                                 </StackPanel>
                                 <Border Grid.Column="1" Height="6" Background="{DynamicResource BorderBrush}" CornerRadius="3" VerticalAlignment="Center" Margin="12,0"/>
                                 <Border Grid.Column="2" Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="10,5" VerticalAlignment="Center">
@@ -338,14 +343,18 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </Grid>
-                                            <!-- Temperature Bar - thicker with rounded corners -->
-                                            <Grid>
-                                                <Border Height="10" Background="{DynamicResource CardBackground}" CornerRadius="5"/>
+                                            <!-- Temperature Bar - rounded corners on both track and indicator -->
+                                            <Border Height="10" Background="{DynamicResource CardBackground}" CornerRadius="5" ClipToBounds="True">
                                                 <ProgressBar Value="{Binding Value}" Maximum="100" Height="10"
-                                                            Background="Transparent" BorderThickness="0">
-                                                    <ProgressBar.Clip>
-                                                        <RectangleGeometry RadiusX="5" RadiusY="5" Rect="0,0,10000,10"/>
-                                                    </ProgressBar.Clip>
+                                                             Background="Transparent" BorderThickness="0">
+                                                    <ProgressBar.Template>
+                                                        <ControlTemplate TargetType="ProgressBar">
+                                                            <Grid>
+                                                                <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="5"/>
+                                                                <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="5" HorizontalAlignment="Left"/>
+                                                            </Grid>
+                                                        </ControlTemplate>
+                                                    </ProgressBar.Template>
                                                     <ProgressBar.Style>
                                                         <Style TargetType="ProgressBar">
                                                             <Setter Property="Foreground">
@@ -391,7 +400,7 @@
                                                         </Style>
                                                     </ProgressBar.Style>
                                                 </ProgressBar>
-                                            </Grid>
+                                            </Border>
                                         </StackPanel>
 
                                         <!-- Temperature Badge -->
@@ -472,15 +481,19 @@
             <Border Background="{DynamicResource ErrorSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,14"
                     BorderBrush="{DynamicResource Error}" BorderThickness="1"
                     Visibility="{Binding IsThrottling, Converter={StaticResource BoolToVisibilityConverter}}">
-                <StackPanel Orientation="Horizontal">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
-                               Foreground="{DynamicResource Error}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Temperature.ThermalThrottling}" FontWeight="Bold" Foreground="{DynamicResource Error}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{Binding ThrottlingWarning}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Error}"
-                                   TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"/>
+                               Foreground="{DynamicResource Error}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{DynamicResource Temperature.ThermalThrottling}" FontWeight="Bold" Foreground="{DynamicResource Error}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding ThrottlingWarning}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource ErrorOnSubtle}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </Border>
 
             <!-- Row 3: AI Advice Panel (Full Width) -->

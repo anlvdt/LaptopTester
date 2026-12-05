@@ -136,8 +136,8 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="{DynamicResource Guide.Battery.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="{DynamicResource Guide.Battery.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{DynamicResource Guide.ClickArrow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 </Grid>
@@ -149,10 +149,14 @@
 
                 <!-- Tip box -->
                 <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="12" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,0,10,0"/>
-                        <TextBlock Text="{DynamicResource Guide.Battery.Tip}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold" LineHeight="22"/>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource Guide.Battery.Tip}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold" LineHeight="22"/>
+                    </Grid>
                 </Border>
             </StackPanel>
         </Expander>
@@ -171,10 +175,14 @@
                 <!-- VM Warning -->
                 <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
                         Visibility="{Binding IsVirtualMachine, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </Grid>
                 </Border>
 
                 <!-- Battery Health Summary Card -->
@@ -263,7 +271,7 @@
                             <Border Grid.Row="0" Grid.Column="1" Background="{DynamicResource InfoSubtle}" Padding="10" Margin="4,0,0,4" CornerRadius="6">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Battery.Cycles}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="{Binding CycleCountDisplay}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding CycleCountDisplay}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
                             <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource Surface}" Padding="10" Margin="0,4,4,0" CornerRadius="6">
@@ -363,30 +371,39 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Battery.Details}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
 
-                        <!-- Battery Origin Warning (Recell/Fake) -->
-                        <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="10" Margin="0,0,0,12"
-                                Visibility="{Binding HasBatteryOriginWarning, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <Border.InputBindings>
-                                <MouseBinding MouseAction="LeftClick" Command="{Binding InspectBatteryOriginCommand}"/>
-                            </Border.InputBindings>
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Style.Triggers>
+                        <!-- Battery Origin Warning (Recell/Fake) — real Button for keyboard & screen reader accessibility -->
+                        <Button Command="{Binding InspectBatteryOriginCommand}"
+                                Visibility="{Binding HasBatteryOriginWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                Margin="0,0,0,12" Padding="10" HorizontalContentAlignment="Stretch"
+                                Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                Cursor="Hand" FocusVisualStyle="{DynamicResource FocusVisual}"
+                                AutomationProperties.Name="{Binding BatteryOriginWarning}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="WarnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Stretch"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Cursor" Value="Hand"/>
+                                            <Setter TargetName="WarnBorder" Property="Opacity" Value="0.9"/>
                                         </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
                             <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                    <TextBlock Text="{Binding BatteryOriginWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Warning}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock Text="{DynamicResource Battery.ClickDetails}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding BatteryOriginWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Warning}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock Text="{DynamicResource Battery.ClickDetails}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"
                                            Margin="26,4,0,0" FontStyle="Italic" TextDecorations="Underline"/>
                             </StackPanel>
-                        </Border>
+                        </Button>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Battery.Type}" Style="{DynamicResource SmallText}"/>
@@ -632,7 +649,7 @@
                                     <Border Background="{DynamicResource InfoSubtle}" CornerRadius="4" Padding="8,6" Margin="3,0,0,0">
                                         <StackPanel>
                                             <TextBlock Text="{DynamicResource Battery.Remaining}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock Text="{Binding StressTestEstimatedRemaining}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
+                                            <TextBlock Text="{Binding StressTestEstimatedRemaining}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}"/>
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>

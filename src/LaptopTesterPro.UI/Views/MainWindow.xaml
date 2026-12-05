@@ -149,7 +149,7 @@
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Bottom"/>
                                 <Border Width="11" Height="11"
-                                        Background="{DynamicResource SurfaceBase}"
+                                        Background="{DynamicResource TitleBar}"
                                         BorderBrush="{DynamicResource TextMuted}"
                                         BorderThickness="1.6"
                                         CornerRadius="0.5"
@@ -184,12 +184,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                   Foreground="{DynamicResource AccentLight}" VerticalAlignment="Top" Margin="0,1,8,0"/>
+                                   Foreground="{DynamicResource InfoLight}" VerticalAlignment="Top" Margin="0,1,8,0"/>
                         <TextBlock Grid.Column="1" Text="{Binding PageUsageHint}"
                                    Style="{DynamicResource PageUsageText}"
                                    ToolTip="{Binding PageUsageHint}"/>
-                        <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="28" Height="28"
-                                Margin="8,0,0,0" VerticalAlignment="Top"
+                        <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="32" Height="32" MinWidth="32" MinHeight="32"
+                                Margin="8,0,0,0" VerticalAlignment="Center"
                                 Command="{Binding DismissPageUsageHintCommand}"
                                 ToolTip="{DynamicResource PageUsage.Dismiss}"
                                 AutomationProperties.Name="{DynamicResource PageUsage.Dismiss}">
@@ -307,11 +307,33 @@
                                  Style="{DynamicResource CommandPaletteSearchBox}"
                                  AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}"
                                  PreviewKeyDown="CommandPaletteSearch_PreviewKeyDown"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{DynamicResource MainWindow.CommandPaletteSearchHint}"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   FontSize="15"
+                                   Margin="13,0,12,0"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CommandPaletteQuery}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding CommandPaletteQuery}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Grid>
                     <ListBox Grid.Row="1" x:Name="CommandPaletteList"
                              ItemsSource="{Binding FilteredCommands}"
                              SelectedItem="{Binding SelectedCommand}"
                              Style="{DynamicResource CommandPaletteList}"
+                             MouseLeftButtonUp="CommandPaletteList_MouseLeftButtonUp"
                              MouseDoubleClick="CommandPaletteList_MouseDoubleClick"
                              PreviewKeyDown="CommandPaletteList_PreviewKeyDown"
                              Visibility="{Binding FilteredCommands.Count, Converter={StaticResource CountToVisibilityConverter}}">

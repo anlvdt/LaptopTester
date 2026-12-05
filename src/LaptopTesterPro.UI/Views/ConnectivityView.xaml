@@ -25,17 +25,17 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Connectivity Test" AutomationProperties.AutomationId="ConnectivityTitle" Text="{DynamicResource Connectivity.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Connectivity.Title}" AutomationProperties.AutomationId="ConnectivityTitle" Text="{DynamicResource Connectivity.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Connectivity.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button  AutomationProperties.Name="ScanAll" AutomationProperties.AutomationId="ConnectivityScanButton" Content="{DynamicResource Connectivity.ScanAll}" ToolTip="{DynamicResource Connectivity.ScanAll}" Command="{Binding ScanAllCommand}"
+                <Button AutomationProperties.Name="{DynamicResource Connectivity.ScanAll}" AutomationProperties.AutomationId="ConnectivityScanButton" Content="{DynamicResource Connectivity.ScanAll}" ToolTip="{DynamicResource Connectivity.ScanAll}" Command="{Binding ScanAllCommand}"
                         Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
                         IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"/>
-                <Button  AutomationProperties.Name="RunSpeedTest" AutomationProperties.AutomationId="ConnectivitySpeedButton" Content="{DynamicResource Connectivity.SpeedTest}" ToolTip="{DynamicResource Connectivity.SpeedTest}" Command="{Binding RunSpeedTestCommand}"
+                <Button AutomationProperties.Name="{DynamicResource Connectivity.SpeedTest}" AutomationProperties.AutomationId="ConnectivitySpeedButton" Content="{DynamicResource Connectivity.SpeedTest}" ToolTip="{DynamicResource Connectivity.SpeedTest}" Command="{Binding RunSpeedTestCommand}"
                         Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
                         IsEnabled="{Binding IsSpeedTesting, Converter={StaticResource InverseBoolConverter}}"/>
-                <Button  AutomationProperties.Name="StopTest" AutomationProperties.AutomationId="ConnectivityStopButton" Content="{DynamicResource Connectivity.Stop}" ToolTip="{DynamicResource Connectivity.Stop}" Command="{Binding StopTestCommand}"
+                <Button AutomationProperties.Name="{DynamicResource Connectivity.Stop}" AutomationProperties.AutomationId="ConnectivityStopButton" Content="{DynamicResource Connectivity.Stop}" ToolTip="{DynamicResource Connectivity.Stop}" Command="{Binding StopTestCommand}"
                         Style="{DynamicResource SecondaryButton}"
                         Visibility="{Binding IsSpeedTesting, Converter={StaticResource BoolToVisibilityConverter}}"/>
             </StackPanel>
@@ -320,7 +320,7 @@
                                     <TextBlock Text="{DynamicResource Connectivity.Download}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,0,0,2"
                                                ToolTip="{DynamicResource Connectivity.Download.Tip}"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Text="?" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                         <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Success}" VerticalAlignment="Center">
                                             <Run Text="{Binding DownloadSpeed, StringFormat=F1, Mode=OneWay}"/>
                                         </TextBlock>
@@ -332,7 +332,7 @@
                                     <TextBlock Text="{DynamicResource Connectivity.Upload}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,0,0,2"
                                                ToolTip="{DynamicResource Connectivity.Upload.Tip}"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Text="?" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                         <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center">
                                             <Run Text="{Binding UploadSpeed, StringFormat=F1, Mode=OneWay}"/>
                                         </TextBlock>
@@ -592,10 +592,14 @@
                         <ItemsControl VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemsSource="{Binding ExpertAdviceList}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="•" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="{DynamicResource BodyFontSize}"/>
-                                        <TextBlock Text="{Binding}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
-                                    </StackPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="•" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Top"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

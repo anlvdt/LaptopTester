@@ -125,6 +125,7 @@ public partial class DarkComboBox : UserControl
     private void BuildOptions()
     {
         OptionsPanel.Children.Clear();
+        var itemStyle = CreateFlatItemButtonStyle();
 
         foreach (var item in Items)
         {
@@ -139,6 +140,7 @@ public partial class DarkComboBox : UserControl
                 FontSize = 14,
                 Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(0),
+                Style = itemStyle,
                 Background = isSelected
                     ? (Brush)FindResource("AccentSubtle")
                     : Brushes.Transparent,
@@ -163,6 +165,23 @@ public partial class DarkComboBox : UserControl
             btn.PreviewKeyDown += OptionButton_PreviewKeyDown;
             OptionsPanel.Children.Add(btn);
         }
+    }
+
+    private static Style CreateFlatItemButtonStyle()
+    {
+        var style = new Style(typeof(Button));
+        var template = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(HorizontalAlignmentProperty, new TemplateBindingExtension(HorizontalContentAlignmentProperty));
+        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+        template.VisualTree = border;
+        style.Setters.Add(new Setter(TemplateProperty, template));
+        return style;
     }
 
     private void OptionButton_PreviewKeyDown(object sender, KeyEventArgs e)

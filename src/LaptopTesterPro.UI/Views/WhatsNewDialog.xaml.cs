@@ -74,6 +74,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "3.8.21" => new[]
+            {
+                L("whatsnew.v3821.1",
+                    "Sửa cảm biến phần cứng user-mode, ngưỡng SMART NVMe/HDD và phát hiện máy ảo/anti-fake chính xác hơn",
+                    "Fixed user-mode hardware sensors, NVMe/HDD SMART thresholds, and more accurate VM/anti-fake detection"),
+                L("whatsnew.v3821.2",
+                    "Cải thiện chấm điểm Quick Test, kiểm tra sạc/pin/Wi-Fi/camera/loa và độ tin cậy báo cáo",
+                    "Improved Quick Test scoring, charger/battery/Wi-Fi/camera/speaker diagnostics, and report accuracy"),
+                L("whatsnew.v3821.3",
+                    "Nâng cấp tương phản theme Sáng/Tối chuẩn WCAG AA, animation loading, bố cục responsive và hỗ trợ accessibility",
+                    "Upgraded Light/Dark WCAG AA contrast, loading animations, responsive layouts, and accessibility"),
+            },
             "3.8.20" => new[]
             {
                 L("whatsnew.v3820.1",
