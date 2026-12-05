@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Xml;
 using System.Xml.Linq;
@@ -176,10 +177,46 @@ public static class DiskSpdHelper
         return SearchPaths.FirstOrDefault(p => File.Exists(p) && IsTrustedDiskSpdBinary(p));
     }
 
+    [DllImport("wintrust.dll", ExactSpelling = true, SetLastError = false, CharSet = CharSet.Unicode)]
+    private static extern int WinVerifyTrust(IntPtr hwnd, [MarshalAs(UnmanagedType.LPStruct)] Guid pgActionID, IntPtr pWVTData);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WINTRUST_FILE_INFO
+    {
+        public uint cbStruct;
+        public string pcwszFilePath;
+        public IntPtr hFile;
+        public IntPtr pgKnownSubject;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WINTRUST_DATA
+    {
+        public uint cbStruct;
+        public IntPtr pPolicyCallbackData;
+        public IntPtr pSIPClientData;
+        public uint dwUIChoice;
+        public uint fdwRevocationChecks;
+        public uint dwUnionChoice;
+        public IntPtr pFile;
+        public uint dwStateAction;
+        public IntPtr hWVTStateData;
+        public IntPtr pwszURLReference;
+        public uint dwProvFlags;
+        public uint dwUIContext;
+        public IntPtr pSignatureSettings;
+    }
+
+    private static readonly Guid WINTRUST_ACTION_GENERIC_VERIFY_V2 =
+        new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+
     internal static bool IsTrustedDiskSpdBinary(string path)
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return false;
+
             var fullPath = Path.GetFullPath(path);
             var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             if (!string.IsNullOrWhiteSpace(programFiles))
@@ -190,17 +227,68 @@ public static class DiskSpdHelper
                     return true;
             }
 
-            // Binaries in portable/writable folders must carry a valid Microsoft Authenticode signature.
-            using var signed = X509Certificate.CreateFromSignedFile(fullPath);
-            using var cert = new X509Certificate2(signed);
-            if (!cert.Verify())
+            if (!OperatingSystem.IsWindows())
                 return false;
 
+            // 1) Verify full PE Authenticode digest + timestamped chain via WinVerifyTrust.
+            //    WTD_UI_NONE (2), WTD_REVOKE_NONE (0), WTD_CHOICE_FILE (1),
+            //    WTD_STATEACTION_VERIFY (1), WTD_STATEACTION_CLOSE (2),
+            //    WTD_LIFETIME_SIGNING_FLAG (0x800) respects Authenticode countersignature timestamps.
+            if (!VerifyAuthenticodeWinVerifyTrust(fullPath))
+                return false;
+
+            // 2) Confirm signer is Microsoft Corporation.
+            using var signed = X509Certificate.CreateFromSignedFile(fullPath);
+            using var cert = new X509Certificate2(signed);
             return cert.Subject.Contains("Microsoft Corporation", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
             return false;
+        }
+    }
+
+    private static bool VerifyAuthenticodeWinVerifyTrust(string fullPath)
+    {
+        var fileInfo = new WINTRUST_FILE_INFO
+        {
+            cbStruct = (uint)Marshal.SizeOf<WINTRUST_FILE_INFO>(),
+            pcwszFilePath = fullPath,
+            hFile = IntPtr.Zero,
+            pgKnownSubject = IntPtr.Zero
+        };
+
+        var pFileInfo = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
+        var pWvtData = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_DATA>());
+        try
+        {
+            Marshal.StructureToPtr(fileInfo, pFileInfo, false);
+            var wvtData = new WINTRUST_DATA
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
+                dwUIChoice = 2,             // WTD_UI_NONE
+                fdwRevocationChecks = 0,    // WTD_REVOKE_NONE
+                dwUnionChoice = 1,          // WTD_CHOICE_FILE
+                pFile = pFileInfo,
+                dwStateAction = 1,          // WTD_STATEACTION_VERIFY
+                dwProvFlags = 0x00000800    // WTD_LIFETIME_SIGNING_FLAG (timestamp-aware)
+            };
+            Marshal.StructureToPtr(wvtData, pWvtData, false);
+
+            int status = WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, pWvtData);
+
+            // Always close WVT state handle
+            wvtData.dwStateAction = 2; // WTD_STATEACTION_CLOSE
+            Marshal.StructureToPtr(wvtData, pWvtData, false);
+            WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, pWvtData);
+
+            return status == 0;
+        }
+        finally
+        {
+            Marshal.DestroyStructure<WINTRUST_FILE_INFO>(pFileInfo);
+            Marshal.FreeHGlobal(pFileInfo);
+            Marshal.FreeHGlobal(pWvtData);
         }
     }
 

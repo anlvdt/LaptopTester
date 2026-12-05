@@ -69,16 +69,14 @@ public class BenchmarkReferenceService : IBenchmarkReferenceService
         
         if (cpuRef != null)
         {
-            // Nếu điểm thực tế > 150% tham chiếu, có thể thang điểm khác nhau
-            // Trong trường hợp này, coi như đạt 100% (đúng kỳ vọng)
-            var rawSinglePercent = result.SingleCoreScore > 0 
+            // Guard > 0 divisors and cap scale mismatches (> 150%)
+            var rawSinglePercent = result.SingleCoreScore > 0 && cpuRef.SingleCoreScore > 0
                 ? (result.SingleCoreScore / (double)cpuRef.SingleCoreScore) * 100 
                 : 0;
-            var rawMultiPercent = result.MultiCoreScore > 0 
+            var rawMultiPercent = result.MultiCoreScore > 0 && cpuRef.MultiCoreScore > 0
                 ? (result.MultiCoreScore / (double)cpuRef.MultiCoreScore) * 100 
                 : 0;
             
-            // Normalize: nếu > 150%, có thể do thang điểm khác, cap lại
             singleCorePercent = rawSinglePercent > 150 ? 100 : rawSinglePercent;
             multiCorePercent = rawMultiPercent > 150 ? 100 : rawMultiPercent;
         }
@@ -208,15 +206,16 @@ public class BenchmarkReferenceService : IBenchmarkReferenceService
     {
         var warnings = new List<string>();
 
-        // CPU performance warnings
-        if (singleCorePercent > 0 && singleCorePercent < 70)
+        // CPU/GPU performance warnings — ignore extreme < 15% ratios which indicate
+        // a unit/scale mismatch against Geekbench references (e.g. SIMD fallback vs 3DMark/Geekbench)
+        // rather than actual thermal throttling.
+        if (singleCorePercent >= 15 && singleCorePercent < 70)
             warnings.Add("Hiệu năng CPU single-core thấp hơn kỳ vọng - Kiểm tra nhiệt độ và power settings");
         
-        if (multiCorePercent > 0 && multiCorePercent < 70)
+        if (multiCorePercent >= 15 && multiCorePercent < 70)
             warnings.Add("Hiệu năng CPU multi-core thấp - Có thể bị thermal throttling");
 
-        // GPU performance warnings
-        if (gpuPercent > 0 && gpuPercent < 70)
+        if (gpuPercent >= 15 && gpuPercent < 70)
             warnings.Add("Hiệu năng GPU thấp hơn kỳ vọng - Kiểm tra driver và nhiệt độ");
 
         // Integrated GPU warning

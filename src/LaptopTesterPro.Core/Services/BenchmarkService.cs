@@ -103,12 +103,15 @@ public class BenchmarkService : IBenchmarkService, IDisposable
             
             // Single-core benchmark - run 3 times and take median
             var singleScores = new List<int>();
-            for (int pass = 0; pass < 3 && !ct.IsCancellationRequested; pass++)
+            for (int pass = 0; pass < 3; pass++)
             {
+                ct.ThrowIfCancellationRequested();
                 var singleSw = Stopwatch.StartNew();
                 long singleOps = RunCpuWorkload(1, ct);
                 singleSw.Stop();
-                singleScores.Add((int)(singleOps / singleSw.Elapsed.TotalSeconds / 1000));
+                ct.ThrowIfCancellationRequested();
+                if (singleSw.Elapsed.TotalSeconds > 0)
+                    singleScores.Add((int)(singleOps / singleSw.Elapsed.TotalSeconds / 1000));
                 progress?.Report(15 + pass * 10);
             }
             singleScores.Sort();
@@ -119,17 +122,21 @@ public class BenchmarkService : IBenchmarkService, IDisposable
             // Multi-core benchmark - run 2 times and take median
             int coreCount = Environment.ProcessorCount;
             var multiScores = new List<int>();
-            for (int pass = 0; pass < 2 && !ct.IsCancellationRequested; pass++)
+            for (int pass = 0; pass < 2; pass++)
             {
+                ct.ThrowIfCancellationRequested();
                 var multiSw = Stopwatch.StartNew();
                 long multiOps = RunCpuWorkload(coreCount, ct);
                 multiSw.Stop();
-                multiScores.Add((int)(multiOps / multiSw.Elapsed.TotalSeconds / 1000));
+                ct.ThrowIfCancellationRequested();
+                if (multiSw.Elapsed.TotalSeconds > 0)
+                    multiScores.Add((int)(multiOps / multiSw.Elapsed.TotalSeconds / 1000));
                 progress?.Report(60 + pass * 15);
             }
             multiScores.Sort();
             multiScore = multiScores.Count > 0 ? multiScores[multiScores.Count / 2] : 0;
 
+            ct.ThrowIfCancellationRequested();
             progress?.Report(90);
 
             // Get real CPU metrics from LibreHardwareMonitor
@@ -190,8 +197,9 @@ public class BenchmarkService : IBenchmarkService, IDisposable
             int iterations = 1000000;
             var sw = Stopwatch.StartNew();
 
-            for (int p = 0; p < 10 && !ct.IsCancellationRequested; p++)
+            for (int p = 0; p < 10; p++)
             {
+                ct.ThrowIfCancellationRequested();
                 progress?.Report(p * 10);
                 Parallel.For(0, iterations / 10, i =>
                 {
@@ -202,7 +210,10 @@ public class BenchmarkService : IBenchmarkService, IDisposable
             }
 
             sw.Stop();
-            score = (int)(iterations / sw.Elapsed.TotalSeconds / 100000);
+            ct.ThrowIfCancellationRequested();
+            score = sw.Elapsed.TotalSeconds > 0
+                ? (int)(iterations / sw.Elapsed.TotalSeconds / 100000)
+                : 0;
             maxTempFallback = GetGpuMaxTemp();
             progress?.Report(100);
         }, ct);
@@ -255,7 +266,10 @@ public class BenchmarkService : IBenchmarkService, IDisposable
                 Buffer.BlockCopy(sourcePattern, 0, buffer1, offset, copyLen);
             }
             sw.Stop();
-            writeSpeed = (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+            ct.ThrowIfCancellationRequested();
+            writeSpeed = sw.Elapsed.TotalSeconds > 0
+                ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+                : 0;
 
             progress?.Report(30);
 
@@ -276,7 +290,10 @@ public class BenchmarkService : IBenchmarkService, IDisposable
                 sum += buffer1[i + 56];
             }
             sw.Stop();
-            readSpeed = (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+            ct.ThrowIfCancellationRequested();
+            readSpeed = sw.Elapsed.TotalSeconds > 0
+                ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+                : 0;
             
             // Prevent compiler optimization
             if (sum == long.MinValue) Console.WriteLine(sum);
@@ -289,7 +306,10 @@ public class BenchmarkService : IBenchmarkService, IDisposable
             Buffer.BlockCopy(buffer1, 0, buffer2, 0, size);
             ct.ThrowIfCancellationRequested();
             sw.Stop();
-            copySpeed = (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+            ct.ThrowIfCancellationRequested();
+            copySpeed = sw.Elapsed.TotalSeconds > 0
+                ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+                : 0;
 
             progress?.Report(80);
 

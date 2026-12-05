@@ -48,7 +48,7 @@ public static class HardwareTruthSource
                 AppendRegs(sb, eax, ebx, ecx, edx);
             }
 
-            var brand = sb.ToString().Trim();
+            var brand = CleanCpuidBrand(sb.ToString());
             return string.IsNullOrWhiteSpace(brand) ? null : brand;
         }
         catch
@@ -56,6 +56,9 @@ public static class HardwareTruthSource
             return null;
         }
     }
+
+    internal static string CleanCpuidBrand(string raw) =>
+        raw.Trim('\0', ' ').Trim('\0');
 
     private static void AppendRegs(StringBuilder sb, int eax, int ebx, int ecx, int edx)
     {

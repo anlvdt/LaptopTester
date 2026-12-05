@@ -56,10 +56,17 @@ public interface IChargerTestService
     /// Assess adapter quality based on wattage readings
     /// </summary>
     ChargerAssessment AssessAdapter(List<double> wattageReadings);
+
+    /// <summary>
+    /// Assess adapter quality taking battery charge percentage (tapering >= 80%) into account.
+    /// </summary>
+    ChargerAssessment AssessAdapter(List<double> wattageReadings, int? batteryPercent) =>
+        AssessAdapter(wattageReadings);
 }
 
 public class ChargerTestService : IChargerTestService
 {
+    private volatile int _lastBatteryPercent = -1;
     [StructLayout(LayoutKind.Sequential)]
     private struct SYSTEM_POWER_STATUS
     {
@@ -87,10 +94,12 @@ public class ChargerTestService : IChargerTestService
             var hasBattery = status.BatteryFlag is not 128 and not 255;
             var isCharging = hasBattery && status.ACLineStatus == 1;
             // 255 = unknown (Win32); never surface as 255%
-            var batteryPercent = hasBattery
+            var sanitizedPercent = hasBattery
                 ? BatteryHealthMath.SanitizeChargePercent(status.BatteryLifePercent)
-                : 0;
-            if (batteryPercent < 0) batteryPercent = 0;
+                : -1;
+            if (sanitizedPercent >= 0)
+                _lastBatteryPercent = sanitizedPercent;
+            var batteryPercent = sanitizedPercent >= 0 ? sanitizedPercent : 0;
 
             var (wattage, voltage) = hasBattery ? GetChargingPower() : (0d, 0d);
 
@@ -234,13 +243,20 @@ public class ChargerTestService : IChargerTestService
 
     public ChargerAssessment AssessAdapter(List<double> wattageReadings)
     {
-        if (wattageReadings.Count < 5)
+        int? cachedPercent = _lastBatteryPercent >= 0 ? _lastBatteryPercent : null;
+        return AssessAdapter(wattageReadings, cachedPercent);
+    }
+
+    public ChargerAssessment AssessAdapter(List<double> wattageReadings, int? batteryPercent)
+    {
+        if (wattageReadings == null || wattageReadings.Count < 5)
         {
             return new ChargerAssessment("charger.needData", "Muted", 0, 0, false);
         }
 
         var avgWattage = wattageReadings.Average();
         var maxWattage = wattageReadings.Max();
+        bool isTapering = batteryPercent is >= 80;
 
         string assessmentKey;
         string color;
@@ -262,6 +278,12 @@ public class ChargerTestService : IChargerTestService
         }
         else if (maxWattage >= 20)
         {
+            assessmentKey = isTapering ? "charger.adapterLow" : "charger.adapterVeryLow";
+            color = "Warning";
+        }
+        else if (isTapering)
+        {
+            // Charge tapering >= 80% naturally reduces draw below 20W — avoid false Error
             assessmentKey = "charger.adapterVeryLow";
             color = "Warning";
         }
@@ -283,7 +305,9 @@ public class ChargerTestService : IChargerTestService
             if (sigAvg > 0 && stdDev > sigAvg * 0.5)
             {
                 isUnstable = true;
-                color = "Warning";
+                // Never downgrade an existing Error to Warning
+                if (color != "Error")
+                    color = "Warning";
             }
         }
 

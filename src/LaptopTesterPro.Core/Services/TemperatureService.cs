@@ -1,13 +1,150 @@
 using LibreHardwareMonitor.Hardware;
 using LaptopTesterPro.Core.Models;
+using System.Diagnostics;
 using System.Management;
 
 namespace LaptopTesterPro.Core.Services;
+
+/// <summary>
+/// User-mode CPU clock reader using Windows PerformanceCounter
+/// ("Processor Information", "% Processor Performance", "_Total") * Win32_Processor.MaxClockSpeed.
+/// Used whenever kernel drivers (WinRing0 / LibreHardwareMonitor) are disabled.
+/// </summary>
+internal sealed class UserModeCpuFrequencyReader : IDisposable
+{
+    private readonly object _lock = new();
+    private PerformanceCounter? _counter;
+    private uint _cachedBaseClockMHz;
+    private bool _initAttempted;
+    private bool _primed;
+
+    public bool IsAvailable
+    {
+        get
+        {
+            lock (_lock)
+            {
+                EnsureInitializedLocked();
+                return _counter != null && _cachedBaseClockMHz > 0;
+            }
+        }
+    }
+
+    public void Prime(uint baseClockMHz = 0)
+    {
+        lock (_lock)
+        {
+            if (baseClockMHz > 0)
+                _cachedBaseClockMHz = baseClockMHz;
+            EnsureInitializedLocked();
+            if (_counter != null && !_primed)
+            {
+                try
+                {
+                    _ = _counter.NextValue();
+                    _primed = true;
+                }
+                catch
+                {
+                    DisposeCounterLocked();
+                }
+            }
+        }
+    }
+
+    public float ReadClockMHz(uint overrideBaseClockMHz = 0)
+    {
+        if (!OperatingSystem.IsWindows())
+            return 0f;
+
+        lock (_lock)
+        {
+            if (overrideBaseClockMHz > 0)
+                _cachedBaseClockMHz = overrideBaseClockMHz;
+
+            EnsureInitializedLocked();
+            if (_counter == null || _cachedBaseClockMHz == 0)
+                return 0f;
+
+            try
+            {
+                var pct = _counter.NextValue();
+                _primed = true;
+                if (pct <= 0)
+                    return 0f;
+                return _cachedBaseClockMHz * (pct / 100f);
+            }
+            catch
+            {
+                DisposeCounterLocked();
+                return 0f;
+            }
+        }
+    }
+
+    private void EnsureInitializedLocked()
+    {
+        if (_initAttempted || !OperatingSystem.IsWindows())
+            return;
+        _initAttempted = true;
+
+        if (_cachedBaseClockMHz == 0)
+            _cachedBaseClockMHz = QueryBaseClockMHz();
+
+        if (_cachedBaseClockMHz == 0)
+            return;
+
+        try
+        {
+            var counter = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total");
+            _ = counter.NextValue();
+            _counter = counter;
+            _primed = true;
+        }
+        catch
+        {
+            _counter = null;
+        }
+    }
+
+    private static uint QueryBaseClockMHz()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT MaxClockSpeed FROM Win32_Processor");
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                using (obj)
+                {
+                    var mhz = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0);
+                    if (mhz > 0) return mhz;
+                }
+            }
+        }
+        catch { /* WMI unavailable */ }
+        return 0;
+    }
+
+    private void DisposeCounterLocked()
+    {
+        try { _counter?.Dispose(); } catch { /* ignore */ }
+        _counter = null;
+    }
+
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            DisposeCounterLocked();
+        }
+    }
+}
 
 public class TemperatureService : ITemperatureService, IDisposable
 {
     private readonly IHardwareMonitorProvider _monitorProvider;
     private readonly bool _ownsProvider;
+    private readonly UserModeCpuFrequencyReader _freqReader = new();
 
     public TemperatureService(IHardwareMonitorProvider? monitorProvider = null)
     {
@@ -100,24 +237,30 @@ public class TemperatureService : ITemperatureService, IDisposable
             }
 
             return temps;
-        });
+        }, cancellationToken);
     }
     
-    private float GetCpuTempFromWmi()
+    internal static float TryReadCpuTempFromWmi()
     {
+        if (!OperatingSystem.IsWindows())
+            return 0;
+
         try
         {
             // Try MSAcpi_ThermalZoneTemperature (available on most systems)
             using var searcher = new ManagementObjectSearcher(@"root\wmi", 
                 "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
-            foreach (var obj in searcher.Get())
+            foreach (ManagementObject obj in searcher.Get())
             {
-                var temp = Convert.ToDouble(obj["CurrentTemperature"]);
-                // WMI returns temperature in tenths of Kelvin
-                var celsius = (temp - 2732) / 10.0;
-                if (celsius > 0 && celsius < 150) // Sanity check
+                using (obj)
                 {
-                    return (float)celsius;
+                    var temp = Convert.ToDouble(obj["CurrentTemperature"]);
+                    // WMI returns temperature in tenths of Kelvin
+                    var celsius = (temp - 2732) / 10.0;
+                    if (celsius > 0 && celsius < 150) // Sanity check
+                    {
+                        return (float)celsius;
+                    }
                 }
             }
         }
@@ -128,6 +271,8 @@ public class TemperatureService : ITemperatureService, IDisposable
         
         return 0;
     }
+
+    private float GetCpuTempFromWmi() => TryReadCpuTempFromWmi();
     
     private float GetGpuTempFromWmi()
     {
@@ -213,15 +358,15 @@ public class TemperatureService : ITemperatureService, IDisposable
                 }
             }
             return fans;
-        }, new Dictionary<string, float>()));
+        }, new Dictionary<string, float>()), cancellationToken);
     }
 
     public async Task<Dictionary<string, float>> GetCpuClockSpeedsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() => _monitorProvider.Execute(computer =>
+        var clocks = await Task.Run(() => _monitorProvider.Execute(computer =>
         {
-            var clocks = new Dictionary<string, float>();
+            var result = new Dictionary<string, float>();
             foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType != HardwareType.Cpu) continue;
@@ -231,12 +376,26 @@ public class TemperatureService : ITemperatureService, IDisposable
                 {
                     if (sensor.SensorType == SensorType.Clock && sensor.Value.HasValue)
                     {
-                        clocks[sensor.Name] = sensor.Value.Value;
+                        result[sensor.Name] = sensor.Value.Value;
                     }
                 }
             }
-            return clocks;
-        }, new Dictionary<string, float>()));
+            return result;
+        }, new Dictionary<string, float>()), cancellationToken).ConfigureAwait(false);
+
+        if (clocks.Count == 0 && _freqReader.IsAvailable)
+        {
+            var mhz = _freqReader.ReadClockMHz();
+            if (mhz <= 0)
+            {
+                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                mhz = _freqReader.ReadClockMHz();
+            }
+            if (mhz > 0)
+                clocks["CPU Average (PerfCounter)"] = mhz;
+        }
+
+        return clocks;
     }
 
     public async Task<double> GetGpuLoadPercentAsync(CancellationToken cancellationToken = default)
@@ -263,6 +422,7 @@ public class TemperatureService : ITemperatureService, IDisposable
 
     public void Dispose()
     {
+        _freqReader.Dispose();
         if (_ownsProvider)
             _monitorProvider.Dispose();
         GC.SuppressFinalize(this);

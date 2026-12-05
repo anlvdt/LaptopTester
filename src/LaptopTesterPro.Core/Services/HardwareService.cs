@@ -9,7 +9,7 @@ public class HardwareService : IHardwareService
     private readonly IWmiService _wmiService;
     
     // Detect if running in VM
-    private bool _isVirtualMachine;
+    private volatile bool _isVirtualMachine;
     private string _vmType = "";
 
     // Full-report TTL so Dashboard → ShopCheckout → AntiFake don't re-scan within seconds
@@ -145,12 +145,14 @@ public class HardwareService : IHardwareService
         // Detect VM
         DetectVirtualMachine(manufacturer, model);
 
-        // Clean up model name - remove generic suffixes
-        commercialModel = commercialModel
-            .Replace("Notebook PC", "", StringComparison.OrdinalIgnoreCase)
-            .Replace("Notebook", "", StringComparison.OrdinalIgnoreCase)
-            .Replace("Laptop", "", StringComparison.OrdinalIgnoreCase)
-            .Trim();
+        // Clean up trailing generic "Notebook PC"/"Notebook" suffix without mangling
+        // product names such as "Surface Laptop 5", and collapse extra spaces.
+        commercialModel = Regex.Replace(
+            commercialModel,
+            @"\s*\bNotebook(\s+PC)?\b",
+            "",
+            RegexOptions.IgnoreCase);
+        commercialModel = Regex.Replace(commercialModel, @"\s+", " ").Trim();
 
         return new SystemInfo(
             Manufacturer: manufacturer,
@@ -725,12 +727,13 @@ public class HardwareService : IHardwareService
     /// Detect actual storage interface type based on model name
     /// WMI often reports "SCSI" for NVMe drives, so we need smarter detection
     /// </summary>
-    private static string DetectStorageInterface(
+    internal static string DetectStorageInterface(
         string model, string rawInterface, string mediaType,
         int physicalMediaType = 0, uint spindleSpeed = 0, int busType = 0)
     {
-        var modelLower = model.ToLower();
-        var interfaceLower = rawInterface.ToLower();
+        var modelLower = model.ToLowerInvariant();
+        var modelUpper = model.ToUpperInvariant();
+        var interfaceLower = rawInterface.ToLowerInvariant();
 
         // MSFT_PhysicalDisk is authoritative when Windows exposes it.
         // MediaType: 3=HDD, 4=SSD, 5=SCM. BusType: 17=NVMe, 11=SATA.
@@ -752,28 +755,36 @@ public class HardwareService : IHardwareService
             modelLower.Contains("memory card") || modelLower.Contains("card reader"))
             return "SD Card";
         
-        // NVMe detection - check model name for common NVMe indicators
-        if (modelLower.Contains("nvme") || modelLower.Contains("pcie"))
+        // NVMe detection - check interface & tightened model patterns (never match bare
+        // samsung 8 / samsung mz / wdc / ct+ssd / liteon which are commonly SATA SSDs).
+        if (interfaceLower.Contains("nvme") || interfaceLower.Contains("pcie") ||
+            modelLower.Contains("nvme") || modelLower.Contains("pcie"))
             return "NVMe";
-        
-        // Common NVMe SSD brands/models that don't have "nvme" in name
-        // Note: WDC models like "WDC PC SN530" need "wdc" and "sn" patterns
-        if (modelLower.Contains("samsung 9") || modelLower.Contains("samsung 8") || 
-            modelLower.Contains("samsung pm") || modelLower.Contains("samsung mz") ||
-            modelLower.Contains("wd sn") || modelLower.Contains("wdc") || 
-            modelLower.Contains("wd_black") || modelLower.Contains("wd pc") ||
-            modelLower.Contains("pc sn") || modelLower.Contains("sn5") || modelLower.Contains("sn7") || modelLower.Contains("sn8") ||
-            modelLower.Contains("sk hynix") || modelLower.Contains("hynix pc") || modelLower.Contains("hynix bc") ||
+
+        if (StorageTestService.IsNvmeByModelName(modelUpper) ||
+            modelLower.Contains("samsung 9") ||
+            modelLower.Contains("samsung pm9") ||
+            modelLower.Contains("wd_black") || modelLower.Contains("wd pc sn") || modelLower.Contains("wdc pc sn") ||
+            modelLower.Contains("hynix pc") || modelLower.Contains("hynix bc") ||
             modelLower.Contains("intel ssdpe") || modelLower.Contains("intel ssdpf") ||
             (modelLower.Contains("micron") && (modelLower.Contains("2200") || modelLower.Contains("2300") || modelLower.Contains("3400"))) ||
-            (modelLower.Contains("kingston") && (modelLower.Contains("nv") || modelLower.Contains("snv") || modelLower.Contains("kc"))) ||
-            modelLower.Contains("crucial p") || (modelLower.Contains("ct") && modelLower.Contains("ssd")) ||
-            modelLower.Contains("sabrent") || modelLower.Contains("rocket") ||
+            (modelLower.Contains("kingston") && (modelLower.Contains("snv") || modelLower.Contains("kc2") || modelLower.Contains("kc3"))) ||
+            modelLower.Contains("crucial p") ||
+            modelLower.Contains("sabrent") ||
             (modelLower.Contains("adata") && (modelLower.Contains("sx") || modelLower.Contains("xpg"))) ||
-            modelLower.Contains("phison") || modelLower.Contains("silicon motion") ||
             (modelLower.Contains("toshiba") && modelLower.Contains("kxg")) ||
-            modelLower.Contains("kioxia") || modelLower.Contains("liteon"))
+            modelLower.Contains("kioxia"))
             return "NVMe";
+
+        // Known SATA SSD families (check BEFORE generic SCSI -> NVMe fallback so SATA
+        // drives on AHCI/RAID SCSI controllers aren't mislabeled NVMe).
+        if (modelLower.Contains("samsung 8") || modelLower.Contains("860 evo") || modelLower.Contains("870 evo") || modelLower.Contains("850 evo") ||
+            modelLower.Contains("samsung mz7") || modelLower.Contains("mz7") || modelLower.Contains("mz-7") ||
+            modelLower.Contains("mx500") || modelLower.Contains("bx500") || modelLower.Contains("mx300") ||
+            modelLower.Contains("wdc wds") || modelLower.Contains("wd blue sa") || modelLower.Contains("wd green") ||
+            modelLower.Contains("liteon") || modelLower.Contains("sa400") || modelLower.Contains("kc600") ||
+            modelLower.Contains("msata"))
+            return "SATA SSD";
         
         // SATA SSD detection
         if (modelLower.Contains("ssd") || modelLower.Contains("solid state"))
@@ -782,7 +793,10 @@ public class HardwareService : IHardwareService
                 !interfaceLower.Contains("scsi"))
                 return "SATA SSD";
             
-            // SCSI interface but SSD in name - likely NVMe reported as SCSI
+            // Crucial CT...SSD SATA models (e.g. CT500MX500SSD1) must stay SATA SSD
+            if (modelLower.StartsWith("ct") && !modelLower.Contains("p1") && !modelLower.Contains("p2") && !modelLower.Contains("p3") && !modelLower.Contains("p5"))
+                return "SATA SSD";
+
             if (interfaceLower.Contains("scsi"))
                 return "NVMe";
         }
@@ -878,17 +892,19 @@ public class HardwareService : IHardwareService
                 return _fullReportCache;
         }
 
-        var systemTask = GetSystemInfoAsync();
+        // Await GetSystemInfoAsync first so _isVirtualMachine / _vmType are set
+        // before GetRamInfoAsync reads them (prevents VM RAM misdetection race).
+        var systemInfo = await GetSystemInfoAsync().ConfigureAwait(false);
         var cpuTask = GetCpuInfoAsync();
         var ramTask = GetRamInfoAsync();
         var gpuTask = GetGpuInfoAsync();
         var storageTask = GetStorageInfoAsync();
         var batteryTask = GetBatteryInfoAsync();
 
-        await Task.WhenAll(systemTask, cpuTask, ramTask, gpuTask, storageTask, batteryTask);
+        await Task.WhenAll(cpuTask, ramTask, gpuTask, storageTask, batteryTask).ConfigureAwait(false);
 
         var report = new HardwareReport(
-            System: await systemTask,
+            System: systemInfo,
             Cpu: await cpuTask,
             Ram: await ramTask,
             Gpus: await gpuTask,

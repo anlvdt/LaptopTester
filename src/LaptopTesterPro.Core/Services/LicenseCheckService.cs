@@ -60,6 +60,30 @@ public class LicenseCheckService : ILicenseCheckService
         return info;
     }
 
+    internal sealed record LicensingProductRow(
+        string Name,
+        string Description,
+        int LicenseStatus,
+        string PartialProductKey,
+        long GracePeriodRemaining);
+
+    internal static LicensingProductRow? SelectBestLicensingRow(IEnumerable<LicensingProductRow> rows)
+    {
+        LicensingProductRow? fallback = null;
+        foreach (var row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.PartialProductKey))
+                continue;
+
+            // Prefer any row with LicenseStatus == 1 (Licensed) over unlicensed rows
+            if (row.LicenseStatus == 1)
+                return row;
+
+            fallback ??= row;
+        }
+        return fallback;
+    }
+
     private bool TryCheckViaWmi(LicenseInfo info)
     {
         try
@@ -69,6 +93,7 @@ public class LicenseCheckService : ILicenseCheckService
                 "FROM SoftwareLicensingProduct " +
                 "WHERE ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL");
 
+            var rows = new List<LicensingProductRow>();
             foreach (ManagementObject obj in searcher.Get())
             {
                 using (obj)
@@ -77,47 +102,58 @@ public class LicenseCheckService : ILicenseCheckService
                     if (string.IsNullOrEmpty(partialKey))
                         continue;
 
-                    info.ProductKey = $"*****-*****-*****-*****-{partialKey}";
-                    var description = obj["Description"]?.ToString() ?? "";
-                    var statusCode = Convert.ToInt32(obj["LicenseStatus"] ?? 0);
-                    var graceMinutes = obj["GracePeriodRemaining"] != null
-                        ? Convert.ToInt64(obj["GracePeriodRemaining"])
-                        : 0L;
-
-                    var isVolume = description.Contains("VOLUME", StringComparison.OrdinalIgnoreCase) ||
-                                   description.Contains("KMS", StringComparison.OrdinalIgnoreCase);
-
-                    if (statusCode == 1) // Licensed
-                    {
-                        info.IsActivated = true;
-                        info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
-                        if (graceMinutes == 0 || !isVolume)
-                        {
-                            info.IsPermanent = true;
-                            info.Status = _localization.Get("license.permanentlyActivated");
-                        }
-                        else
-                        {
-                            info.IsPermanent = false;
-                            var expiry = DateTime.Now.AddMinutes(graceMinutes).ToString("yyyy-MM-dd");
-                            info.ExpirationDate = expiry;
-                            info.Status = string.Format(_localization.Get("license.activatedExpires"), expiry);
-                        }
-                    }
-                    else
-                    {
-                        info.IsActivated = false;
-                        info.IsPermanent = false;
-                        info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
-                        info.Status = statusCode is 2 or 3 or 5 or 6
-                            ? "Chưa kích hoạt (Grace/Notification)"
-                            : "Chưa kích hoạt";
-                    }
-
-                    info.DetailedStatus = description;
-                    return true;
+                    rows.Add(new LicensingProductRow(
+                        Name: obj["Name"]?.ToString() ?? "",
+                        Description: obj["Description"]?.ToString() ?? "",
+                        LicenseStatus: Convert.ToInt32(obj["LicenseStatus"] ?? 0),
+                        PartialProductKey: partialKey,
+                        GracePeriodRemaining: obj["GracePeriodRemaining"] != null
+                            ? Convert.ToInt64(obj["GracePeriodRemaining"])
+                            : 0L));
                 }
             }
+
+            var selected = SelectBestLicensingRow(rows);
+            if (selected == null)
+                return false;
+
+            info.ProductKey = $"*****-*****-*****-*****-{selected.PartialProductKey}";
+            var description = selected.Description;
+            var statusCode = selected.LicenseStatus;
+            var graceMinutes = selected.GracePeriodRemaining;
+
+            var isVolume = description.Contains("VOLUME", StringComparison.OrdinalIgnoreCase) ||
+                           description.Contains("KMS", StringComparison.OrdinalIgnoreCase);
+
+            if (statusCode == 1) // Licensed
+            {
+                info.IsActivated = true;
+                info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
+                if (graceMinutes == 0 || !isVolume)
+                {
+                    info.IsPermanent = true;
+                    info.Status = _localization.Get("license.permanentlyActivated");
+                }
+                else
+                {
+                    info.IsPermanent = false;
+                    var expiry = DateTime.Now.AddMinutes(graceMinutes).ToString("yyyy-MM-dd");
+                    info.ExpirationDate = expiry;
+                    info.Status = string.Format(_localization.Get("license.activatedExpires"), expiry);
+                }
+            }
+            else
+            {
+                info.IsActivated = false;
+                info.IsPermanent = false;
+                info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
+                info.Status = statusCode is 2 or 3 or 5 or 6
+                    ? "Chưa kích hoạt (Grace/Notification)"
+                    : "Chưa kích hoạt";
+            }
+
+            info.DetailedStatus = description;
+            return true;
         }
         catch (Exception ex)
         {
@@ -129,34 +165,44 @@ public class LicenseCheckService : ILicenseCheckService
 
     private async Task<string> RunSlmgrCommandAsync(string argument)
     {
-        return await Task.Run(() =>
+        try
         {
+            var systemDir = Environment.SystemDirectory;
+            var cscriptPath = Path.Combine(systemDir, "cscript.exe");
+            var slmgrPath = Path.Combine(systemDir, "slmgr.vbs");
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = File.Exists(cscriptPath) ? cscriptPath : "cscript",
+                Arguments = $"//nologo \"{slmgrPath}\" {argument}",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+
+            using var process = Process.Start(startInfo);
+            if (process == null) return "";
+
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             try
             {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = "cscript",
-                    Arguments = $"//nologo C:\\Windows\\System32\\slmgr.vbs {argument}",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process == null) return "";
-
-                var stderrTask = process.StandardError.ReadToEndAsync();
-                var output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit(10000);
-                try { stderrTask.Wait(1000); } catch { /* ignore */ }
-                return output;
+                var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+                var stderrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+                return await stdoutTask.ConfigureAwait(false);
             }
-            catch
+            catch (OperationCanceledException)
             {
+                try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
                 return "";
             }
-        });
+        }
+        catch
+        {
+            return "";
+        }
     }
 
     private void ParseActivationStatus(string output, LicenseInfo info)
