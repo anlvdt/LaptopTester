@@ -1,7 +1,9 @@
-#Requires -RunAsAdministrator
+﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-  Exclude LaptopTesterPro paths from Microsoft Defender (local machine).
+  Optional local developer helper to exclude a local LaptopTester build folder
+  from Microsoft Defender on developer workstations. End users should never be
+  asked to disable Defender.
 
 .DESCRIPTION
   Defender may flag LibreHardwareMonitor's WinRing0 driver as:
@@ -14,7 +16,7 @@
 
 .EXAMPLE
   Right-click PowerShell → Run as administrator, then:
-  cd C:\Users\ANLVDT\LaptopTesterPro
+  cd C:\Tools\LaptopTester
   .\scripts\Add-DefenderExclusion.ps1
 #>
 

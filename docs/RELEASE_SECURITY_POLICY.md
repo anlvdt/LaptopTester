@@ -4,8 +4,8 @@ LaptopTester is currently distributed as an unsigned portable Windows app. Every
 
 ## Official distribution
 
-- Publish binaries only on `https://laptoptester.io.vn` (served canonically as `https://www.laptoptester.io.vn`) and `https://github.com/anlvdt/LaptopTester/releases`.
-- Keep the LaptopTester publisher name, official domains, repositories, and asset naming stable.
+- Publish binaries only on `https://github.com/anlvdt/LaptopTester/releases`.
+- Keep the LaptopTester publisher name, repository, and asset naming stable.
 - Never instruct users to disable Microsoft Defender or another endpoint-security product.
 - Explain the unsigned SmartScreen `Unknown publisher` warning and tell users to stop if the file name or source is different.
 
@@ -14,7 +14,7 @@ LaptopTester is currently distributed as an unsigned portable Windows app. Every
 - Generate SHA-256 for every public ZIP and publish `SHA256SUMS.txt` with the release.
 - Scan the exact release folders and ZIP files with the pinned official ClamAV portable scanner after updating official signatures.
 - Publish the full `MALWARE_SCAN_REPORT.txt` with the release.
-- Expose scan status, scanner version, scan time, report URL, and checksum URL through `firebase/public/version.json` and the landing page.
+- Expose scan status, scanner version, scan time, report URL, and checksum URL in the GitHub Release notes (`RELEASE_NOTES.md`) alongside `MALWARE_SCAN_REPORT.txt` and `SHA256SUMS.txt`.
 - Retain the scan evidence as a GitHub Actions artifact for 90 days.
 - Reset the malware-review status for every new version. A result or exception
   from an older hash must never carry over to a newly built file.

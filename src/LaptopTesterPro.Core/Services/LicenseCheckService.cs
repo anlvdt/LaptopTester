@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Management;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -73,8 +75,10 @@ public class LicenseCheckService : ILicenseCheckService
                 using var process = Process.Start(startInfo);
                 if (process == null) return "";
 
+                var stderrTask = process.StandardError.ReadToEndAsync();
                 var output = process.StandardOutput.ReadToEnd();
                 process.WaitForExit(10000);
+                try { stderrTask.Wait(1000); } catch { /* ignore */ }
                 return output;
             }
             catch
@@ -153,30 +157,33 @@ public class LicenseCheckService : ILicenseCheckService
     {
         try
         {
-            var startInfo = new ProcessStartInfo
+            using var searcher = new ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
+            foreach (ManagementObject obj in searcher.Get())
             {
-                FileName = "cmd",
-                Arguments = "/c wmic os get caption",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                CreateNoWindow = true
-            };
-
-            using var process = Process.Start(startInfo);
-            if (process == null) return "N/A";
-
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(5000);
-
-            var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            if (lines.Length > 1)
-            {
-                return lines[1].Trim();
+                using (obj)
+                {
+                    var caption = obj["Caption"]?.ToString()?.Trim();
+                    if (!string.IsNullOrEmpty(caption))
+                        return caption;
+                }
             }
         }
-        catch {
-                    // Intentionally empty - exception swallowed
-                }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[LicenseCheckService] WMI Win32_OperatingSystem failed: {ex.Message}");
+        }
+
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            var productName = key?.GetValue("ProductName")?.ToString()?.Trim();
+            if (!string.IsNullOrEmpty(productName))
+                return productName;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[LicenseCheckService] Registry OS lookup failed: {ex.Message}");
+        }
 
         return "N/A";
     }

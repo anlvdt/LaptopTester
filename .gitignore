@@ -105,8 +105,12 @@ firebase/index_backup*.html
 .zcode/
 
 # Build/test logs and scratch output
+**/TestResults/
+*.trx
 build_log*.txt
 build_output.txt
+src/build_log.txt
+src/build_output.txt
 debug_log*.txt
 last_log.txt
 diff_report*.txt

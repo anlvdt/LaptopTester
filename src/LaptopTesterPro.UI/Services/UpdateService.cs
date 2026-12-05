@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -24,6 +25,9 @@ public class VersionInfo
 
     [System.Text.Json.Serialization.JsonPropertyName("download_url")]
     public string DownloadUrl { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonPropertyName("sha256_url")]
+    public string Sha256Url { get; set; } = "";
 
     [System.Text.Json.Serialization.JsonPropertyName("release_date")]
     public string ReleaseDate { get; set; } = "";
@@ -57,7 +61,7 @@ public class AutoUpdateResult
 public class UpdateService
 {
     private static readonly string LatestReleaseApiUrl = OfficialSources.LatestReleaseApiUrl;
-    private readonly HttpClient _httpClient;
+    private static readonly HttpClient SharedHttpClient = CreateHttpClient();
 
     /// <summary>Hosts allowed for auto-update package downloads.</summary>
     private static readonly HashSet<string> AllowedDownloadHosts =
@@ -65,17 +69,18 @@ public class UpdateService
 
     // Current app version - update this when releasing new version
     public static readonly string CurrentVersion = "3.8.19";
-    public static readonly int CurrentVersionCode = 399;
+    public static readonly int CurrentVersionCode = 3008019;
 
-    public UpdateService()
+    private static HttpClient CreateHttpClient()
     {
-        _httpClient = new HttpClient
+        var client = new HttpClient
         {
             Timeout = TimeSpan.FromMinutes(10)
         };
         // GitHub release API and assets require a User-Agent
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"LaptopTester/{CurrentVersion}");
-        _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"LaptopTester/{CurrentVersion}");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+        return client;
     }
 
     public async Task<UpdateCheckResult> CheckForUpdateAsync()
@@ -83,7 +88,7 @@ public class UpdateService
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var response = await _httpClient.GetStringAsync(LatestReleaseApiUrl, cts.Token);
+            var response = await SharedHttpClient.GetStringAsync(LatestReleaseApiUrl, cts.Token);
             var isArm64 = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
             var latestVersion = ParseGitHubReleaseJson(response, isArm64);
 
@@ -161,7 +166,8 @@ public class UpdateService
     public async Task<AutoUpdateResult> DownloadAndScheduleRestartAsync(
         string downloadUrl,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? checksumsUrl = null)
     {
         if (!IsAllowedDownloadUrl(downloadUrl, out var uri) || uri == null)
         {
@@ -172,7 +178,24 @@ public class UpdateService
             };
         }
 
-        var stagingRoot = Path.Combine(Path.GetTempPath(), "LaptopTesterUpdate", Guid.NewGuid().ToString("N"));
+        Uri? sumsUri = null;
+        if (!string.IsNullOrWhiteSpace(checksumsUrl))
+        {
+            if (!IsAllowedDownloadUrl(checksumsUrl, out sumsUri) || sumsUri == null)
+            {
+                return new AutoUpdateResult
+                {
+                    Success = false,
+                    ErrorMessage = "Checksums link is not trusted."
+                };
+            }
+        }
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var stagingBase = string.IsNullOrWhiteSpace(localAppData)
+            ? Path.Combine(Path.GetTempPath(), "LaptopTesterUpdate")
+            : Path.Combine(localAppData, "LaptopTesterPro", "UpdateStaging");
+        var stagingRoot = Path.Combine(stagingBase, Guid.NewGuid().ToString("N"));
         var packagePath = Path.Combine(stagingRoot, "package.bin");
         var extractDir = Path.Combine(stagingRoot, "extract");
 
@@ -183,6 +206,33 @@ public class UpdateService
 
             Log.Information("[Update] Downloading {Url} → {Path}", uri.AbsoluteUri, packagePath);
             await DownloadFileAsync(uri.AbsoluteUri, packagePath, progress, cancellationToken).ConfigureAwait(false);
+
+            if (sumsUri != null)
+            {
+                var assetName = Path.GetFileName(uri.AbsolutePath);
+                var checksumsText = await SharedHttpClient.GetStringAsync(sumsUri, cancellationToken).ConfigureAwait(false);
+                var expectedSha256 = ParseExpectedSha256(checksumsText, assetName);
+                if (string.IsNullOrEmpty(expectedSha256))
+                {
+                    throw new InvalidOperationException($"SHA-256 entry missing for '{assetName}'.");
+                }
+
+                string actualSha256;
+                await using (var pkgStream = File.OpenRead(packagePath))
+                {
+                    var hashBytes = await SHA256.HashDataAsync(pkgStream, cancellationToken).ConfigureAwait(false);
+                    actualSha256 = Convert.ToHexString(hashBytes).ToLowerInvariant();
+                }
+
+                if (!CryptographicOperations.FixedTimeEquals(
+                        Encoding.ASCII.GetBytes(actualSha256),
+                        Encoding.ASCII.GetBytes(expectedSha256)))
+                {
+                    throw new InvalidOperationException("Update package SHA-256 verification failed.");
+                }
+
+                Log.Information("[Update] SHA-256 verified for {Asset}", assetName);
+            }
 
             // Identify package type
             var isZip = IsZipFile(packagePath) ||
@@ -276,7 +326,7 @@ public class UpdateService
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
-        using var response = await _httpClient.GetAsync(
+        using var response = await SharedHttpClient.GetAsync(
             url,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
@@ -611,6 +661,7 @@ public class UpdateService
             var versionCode = ComputeVersionCode(version);
             var downloadUrl = SelectAssetDownloadUrl(root, isArm64)
                 ?? (root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? "" : "");
+            var sha256Url = SelectAssetUrlByName(root, "SHA256SUMS.txt") ?? "";
 
             var releaseDate = "";
             if (root.TryGetProperty("published_at", out var pubProp))
@@ -627,6 +678,7 @@ public class UpdateService
                 Version = version,
                 VersionCode = versionCode,
                 DownloadUrl = downloadUrl,
+                Sha256Url = sha256Url,
                 ReleaseDate = releaseDate,
                 Changelog = changelog,
                 ForceUpdate = false,
@@ -638,7 +690,7 @@ public class UpdateService
         }
     }
 
-    private static int ComputeVersionCode(string version)
+    public static int ComputeVersionCode(string version)
     {
         var parts = version.Split('-', '+')[0].Split('.');
         if (parts.Length >= 3 &&
@@ -646,9 +698,67 @@ public class UpdateService
             int.TryParse(parts[1], out var minor) &&
             int.TryParse(parts[2], out var patch))
         {
-            return major * 100 + minor * 10 + patch;
+            return major * 1_000_000 + minor * 1_000 + patch;
         }
         return 0;
+    }
+
+    private static string? SelectAssetUrlByName(JsonElement root, string fileName)
+    {
+        if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var asset in assets.EnumerateArray())
+        {
+            var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+            if (!string.IsNullOrWhiteSpace(url) &&
+                name.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return url;
+            }
+        }
+        return null;
+    }
+
+    public static string? ParseExpectedSha256(string? checksumsText, string? assetFileName)
+    {
+        if (string.IsNullOrWhiteSpace(checksumsText) || string.IsNullOrWhiteSpace(assetFileName))
+            return null;
+
+        var target = Path.GetFileName(assetFileName.Trim());
+        foreach (var rawLine in checksumsText.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#'))
+                continue;
+
+            var parts = line.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 2)
+                continue;
+
+            var hash = parts[0].Trim();
+            if (hash.Length != 64 || !IsAsciiHex(hash))
+                continue;
+
+            var entryFile = Path.GetFileName(parts[1].Trim().TrimStart('*'));
+            if (entryFile.Equals(target, StringComparison.OrdinalIgnoreCase))
+                return hash.ToLowerInvariant();
+        }
+
+        return null;
+    }
+
+    private static bool IsAsciiHex(string value)
+    {
+        foreach (var ch in value)
+        {
+            var isHex = (ch >= '0' && ch <= '9') ||
+                        (ch >= 'a' && ch <= 'f') ||
+                        (ch >= 'A' && ch <= 'F');
+            if (!isHex) return false;
+        }
+        return true;
     }
 
     private static string? SelectAssetDownloadUrl(JsonElement root, bool isArm64)
@@ -715,9 +825,10 @@ public class UpdateService
 
         if (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
         {
-            // Only our org release/download paths — blocks github.com/evil/...
+            // Only our repo release/download paths — trailing slash blocks /anlvdt/LaptopTesterEvil/...
             var path = uri.AbsolutePath;
-            return path.StartsWith("/anlvdt/LaptopTester", StringComparison.OrdinalIgnoreCase);
+            return path.StartsWith("/anlvdt/LaptopTester/", StringComparison.OrdinalIgnoreCase) ||
+                   path.StartsWith("/anlvdt/LaptopTesterPro/", StringComparison.OrdinalIgnoreCase);
         }
 
         return true;

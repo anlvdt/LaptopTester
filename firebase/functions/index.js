@@ -23,11 +23,24 @@ function invalidInput(res) {
 }
 
 function getClientIp(req) {
-  // Firebase Functions terminate Google's load balancer; the caller IP is only
-  // reliable via the first hop of X-Forwarded-For.
+  // Prefer Cloud Run / App Engine edge header; when falling back to X-Forwarded-For,
+  // use the rightmost non-loopback address appended by Google's load balancer rather
+  // than the leftmost value, which any caller can spoof.
+  const gaeIp = req.headers["x-appengine-user-ip"];
+  if (typeof gaeIp === "string" && gaeIp.trim()) return gaeIp.trim();
+
   const xff = req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.length > 0) return xff.split(",")[0].trim();
-  return req.headers["x-appengine-user-ip"] || req.connection?.remoteAddress || "unknown";
+  if (typeof xff === "string" && xff.length > 0) {
+    const parts = xff.split(",").map(s => s.trim()).filter(Boolean);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (parts[i] !== "127.0.0.1" && parts[i] !== "::1") return parts[i];
+    }
+  }
+  return req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+function hashClientIp(req, salt) {
+  return crypto.createHash("sha256").update(`${getClientIp(req)}|${salt}`).digest("hex");
 }
 
 // ---------------------------------------------------------------------------
@@ -68,7 +81,11 @@ exports.recordUsage = functions.https.onRequest(async (req, res) => {
 
   // Rate limit: a repeat report from the same installation inside this window
   // is answered from 2 point reads instead of repeating a multi-doc transaction.
+  // Also enforce an hourly per-IP cap to prevent fake installationId flooding.
   const USAGE_REPORT_MIN_INTERVAL_MS = 30 * 60 * 1000;
+  const MAX_USAGE_WRITES_PER_HOUR = 60;
+  const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
+  const ipRateRef = db.collection("usageRateLimits").doc(`${hashClientIp(req, "LTP_USAGE_V1")}_${hourBucket}`);
 
   try {
     const installationSnap = await installationRef.get();
@@ -76,6 +93,20 @@ exports.recordUsage = functions.https.onRequest(async (req, res) => {
     if (lastSeenMs && Date.now() - lastSeenMs < USAGE_REPORT_MIN_INTERVAL_MS) {
       const metricSnap = await metricRef.get();
       return res.status(200).json({ success: true, metrics: publicMetrics(metricSnap.data() || {}) });
+    }
+    const allowed = await db.runTransaction(async transaction => {
+      const rateSnap = await transaction.get(ipRateRef);
+      const count = Number(rateSnap.data()?.count || 0);
+      if (count >= MAX_USAGE_WRITES_PER_HOUR) return false;
+      transaction.set(ipRateRef, {
+        count: count + 1,
+        expiresAt: Timestamp.fromMillis(Date.now() + 48 * 60 * 60 * 1000),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      return true;
+    });
+    if (!allowed) {
+      return res.status(429).json({ success: false, errorCode: "RATE_LIMITED" });
     }
     const metrics = await db.runTransaction(async transaction => {
       const reads = [transaction.get(metricRef), transaction.get(installationRef)];
@@ -154,9 +185,7 @@ exports.submitFeedback = functions
     if (!feedback) return invalidInput(res);
 
     const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
-    const ipHash = crypto.createHash("sha256")
-      .update(`${getClientIp(req)}|LTP_FEEDBACK_V1`)
-      .digest("hex");
+    const ipHash = hashClientIp(req, "LTP_FEEDBACK_V1");
     const rateRef = db.collection("feedbackRateLimits").doc(`${ipHash}_${hourBucket}`);
 
     try {

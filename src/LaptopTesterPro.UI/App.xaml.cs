@@ -480,6 +480,7 @@ public partial class App : Application
 
         foreach (var p in all)
         {
+            var kept = false;
             try
             {
                 if (p.Id == self) continue;
@@ -492,11 +493,19 @@ public partial class App : Application
                     name.StartsWith("LaptopTester-", StringComparison.OrdinalIgnoreCase))
                 {
                     list.Add(p);
+                    kept = true;
                 }
             }
             catch
             {
                 // process exited mid-enumeration
+            }
+            finally
+            {
+                if (!kept)
+                {
+                    try { p.Dispose(); } catch { /* ignore */ }
+                }
             }
         }
 
@@ -548,7 +557,11 @@ public partial class App : Application
 
     private void OnLanguageChanged(string langCode)
     {
-        Current.Dispatcher.Invoke(() => LoadLanguageResources(langCode));
+        Current.Dispatcher.Invoke(() =>
+        {
+            CultureFallback.ApplyLocale(langCode);
+            LoadLanguageResources(langCode);
+        });
     }
 
     private void LoadLanguageResources(string langCode)
@@ -638,8 +651,7 @@ public partial class App : Application
             Log.Information("Update available: {Version} ({VersionCode}) — starting auto-apply",
                 result.LatestVersion.Version, result.LatestVersion.VersionCode);
 
-            // Auto-download, install, and restart without requiring the user to click "Update".
-            // Dialog is progress-only (Retry only if download/apply fails).
+            // Show update confirmation dialog; user confirms before downloading/applying.
             Current.Dispatcher.Invoke(() =>
             {
                 try

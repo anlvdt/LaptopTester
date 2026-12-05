@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography.X509Certificates;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -98,12 +99,21 @@ public static class DiskSpdHelper
             using var process = Process.Start(psi);
             if (process == null) return null;
 
-            var output = await process.StandardOutput.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
+            try
+            {
+                var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+                var stderrTask = process.StandardError.ReadToEndAsync(ct);
+                await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct)).ConfigureAwait(false);
 
-            if (process.ExitCode != 0) return null;
+                if (process.ExitCode != 0) return null;
 
-            return ParseDiskSpdXml(output);
+                return ParseDiskSpdXml(stdoutTask.Result);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
+                throw;
+            }
         }
         catch (OperationCanceledException) { throw; }
         catch
@@ -163,7 +173,35 @@ public static class DiskSpdHelper
 
     private static string? FindDiskSpd()
     {
-        return SearchPaths.FirstOrDefault(File.Exists);
+        return SearchPaths.FirstOrDefault(p => File.Exists(p) && IsTrustedDiskSpdBinary(p));
+    }
+
+    internal static bool IsTrustedDiskSpdBinary(string path)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            if (!string.IsNullOrWhiteSpace(programFiles))
+            {
+                var trustedProgramDir = Path.GetFullPath(Path.Combine(programFiles, "diskspd"))
+                    .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                if (fullPath.StartsWith(trustedProgramDir, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            // Binaries in portable/writable folders must carry a valid Microsoft Authenticode signature.
+            using var signed = X509Certificate.CreateFromSignedFile(fullPath);
+            using var cert = new X509Certificate2(signed);
+            if (!cert.Verify())
+                return false;
+
+            return cert.Subject.Contains("Microsoft Corporation", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     internal static bool TryCreateTargetWorkDirectory(string driveLetter, out string workDir)

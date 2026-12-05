@@ -83,7 +83,7 @@ public class ResponsiveViewportTests
         var routedViews = new[]
         {
             "Dashboard", "Hardware", "AntiFake", "Benchmark", "Report", "LicenseCheck",
-            "License", "PhysicalInspection", "BIOSCheck", "KeyboardTest", "TouchpadTest",
+            "PhysicalInspection", "BIOSCheck", "KeyboardTest", "TouchpadTest",
             "CameraTest", "MicrophoneTest", "SpeakerTest", "DisplayTest", "USBTest",
             "BatteryTest", "ChargerTest", "Temperature", "StorageTest", "Connectivity",
             "WorkflowSelection", "HardwareHub", "DeviceHub", "ActiveWorkflow",

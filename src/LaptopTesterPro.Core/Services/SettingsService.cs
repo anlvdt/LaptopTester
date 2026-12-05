@@ -62,6 +62,14 @@ public class AppSettings
     /// </summary>
     public bool ShowPageUsageHints { get; set; } = true;
     
+    public AppSettings CreateDiskCopy(string protectedToken)
+    {
+        var copy = (AppSettings)MemberwiseClone();
+        copy.RecentPages = new List<string>(RecentPages ?? new List<string>());
+        copy.CloudflareApiToken = protectedToken;
+        return copy;
+    }
+
     // Computed properties - prioritize environment variables over saved settings
     [System.Text.Json.Serialization.JsonIgnore]
     public string EffectiveAiProvider =>
@@ -99,6 +107,7 @@ public class SettingsService : ISettingsService
     internal const string DpapiPrefix = "dpapi:";
 
     private readonly string _settingsPath;
+    private readonly object _saveLock = new();
     public AppSettings Settings { get; private set; } = new();
     public event EventHandler? SettingsChanged;
 
@@ -116,27 +125,25 @@ public class SettingsService : ISettingsService
 
     public void Save()
     {
-        var plainToken = Settings.CloudflareApiToken;
         var saved = false;
-        try
+        lock (_saveLock)
         {
-            // Encrypt sensitive fields only for the on-disk payload; keep memory plaintext.
-            Settings.CloudflareApiToken = ProtectToken(plainToken);
-            var json = JsonSerializer.Serialize(Settings, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_settingsPath, json);
-            saved = true;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}");
-        }
-        finally
-        {
-            Settings.CloudflareApiToken = plainToken;
+            try
+            {
+                var protectedToken = ProtectToken(Settings.CloudflareApiToken);
+                var diskSnapshot = Settings.CreateDiskCopy(protectedToken);
+                var json = JsonSerializer.Serialize(diskSnapshot, new JsonSerializerOptions { WriteIndented = true });
+                var tempPath = _settingsPath + ".tmp";
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _settingsPath, overwrite: true);
+                saved = true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}");
+            }
         }
 
-        // Fire only after plaintext is restored — subscribers (e.g. AIAdvisorService)
-        // read Settings.CloudflareApiToken synchronously from this event.
         if (saved)
             SettingsChanged?.Invoke(this, EventArgs.Empty);
     }

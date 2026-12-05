@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def version_code(version: str) -> int:
     major, minor, patch = (int(x) for x in version.split("."))
-    return major * 100 + minor * 10 + patch
+    return major * 1_000_000 + minor * 1_000 + patch
 
 
 def prepend_changelog_md(version: str, lines: list[str], today: str) -> None:
@@ -89,7 +89,7 @@ def bump(version: str, changelog: list[str] | None = None) -> None:
         count=1,
     )
     update_text = re.sub(
-        r"public static readonly int CurrentVersionCode = \d+;",
+        r"public static readonly int CurrentVersionCode = [\d_]+;",
         f"public static readonly int CurrentVersionCode = {code};",
         update_text,
         count=1,

@@ -42,13 +42,13 @@ public class ThemeManagerTests
     }
 
     [Fact]
-    public void WhatsNew_CurrentRelease_MentionsTrialAndUsbLicensing()
+    public void WhatsNew_CurrentRelease_MentionsOpenSourceNonCommercial()
     {
         var items = WhatsNewDialog.GetHighlightsForVersion(UpdateService.CurrentVersion);
 
         items.Should().Contain(item =>
-            item.Contains("USB", StringComparison.OrdinalIgnoreCase));
+            item.Contains("PolyForm", StringComparison.OrdinalIgnoreCase));
         items.Should().Contain(item =>
-            item.Contains("7", StringComparison.OrdinalIgnoreCase));
+            item.Contains("100%", StringComparison.OrdinalIgnoreCase));
     }
 }

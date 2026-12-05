@@ -278,7 +278,7 @@ body {{
         </table>
     </div>");
 
-        // Recommendations with subtle affiliate
+        // Recommendations
         if (recommendations.Count > 0)
         {
             sb.AppendLine(@"    <!-- Recommendations -->
@@ -290,10 +290,12 @@ body {{
                 var cardClass = rec.IsPositive ? "rec-card tip" : "rec-card";
                 sb.AppendLine($@"        <div class=""{cardClass}"">
             <div class=""rec-title"">{EscapeHtml(rec.Title)}</div>
-            <div class=""rec-text"">{rec.Description}</div>");
-                if (!string.IsNullOrEmpty(rec.LinkUrl))
+            <div class=""rec-text"">{EscapeHtml(rec.Description)}</div>");
+                if (!string.IsNullOrEmpty(rec.LinkUrl) &&
+                    Uri.TryCreate(rec.LinkUrl, UriKind.Absolute, out var linkUri) &&
+                    string.Equals(linkUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
                 {
-                    sb.AppendLine($@"            <a class=""rec-link"" href=""{rec.LinkUrl}"" target=""_blank"">{EscapeHtml(rec.LinkText)} →</a>");
+                    sb.AppendLine($@"            <a class=""rec-link"" href=""{EscapeHtml(linkUri.AbsoluteUri)}"" target=""_blank"" rel=""noopener noreferrer"">{EscapeHtml(rec.LinkText)} →</a>");
                 }
                 sb.AppendLine(@"        </div>");
             }

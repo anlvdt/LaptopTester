@@ -22,6 +22,7 @@ public class UpdateServiceUrlTests
     [InlineData("https://evil.example/payload.exe")]
     [InlineData("https://laptoptester.web.app/downloads/LaptopTester.zip")]
     [InlineData("https://github.com/evil/malware/releases/download/v1/x.zip")]
+    [InlineData("https://github.com/anlvdt/LaptopTesterEvil/releases/download/v1/x.zip")]
     [InlineData("file:///C:/Windows/System32/calc.exe")]
     [InlineData("ms-msdt:something")]
     [InlineData("")]
@@ -42,7 +43,8 @@ public class UpdateServiceUrlTests
           "body": "- Improve battery diagnostics\n- Fix SMART detection\n\n## Security verification\n- Malware scan: CLEAN",
           "assets": [
             { "name": "LaptopTester-v3.9.0-win-x64.zip", "browser_download_url": "https://github.com/anlvdt/LaptopTester/releases/download/v3.9.0/LaptopTester-v3.9.0-win-x64.zip" },
-            { "name": "LaptopTester-v3.9.0-win-arm64.zip", "browser_download_url": "https://github.com/anlvdt/LaptopTester/releases/download/v3.9.0/LaptopTester-v3.9.0-win-arm64.zip" }
+            { "name": "LaptopTester-v3.9.0-win-arm64.zip", "browser_download_url": "https://github.com/anlvdt/LaptopTester/releases/download/v3.9.0/LaptopTester-v3.9.0-win-arm64.zip" },
+            { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/anlvdt/LaptopTester/releases/download/v3.9.0/SHA256SUMS.txt" }
           ]
         }
         """;
@@ -52,13 +54,48 @@ public class UpdateServiceUrlTests
 
         x64.Should().NotBeNull();
         x64!.Version.Should().Be("3.9.0");
-        x64.VersionCode.Should().Be(390);
+        x64.VersionCode.Should().Be(3_009_000);
         x64.ReleaseDate.Should().Be("2026-10-01");
         x64.DownloadUrl.Should().EndWith("-win-x64.zip");
+        x64.Sha256Url.Should().EndWith("/SHA256SUMS.txt");
         x64.Changelog.Should().Equal("Improve battery diagnostics", "Fix SMART detection");
 
         arm64.Should().NotBeNull();
         arm64!.DownloadUrl.Should().EndWith("-win-arm64.zip");
+    }
+
+    [Fact]
+    public void ParseExpectedSha256_ExtractsMatchingHexOrRejectsMalformed()
+    {
+        const string hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        var sums = $"# comment\n{hash}  LaptopTester-v3.9.0-win-x64.zip\nnot-a-hash  bad.zip\n";
+
+        UpdateService.ParseExpectedSha256(sums, "LaptopTester-v3.9.0-win-x64.zip").Should().Be(hash);
+        UpdateService.ParseExpectedSha256(sums, "bad.zip").Should().BeNull();
+        UpdateService.ParseExpectedSha256(sums, "missing.zip").Should().BeNull();
+    }
+
+    [Fact]
+    public void ComputeVersionCode_IsStrictlyMonotonicAcrossMinorAndMajorBoundaries()
+    {
+        var codes = new[] { "3.8.19", "3.8.20", "3.9.0", "4.0.0" }
+            .Select(UpdateService.ComputeVersionCode)
+            .ToArray();
+
+        codes.Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+    }
+
+    [Theory]
+    [InlineData("https://github.com/anlvdt/LaptopTester", true)]
+    [InlineData("http://127.0.0.1:11434/v1", true)]
+    [InlineData("file:///C:/Windows/System32/cmd.exe", false)]
+    [InlineData(@"\\evil-server\share\payload.exe", false)]
+    [InlineData("cmd.exe", false)]
+    [InlineData("ms-msdt:id", false)]
+    [InlineData("", false)]
+    public void UrlHelper_TryValidateHttpUrl_AllowsOnlyHttpAndHttps(string url, bool expected)
+    {
+        UrlHelper.TryValidateHttpUrl(url, out _).Should().Be(expected);
     }
 }
 

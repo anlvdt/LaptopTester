@@ -114,7 +114,8 @@ public partial class UpdateDialog : Window
             var result = await _updateService.DownloadAndScheduleRestartAsync(
                 _versionInfo.DownloadUrl,
                 progress,
-                _cts.Token);
+                _cts.Token,
+                _versionInfo.Sha256Url);
 
             if (result.Success && result.RestartScheduled)
             {
@@ -184,7 +185,7 @@ public partial class UpdateDialog : Window
         {
             MessageBox.Show(
                 TryFindResource("Update.Blocked") as string
-                    ?? "Download link is not trusted. Please update from the official website.",
+                    ?? "Download link is not trusted. Please update from GitHub Releases.",
                 TryFindResource("Update.Title") as string ?? "Update",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
