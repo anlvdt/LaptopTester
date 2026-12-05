@@ -284,16 +284,12 @@
                                 <Run Text="{DynamicResource Settings.By}" Foreground="{DynamicResource TextMuted}"/><Run Text=" "/><Run Text="Laptop Lê Ẩn" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                             </TextBlock>
                             <TextBlock Margin="0,4,0,0" Style="{DynamicResource SmallText}">
-                                <Hyperlink Click="OpenOfficialWebsite" Foreground="{DynamicResource Accent}"
-                                           AutomationProperties.Name="laptoptester.io.vn">laptoptester.io.vn</Hyperlink>
+                                <Hyperlink Click="OpenGitHub" Foreground="{DynamicResource Accent}"
+                                           AutomationProperties.Name="GitHub github.com/anlvdt/LaptopTester">github.com/anlvdt/LaptopTester</Hyperlink>
                             </TextBlock>
                             <TextBlock Margin="0,2,0,0" Style="{DynamicResource SmallText}">
                                 <Hyperlink Click="OpenFacebook" Foreground="{DynamicResource Accent}"
                                            AutomationProperties.Name="Facebook fb.com/anlvdt">fb.com/anlvdt</Hyperlink>
-                            </TextBlock>
-                            <TextBlock Margin="0,2,0,0" Style="{DynamicResource SmallText}">
-                                <Hyperlink Click="OpenGitHub" Foreground="{DynamicResource Accent}"
-                                           AutomationProperties.Name="GitHub github.com/anlvdt/LaptopTester">github.com/anlvdt/LaptopTester</Hyperlink>
                             </TextBlock>
                             <TextBlock Text="{DynamicResource Settings.OpenSourceLicense}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondary}" Style="{DynamicResource SmallText}" Margin="0,6,0,0" LineHeight="16"/>

@@ -670,7 +670,7 @@
     <system:String x:Key="Update.Retry">Thử lại</system:String>
     <system:String x:Key="Update.ManualDownload">Tải thủ công</system:String>
     <system:String x:Key="Update.Failed">Cập nhật thất bại. Kiểm tra mạng rồi thử lại.</system:String>
-    <system:String x:Key="Update.Blocked">Link tải không đáng tin. Hãy cập nhật từ laptoptester.io.vn hoặc fb.com/anlvdt.</system:String>
+    <system:String x:Key="Update.Blocked">Link tải không đáng tin. Hãy cập nhật từ github.com/anlvdt/LaptopTester hoặc fb.com/anlvdt.</system:String>
     
     <!-- AI Settings -->
     <system:String x:Key="Settings.AiSettings">Cài Đặt AI</system:String>
@@ -1296,7 +1296,7 @@
     
     <!-- Official distribution -->
     <system:String x:Key="Official.SourceTitle">Nguồn tải chính thức</system:String>
-    <system:String x:Key="Official.SourceWarning">Bản phát hành chính thức chỉ có tại laptoptester.io.vn và github.com/anlvdt/LaptopTester. Không tải từ nguồn khác để tránh mã độc hoặc chỉnh sửa trái phép.</system:String>
+    <system:String x:Key="Official.SourceWarning">Bản phát hành chính thức chỉ có tại github.com/anlvdt/LaptopTester. Không tải từ nguồn khác để tránh mã độc hoặc chỉnh sửa trái phép.</system:String>
 
     <!-- License Check View (Windows activation — not app Pro) -->
     <system:String x:Key="License.Title">Kiểm Tra Bản Quyền Windows</system:String>

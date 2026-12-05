@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -55,11 +56,7 @@ public class AutoUpdateResult
 
 public class UpdateService
 {
-    private static readonly string[] VersionUrls =
-    {
-        "https://www.laptoptester.io.vn/version.json",
-        "https://laptoptester.io.vn/version.json",
-    };
+    private static readonly string LatestReleaseApiUrl = OfficialSources.LatestReleaseApiUrl;
     private readonly HttpClient _httpClient;
 
     /// <summary>Hosts allowed for auto-update package downloads.</summary>
@@ -76,8 +73,9 @@ public class UpdateService
         {
             Timeout = TimeSpan.FromMinutes(10)
         };
-        // GitHub release assets require a User-Agent
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"LaptopTesterPro/{CurrentVersion}");
+        // GitHub release API and assets require a User-Agent
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"LaptopTester/{CurrentVersion}");
+        _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
     }
 
     public async Task<UpdateCheckResult> CheckForUpdateAsync()
@@ -85,40 +83,20 @@ public class UpdateService
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            string? response = null;
-            Exception? lastError = null;
-            foreach (var url in VersionUrls)
-            {
-                try
-                {
-                    response = await _httpClient.GetStringAsync(url, cts.Token);
-                    break;
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-                {
-                    lastError = ex;
-                }
-            }
-            if (response == null)
-                throw lastError ?? new HttpRequestException("No version endpoint responded");
-
-            var options = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            };
-
-            var latestVersion = JsonSerializer.Deserialize<VersionInfo>(response, options);
+            var response = await _httpClient.GetStringAsync(LatestReleaseApiUrl, cts.Token);
+            var isArm64 = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+            var latestVersion = ParseGitHubReleaseJson(response, isArm64);
 
             if (latestVersion == null)
             {
                 return new UpdateCheckResult
                 {
                     HasUpdate = false,
-                    ErrorMessage = "Invalid version info"
+                    ErrorMessage = "Invalid release info"
                 };
             }
 
-            var hasUpdate = latestVersion.VersionCode > CurrentVersionCode;
+            var hasUpdate = IsNewerVersion(latestVersion.Version, latestVersion.VersionCode);
 
             return new UpdateCheckResult
             {
@@ -601,6 +579,119 @@ public class UpdateService
         }
 
         return false;
+    }
+
+    internal static bool IsNewerVersion(string? remoteVersion, int remoteVersionCode)
+    {
+        if (System.Version.TryParse(remoteVersion?.TrimStart('v', 'V'), out var remote) &&
+            System.Version.TryParse(CurrentVersion, out var current))
+        {
+            return remote > current;
+        }
+        return remoteVersionCode > CurrentVersionCode;
+    }
+
+    public static VersionInfo? ParseGitHubReleaseJson(string json, bool isArm64)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("tag_name", out var tagProp))
+                return null;
+
+            var rawTag = tagProp.GetString()?.Trim() ?? "";
+            var version = rawTag.TrimStart('v', 'V');
+            if (string.IsNullOrWhiteSpace(version))
+                return null;
+
+            var versionCode = ComputeVersionCode(version);
+            var downloadUrl = SelectAssetDownloadUrl(root, isArm64)
+                ?? (root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? "" : "");
+
+            var releaseDate = "";
+            if (root.TryGetProperty("published_at", out var pubProp))
+            {
+                var published = pubProp.GetString() ?? "";
+                releaseDate = published.Length >= 10 ? published[..10] : published;
+            }
+
+            var changelog = ExtractChangelogLines(
+                root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() : null);
+
+            return new VersionInfo
+            {
+                Version = version,
+                VersionCode = versionCode,
+                DownloadUrl = downloadUrl,
+                ReleaseDate = releaseDate,
+                Changelog = changelog,
+                ForceUpdate = false,
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static int ComputeVersionCode(string version)
+    {
+        var parts = version.Split('-', '+')[0].Split('.');
+        if (parts.Length >= 3 &&
+            int.TryParse(parts[0], out var major) &&
+            int.TryParse(parts[1], out var minor) &&
+            int.TryParse(parts[2], out var patch))
+        {
+            return major * 100 + minor * 10 + patch;
+        }
+        return 0;
+    }
+
+    private static string? SelectAssetDownloadUrl(JsonElement root, bool isArm64)
+    {
+        if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var preferredSuffix = isArm64 ? "-win-arm64.zip" : "-win-x64.zip";
+        string? firstZip = null;
+        foreach (var asset in assets.EnumerateArray())
+        {
+            var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+            if (string.IsNullOrWhiteSpace(url))
+                continue;
+            if (name.EndsWith(preferredSuffix, StringComparison.OrdinalIgnoreCase))
+                return url;
+            if (firstZip == null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                firstZip = url;
+        }
+        return firstZip;
+    }
+
+    private static string[] ExtractChangelogLines(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return Array.Empty<string>();
+
+        var lines = new List<string>();
+        foreach (var raw in body.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                if (lines.Count > 0 || line.Contains("Security", StringComparison.OrdinalIgnoreCase))
+                    break;
+                continue;
+            }
+            if (line.StartsWith("#", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(line))
+                continue;
+            lines.Add(line.TrimStart('-', '*', ' '));
+        }
+        return lines.ToArray();
     }
 
     /// <summary>

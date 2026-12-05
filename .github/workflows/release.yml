@@ -4,15 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Semver version (e.g. 3.5.0)"
+        description: "Semver version (e.g. 3.8.20)"
         required: true
         type: string
       changelog:
         description: "Changelog (one item per line)"
         required: true
         type: string
-  repository_dispatch:
-    types: [admin-release]
 
 permissions:
   contents: write
@@ -29,29 +27,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          # Full history so "Commit version bump" can rebase onto main if it moved
-          # during the long build/release window (avoids non-fast-forward push).
           fetch-depth: 0
 
       - name: Resolve version and changelog
         id: meta
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          DISPATCH_VERSION: ${{ github.event.client_payload.version }}
-          DISPATCH_CHANGELOG: ${{ github.event.client_payload.changelog }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_CHANGELOG: ${{ inputs.changelog }}
         run: |
-          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
-            VERSION="$DISPATCH_VERSION"
-            CHANGELOG="$DISPATCH_CHANGELOG"
-          else
-            VERSION="$INPUT_VERSION"
-            CHANGELOG="$INPUT_CHANGELOG"
-          fi
+          VERSION="$INPUT_VERSION"
+          CHANGELOG="$INPUT_CHANGELOG"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-            echo "Version must be a valid semver value (for example 3.8.19)"
+            echo "Version must be a valid semver value (for example 3.8.20)"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -96,7 +84,6 @@ jobs:
 
       - name: Publish Windows app
         run: |
-          $version = "${{ steps.meta.outputs.version }}"
           dotnet publish src/LaptopTesterPro.UI/LaptopTesterPro.UI.csproj `
             -c Release -r win-x64 --self-contained true `
             -o "publish/win-x64" `
@@ -125,22 +112,6 @@ jobs:
             -ReportPath "MALWARE_SCAN_REPORT.txt" `
             -ChecksumsPath "SHA256SUMS.txt"
 
-      - name: Add public malware-scan metadata
-        shell: pwsh
-        run: |
-          $version = "${{ steps.meta.outputs.version }}"
-          $versionPath = "firebase/public/version.json"
-          $data = Get-Content $versionPath -Raw | ConvertFrom-Json
-          $scan = [ordered]@{
-            status = "clean"
-            scanner = $env:MALWARE_SCANNER
-            scanned_at = $env:MALWARE_SCAN_AT
-            report_url = "https://github.com/${{ env.PUBLIC_RELEASE_REPO }}/releases/download/v$version/MALWARE_SCAN_REPORT.txt"
-            checksums_url = "https://github.com/${{ env.PUBLIC_RELEASE_REPO }}/releases/download/v$version/SHA256SUMS.txt"
-          }
-          $data | Add-Member -NotePropertyName malware_scan -NotePropertyValue $scan -Force
-          $data | ConvertTo-Json -Depth 10 | Set-Content $versionPath -Encoding utf8
-
       - name: Prepare transparent release notes
         shell: pwsh
         env:
@@ -155,7 +126,7 @@ jobs:
           - Scanner: $env:MALWARE_SCANNER with freshly updated official signatures
           - SHA-256: attached as `SHA256SUMS.txt`
           - Full scan output: attached as `MALWARE_SCAN_REPORT.txt`
-          - Distribution: only laptoptester.io.vn and this official GitHub Release
+          - Official source & releases: https://github.com/${{ env.PUBLIC_RELEASE_REPO }}/releases
           - Authenticode: unsigned; Windows SmartScreen may display `Unknown publisher`
 
           LaptopTester never asks users to disable Microsoft Defender.
@@ -190,20 +161,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Landing + changelog + markdown history (bump-version.py updates these)
-          # Stage every tracked version/generated change. The malware metadata
-          # step updates version.json after the initial bump, and staging only
-          # a fixed list can leave a tracked file dirty during the rebase.
-          git add -u VERSION src/ CHANGELOG.md \
-            firebase/public/version.json \
-            firebase/public/index.html \
-            firebase/public/changelog.html
+          git add -u VERSION src/ CHANGELOG.md
           if git diff --staged --quiet; then
             echo "No version files to commit"
           else
             git commit -m "chore: release v${{ steps.meta.outputs.version }}"
-            # main may advance during build/test/publish — rebase then push.
-            # Never force-push; fail with a clear message on conflicts.
             if ! git pull --rebase --autostash origin main; then
               echo "::error::Rebase onto origin/main failed (conflict during release). Resolve manually; do not force-push."
               git rebase --abort 2>/dev/null || true
@@ -214,32 +176,3 @@ jobs:
               exit 1
             fi
           fi
-
-  deploy-web:
-    needs: release
-    runs-on: ubuntu-latest
-    if: ${{ needs.release.result == 'success' }}
-    steps:
-      # Checkout latest main (includes version bump commit from the release job).
-      # Default checkout uses the workflow-trigger SHA, which still has the old
-      # version.json and would publish stale download links to hosting.
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
-
-      - name: Deploy Firebase Hosting
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: |
-          if [ -z "$FIREBASE_TOKEN" ]; then
-            echo "FIREBASE_TOKEN not set — skipping hosting deploy"
-            exit 0
-          fi
-          npm ci
-          npm run build:css
-          echo "Deploying hosting from commit $(git rev-parse --short HEAD)"
-          cat public/version.json
-          npx firebase-tools@14.4.0 deploy --only hosting --project laptoptester --non-interactive
-        working-directory: firebase

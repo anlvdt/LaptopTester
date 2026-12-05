@@ -71,25 +71,8 @@ release/
 # Nested legacy copy (duplicate paths for tooling — not source of truth)
 LaptopTesterPro/
 
-# Laptopia local working checkout (merged into ./web; keep legacy folder ignored)
+# Laptopia local working checkout (retired web app; keep folder ignored locally)
 laptopia/
-
-# Web app (Next.js in ./web)
-web/node_modules/
-web/.next/
-web/out/
-web/deploy/
-web/test-results/
-web/playwright-report/
-web/coverage/
-web/.env*
-!web/.env.example
-web/tsconfig.tsbuildinfo
-web/next-env.d.ts
-web/video-tutorial/*.mp4
-web/video-tutorial/audio/
-web/video-tutorial/shots/
-web/video-tutorial/segments/
 
 # Scratch / local analysis folders
 .codegraph/

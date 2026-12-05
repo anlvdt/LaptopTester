@@ -1,10 +1,8 @@
-# LaptopTester — Firebase Backend
+# LaptopTester — Optional Desktop Backend (`firebase/`)
 
 ## Overview
 
-- **Landing Page (Firebase Hosting):** https://www.laptoptester.io.vn/ (`firebase/public/`)
-- **Release Console:** `firebase/admin-tools/admin.html` (local admin tool authenticated via Firebase Auth, calling `adminTriggerRelease` / `adminGetReleaseStatus`).
-- **License Model:** Non-commercial open source under **PolyForm Noncommercial License 1.0.0** (`/LICENSE`). All app features are unlocked locally with zero license keys, ads, donations, or watermarks.
+Optional Firebase Cloud Functions supporting the Windows WPF desktop application under **PolyForm Noncommercial License 1.0.0** (`/LICENSE`). Firebase Hosting and landing pages have been retired; all releases are published directly via GitHub Releases (`https://github.com/anlvdt/LaptopTester/releases`).
 
 ## Cloud Functions (`firebase/functions/`)
 
@@ -12,25 +10,18 @@
 |----------|---------|
 | `recordUsage` | Optional anonymous aggregate usage counter (hashed installation/machine IDs only; no hardware specs, serials, or personal data). |
 | `submitFeedback` | In-app bug/feature feedback delivery via `smtp.gmail.com:465` using `GMAIL_APP_PASSWORD` secret and hourly IP-hash rate limiting. |
-| `adminTriggerRelease` | Maintainer-only (`Firebase Auth` allowlist) dispatch for GitHub Actions `release.yml`. |
-| `adminGetReleaseStatus` | Maintainer-only status poller for the latest GitHub Actions `release.yml` workflow run. |
 
 ## Local Verification & Deployment
 
 ```bash
-# Build landing page Tailwind CSS
-cd firebase
-npm run build:css
-
-# Run Cloud Functions unit tests
-cd functions
+cd firebase/functions
 npm install
 npm test
+node -c index.js
 
-# Deploy manually when approved
+# Deploy manually if needed:
 # firebase functions:secrets:set GMAIL_APP_PASSWORD
-# firebase functions:secrets:set GITHUB_TOKEN
-# firebase deploy
+# firebase deploy --only functions,firestore:rules,storage --project laptoptester
 ```
 
 ## Security Posture

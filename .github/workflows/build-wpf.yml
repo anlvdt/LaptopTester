@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  landing:
+  functions:
     runs-on: ubuntu-latest
 
     steps:
@@ -21,21 +21,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
-          cache-dependency-path: firebase/package-lock.json
-
-      - name: Build landing CSS
-        working-directory: firebase
-        run: |
-          npm ci
-          npm run build:css
-          git diff --exit-code -- public/tailwind.css
+          cache-dependency-path: firebase/functions/package.json
 
       - name: Test Firebase Cloud Functions
         working-directory: firebase/functions
         run: |
-          npm ci
+          npm install
           npm test
           node -c index.js
 

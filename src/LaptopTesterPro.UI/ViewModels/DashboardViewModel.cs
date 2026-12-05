@@ -9,8 +9,6 @@ namespace LaptopTesterPro.UI.ViewModels;
 
 public partial class DashboardViewModel : ObservableObject
 {
-    private static readonly string WebAppUrl = OfficialSources.WebAppUrl;
-
     // Navigation page constants
     private const string PageQuickTest = "QuickTest";
     private const string PageShopCheckout = "ShopCheckout";
@@ -393,9 +391,6 @@ public partial class DashboardViewModel : ObservableObject
 
     [RelayCommand]
     private void NavigateToWorkflow() => NavigateTo(PageWorkflowSelection);
-
-    [RelayCommand]
-    private void OpenWebApp() => UrlHelper.OpenUrl(WebAppUrl);
 
     [RelayCommand]
     private void NavigateToHardware() => NavigateTo(PageHardware);

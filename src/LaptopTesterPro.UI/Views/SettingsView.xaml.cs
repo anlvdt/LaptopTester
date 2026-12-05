@@ -105,11 +105,6 @@ public partial class SettingsView : UserControl
         OpenUrl(OfficialSources.FacebookUrl);
     }
 
-    private void OpenOfficialWebsite(object sender, RoutedEventArgs e)
-    {
-        OpenUrl(OfficialSources.WebsiteUrl);
-    }
-
     private void OpenGitHub(object sender, RoutedEventArgs e)
     {
         OpenUrl(OfficialSources.GitHubUrl);

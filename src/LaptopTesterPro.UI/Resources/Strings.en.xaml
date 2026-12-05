@@ -670,7 +670,7 @@
     <system:String x:Key="Update.Retry">Retry</system:String>
     <system:String x:Key="Update.ManualDownload">Manual download</system:String>
     <system:String x:Key="Update.Failed">Update failed. Check your network and try again.</system:String>
-    <system:String x:Key="Update.Blocked">Download link is not trusted. Update from laptoptester.io.vn or fb.com/anlvdt.</system:String>
+    <system:String x:Key="Update.Blocked">Download link is not trusted. Update from github.com/anlvdt/LaptopTester or fb.com/anlvdt.</system:String>
     
     <!-- AI Settings -->
     <system:String x:Key="Settings.AiSettings">AI Settings</system:String>
@@ -1357,7 +1357,7 @@
     
     <!-- Official distribution -->
     <system:String x:Key="Official.SourceTitle">Official download sources</system:String>
-    <system:String x:Key="Official.SourceWarning">Official builds are distributed only at laptoptester.io.vn and github.com/anlvdt/LaptopTester. Avoid untrusted mirrors to prevent malware or tampering.</system:String>
+    <system:String x:Key="Official.SourceWarning">Official builds are distributed only at github.com/anlvdt/LaptopTester. Avoid untrusted mirrors to prevent malware or tampering.</system:String>
 
     <!-- License Check View (Windows activation — not app Pro) -->
     <system:String x:Key="License.Title">Windows License Check</system:String>

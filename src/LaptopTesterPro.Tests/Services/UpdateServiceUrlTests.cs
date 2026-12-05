@@ -10,8 +10,6 @@ public class UpdateServiceUrlTests
     [Theory]
     [InlineData("https://github.com/anlvdt/LaptopTester/releases/download/v3.6.0/LaptopTester-v3.6.0.zip")]
     [InlineData("https://github.com/anlvdt/LaptopTesterPro/releases/download/v3.8.0/app.zip")]
-    [InlineData("https://laptoptester.io.vn/downloads/LaptopTester.zip")]
-    [InlineData("https://www.laptoptester.io.vn/app.zip")]
     [InlineData("https://objects.githubusercontent.com/github-production-release-asset/123/file.zip")]
     public void Allowed_OfficialHttpsUrls_ShouldPass(string url)
     {
@@ -31,6 +29,36 @@ public class UpdateServiceUrlTests
     public void Blocked_UnsafeOrForeignUrls_ShouldFail(string? url)
     {
         UpdateService.IsAllowedDownloadUrl(url, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ParseGitHubReleaseJson_SelectsArchitectureSpecificAssetAndExtractsChangelog()
+    {
+        const string json = """
+        {
+          "tag_name": "v3.9.0",
+          "published_at": "2026-10-01T12:00:00Z",
+          "html_url": "https://github.com/anlvdt/LaptopTester/releases/tag/v3.9.0",
+          "body": "- Improve battery diagnostics\n- Fix SMART detection\n\n## Security verification\n- Malware scan: CLEAN",
+          "assets": [
+            { "name": "LaptopTester-v3.9.0-win-x64.zip", "browser_download_url": "https://github.com/anlvdt/LaptopTester/releases/download/v3.9.0/LaptopTester-v3.9.0-win-x64.zip" },
+            { "name": "LaptopTester-v3.9.0-win-arm64.zip", "browser_download_url": "https://github.com/anlvdt/LaptopTester/releases/download/v3.9.0/LaptopTester-v3.9.0-win-arm64.zip" }
+          ]
+        }
+        """;
+
+        var x64 = UpdateService.ParseGitHubReleaseJson(json, isArm64: false);
+        var arm64 = UpdateService.ParseGitHubReleaseJson(json, isArm64: true);
+
+        x64.Should().NotBeNull();
+        x64!.Version.Should().Be("3.9.0");
+        x64.VersionCode.Should().Be(390);
+        x64.ReleaseDate.Should().Be("2026-10-01");
+        x64.DownloadUrl.Should().EndWith("-win-x64.zip");
+        x64.Changelog.Should().Equal("Improve battery diagnostics", "Fix SMART detection");
+
+        arm64.Should().NotBeNull();
+        arm64!.DownloadUrl.Should().EndWith("-win-arm64.zip");
     }
 }
 

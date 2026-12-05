@@ -25,7 +25,7 @@ All contributions submitted to this repository are licensed under the **[PolyFor
 - **Windows 10/11** để chạy ứng dụng WPF đầy đủ và chạy bộ test UI/WMI
 - **macOS / Linux** có thể build kiểm tra biên dịch với `-p:EnableWindowsTargeting=true`
 - **Python 3.12+** (cho kiểm tra độ dài chuỗi localization)
-- **Node.js 20+** (cho `web/` Next.js app và `firebase/` landing page / Cloud Functions)
+- **Node.js 20+** (nếu chỉnh sửa Cloud Functions trong `firebase/functions/`)
 
 ### Build & Test (Windows)
 
@@ -58,22 +58,12 @@ python3 scripts/check-vi-length.py
 pwsh ./scripts/validate-localization.ps1
 ```
 
-### Chỉnh sửa LaptopTester Web (`web/`)
+### Chỉnh sửa Cloud Functions (`firebase/functions/`)
 
 ```bash
-cd web
-npm ci
-npm run verify
-```
-
-### Chỉnh sửa Landing Page (`firebase/public/`) & Cloud Functions (`firebase/functions/`)
-
-Nếu bạn thay đổi class Tailwind trong `firebase/public/index.html` hoặc `changelog.html`, hãy build lại CSS:
-
-```bash
-cd firebase
-npm ci
-npm run build:css
+cd firebase/functions
+npm install
+npm test
 ```
 
 ---

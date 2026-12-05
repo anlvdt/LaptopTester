@@ -21,11 +21,10 @@ Dự án được phát hành theo **[PolyForm Noncommercial License 1.0.0](LICE
 
 ---
 
-## Cấu Trúc Monorepo / Repository Structure
+## Cấu Trúc Dự Án / Repository Structure
 
-- `src/` — **LaptopTester Desktop** (Windows WPF, .NET 8: chẩn đoán phần cứng sâu WMI/SMBIOS/SMART, pin xả video, Anti-Fake, Benchmark, BYOK AI Advisor).
-- `web/` — **LaptopTester Web** ([app.laptoptester.io.vn](https://app.laptoptester.io.vn), Next.js 16 / React 19: sàng lọc nhanh 8 hạng mục trên trình duyệt, không quảng cáo).
-- `firebase/` — **Landing Page & Cloud Functions** ([laptoptester.io.vn](https://www.laptoptester.io.vn)).
+- `src/` — **LaptopTester Desktop** (Windows WPF, .NET 8: chẩn đoán phần cứng sâu WMI/SMBIOS/SMART, pin xả video, Anti-Fake, Benchmark, BYOK AI Advisor, kiểm tra cập nhật trực tiếp qua GitHub Releases).
+- `firebase/functions/` — **Backend tùy chọn** (Firebase Cloud Functions cho thống kê sử dụng ẩn danh `recordUsage` và gửi góp ý `submitFeedback`).
 
 ---
 
@@ -75,19 +74,10 @@ dotnet build src/LaptopTesterPro.sln -c Release -p:EnableWindowsTargeting=true
 
 ---
 
-## Build & Test — LaptopTester Web (`web/`)
-
-```bash
-cd web
-npm ci
-npm run verify      # lint + production build + diagnostics/security regressions
-npm run dev         # local dev server (http://localhost:3000)
-```
-
 ## Đóng góp / Contributing
 
 Rất hoan nghênh mọi đóng góp từ cộng đồng! Vui lòng xem:
 - [Hướng dẫn đóng góp (`CONTRIBUTING.md`)](CONTRIBUTING.md)
 - [Quy tắc ứng xử (`CODE_OF_CONDUCT.md`)](CODE_OF_CONDUCT.md)
 - [Giấy phép (`LICENSE`)](LICENSE)
-- Landing Page: [www.laptoptester.io.vn](https://www.laptoptester.io.vn) · Web App: [app.laptoptester.io.vn](https://app.laptoptester.io.vn)
+- [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases)
