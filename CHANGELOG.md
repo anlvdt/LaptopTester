@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.8.20 (2026-12-05)
+
+- - Security hardening: SHA-256 fail-closed updater verification, HTTP(S)-only UrlHelper, Authenticode-verified DiskSpd execution, atomic DPAPI Settings save
+- - Reliability & Windows 11 24H2+: unified LibreHardwareMonitor provider, IDisposable across audio/battery/AI/benchmark services, native WMI Windows license check (no wmic/VBScript required)
+- - Privacy & Open Source: added anonymous usage telemetry opt-out toggle in Settings, removed legacy web/landing dependencies, and switched auto-updater directly to GitHub Releases
+
 ## v3.8.19 (2026-09-12)
 
 - Fix false i9 detection and improve hardware verification accuracy
