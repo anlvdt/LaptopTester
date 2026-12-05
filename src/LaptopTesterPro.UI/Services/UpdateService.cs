@@ -61,15 +61,16 @@ public class AutoUpdateResult
 public class UpdateService
 {
     private static readonly string LatestReleaseApiUrl = OfficialSources.LatestReleaseApiUrl;
-    private static readonly HttpClient SharedHttpClient = CreateHttpClient();
+
+    // Current app version MUST be initialized before CreateHttpClient() uses it.
+    public static readonly string CurrentVersion = "3.8.19";
+    public static readonly int CurrentVersionCode = 3008019;
 
     /// <summary>Hosts allowed for auto-update package downloads.</summary>
     private static readonly HashSet<string> AllowedDownloadHosts =
         new(OfficialSources.AllowedDownloadHosts, StringComparer.OrdinalIgnoreCase);
 
-    // Current app version - update this when releasing new version
-    public static readonly string CurrentVersion = "3.8.19";
-    public static readonly int CurrentVersionCode = 3008019;
+    private static readonly HttpClient SharedHttpClient = CreateHttpClient();
 
     private static HttpClient CreateHttpClient()
     {
@@ -78,7 +79,8 @@ public class UpdateService
             Timeout = TimeSpan.FromMinutes(10)
         };
         // GitHub release API and assets require a User-Agent
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"LaptopTester/{CurrentVersion}");
+        client.DefaultRequestHeaders.UserAgent.Add(
+            new System.Net.Http.Headers.ProductInfoHeaderValue("LaptopTester", CurrentVersion));
         client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
         return client;
     }
