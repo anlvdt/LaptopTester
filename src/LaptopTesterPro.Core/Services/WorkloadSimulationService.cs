@@ -9,7 +9,7 @@ namespace LaptopTesterPro.Core.Services;
 /// Extracted from BatteryTestService to follow Single Responsibility Principle.
 /// Inspired by: https://github.com/duyluandethuong/laptop_battery_test (Duy Luân)
 /// </summary>
-public class WorkloadSimulationService : IWorkloadSimulationService
+public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 {
     public WorkloadSimulationService() { }
 
@@ -192,9 +192,19 @@ public class WorkloadSimulationService : IWorkloadSimulationService
                     }
                 }
                 catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Close launched app failed: {ex.Message}"); }
+                finally
+                {
+                    try { proc.Dispose(); } catch { /* ignore */ }
+                }
             }
             _launchedProcesses.Clear();
         }
+    }
+
+    public void Dispose()
+    {
+        CloseAllLaunchedApps();
+        GC.SuppressFinalize(this);
     }
 
     // ==================== Workload Loops ====================
@@ -443,6 +453,9 @@ public class WorkloadSimulationService : IWorkloadSimulationService
 
     public async Task RunYouTubeWorkloadAsync(int durationMinutes, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+        if (durationMinutes <= 0) return;
+
         try
         {
             StartTrackedProcess(new ProcessStartInfo

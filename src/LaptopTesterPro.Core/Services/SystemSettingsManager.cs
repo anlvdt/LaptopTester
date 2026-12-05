@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Management;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using NAudio.CoreAudioApi;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -11,16 +11,6 @@ namespace LaptopTesterPro.Core.Services;
 /// </summary>
 public class SystemSettingsManager : ISystemSettingsManager
 {
-    // Volume control P/Invoke
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetDesktopWindow();
-
-    private const int APPCOMMAND_VOLUME_MUTE = 0x80000;
-    private const int WM_APPCOMMAND = 0x319;
-
     // Settings backup state
     private bool _settingsSaved = false;
     private byte _originalBrightness = 100;
@@ -28,6 +18,7 @@ public class SystemSettingsManager : ISystemSettingsManager
     private int _originalStandbyTimeoutDc = 30;
     private int _originalMonitorTimeoutDc = 15;
     private bool _wasVolumeMuted = false;
+    private bool _previousMuteState = false;
 
     /// <summary>
     /// Messages log for status reporting.
@@ -126,12 +117,21 @@ public class SystemSettingsManager : ISystemSettingsManager
 
     public void MuteSystemVolume()
     {
+        if (!OperatingSystem.IsWindows())
+            return;
+
         try
         {
-            var hwnd = GetDesktopWindow();
-            SendMessage(hwnd, WM_APPCOMMAND, hwnd, (IntPtr)APPCOMMAND_VOLUME_MUTE);
-            _wasVolumeMuted = true;
-            Messages.Enqueue("[Settings] Volume muted for test.");
+            // Explicit CoreAudio mute (never toggle keystrokes which unmute an already muted system)
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            if (device?.AudioEndpointVolume != null)
+            {
+                _previousMuteState = device.AudioEndpointVolume.Mute;
+                device.AudioEndpointVolume.Mute = true;
+                _wasVolumeMuted = true;
+                Messages.Enqueue("[Settings] Volume muted for test.");
+            }
         }
         catch (Exception ex)
         {
@@ -141,13 +141,19 @@ public class SystemSettingsManager : ISystemSettingsManager
 
     public void UnmuteSystemVolume()
     {
-        if (!_wasVolumeMuted) return;
+        if (!_wasVolumeMuted || !OperatingSystem.IsWindows())
+            return;
+
         try
         {
-            var hwnd = GetDesktopWindow();
-            SendMessage(hwnd, WM_APPCOMMAND, hwnd, (IntPtr)APPCOMMAND_VOLUME_MUTE);
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            if (device?.AudioEndpointVolume != null)
+            {
+                device.AudioEndpointVolume.Mute = _previousMuteState;
+            }
             _wasVolumeMuted = false;
-            Messages.Enqueue("[Settings] Volume unmuted.");
+            Messages.Enqueue("[Settings] Volume restored.");
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Unmute volume failed: {ex.Message}"); }
     }
@@ -164,11 +170,15 @@ public class SystemSettingsManager : ISystemSettingsManager
                 CreateNoWindow = true,
                 RedirectStandardOutput = true
             };
-            var proc = System.Diagnostics.Process.Start(psi);
+            using var proc = System.Diagnostics.Process.Start(psi);
             if (proc != null)
             {
                 var output = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(3000);
+                if (!proc.WaitForExit(3000))
+                {
+                    try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+                    return "";
+                }
                 return output;
             }
         }
@@ -178,15 +188,27 @@ public class SystemSettingsManager : ISystemSettingsManager
 
     public int ParseDcTimeoutMinutes(string powercfgOutput, int fallback)
     {
+        if (string.IsNullOrWhiteSpace(powercfgOutput))
+            return fallback;
+
         try
         {
-            var match = Regex.Match(
+            // Language-agnostic: powercfg /query outputs AC Power Setting Index then DC Power Setting Index
+            // as hex values (e.g. ": 0x00000384") regardless of Windows display language.
+            var enMatch = Regex.Match(
                 powercfgOutput,
                 @"Current DC Power Setting Index:\s*0x([0-9a-fA-F]+)",
                 RegexOptions.IgnoreCase);
-            if (match.Success)
+            if (enMatch.Success)
             {
-                var seconds = Convert.ToInt32(match.Groups[1].Value, 16);
+                var seconds = Convert.ToInt32(enMatch.Groups[1].Value, 16);
+                return seconds / 60;
+            }
+
+            var hexMatches = Regex.Matches(powercfgOutput, @":\s*0x([0-9a-fA-F]+)");
+            if (hexMatches.Count >= 2)
+            {
+                var seconds = Convert.ToInt32(hexMatches[^1].Groups[1].Value, 16);
                 return seconds / 60;
             }
         }

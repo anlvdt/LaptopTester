@@ -140,6 +140,16 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
         {
             // Get basic power status (kernel32 — fast)
             GetSystemPowerStatus(out var powerStatus);
+            // BatteryFlag 128 = no system battery, 255 = unknown status
+            if (powerStatus.BatteryFlag is 128 or 255)
+            {
+                return new BatteryDetailInfo(
+                    "Unknown", "Unknown", 0, 0, 0, 0, 0, -1, 0, 0,
+                    _localization.Get("battery.notFound"), null,
+                    0, 0, _localization.Get("battery.healthUnavailable"), null, 0, null,
+                    _localization.Get("battery.healthUnavailable"));
+            }
+
             // 255 = unknown per Win32; never use as 255% charge
             var chargePercent = BatteryHealthMath.SanitizeChargePercent(powerStatus.BatteryLifePercent);
             var isCharging = powerStatus.ACLineStatus == 1;
@@ -207,8 +217,12 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var staticRow = (await staticTask.ConfigureAwait(false))?.FirstOrDefault();
             if (staticRow != null)
             {
-                designCapacity = Convert.ToInt32(staticRow.GetValueOrDefault("DesignedCapacity") ?? designCapacity);
-                manufacturer = staticRow.GetValueOrDefault("ManufactureName")?.ToString()?.Trim() ?? manufacturer;
+                var staticDesign = Convert.ToInt32(staticRow.GetValueOrDefault("DesignedCapacity") ?? 0);
+                if (staticDesign > 0)
+                    designCapacity = staticDesign;
+                var staticMfg = staticRow.GetValueOrDefault("ManufactureName")?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(staticMfg))
+                    manufacturer = staticMfg;
                 var chemistryStr = staticRow.GetValueOrDefault("Chemistry")?.ToString()?.Trim();
                 if (!string.IsNullOrEmpty(chemistryStr) && chemistry is "Unknown" or "Other")
                     chemistry = chemistryStr;
@@ -216,7 +230,11 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
             var fullRow = (await fullTask.ConfigureAwait(false))?.FirstOrDefault();
             if (fullRow != null)
-                fullChargeCapacity = Convert.ToInt32(fullRow.GetValueOrDefault("FullChargedCapacity") ?? fullChargeCapacity);
+            {
+                var wmiFull = Convert.ToInt32(fullRow.GetValueOrDefault("FullChargedCapacity") ?? 0);
+                if (wmiFull > 0)
+                    fullChargeCapacity = wmiFull;
+            }
 
             var statusRow = (await statusTask.ConfigureAwait(false))?.FirstOrDefault();
             if (statusRow != null)
@@ -490,95 +508,125 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
     public async Task<BatteryReportData?> ParseBatteryReportAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() =>
+        var reportPath = Path.Combine(Path.GetTempPath(), $"battery-report-{Guid.NewGuid():N}.xml");
+
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "powercfg",
+                Arguments = $"/batteryreport /output \"{reportPath}\" /xml",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+
+            using var process = System.Diagnostics.Process.Start(psi);
+            if (process == null)
+                return null;
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var stderrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+            try
+            {
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
+                if (cancellationToken.IsCancellationRequested)
+                    throw;
+                return null;
+            }
+
+            if (!File.Exists(reportPath))
+                return null;
+
+            var xmlContent = await File.ReadAllTextAsync(reportPath, cancellationToken).ConfigureAwait(false);
+            var xml = XDocument.Parse(xmlContent);
+            var ns = xml.Root?.GetDefaultNamespace() ?? XNamespace.None;
+
+            var systemInfo = xml.Descendants(ns + "SystemInformation").FirstOrDefault();
+            var computerName = systemInfo?.Element(ns + "ComputerName")?.Value ?? "";
+            var systemProductName = systemInfo?.Element(ns + "SystemProductName")?.Value ?? "";
+            var biosVersion = systemInfo?.Element(ns + "BIOSVersion")?.Value ?? "";
+            var osVersion = systemInfo?.Element(ns + "OSBuild")?.Value ?? "";
+
+            var batteryInfo = xml.Descendants(ns + "Battery").FirstOrDefault();
+            var batteryName = batteryInfo?.Element(ns + "Id")?.Value ?? "";
+            var manufacturer = batteryInfo?.Element(ns + "Manufacturer")?.Value ?? "";
+            var chemistry = batteryInfo?.Element(ns + "Chemistry")?.Value ?? "";
+            var designCapacity = ParseInt(batteryInfo?.Element(ns + "DesignCapacity")?.Value);
+            var fullChargeCapacity = ParseInt(batteryInfo?.Element(ns + "FullChargeCapacity")?.Value);
+            var cycleCount = ParseInt(batteryInfo?.Element(ns + "CycleCount")?.Value);
+
+            var capacityHistory = new List<BatteryCapacityHistory>();
+            var historyEntries = xml.Descendants(ns + "CapacityHistory")
+                .SelectMany(ch => ch.Elements(ns + "CapacityHistoryEntry"));
+
+            foreach (var entry in historyEntries)
+            {
+                var dateStr = entry.Element(ns + "StartDate")?.Value;
+                if (DateTime.TryParse(dateStr, out var date))
+                {
+                    var fullCharge = ParseInt(entry.Element(ns + "FullChargeCapacity")?.Value);
+                    var design = ParseInt(entry.Element(ns + "DesignCapacity")?.Value);
+                    var health = design > 0 ? (double)fullCharge / design * 100 : 0;
+                    capacityHistory.Add(new BatteryCapacityHistory(date, fullCharge, design, Math.Round(health, 1)));
+                }
+            }
+
+            var recentUsage = new List<BatteryUsageEntry>();
+            var usageEntries = xml.Descendants(ns + "RecentUsage")
+                .SelectMany(ru => ru.Elements(ns + "UsageEntry"));
+
+            foreach (var entry in usageEntries.Take(50))
+            {
+                var timestampStr = entry.Element(ns + "Timestamp")?.Value;
+                if (DateTime.TryParse(timestampStr, out var timestamp))
+                {
+                    var state = entry.Element(ns + "State")?.Value ?? "";
+                    var source = entry.Element(ns + "Source")?.Value ?? "";
+                    var capacityRemaining = ParseInt(entry.Element(ns + "ChargeCapacity")?.Value);
+                    var capacityPercent = ParseInt(entry.Element(ns + "ChargeCapacityPercent")?.Value);
+                    recentUsage.Add(new BatteryUsageEntry(timestamp, state, source, capacityRemaining, capacityPercent));
+                }
+            }
+
+            return new BatteryReportData(
+                computerName, systemProductName, biosVersion, osVersion,
+                DateTime.Now, batteryName, manufacturer, chemistry,
+                designCapacity, fullChargeCapacity, cycleCount,
+                capacityHistory.OrderByDescending(h => h.Date).ToList(),
+                recentUsage.OrderByDescending(u => u.StartTime).ToList()
+            );
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[BatteryTestService] ParseBatteryReport failed: {ex.Message}");
+            return null;
+        }
+        finally
         {
             try
             {
-                var reportPath = Path.Combine(Path.GetTempPath(), "battery-report.xml");
-                
-                var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = "powercfg",
-                    Arguments = $"/batteryreport /output \"{reportPath}\" /xml",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-
-                var process = System.Diagnostics.Process.Start(psi);
-                process?.WaitForExit(10000);
-
-                if (!File.Exists(reportPath))
-                    return null;
-
-                var xml = XDocument.Load(reportPath);
-                var ns = xml.Root?.GetDefaultNamespace() ?? XNamespace.None;
-
-                var systemInfo = xml.Descendants(ns + "SystemInformation").FirstOrDefault();
-                var computerName = systemInfo?.Element(ns + "ComputerName")?.Value ?? "";
-                var systemProductName = systemInfo?.Element(ns + "SystemProductName")?.Value ?? "";
-                var biosVersion = systemInfo?.Element(ns + "BIOSVersion")?.Value ?? "";
-                var osVersion = systemInfo?.Element(ns + "OSBuild")?.Value ?? "";
-
-                var batteryInfo = xml.Descendants(ns + "Battery").FirstOrDefault();
-                var batteryName = batteryInfo?.Element(ns + "Id")?.Value ?? "";
-                var manufacturer = batteryInfo?.Element(ns + "Manufacturer")?.Value ?? "";
-                var chemistry = batteryInfo?.Element(ns + "Chemistry")?.Value ?? "";
-                var designCapacity = ParseInt(batteryInfo?.Element(ns + "DesignCapacity")?.Value);
-                var fullChargeCapacity = ParseInt(batteryInfo?.Element(ns + "FullChargeCapacity")?.Value);
-                var cycleCount = ParseInt(batteryInfo?.Element(ns + "CycleCount")?.Value);
-
-                var capacityHistory = new List<BatteryCapacityHistory>();
-                var historyEntries = xml.Descendants(ns + "CapacityHistory")
-                    .SelectMany(ch => ch.Elements(ns + "CapacityHistoryEntry"));
-
-                foreach (var entry in historyEntries)
-                {
-                    var dateStr = entry.Element(ns + "StartDate")?.Value;
-                    if (DateTime.TryParse(dateStr, out var date))
-                    {
-                        var fullCharge = ParseInt(entry.Element(ns + "FullChargeCapacity")?.Value);
-                        var design = ParseInt(entry.Element(ns + "DesignCapacity")?.Value);
-                        var health = design > 0 ? (double)fullCharge / design * 100 : 100;
-                        capacityHistory.Add(new BatteryCapacityHistory(date, fullCharge, design, Math.Round(health, 1)));
-                    }
-                }
-
-                var recentUsage = new List<BatteryUsageEntry>();
-                var usageEntries = xml.Descendants(ns + "RecentUsage")
-                    .SelectMany(ru => ru.Elements(ns + "UsageEntry"));
-
-                foreach (var entry in usageEntries.Take(50))
-                {
-                    var timestampStr = entry.Element(ns + "Timestamp")?.Value;
-                    if (DateTime.TryParse(timestampStr, out var timestamp))
-                    {
-                        var state = entry.Element(ns + "State")?.Value ?? "";
-                        var source = entry.Element(ns + "Source")?.Value ?? "";
-                        var capacityRemaining = ParseInt(entry.Element(ns + "ChargeCapacity")?.Value);
-                        var capacityPercent = ParseInt(entry.Element(ns + "ChargeCapacityPercent")?.Value);
-                        recentUsage.Add(new BatteryUsageEntry(timestamp, state, source, capacityRemaining, capacityPercent));
-                    }
-                }
-
-                try { File.Delete(reportPath); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Battery report temp delete failed: {ex.Message}"); }
-
-                return new BatteryReportData(
-                    computerName, systemProductName, biosVersion, osVersion,
-                    DateTime.Now, batteryName, manufacturer, chemistry,
-                    designCapacity, fullChargeCapacity, cycleCount,
-                    capacityHistory.OrderByDescending(h => h.Date).ToList(),
-                    recentUsage.OrderByDescending(u => u.StartTime).ToList()
-                );
+                if (File.Exists(reportPath))
+                    File.Delete(reportPath);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[BatteryTestService] ParseBatteryReport failed: {ex.Message}");
-                return null;
+                System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Battery report temp delete failed: {ex.Message}");
             }
-        });
+        }
     }
 
     private static int ParseInt(string? value)

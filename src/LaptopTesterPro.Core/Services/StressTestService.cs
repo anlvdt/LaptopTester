@@ -18,6 +18,7 @@ public class StressTestService : IStressTestService, IDisposable
 {
     private readonly IHardwareMonitorProvider _monitorProvider;
     private readonly bool _ownsProvider;
+    private readonly UserModeCpuFrequencyReader _freqReader = new();
 
     public StressTestService(IHardwareMonitorProvider? monitorProvider = null)
     {
@@ -27,7 +28,7 @@ public class StressTestService : IStressTestService, IDisposable
 
     private float GetCpuTemperature()
     {
-        return _monitorProvider.Execute(computer =>
+        var lhmTemp = _monitorProvider.Execute(computer =>
         {
             foreach (var hardware in computer.Hardware)
             {
@@ -46,15 +47,17 @@ public class StressTestService : IStressTestService, IDisposable
             }
             return 0f;
         }, 0f);
+
+        return lhmTemp > 0 ? lhmTemp : TemperatureService.TryReadCpuTempFromWmi();
     }
 
     /// <summary>
-    /// Gets current CPU clock speed (MHz) from LibreHardwareMonitor.
-    /// Used to detect thermal throttling during stress tests.
+    /// Gets current CPU clock speed (MHz) from LibreHardwareMonitor, falling back
+    /// to user-mode PerformanceCounter when kernel drivers are disabled.
     /// </summary>
     private float GetCpuClockSpeed()
     {
-        return _monitorProvider.Execute(computer =>
+        var lhmClock = _monitorProvider.Execute(computer =>
         {
             float maxClock = 0;
             foreach (var hardware in computer.Hardware)
@@ -75,6 +78,8 @@ public class StressTestService : IStressTestService, IDisposable
             }
             return maxClock;
         }, 0f);
+
+        return lhmClock > 0 ? lhmClock : _freqReader.ReadClockMHz();
     }
 
     /// <summary>
@@ -82,7 +87,23 @@ public class StressTestService : IStressTestService, IDisposable
     /// </summary>
     public async Task<CpuStressResult> RunCpuStressTestAsync(int durationSeconds, IProgress<StressTestProgress>? progress = null, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         var startTemp = GetCpuTemperature();
+        if (durationSeconds <= 0)
+        {
+            return new CpuStressResult
+            {
+                StartTemperature = startTemp,
+                EndTemperature = startTemp,
+                MaxTemperature = startTemp,
+                DurationSeconds = 0,
+                Stable = true,
+                Score = 0
+            };
+        }
+
+        _freqReader.Prime();
         var maxTemp = startTemp;
         var errors = 0L;
         var iterations = 0L;
@@ -100,53 +121,60 @@ public class StressTestService : IStressTestService, IDisposable
         var tasks = new List<Task>();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
-        // Run stress on all cores
-        for (int core = 0; core < coreCount; core++)
+        try
         {
-            tasks.Add(Task.Run(() =>
+            // Run stress on all cores
+            for (int core = 0; core < coreCount; core++)
             {
-                while (!cts.Token.IsCancellationRequested && DateTime.Now < endTime)
+                tasks.Add(Task.Run(() =>
                 {
-                    // Lucas-Lehmer primality test (Prime95 style)
-                    if (!RunLucasLehmerTest(17)) // Test M17 = 131071 (prime)
-                        Interlocked.Increment(ref errors);
-                    Interlocked.Increment(ref iterations);
+                    while (!cts.Token.IsCancellationRequested && DateTime.Now < endTime)
+                    {
+                        // Lucas-Lehmer primality test (Prime95 style)
+                        if (!RunLucasLehmerTest(17)) // Test M17 = 131071 (prime)
+                            Interlocked.Increment(ref errors);
+                        Interlocked.Increment(ref iterations);
 
-                    // FFT-style computation
-                    RunFFTComputation();
-                    Interlocked.Increment(ref iterations);
-                }
-            }, cts.Token));
+                        // FFT-style computation
+                        RunFFTComputation();
+                        Interlocked.Increment(ref iterations);
+                    }
+                }, cts.Token));
+            }
+
+            // Monitor progress with throttling detection
+            while (!ct.IsCancellationRequested && DateTime.Now < endTime)
+            {
+                await Task.Delay(1000, ct);
+                var currentTemp = GetCpuTemperature();
+                if (currentTemp > maxTemp) maxTemp = currentTemp;
+
+                // Track clock speed for throttling detection
+                var currentClock = GetCpuClockSpeed();
+                if (currentClock > peakClockMHz) peakClockMHz = currentClock;
+                endClockMHz = currentClock; // Keep updating to get final clock
+
+                var elapsed = sw.Elapsed.TotalSeconds;
+                var percent = (int)(elapsed / durationSeconds * 100);
+
+                // Include throttle warning in progress (shared tier logic)
+                var throttleInfo = CpuThrottleCheckService
+                    .EvaluateQuickThrottle(peakClockMHz, currentClock, currentTemp).IsThrottling
+                    ? " | ⚠ THROTTLE" : "";
+                progress?.Report(new StressTestProgress("CPU", percent,
+                    $"CPU: {currentTemp:F0}C | {currentClock:F0}MHz | Iterations: {iterations:N0} | Errors: {errors}{throttleInfo}"));
+            }
         }
-
-        // Monitor progress with throttling detection
-        while (!ct.IsCancellationRequested && DateTime.Now < endTime)
+        finally
         {
-            await Task.Delay(1000, ct);
-            var currentTemp = GetCpuTemperature();
-            if (currentTemp > maxTemp) maxTemp = currentTemp;
-
-            // Track clock speed for throttling detection
-            var currentClock = GetCpuClockSpeed();
-            if (currentClock > peakClockMHz) peakClockMHz = currentClock;
-            endClockMHz = currentClock; // Keep updating to get final clock
-
-            var elapsed = sw.Elapsed.TotalSeconds;
-            var percent = (int)(elapsed / durationSeconds * 100);
-
-            // Include throttle warning in progress (shared tier logic)
-            var throttleInfo = CpuThrottleCheckService
-                .EvaluateQuickThrottle(peakClockMHz, currentClock, currentTemp).IsThrottling
-                ? " | ⚠ THROTTLE" : "";
-            progress?.Report(new StressTestProgress("CPU", percent,
-                $"CPU: {currentTemp:F0}C | {currentClock:F0}MHz | Iterations: {iterations:N0} | Errors: {errors}{throttleInfo}"));
+            cts.Cancel();
+            try { await Task.WhenAll(tasks); }
+            catch (OperationCanceledException) { /* Expected on cancellation */ }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[StressTestService] Stress task error: {ex.Message}"); }
+            finally { cts.Dispose(); }
         }
 
-        cts.Cancel();
-        try { await Task.WhenAll(tasks); }
-        catch (OperationCanceledException) { /* Expected on cancellation */ }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[StressTestService] Stress task error: {ex.Message}"); }
-        finally { cts.Dispose(); }
+        ct.ThrowIfCancellationRequested();
 
         var endTemp = GetCpuTemperature();
 
@@ -164,7 +192,7 @@ public class StressTestService : IStressTestService, IDisposable
             Iterations = iterations,
             DurationSeconds = (int)sw.Elapsed.TotalSeconds,
             Stable = errors == 0,
-            Score = CalculateCpuScore(iterations, sw.Elapsed.TotalSeconds, coreCount),
+            Score = CalculateCpuScore(iterations, sw.Elapsed.TotalSeconds),
             ThrottlingDetected = throttled,
             PeakClockMHz = peakClockMHz,
             EndClockMHz = endClockMHz
@@ -212,32 +240,59 @@ public class StressTestService : IStressTestService, IDisposable
         }
     }
 
-    private int CalculateCpuScore(long iterations, double seconds, int cores)
+    internal static int CalculateCpuScore(long iterations, double seconds)
     {
         if (seconds <= 0) return 0;
         var opsPerSecond = iterations / seconds;
-        // Normalize to a 0-10000 scale
-        return (int)(opsPerSecond / cores * 10);
+        // Total multi-core throughput (do not divide by core count)
+        return (int)Math.Min(int.MaxValue, Math.Round(opsPerSecond * 10));
     }
 
     /// <summary>
-    /// RAM Test - Pattern-based memory testing
+    /// RAM Test - Pattern-based memory testing (uses 64-bit byte sizing and chunked buffers
+    /// so sizeMB >= 2048 works without int overflow).
     /// </summary>
     public async Task<RamTestResult> RunRamTestAsync(int sizeMB, IProgress<StressTestProgress>? progress = null, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+        if (sizeMB <= 0)
+        {
+            return new RamTestResult
+            {
+                TestedMB = 0,
+                Errors = -1,
+                Passed = false,
+                ErrorMessage = "Invalid RAM test size"
+            };
+        }
+
         var errors = 0L;
-        var testSize = sizeMB * 1024 * 1024;
+        long totalBytes = (long)sizeMB * 1024L * 1024L;
+        const int maxChunkBytes = 256 * 1024 * 1024; // 256 MB chunks (avoids 2GB single-array limit)
         var sw = Stopwatch.StartNew();
 
         progress?.Report(new StressTestProgress("RAM", 0, $"Cap phat {sizeMB}MB bo nho..."));
 
-        byte[] buffer;
+        var chunks = new List<byte[]>();
         try
         {
-            buffer = new byte[testSize];
+            long remaining = totalBytes;
+            while (remaining > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                int chunkLen = (int)Math.Min(maxChunkBytes, remaining);
+                chunks.Add(new byte[chunkLen]);
+                remaining -= chunkLen;
+            }
         }
-        catch (OutOfMemoryException)
+        catch (OperationCanceledException)
         {
+            chunks.Clear();
+            throw;
+        }
+        catch (Exception ex) when (ex is OutOfMemoryException or OverflowException)
+        {
+            chunks.Clear();
             return new RamTestResult
             {
                 TestedMB = 0,
@@ -260,17 +315,26 @@ public class StressTestService : IStressTestService, IDisposable
             var percent = currentStep * 100 / totalSteps;
             progress?.Report(new StressTestProgress("RAM", percent, $"Test pattern 0x{pattern:X2}..."));
 
-            // Write pattern
-            await Task.Run(() => Array.Fill(buffer, pattern), ct);
+            await Task.Run(() =>
+            {
+                foreach (var chunk in chunks)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Array.Fill(chunk, pattern);
+                }
+            }, ct);
 
-            // Verify
             var patternErrors = await Task.Run(() =>
             {
                 var e = 0L;
-                for (int i = 0; i < buffer.Length; i++)
+                foreach (var chunk in chunks)
                 {
-                    if (buffer[i] != pattern)
-                        e++;
+                    ct.ThrowIfCancellationRequested();
+                    for (int i = 0; i < chunk.Length; i++)
+                    {
+                        if (chunk[i] != pattern)
+                            e++;
+                    }
                 }
                 return e;
             }, ct);
@@ -278,34 +342,59 @@ public class StressTestService : IStressTestService, IDisposable
             errors += patternErrors;
         }
 
-        // Random data test
-        if (!ct.IsCancellationRequested)
+        // Random data test (chunk-sized reference buffer so RAM usage stays bounded)
+        if (!ct.IsCancellationRequested && chunks.Count > 0)
         {
             currentStep++;
             progress?.Report(new StressTestProgress("RAM", currentStep * 100 / totalSteps, "Test random data..."));
 
-            var random = new Random();
-            var expected = new byte[testSize];
-            random.NextBytes(expected);
-
-            await Task.Run(() => Array.Copy(expected, buffer, testSize), ct);
-
-            var randomErrors = await Task.Run(() =>
+            try
             {
-                var e = 0L;
-                for (int i = 0; i < buffer.Length; i++)
-                {
-                    if (buffer[i] != expected[i])
-                        e++;
-                }
-                return e;
-            }, ct);
+                var random = new Random();
+                var expected = new byte[chunks[0].Length];
+                random.NextBytes(expected);
 
-            errors += randomErrors;
+                await Task.Run(() =>
+                {
+                    foreach (var chunk in chunks)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        Array.Copy(expected, chunk, chunk.Length);
+                    }
+                }, ct);
+
+                var randomErrors = await Task.Run(() =>
+                {
+                    var e = 0L;
+                    foreach (var chunk in chunks)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        for (int i = 0; i < chunk.Length; i++)
+                        {
+                            if (chunk[i] != expected[i])
+                                e++;
+                        }
+                    }
+                    return e;
+                }, ct);
+
+                errors += randomErrors;
+            }
+            catch (OutOfMemoryException)
+            {
+                chunks.Clear();
+                return new RamTestResult
+                {
+                    TestedMB = 0,
+                    Errors = -1,
+                    Passed = false,
+                    ErrorMessage = "Khong du bo nho de test"
+                };
+            }
         }
 
         // Walking bit test (simplified)
-        if (!ct.IsCancellationRequested)
+        if (!ct.IsCancellationRequested && chunks.Count > 0)
         {
             currentStep++;
             progress?.Report(new StressTestProgress("RAM", currentStep * 100 / totalSteps, "Test walking bit..."));
@@ -313,17 +402,18 @@ public class StressTestService : IStressTestService, IDisposable
             var walkErrors = await Task.Run(() =>
             {
                 var e = 0L;
-                var testBlock = Math.Min(1024 * 1024, buffer.Length); // Test 1MB block
+                var firstChunk = chunks[0];
+                var testBlock = Math.Min(1024 * 1024, firstChunk.Length); // Test 1MB block
 
                 for (int bit = 0; bit < 8; bit++)
                 {
                     byte walkPattern = (byte)(1 << bit);
                     for (int i = 0; i < testBlock; i++)
-                        buffer[i] = walkPattern;
+                        firstChunk[i] = walkPattern;
 
                     for (int i = 0; i < testBlock; i++)
                     {
-                        if (buffer[i] != walkPattern)
+                        if (firstChunk[i] != walkPattern)
                             e++;
                     }
                 }
@@ -333,6 +423,7 @@ public class StressTestService : IStressTestService, IDisposable
             errors += walkErrors;
         }
 
+        ct.ThrowIfCancellationRequested();
         progress?.Report(new StressTestProgress("RAM", 100, errors == 0 ? "PASSED" : $"FAILED - {errors} errors"));
 
         return new RamTestResult
@@ -350,10 +441,16 @@ public class StressTestService : IStressTestService, IDisposable
     /// </summary>
     public async Task<FullStressResult> RunFullStressTestAsync(int durationSeconds, IProgress<StressTestProgress>? progress = null, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var result = new FullStressResult();
+        if (durationSeconds <= 0)
+        {
+            result.Stable = true;
+            return result;
+        }
 
         // CPU Test (60% of time)
-        var cpuDuration = durationSeconds * 60 / 100;
+        var cpuDuration = Math.Max(1, durationSeconds * 60 / 100);
         progress?.Report(new StressTestProgress("Full", 0, "Bat dau CPU stress test..."));
         result.CpuResult = await RunCpuStressTestAsync(cpuDuration, progress, ct);
 
@@ -362,7 +459,7 @@ public class StressTestService : IStressTestService, IDisposable
         // RAM Test
         progress?.Report(new StressTestProgress("Full", 60, "Bat dau RAM test..."));
         var availableRam = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024 * 1024);
-        var testRam = Math.Min(512, (int)(availableRam * 0.3)); // Test 30% of available RAM, max 512MB
+        var testRam = Math.Min(512, Math.Max(1, (int)(availableRam * 0.3))); // Test 30% of available RAM, max 512MB
         result.RamResult = await RunRamTestAsync(testRam, progress, ct);
 
         if (ct.IsCancellationRequested) return result;
@@ -395,6 +492,7 @@ public class StressTestService : IStressTestService, IDisposable
 
     public void Dispose()
     {
+        _freqReader.Dispose();
         if (_ownsProvider)
             _monitorProvider.Dispose();
         GC.SuppressFinalize(this);

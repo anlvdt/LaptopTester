@@ -127,63 +127,91 @@ public class WiFiTestService : IWiFiTestService
         });
     }
 
+    private static string? RunNetshCommand(string arguments, int timeoutMs = 5000)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "netsh",
+            Arguments = arguments,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(psi);
+        if (process == null) return null;
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeoutMs))
+        {
+            try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
+            return null;
+        }
+
+        try { Task.WaitAll(new Task[] { stdoutTask, stderrTask }, 1000); } catch { /* ignore */ }
+        return stdoutTask.IsCompletedSuccessfully ? stdoutTask.Result : null;
+    }
+
     public async Task<List<WiFiNetworkInfo>> ScanNetworksAsync()
     {
         return await Task.Run(() =>
         {
-            var networks = new List<WiFiNetworkInfo>();
-
             try
             {
-                // Use netsh to scan WiFi networks
-                var psi = new ProcessStartInfo
-                {
-                    FileName = "netsh",
-                    Arguments = "wlan show networks mode=bssid",
-                    RedirectStandardOutput = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-
-                using var process = Process.Start(psi);
-                if (process == null) return networks;
-
-                var output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-
-                // Parse output — bilingual patterns for EN and VI netsh
-                var ssidPattern = new Regex(@"SSID\s*\d*\s*:\s*(.+)", RegexOptions.Multiline);
-                var signalPattern = new Regex(@"(?:Signal|T(?:í|i)n hi(?:ệ|e)u)\s*:\s*(\d+)%", RegexOptions.Multiline);
-                var authPattern = new Regex(@"(?:Authentication|X(?:á|a)c th(?:ự|u)c)\s*:\s*(.+)", RegexOptions.Multiline);
-
-                var ssidMatches = ssidPattern.Matches(output);
-                var signalMatches = signalPattern.Matches(output);
-                var authMatches = authPattern.Matches(output);
+                var output = RunNetshCommand("wlan show networks mode=bssid");
+                if (string.IsNullOrWhiteSpace(output))
+                    return new List<WiFiNetworkInfo>();
 
                 var currentConnection = GetCurrentConnectionSync();
-
-                for (int i = 0; i < ssidMatches.Count; i++)
-                {
-                    var ssid = ssidMatches[i].Groups[1].Value.Trim();
-                    if (string.IsNullOrEmpty(ssid)) continue;
-
-                    var signal = i < signalMatches.Count 
-                        ? int.Parse(signalMatches[i].Groups[1].Value) 
-                        : 0;
-                    var auth = i < authMatches.Count 
-                        ? authMatches[i].Groups[1].Value.Trim() 
-                        : "Unknown";
-                    var isConnected = currentConnection?.Ssid == ssid;
-
-                    networks.Add(new WiFiNetworkInfo(ssid, signal, auth, isConnected));
-                }
+                return ParseNetshNetworksOutput(output, currentConnection?.Ssid);
             }
-            catch {
-                    // Intentionally empty - exception swallowed
-                }
-
-            return networks.OrderByDescending(n => n.SignalStrength).ToList();
+            catch
+            {
+                return new List<WiFiNetworkInfo>();
+            }
         });
+    }
+
+    internal static List<WiFiNetworkInfo> ParseNetshNetworksOutput(string output, string? connectedSsid)
+    {
+        var networks = new List<WiFiNetworkInfo>();
+        if (string.IsNullOrWhiteSpace(output))
+            return networks;
+
+        // Split into per-SSID blocks so multiple BSSIDs per SSID never misalign signals/auth
+        var blocks = Regex.Split(output, @"(?=^\s*SSID\s+\d+\s*:)", RegexOptions.Multiline);
+        var ssidPattern = new Regex(@"^\s*SSID\s+\d+\s*:\s*(.+)$", RegexOptions.Multiline);
+        var signalPattern = new Regex(@"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)\s*:\s*(\d+)%", RegexOptions.IgnoreCase);
+        var authPattern = new Regex(@"(?:Authentication|X(?:á|a)c\s+th(?:ự|u)c)\s*:\s*(.+)", RegexOptions.IgnoreCase);
+
+        foreach (var block in blocks)
+        {
+            var ssidMatch = ssidPattern.Match(block);
+            if (!ssidMatch.Success) continue;
+
+            var ssid = ssidMatch.Groups[1].Value.Trim();
+            if (string.IsNullOrEmpty(ssid)) continue;
+
+            var authMatch = authPattern.Match(block);
+            var auth = authMatch.Success ? authMatch.Groups[1].Value.Trim() : "Unknown";
+
+            // Take strongest BSSID signal within THIS SSID block
+            int bestSignal = 0;
+            foreach (Match sm in signalPattern.Matches(block))
+            {
+                if (int.TryParse(sm.Groups[1].Value, out int sig) && sig > bestSignal)
+                    bestSignal = sig;
+            }
+
+            var isConnected = !string.IsNullOrEmpty(connectedSsid) &&
+                              string.Equals(connectedSsid, ssid, StringComparison.Ordinal);
+
+            networks.Add(new WiFiNetworkInfo(ssid, bestSignal, auth, isConnected));
+        }
+
+        return networks.OrderByDescending(n => n.SignalStrength).ToList();
     }
 
     public async Task<WiFiConnectionInfo?> GetCurrentConnectionAsync()
@@ -195,69 +223,9 @@ public class WiFiTestService : IWiFiTestService
     {
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "netsh",
-                Arguments = "wlan show interfaces",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            using var process = Process.Start(psi);
-            if (process == null) return null;
-
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-
-            // Check both EN and VI disconnected states
-            if ((!output.Contains("State") && !output.Contains("Trạng thái") && !output.Contains("Tr\u1ea1ng th\u00e1i")) ||
-                output.Contains("disconnected") || output.Contains("đã ngắt kết nối") || output.Contains("\u0111\u00e3 ng\u1eaft k\u1ebft n\u1ed1i"))
+            var output = RunNetshCommand("wlan show interfaces");
+            if (string.IsNullOrWhiteSpace(output))
                 return null;
-
-            // Bilingual regex patterns for EN and VI netsh output
-            var ssidMatch = Regex.Match(output, @"SSID\s*:\s*(.+)");
-            var signalMatch = Regex.Match(output, @"(?:Signal|T(?:í|i)n hi(?:ệ|e)u)\s*:\s*(\d+)%");
-            var speedMatch = Regex.Match(output, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))\s*:\s*(\d+)");
-            var channelMatch = Regex.Match(output, @"(?:Channel|K(?:ê|e)nh)\s*:\s*(\d+)");
-            var radioTypeMatch = Regex.Match(output, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)\s*:\s*(.+)");
-
-            if (!ssidMatch.Success) return null;
-
-            var ssid = ssidMatch.Groups[1].Value.Trim();
-            var signal = signalMatch.Success ? int.Parse(signalMatch.Groups[1].Value) : 0;
-            var speed = speedMatch.Success ? int.Parse(speedMatch.Groups[1].Value) : 0;
-            var channel = channelMatch.Success ? int.Parse(channelMatch.Groups[1].Value) : 0;
-            
-            // Determine band from channel number
-            string band = "Unknown";
-            if (channel > 0)
-            {
-                if (channel >= 1 && channel <= 14)
-                    band = "2.4 GHz";
-                else if (channel >= 36 && channel <= 177)
-                    band = "5 GHz";
-                else if (channel >= 1 && channel <= 233) // Wi-Fi 6E channels
-                    band = "6 GHz";
-            }
-            
-            // Fallback: determine from radio type string
-            if (band == "Unknown" && radioTypeMatch.Success)
-            {
-                var radioType = radioTypeMatch.Groups[1].Value.Trim().ToLower();
-                if (radioType.Contains("ax") || radioType.Contains("ac") || radioType.Contains("n"))
-                    band = speed > 72 ? "5 GHz (estimated)" : "2.4 GHz (estimated)";
-            }
-            
-            // Band warning: connected to 2.4GHz when adapter supports 5GHz
-            string? bandWarning = null;
-            if (band.StartsWith("2.4"))
-            {
-                if (speed > 72) // If adapter supports high link speeds, it likely supports 5GHz 
-                    bandWarning = "ℹ️ Connected to 2.4 GHz band — try connecting to 5 GHz for better speed";
-                else
-                    bandWarning = "ℹ️ Connected to 2.4 GHz band — range is good but speed is limited";
-            }
 
             // Get IP info
             string ip = "N/A", gateway = "N/A";
@@ -278,12 +246,91 @@ public class WiFiTestService : IWiFiTestService
                 }
             }
 
-            return new WiFiConnectionInfo(ssid, signal, ip, gateway, speed, band, channel, bandWarning);
+            return ParseNetshInterfaceOutput(output, ip, gateway);
         }
         catch
         {
             return null;
         }
+    }
+
+    internal static WiFiConnectionInfo? ParseNetshInterfaceOutput(string output, string ip = "N/A", string gateway = "N/A")
+    {
+        if (string.IsNullOrWhiteSpace(output))
+            return null;
+
+        // Check both EN and VI disconnected states
+        if ((!output.Contains("State") && !output.Contains("Trạng thái") && !output.Contains("Tr\u1ea1ng th\u00e1i")) ||
+            output.Contains("disconnected", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("đã ngắt kết nối", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("\u0111\u00e3 ng\u1eaft k\u1ebft n\u1ed1i", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        // Bilingual regex patterns for EN and VI netsh output
+        var ssidMatch = Regex.Match(output, @"^\s*SSID\s*:\s*(.+)$", RegexOptions.Multiline);
+        var signalMatch = Regex.Match(output, @"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)\s*:\s*(\d+)%");
+        var speedMatch = Regex.Match(output, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))\s*:\s*(\d+)");
+        var channelMatch = Regex.Match(output, @"(?:Channel|K(?:ê|e)nh)\s*:\s*(\d+)");
+        var bandMatch = Regex.Match(output, @"(?:Band|B(?:ă|a)ng\s+t(?:ầ|a)n)\s*:\s*(.+)");
+        var radioTypeMatch = Regex.Match(output, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)\s*:\s*(.+)");
+
+        if (!ssidMatch.Success) return null;
+
+        var ssid = ssidMatch.Groups[1].Value.Trim();
+        var signal = signalMatch.Success ? int.Parse(signalMatch.Groups[1].Value) : 0;
+        var speed = speedMatch.Success ? int.Parse(speedMatch.Groups[1].Value) : 0;
+        var channel = channelMatch.Success ? int.Parse(channelMatch.Groups[1].Value) : 0;
+        var bandLine = bandMatch.Success ? bandMatch.Groups[1].Value.Trim() : null;
+        var radioType = radioTypeMatch.Success ? radioTypeMatch.Groups[1].Value.Trim() : null;
+
+        var band = DetermineWiFiBand(channel, bandLine, radioType, speed);
+
+        // Band warning: connected to 2.4GHz when adapter supports 5GHz
+        string? bandWarning = null;
+        if (band.StartsWith("2.4"))
+        {
+            if (speed > 72) // If adapter supports high link speeds, it likely supports 5GHz
+                bandWarning = "ℹ️ Connected to 2.4 GHz band — try connecting to 5 GHz for better speed";
+            else
+                bandWarning = "ℹ️ Connected to 2.4 GHz band — range is good but speed is limited";
+        }
+
+        return new WiFiConnectionInfo(ssid, signal, ip, gateway, speed, band, channel, bandWarning);
+    }
+
+    internal static string DetermineWiFiBand(int channel, string? bandLine, string? radioType, int speedMbps)
+    {
+        // Explicit Band line from Windows 11 netsh is authoritative (disambiguates 6 GHz channels 1..177)
+        if (!string.IsNullOrWhiteSpace(bandLine))
+        {
+            if (bandLine.Contains("6", StringComparison.OrdinalIgnoreCase) && !bandLine.Contains("2.4"))
+                return "6 GHz";
+            if (bandLine.Contains("5", StringComparison.OrdinalIgnoreCase))
+                return "5 GHz";
+            if (bandLine.Contains("2.4", StringComparison.OrdinalIgnoreCase))
+                return "2.4 GHz";
+        }
+
+        if (channel > 0)
+        {
+            if ((channel >= 15 && channel <= 35) || (channel > 177 && channel <= 233))
+                return "6 GHz";
+            if (channel >= 1 && channel <= 14)
+                return "2.4 GHz";
+            if (channel >= 36 && channel <= 177)
+                return "5 GHz";
+        }
+
+        if (!string.IsNullOrWhiteSpace(radioType))
+        {
+            var rt = radioType.ToLowerInvariant();
+            if (rt.Contains("be"))
+                return "6 GHz (estimated)";
+            if (rt.Contains("ax") || rt.Contains("ac") || rt.Contains("n"))
+                return speedMbps > 72 ? "5 GHz (estimated)" : "2.4 GHz (estimated)";
+        }
+
+        return "Unknown";
     }
 
     public async Task<SpeedTestResult> RunSpeedTestAsync(CancellationToken ct = default)

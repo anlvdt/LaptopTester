@@ -212,7 +212,11 @@ public class StartupAuditService : IStartupAuditService
         IEnumerable<string> files;
         try
         {
-            files = Directory.EnumerateFiles(tasksRoot, "*", SearchOption.AllDirectories);
+            files = Directory.EnumerateFiles(tasksRoot, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true
+            });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -483,13 +487,11 @@ public class StartupAuditService : IStartupAuditService
             return (StartupRiskHint.Medium, "Script or script-host launcher");
         }
 
-        // Medium: double extension style (e.g. invoice.pdf.exe)
-        if (!string.IsNullOrEmpty(filePart))
+        // Medium: deceptive double extension (e.g. invoice.pdf.exe, photo.jpg.exe),
+        // NOT legitimate versioned/namespaced executables like Microsoft.Edge.WebView2.exe.
+        if (!string.IsNullOrEmpty(filePart) && HasDeceptiveDoubleExtension(Path.GetFileName(filePart)))
         {
-            var fileName = Path.GetFileName(filePart);
-            var dots = fileName.Count(c => c == '.');
-            if (dots >= 2 && fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                return (StartupRiskHint.Medium, "Double-extension executable name");
+            return (StartupRiskHint.Medium, "Double-extension executable name");
         }
 
         // Low: well-known Microsoft / Windows locations
@@ -568,6 +570,38 @@ public class StartupAuditService : IStartupAuditService
 
         var space = s.IndexOf(' ');
         return space > 0 ? s[..space] : s;
+    }
+
+    private static readonly string[] DeceptiveDecoyExtensions =
+    [
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+        ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg",
+        ".zip", ".rar", ".7z", ".tar", ".gz",
+        ".txt", ".rtf", ".csv", ".html", ".htm",
+        ".mp3", ".mp4", ".avi", ".mkv", ".mov"
+    ];
+
+    internal static bool HasDeceptiveDoubleExtension(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return false;
+
+        if (!fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+            !fileName.EndsWith(".scr", StringComparison.OrdinalIgnoreCase) &&
+            !fileName.EndsWith(".com", StringComparison.OrdinalIgnoreCase) &&
+            !fileName.EndsWith(".pif", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var withoutExe = Path.GetFileNameWithoutExtension(fileName);
+        if (string.IsNullOrEmpty(withoutExe))
+            return false;
+
+        foreach (var decoy in DeceptiveDecoyExtensions)
+        {
+            if (withoutExe.EndsWith(decoy, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static bool ContainsAny(string haystack, params string[] needles)

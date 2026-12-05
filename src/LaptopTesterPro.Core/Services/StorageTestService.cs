@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -14,33 +16,62 @@ public class StorageTestService : IStorageTestService
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode,
-        ref STORAGE_PROPERTY_QUERY lpInBuffer, int nInBufferSize,
-        IntPtr lpOutBuffer, int nOutBufferSize, out int lpBytesReturned, IntPtr lpOverlapped);
+        byte[]? lpInBuffer, int nInBufferSize,
+        byte[] lpOutBuffer, int nOutBufferSize, out int lpBytesReturned, IntPtr lpOverlapped);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr hObject);
 
     private const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
-    private const uint GENERIC_READ = 0x80000000;
+    private const uint IOCTL_STORAGE_GET_DEVICE_NUMBER = 0x002D1080;
     private const uint FILE_SHARE_READ = 0x00000001;
     private const uint FILE_SHARE_WRITE = 0x00000002;
     private const uint OPEN_EXISTING = 3;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct STORAGE_PROPERTY_QUERY
+    /// <summary>
+    /// Map a logical drive letter (e.g. "C:") to its physical disk number using
+    /// IOCTL_STORAGE_GET_DEVICE_NUMBER with zero desired access (user-mode safe).
+    /// </summary>
+    private static int GetDiskNumberForVolume(string driveLetter)
     {
-        public int PropertyId;  // StorageDeviceProperty = 0
-        public int QueryType;   // PropertyStandardQuery = 0
-        public byte AdditionalParameters;
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(driveLetter))
+            return -1;
+
+        var letter = driveLetter.Trim().TrimEnd('\\', ':');
+        if (letter.Length == 0) return -1;
+
+        var handle = CreateFile($"\\\\.\\{char.ToUpperInvariant(letter[0])}:", 0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+            return -1;
+
+        try
+        {
+            var outBuf = new byte[12]; // STORAGE_DEVICE_NUMBER: DeviceType, DeviceNumber, PartitionNumber
+            if (DeviceIoControl(handle, IOCTL_STORAGE_GET_DEVICE_NUMBER, null, 0,
+                outBuf, outBuf.Length, out int bytesReturned, IntPtr.Zero) && bytesReturned >= 12)
+            {
+                return BinaryPrimitives.ReadInt32LittleEndian(outBuf.AsSpan(4, 4));
+            }
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+
+        return -1;
     }
 
     /// <summary>
-    /// Get disk model and bus type using DeviceIoControl (doesn't need WMI, faster)
+    /// Get disk model and bus type using DeviceIoControl with dwDesiredAccess = 0 (no admin required).
     /// </summary>
     private static (string Model, string BusType) GetDiskInfoDirect(int diskIndex)
     {
-        var handle = CreateFile($"\\\\.\\PhysicalDrive{diskIndex}", GENERIC_READ,
+        if (!OperatingSystem.IsWindows() || diskIndex < 0)
+            return ("", "");
+
+        var handle = CreateFile($"\\\\.\\PhysicalDrive{diskIndex}", 0,
             FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
 
         if (handle == IntPtr.Zero || handle == new IntPtr(-1))
@@ -48,56 +79,75 @@ public class StorageTestService : IStorageTestService
 
         try
         {
-            var query = new STORAGE_PROPERTY_QUERY { PropertyId = 0, QueryType = 0 };
-            int bufferSize = 1024;
-            var buffer = Marshal.AllocHGlobal(bufferSize);
-
-            try
+            var inBuf = new byte[12]; // STORAGE_PROPERTY_QUERY (PropertyId=0, QueryType=0)
+            var outBuf = new byte[1024];
+            if (DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, inBuf, inBuf.Length,
+                outBuf, outBuf.Length, out int bytesReturned, IntPtr.Zero))
             {
-                if (DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, ref query,
-                    Marshal.SizeOf(query), buffer, bufferSize, out _, IntPtr.Zero))
-                {
-                    // STORAGE_DEVICE_DESCRIPTOR offsets
-                    int vendorOffset = Marshal.ReadInt32(buffer, 12);    // VendorIdOffset
-                    int productOffset = Marshal.ReadInt32(buffer, 16);   // ProductIdOffset
-                    int busType = Marshal.ReadInt32(buffer, 28);         // BusType
-
-                    string model = "";
-                    if (productOffset > 0)
-                        model = Marshal.PtrToStringAnsi(buffer + productOffset)?.Trim() ?? "";
-                    if (string.IsNullOrEmpty(model) && vendorOffset > 0)
-                        model = Marshal.PtrToStringAnsi(buffer + vendorOffset)?.Trim() ?? "";
-
-                    string busName = busType switch
-                    {
-                        17 => "NVMe",       // BusTypeNvme
-                        11 => "SATA",       // BusTypeSata
-                        7 => "USB",         // BusTypeUsb
-                        8 => "SCSI",        // BusTypeiScsi
-                        _ => "Unknown"
-                    };
-
-                    return (model, busName);
-                }
+                return ParseStorageDeviceDescriptor(outBuf, bytesReturned);
             }
-            finally { Marshal.FreeHGlobal(buffer); }
         }
-        finally { CloseHandle(handle); }
+        finally
+        {
+            CloseHandle(handle);
+        }
 
         return ("", "");
+    }
+
+    internal static (string Model, string BusType) ParseStorageDeviceDescriptor(
+        ReadOnlySpan<byte> buffer, int bytesReturned)
+    {
+        int limit = Math.Min(buffer.Length, bytesReturned);
+        if (limit < 32)
+            return ("", "");
+
+        int vendorOffset = BinaryPrimitives.ReadInt32LittleEndian(buffer.Slice(12, 4));
+        int productOffset = BinaryPrimitives.ReadInt32LittleEndian(buffer.Slice(16, 4));
+        int busType = BinaryPrimitives.ReadInt32LittleEndian(buffer.Slice(28, 4));
+
+        string model = ReadBoundedAsciiString(buffer, productOffset, limit);
+        if (string.IsNullOrEmpty(model))
+            model = ReadBoundedAsciiString(buffer, vendorOffset, limit);
+
+        string busName = busType switch
+        {
+            17 => "NVMe",       // BusTypeNvme
+            11 => "SATA",       // BusTypeSata
+            7 => "USB",         // BusTypeUsb
+            8 => "SCSI",        // BusTypeiScsi
+            _ => "Unknown"
+        };
+
+        return (model, busName);
+    }
+
+    private static string ReadBoundedAsciiString(ReadOnlySpan<byte> buffer, int offset, int limit)
+    {
+        if (offset <= 0 || offset >= limit)
+            return "";
+
+        var slice = buffer[offset..limit];
+        int nul = slice.IndexOf((byte)0);
+        if (nul >= 0)
+            slice = slice[..nul];
+
+        return Encoding.ASCII.GetString(slice).Trim();
     }
     public async Task<List<StorageDriveInfo>> GetDrivesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Run entirely on background thread with timeout to avoid blocking UI
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        // Link to caller token and dispose cleanly
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
         
         try
         {
             return await Task.Run(() =>
             {
                 var drives = new List<StorageDriveInfo>();
-                var diskInfoMap = new Dictionary<string, (string Model, string MediaType, string InterfaceType, int MsftMediaType, uint SpindleSpeed, int BusType)>();
+                var diskInfoMap = new Dictionary<string, (string Model, string MediaType, string InterfaceType, int MsftMediaType, uint SpindleSpeed, int BusType, long PhysicalSize)>(StringComparer.OrdinalIgnoreCase);
+                var diskByIndex = new Dictionary<int, (string Model, string MediaType, string InterfaceType, int MsftMediaType, uint SpindleSpeed, int BusType, long PhysicalSize)>();
 
                 // === Layer 1: MSFT_PhysicalDisk for reliable SSD/HDD classification ===
                 // MSFT_PhysicalDisk.MediaType: 3=HDD, 4=SSD, 5=SCM
@@ -110,15 +160,18 @@ public class StorageTestService : IStorageTestService
                         "SELECT DeviceId, MediaType, SpindleSpeed, FriendlyName, BusType FROM MSFT_PhysicalDisk");
                     foreach (ManagementObject disk in msftSearcher.Get())
                     {
-                        if (cts.Token.IsCancellationRequested) break;
-                        var devId = disk["DeviceId"]?.ToString() ?? "";
-                        if (int.TryParse(devId, out int diskNum))
+                        using (disk)
                         {
-                            var mt = Convert.ToInt32(disk["MediaType"] ?? 0);
-                            var ss = Convert.ToUInt32(disk["SpindleSpeed"] ?? 0);
-                            var fn = disk["FriendlyName"]?.ToString() ?? "";
-                            var bt = Convert.ToInt32(disk["BusType"] ?? 0);
-                            msftDiskMap[diskNum] = (mt, ss, fn, bt);
+                            if (cts.Token.IsCancellationRequested) break;
+                            var devId = disk["DeviceId"]?.ToString() ?? "";
+                            if (int.TryParse(devId, out int diskNum))
+                            {
+                                var mt = Convert.ToInt32(disk["MediaType"] ?? 0);
+                                var ss = Convert.ToUInt32(disk["SpindleSpeed"] ?? 0);
+                                var fn = disk["FriendlyName"]?.ToString() ?? "";
+                                var bt = Convert.ToInt32(disk["BusType"] ?? 0);
+                                msftDiskMap[diskNum] = (mt, ss, fn, bt);
+                            }
                         }
                     }
                 }
@@ -126,56 +179,72 @@ public class StorageTestService : IStorageTestService
 
                 try
                 {
-                    // === Layer 2: Win32_DiskDrive for model and interface ===
+                    // === Layer 2: Win32_DiskDrive for model, physical size, and interface ===
                     using var diskSearcher = new ManagementObjectSearcher(
-                        "SELECT DeviceID, Model, MediaType, InterfaceType, Index FROM Win32_DiskDrive");
+                        "SELECT DeviceID, Model, MediaType, InterfaceType, Index, Size FROM Win32_DiskDrive");
                     
                     foreach (ManagementObject disk in diskSearcher.Get())
                     {
-                        if (cts.Token.IsCancellationRequested) break;
-                        
-                        var deviceId = disk["DeviceID"]?.ToString() ?? "";
-                        var model = disk["Model"]?.ToString() ?? "";
-                        var mediaType = disk["MediaType"]?.ToString() ?? "";
-                        var interfaceType = disk["InterfaceType"]?.ToString() ?? "";
-                        var diskIndex = Convert.ToInt32(disk["Index"] ?? -1);
+                        using (disk)
+                        {
+                            if (cts.Token.IsCancellationRequested) break;
 
-                        // Merge with MSFT_PhysicalDisk data
-                        int msftMt = 0;
-                        uint msftSs = 0;
-                        int busType = 0;
-                        if (diskIndex >= 0 && msftDiskMap.TryGetValue(diskIndex, out var msftInfo))
-                        {
-                            msftMt = msftInfo.MediaType;
-                            msftSs = msftInfo.SpindleSpeed;
-                            busType = msftInfo.BusType;
-                            // Use MSFT model if Win32 model is empty
-                            if (string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(msftInfo.Model))
-                                model = msftInfo.Model;
-                        }
-                        
-                        // Map physical disk to logical drives
-                        try
-                        {
-                            using var partitionSearcher = new ManagementObjectSearcher(
-                                $"ASSOCIATORS OF {{Win32_DiskDrive.DeviceID='{deviceId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
-                            
-                            foreach (ManagementObject partition in partitionSearcher.Get())
+                            var deviceId = disk["DeviceID"]?.ToString() ?? "";
+                            var model = disk["Model"]?.ToString() ?? "";
+                            var mediaType = disk["MediaType"]?.ToString() ?? "";
+                            var interfaceType = disk["InterfaceType"]?.ToString() ?? "";
+                            var diskIndex = Convert.ToInt32(disk["Index"] ?? -1);
+                            var physicalSize = Convert.ToInt64(disk["Size"] ?? 0L);
+
+                            // Merge with MSFT_PhysicalDisk data
+                            int msftMt = 0;
+                            uint msftSs = 0;
+                            int busType = 0;
+                            if (diskIndex >= 0 && msftDiskMap.TryGetValue(diskIndex, out var msftInfo))
                             {
-                                using var logicalSearcher = new ManagementObjectSearcher(
-                                    $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partition["DeviceID"]}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
+                                msftMt = msftInfo.MediaType;
+                                msftSs = msftInfo.SpindleSpeed;
+                                busType = msftInfo.BusType;
+                                // Use MSFT model if Win32 model is empty
+                                if (string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(msftInfo.Model))
+                                    model = msftInfo.Model;
+                            }
+
+                            var diskEntry = (model, mediaType, interfaceType, msftMt, msftSs, busType, physicalSize);
+                            if (diskIndex >= 0)
+                                diskByIndex[diskIndex] = diskEntry;
+                            
+                            // Map physical disk to logical drives
+                            try
+                            {
+                                var escapedDeviceId = deviceId.Replace("\\", "\\\\").Replace("'", "\\'");
+                                using var partitionSearcher = new ManagementObjectSearcher(
+                                    $"ASSOCIATORS OF {{Win32_DiskDrive.DeviceID='{escapedDeviceId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
                                 
-                                foreach (ManagementObject logical in logicalSearcher.Get())
+                                foreach (ManagementObject partition in partitionSearcher.Get())
                                 {
-                                    var driveLetter = logical["DeviceID"]?.ToString() ?? "";
-                                    if (!string.IsNullOrEmpty(driveLetter))
+                                    using (partition)
                                     {
-                                        diskInfoMap[driveLetter] = (model, mediaType, interfaceType, msftMt, msftSs, busType);
+                                        var partId = partition["DeviceID"]?.ToString()?.Replace("\\", "\\\\").Replace("'", "\\'") ?? "";
+                                        using var logicalSearcher = new ManagementObjectSearcher(
+                                            $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partId}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
+
+                                        foreach (ManagementObject logical in logicalSearcher.Get())
+                                        {
+                                            using (logical)
+                                            {
+                                                var driveLetter = logical["DeviceID"]?.ToString() ?? "";
+                                                if (!string.IsNullOrEmpty(driveLetter))
+                                                {
+                                                    diskInfoMap[driveLetter] = diskEntry;
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            catch { /* Skip if can't map */ }
                         }
-                        catch { /* Skip if can't map */ }
                     }
                 }
                 catch { /* WMI failed, continue with basic detection */ }
@@ -195,40 +264,52 @@ public class StorageTestService : IStorageTestService
                         {
                             var letter = drive.Name.TrimEnd('\\');
                             
-                            // Get model and type from WMI map
+                            // Get model and type from WMI map (or exact IOCTL volume->disk mapping)
                             string model = "Local Disk";
-                            string driveType = "SATA SSD"; // Default to SSD (most modern laptops)
+                            string driveType = "SATA SSD";
+                            long physicalSizeForCheck = 0;
                             
                             if (diskInfoMap.TryGetValue(letter, out var diskInfo))
                             {
                                 model = string.IsNullOrEmpty(diskInfo.Model) ? "Local Disk" : diskInfo.Model;
                                 driveType = DetectDriveType(diskInfo.Model, diskInfo.MediaType, diskInfo.InterfaceType, 
                                     diskInfo.MsftMediaType, diskInfo.SpindleSpeed, diskInfo.BusType);
+                                physicalSizeForCheck = diskInfo.PhysicalSize;
                             }
                             else
                             {
-                                // Fallback: use IOCTL to get disk info directly
-                                for (int i = 0; i < 8; i++)
+                                // Map THIS volume directly to its exact physical disk number (never default to PhysicalDrive0)
+                                var diskNum = GetDiskNumberForVolume(letter);
+                                if (diskNum >= 0 && diskByIndex.TryGetValue(diskNum, out var mappedDisk))
                                 {
-                                    var ioctlInfo = GetDiskInfoDirect(i);
+                                    model = string.IsNullOrEmpty(mappedDisk.Model) ? "Local Disk" : mappedDisk.Model;
+                                    driveType = DetectDriveType(mappedDisk.Model, mappedDisk.MediaType, mappedDisk.InterfaceType,
+                                        mappedDisk.MsftMediaType, mappedDisk.SpindleSpeed, mappedDisk.BusType);
+                                    physicalSizeForCheck = mappedDisk.PhysicalSize;
+                                }
+                                else if (diskNum >= 0)
+                                {
+                                    var ioctlInfo = GetDiskInfoDirect(diskNum);
                                     if (!string.IsNullOrEmpty(ioctlInfo.Model))
                                     {
                                         model = ioctlInfo.Model;
                                         driveType = ioctlInfo.BusType switch
                                         {
                                             "NVMe" => "NVMe SSD",
-                                            "SATA" => "SATA SSD", // SATA bus → likely SSD for laptops
+                                            "SATA" => "SATA SSD",
                                             _ => "SATA SSD"
                                         };
-                                        break;
                                     }
                                 }
-                                
+
                                 if (model == "Local Disk")
                                     model = string.IsNullOrEmpty(drive.VolumeLabel) ? "Local Disk" : drive.VolumeLabel;
                             }
                             
-                            var capacityWarning = DetectFakeCapacity(model, drive.TotalSize, driveType);
+                            // Only run DetectFakeCapacity against physical disk Win32_DiskDrive.Size (never partition size)
+                            var capacityWarning = physicalSizeForCheck > 0
+                                ? DetectFakeCapacity(model, physicalSizeForCheck, driveType)
+                                : null;
                             
                             drives.Add(new StorageDriveInfo(
                                 letter,
@@ -256,7 +337,9 @@ public class StorageTestService : IStorageTestService
         }
         catch (OperationCanceledException)
         {
-            // Timeout - return empty list
+            if (cancellationToken.IsCancellationRequested)
+                throw;
+            // Internal 5s timeout - return empty list
             return new List<StorageDriveInfo>();
         }
     }
@@ -306,13 +389,17 @@ public class StorageTestService : IStorageTestService
             await using (var fs = new FileStream(testPath, FileMode.Create, FileAccess.Write, FileShare.None, 
                 bufferSize, FileOptions.SequentialScan | FileOptions.WriteThrough))
             {
-                for (int i = 0; i < testSize / bufferSize && !ct.IsCancellationRequested; i++)
+                for (int i = 0; i < testSize / bufferSize; i++)
                 {
+                    ct.ThrowIfCancellationRequested();
                     await fs.WriteAsync(buffer, ct);
                 }
             }
             sw.Stop();
-            writeSpeed = (testSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+            ct.ThrowIfCancellationRequested();
+            writeSpeed = sw.Elapsed.TotalSeconds > 0
+                ? (testSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+                : 0;
 
             // ============================================
             // Flush OS file cache before read test
@@ -329,22 +416,29 @@ public class StorageTestService : IStorageTestService
                 var flushBuffer = new byte[4096];
                 await flushFs.ReadAsync(flushBuffer, ct);
             }
+            catch (OperationCanceledException) { throw; }
             catch { /* NoBuffering may fail on some systems, continue anyway */ }
 
             // ============================================
             // Sequential Read Test - multiple passes for accuracy
             // ============================================
             var readSpeeds = new List<double>();
-            for (int pass = 0; pass < 3 && !ct.IsCancellationRequested; pass++)
+            for (int pass = 0; pass < 3; pass++)
             {
+                ct.ThrowIfCancellationRequested();
                 sw.Restart();
                 await using (var fs = new FileStream(testPath, FileMode.Open, FileAccess.Read, FileShare.None,
                     bufferSize, FileOptions.SequentialScan))
                 {
-                    while (await fs.ReadAsync(buffer, ct) > 0 && !ct.IsCancellationRequested) { }
+                    while (await fs.ReadAsync(buffer, ct) > 0)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                    }
                 }
                 sw.Stop();
-                readSpeeds.Add((testSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds);
+                ct.ThrowIfCancellationRequested();
+                if (sw.Elapsed.TotalSeconds > 0)
+                    readSpeeds.Add((testSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds);
             }
             // Use median to avoid outliers
             readSpeeds.Sort();
@@ -368,14 +462,16 @@ public class StorageTestService : IStorageTestService
             await using (var fs = new FileStream(testPath, FileMode.Open, FileAccess.Read, FileShare.None,
                 smallBuffer.Length, FileOptions.RandomAccess))
             {
-                for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+                for (int i = 0; i < iterations; i++)
                 {
+                    ct.ThrowIfCancellationRequested();
                     fs.Seek(readPositions[i], SeekOrigin.Begin);
                     await fs.ReadAsync(smallBuffer, ct);
                 }
             }
             sw.Stop();
-            randomReadIOPS = iterations / sw.Elapsed.TotalSeconds;
+            ct.ThrowIfCancellationRequested();
+            randomReadIOPS = sw.Elapsed.TotalSeconds > 0 ? iterations / sw.Elapsed.TotalSeconds : 0;
 
             // ============================================
             // Random 4K Write Test with WriteThrough
@@ -394,14 +490,16 @@ public class StorageTestService : IStorageTestService
             await using (var fs = new FileStream(testPath, FileMode.Open, FileAccess.Write, FileShare.None,
                 smallBuffer.Length, FileOptions.RandomAccess | FileOptions.WriteThrough))
             {
-                for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+                for (int i = 0; i < iterations; i++)
                 {
+                    ct.ThrowIfCancellationRequested();
                     fs.Seek(writePositions[i], SeekOrigin.Begin);
                     await fs.WriteAsync(writeData[i], ct);
                 }
             }
             sw.Stop();
-            randomWriteIOPS = iterations / sw.Elapsed.TotalSeconds;
+            ct.ThrowIfCancellationRequested();
+            randomWriteIOPS = sw.Elapsed.TotalSeconds > 0 ? iterations / sw.Elapsed.TotalSeconds : 0;
         }
         finally
         {
@@ -476,14 +574,15 @@ public class StorageTestService : IStorageTestService
         "A2000", "NV1", "NV2", "KC3000", "KC2500",              // Kingston
     };
 
-    private static bool IsNvmeByModelName(string modelUpper)
+    internal static bool IsNvmeByModelName(string modelUpper)
     {
         if (string.IsNullOrEmpty(modelUpper)) return false;
         if (NvmeModelPatterns.Any(p => modelUpper.Contains(p))) return true;
 
         // "NV" + digit — common in NVMe model numbers (e.g. KBG6AZNV512G);
         // excludes look-alikes such as NVIDIA/ENVOY/CANVAS.
-        if (modelUpper.Contains("NV") && !modelUpper.Contains("ENVOY") && !modelUpper.Contains("CANVAS"))
+        if (modelUpper.Contains("NV") && !modelUpper.Contains("NVIDIA") &&
+            !modelUpper.Contains("ENVOY") && !modelUpper.Contains("CANVAS"))
         {
             var nvIndex = modelUpper.IndexOf("NV");
             if (nvIndex >= 0 && nvIndex < modelUpper.Length - 2 && char.IsDigit(modelUpper[nvIndex + 2]))

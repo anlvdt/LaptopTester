@@ -395,18 +395,29 @@ public class CameraTestService : ICameraService, IDisposable
         _fpsStopwatch.Restart();
         _frameCount = 0;
 
-        while (!ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && !_isDisposing)
         {
             try
             {
+                byte[]? jpegBytes = null;
                 lock (_lock)
                 {
+                    if (_isDisposing || ct.IsCancellationRequested)
+                        break;
+
                     capture = _capture as OpenCvSharp.VideoCapture;
+                    if (capture == null || !capture.IsOpened())
+                        break;
+
+                    // Perform capture.Read inside _lock so Dispose() cannot release/dispose
+                    // the native VideoCapture while a native frame read is in flight.
+                    if (capture.Read(frame) && !frame.Empty())
+                    {
+                        jpegBytes = frame.ToBytes(".jpg");
+                    }
                 }
-                
-                if (capture == null || !capture.IsOpened()) break;
-                
-                if (capture.Read(frame) && !frame.Empty())
+
+                if (jpegBytes != null)
                 {
                     // FPS calculation
                     _frameCount++;
@@ -418,7 +429,6 @@ public class CameraTestService : ICameraService, IDisposable
                         _fpsStopwatch.Restart();
                     }
 
-                    var jpegBytes = frame.ToBytes(".jpg");
                     FrameCaptured?.Invoke(this, jpegBytes);
                 }
                 await Task.Delay(33, ct);
@@ -524,11 +534,11 @@ public class CameraTestService : ICameraService, IDisposable
         // Try to capture a real frame and analyze it instead of returning hardcoded values
         try
         {
-            var frame = await CaptureFrameAsync();
+            var frame = await CaptureFrameAsync(cancellationToken);
             if (frame != null && frame.Length > 0)
             {
                 var (noise, sharpness, brightness) = await AnalyzeFrameQualityAsync(frame, cancellationToken);
-                var isObstructed = await AnalyzeFrameForObstructionAsync(frame);
+                var isObstructed = await AnalyzeFrameForObstructionAsync(frame, cancellationToken);
                 var normalizedBrightness = Math.Min(1.0, brightness / 255.0);
                 var status = isObstructed ? CameraStatus.Blocked 
                     : brightness < 1 ? CameraStatus.Error 
@@ -705,7 +715,7 @@ public class CameraTestService : ICameraService, IDisposable
                 // Step 4: Calculate detail ratio
                 // For a real higher-res sensor, fullSharpness >> halfSharpness (ratio < 0.7)
                 // For an interpolated image, fullSharpness ≈ halfSharpness (ratio > 0.85)
-                double ratio = halfSharpness > 0 ? halfSharpness / fullSharpness : 0;
+                double ratio = fullSharpness > 0 ? halfSharpness / fullSharpness : 0;
                 
                 // Also check edge density — real high-res has more distinct edges
                 using var edges = new OpenCvSharp.Mat();
@@ -770,8 +780,17 @@ public class CameraTestService : ICameraService, IDisposable
     {
         _isDisposing = true;
         
-        // Cancel and don't wait - just fire and forget
-        _previewCts?.Cancel();
+        var cts = _previewCts;
+        _previewCts = null;
+        try { cts?.Cancel(); }
+        catch (ObjectDisposedException) { /* Already disposed */ }
+
+        var task = _previewTask;
+        _previewTask = null;
+        if (task != null)
+        {
+            try { task.Wait(500); } catch { /* Best-effort drain before native release */ }
+        }
         
         lock (_lock)
         {
@@ -790,9 +809,8 @@ public class CameraTestService : ICameraService, IDisposable
             _capture = null;
         }
         
-        try { _previewCts?.Dispose(); }
+        try { cts?.Dispose(); }
         catch (ObjectDisposedException) { /* Already disposed */ }
-        _previewCts = null;
         
         GC.SuppressFinalize(this);
     }

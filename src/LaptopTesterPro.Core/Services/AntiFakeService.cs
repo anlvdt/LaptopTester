@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using LaptopTesterPro.Core.Models;
 
@@ -444,12 +445,33 @@ public class AntiFakeService : IAntiFakeService
     /// WMI often returns "HP ProBook 430 G8" while Registry returns "SBKPFV3" (SKU).
     /// These are legitimately different — we only flag mismatch when BOTH look like real model names.
     /// </summary>
+    private static string NormalizeModelForComparison(string name)
+    {
+        var stripped = Regex.Replace(
+            name,
+            @"\b(Notebook\s+PC|Notebook|Laptop)\b",
+            "",
+            RegexOptions.IgnoreCase);
+        return Regex.Replace(stripped, @"\s+", " ").Trim();
+    }
+
     private bool CompareModelNames(string wmi, string registry)
     {
         if (IsUnknownSource(wmi) || IsUnknownSource(registry)) return false;
         
         // Direct match (case-insensitive)
         if (string.Equals(wmi, registry, StringComparison.OrdinalIgnoreCase)) return true;
+
+        // Strip generic marketing suffixes and collapse whitespace on BOTH sides
+        // so e.g. "Surface  5" matches raw SMBIOS "Surface Laptop 5".
+        var wmiNorm = NormalizeModelForComparison(wmi);
+        var regNorm = NormalizeModelForComparison(registry);
+        if (!string.IsNullOrEmpty(wmiNorm) && !string.IsNullOrEmpty(regNorm))
+        {
+            if (string.Equals(wmiNorm, regNorm, StringComparison.OrdinalIgnoreCase)) return true;
+            if (wmiNorm.Contains(regNorm, StringComparison.OrdinalIgnoreCase) ||
+                regNorm.Contains(wmiNorm, StringComparison.OrdinalIgnoreCase)) return true;
+        }
         
         // Substring match
         if (wmi.Contains(registry, StringComparison.OrdinalIgnoreCase) ||
@@ -500,20 +522,23 @@ public class AntiFakeService : IAntiFakeService
 
             foreach (var process in processes)
             {
-                try
+                using (process)
                 {
-                    var name = process.ProcessName;
-                    
-                    // Check for actual spoofing tools (high risk)
-                    if (SpoofingSoftware.Contains(name))
+                    try
                     {
-                        detected.Add($"antifake.spoofing.toolDetected|{name}");
+                        var name = process.ProcessName;
+
+                        // Check for actual spoofing tools (high risk)
+                        if (SpoofingSoftware.Contains(name))
+                        {
+                            detected.Add($"antifake.spoofing.toolDetected|{name}");
+                        }
+                        // Note: Monitoring software is NOT flagged as suspicious
+                        // CPU-Z, HWiNFO, etc. are legitimate diagnostic tools
                     }
-                    // Note: Monitoring software is NOT flagged as suspicious
-                    // CPU-Z, HWiNFO, etc. are legitimate diagnostic tools
-                }
-                catch {
-                    // Intentionally empty - exception swallowed
+                    catch {
+                        // Intentionally empty - exception swallowed
+                    }
                 }
             }
 
@@ -562,17 +587,20 @@ public class AntiFakeService : IAntiFakeService
     {
         // Real machines ship power-of-2 modules or common mixed combos
         // (4+2=6, 8+4=12, 16+4=20, 32+8=40...), so any even total inside a
-        // physically plausible range is legitimate. The previous fixed
-        // whitelist misflagged real 20/36/40GB machines as spoofed.
+        // physically plausible range is legitimate.
+        const double bytesPerGb = 1024.0 * 1024 * 1024;
+        double exactGb = ram.TotalCapacity / bytesPerGb;
         long gbSize = ram.TotalCapacity / 1024 / 1024 / 1024;
 
         if (gbSize < 2 || gbSize > 1024) return false;
 
-        // Even totals are module combinations; odd totals are only plausible
-        // as 1GB+n combos or byte-level rounding directly below an even size.
+        // Even totals are standard module combinations
         if (gbSize % 2 == 0) return true;
-        var lowerEven = gbSize - 1;
-        return lowerEven >= 2 && gbSize - lowerEven <= 1;
+
+        // Odd integer GB totals are only plausible for 3GB (2+1GB) or when byte-level
+        // truncation fell just below an even capacity (e.g. 15.8 GB -> 15 GB).
+        if (gbSize == 3) return true;
+        return Math.Round(exactGb) % 2 == 0;
     }
 
     /// <summary>
@@ -606,29 +634,29 @@ public class AntiFakeService : IAntiFakeService
                     issues.Add($"CPU claims i5/Ultra 5 but has only {cpu.Cores} cores (expected 2+)");
             }
         }
-        // AMD CPU cross-validation
+        // AMD CPU cross-validation (word-bounded RYZEN 9/7/5/3 so Radeon R7/R5 APUs don't match)
         else if (name.Contains("AMD"))
         {
             // Ryzen 9: min 6 cores (all Ryzen 9 have 8+ but use 6 for safety)
-            if (name.Contains("RYZEN 9") || name.Contains("R9"))
+            if (Regex.IsMatch(name, @"\bRYZEN\s+9\b"))
             {
                 if (cpu.Cores < 6)
                     issues.Add($"CPU claims Ryzen 9 but has only {cpu.Cores} cores (expected 8+)");
             }
             // Ryzen 7: min 4 cores (Ryzen 7 3750H/3700U = 4C/8T)
-            else if (name.Contains("RYZEN 7") || name.Contains("R7"))
+            else if (Regex.IsMatch(name, @"\bRYZEN\s+7\b"))
             {
                 if (cpu.Cores < 4)
                     issues.Add($"CPU claims Ryzen 7 but has only {cpu.Cores} cores (expected 4+)");
             }
             // Ryzen 5: min 2 cores (safety threshold — all Ryzen 5 have 4+)
-            else if (name.Contains("RYZEN 5") || name.Contains("R5"))
+            else if (Regex.IsMatch(name, @"\bRYZEN\s+5\b"))
             {
                 if (cpu.Cores < 2)
                     issues.Add($"CPU claims Ryzen 5 but has only {cpu.Cores} cores (expected 4+)");
             }
             // Ryzen 3: min 2 cores (all Ryzen 3 have 2+ cores)
-            else if (name.Contains("RYZEN 3") || name.Contains("R3"))
+            else if (Regex.IsMatch(name, @"\bRYZEN\s+3\b"))
             {
                 if (cpu.Cores < 2)
                     issues.Add($"CPU claims Ryzen 3 but has only {cpu.Cores} cores (expected 2+)");
@@ -636,13 +664,14 @@ public class AntiFakeService : IAntiFakeService
         }
         
         // Generic check: CPU name claims high-end but specs say otherwise
-        // Check if clock speed is unreasonably low for the claimed tier
+        // Use a 500 MHz floor so legitimate low-base-clock U/G7/Y ultrabooks
+        // (e.g. i7-1065G7 1300 MHz, i7-1250U 1100 MHz) don't false-positive.
         if (name.Contains("ULTRA 9") || name.Contains("ULTRA 7") || 
             name.Contains("I7") || name.Contains("I9") || 
-            name.Contains("RYZEN 7") || name.Contains("RYZEN 9"))
+            Regex.IsMatch(name, @"\bRYZEN\s+[79]\b"))
         {
-            if (cpu.MaxClockSpeed > 0 && cpu.MaxClockSpeed < 1500)
-                issues.Add($"High-end CPU name but max clock is only {cpu.MaxClockSpeed}MHz (expected 2000+)");
+            if (cpu.MaxClockSpeed > 0 && cpu.MaxClockSpeed < 500)
+                issues.Add($"High-end CPU name but max clock is only {cpu.MaxClockSpeed}MHz (expected 500+)");
         }
 
         if (issues.Count > 0)
@@ -688,25 +717,25 @@ public class AntiFakeService : IAntiFakeService
         {
             try
             {
-                // Check 1: WMI ComputerSystem - Model contains VM indicators
+                // Check 1: WMI ComputerSystem - specific hypervisors BEFORE generic "VIRTUAL"/VMware
                 var csItems = await _wmiService.QueryAsync("SELECT Model, Manufacturer FROM Win32_ComputerSystem");
                 foreach (var obj in csItems)
                 {
                     var model = obj.GetValueOrDefault("Model")?.ToString()?.ToUpperInvariant() ?? "";
                     var manufacturer = obj.GetValueOrDefault("Manufacturer")?.ToString()?.ToUpperInvariant() ?? "";
                     
-                    if (model.Contains("VIRTUAL") || manufacturer.Contains("VMWARE"))
-                        return (true, "VMware");
-                    if (model.Contains("VIRTUALBOX") || manufacturer.Contains("INNOTEK"))
+                    if (model.Contains("VIRTUALBOX") || manufacturer.Contains("INNOTEK") || manufacturer.Contains("ORACLE"))
                         return (true, "VirtualBox");
                     if (manufacturer.Contains("MICROSOFT") && model.Contains("VIRTUAL"))
                         return (true, "Hyper-V");
-                    if (manufacturer.Contains("QEMU") || model.Contains("QEMU"))
-                        return (true, "QEMU/KVM");
-                    if (manufacturer.Contains("PARALLELS"))
+                    if (manufacturer.Contains("PARALLELS") || model.Contains("PARALLELS"))
                         return (true, "Parallels");
-                    if (manufacturer.Contains("XEN"))
+                    if (manufacturer.Contains("QEMU") || model.Contains("QEMU") || model.Contains("KVM"))
+                        return (true, "QEMU/KVM");
+                    if (manufacturer.Contains("XEN") || model.Contains("XEN"))
                         return (true, "Xen");
+                    if (manufacturer.Contains("VMWARE") || model.Contains("VMWARE") || model.Contains("VIRTUAL"))
+                        return (true, "VMware");
                 }
 
                 // Check 2: BIOS - SerialNumber or Version contains VM indicators
@@ -716,25 +745,31 @@ public class AntiFakeService : IAntiFakeService
                     var serial = obj.GetValueOrDefault("SerialNumber")?.ToString()?.ToUpperInvariant() ?? "";
                     var version = obj.GetValueOrDefault("Version")?.ToString()?.ToUpperInvariant() ?? "";
                     
-                    if (serial.Contains("VMWARE") || version.Contains("VMWARE"))
-                        return (true, "VMware");
                     if (serial.Contains("VBOX") || version.Contains("VBOX") || version.Contains("VIRTUALBOX"))
                         return (true, "VirtualBox");
                     if (version.Contains("HYPER-V") || serial.Contains("YOURKIT"))
                         return (true, "Hyper-V");
+                    if (serial.Contains("VMWARE") || version.Contains("VMWARE"))
+                        return (true, "VMware");
                 }
 
-                // Check 3: Baseboard - Product contains VM indicators
+                // Check 3: Baseboard - Product contains VM indicators (specific before generic "VIRTUAL")
                 var bbItems = await _wmiService.QueryAsync("SELECT Product, Manufacturer FROM Win32_BaseBoard");
                 foreach (var obj in bbItems)
                 {
                     var product = obj.GetValueOrDefault("Product")?.ToString()?.ToUpperInvariant() ?? "";
                     var manufacturer = obj.GetValueOrDefault("Manufacturer")?.ToString()?.ToUpperInvariant() ?? "";
                     
-                    if (product.Contains("VIRTUAL") || manufacturer.Contains("VMWARE"))
-                        return (true, "VMware");
-                    if (product.Contains("VIRTUALBOX") || manufacturer.Contains("ORACLE"))
+                    if (product.Contains("VIRTUALBOX") || manufacturer.Contains("ORACLE") || manufacturer.Contains("INNOTEK"))
                         return (true, "VirtualBox");
+                    if (manufacturer.Contains("MICROSOFT") && product.Contains("VIRTUAL"))
+                        return (true, "Hyper-V");
+                    if (manufacturer.Contains("PARALLELS") || product.Contains("PARALLELS"))
+                        return (true, "Parallels");
+                    if (manufacturer.Contains("QEMU") || product.Contains("QEMU"))
+                        return (true, "QEMU/KVM");
+                    if (manufacturer.Contains("VMWARE") || product.Contains("VMWARE") || product.Contains("VIRTUAL"))
+                        return (true, "VMware");
                 }
 
                 // Check 4: Registry - Hyper-V specific
@@ -762,16 +797,26 @@ public class AntiFakeService : IAntiFakeService
                 };
 
                 var processes = Process.GetProcesses();
-                foreach (var proc in processes)
+                try
                 {
-                    try
+                    foreach (var proc in processes)
                     {
-                        if (vmProcesses.TryGetValue(proc.ProcessName, out var vmType))
-                            return (true, vmType);
+                        try
+                        {
+                            if (vmProcesses.TryGetValue(proc.ProcessName, out var vmType))
+                                return (true, vmType);
+                        }
+                        catch {
+                            // Intentionally empty - exception swallowed
+                        }
                     }
-                    catch {
-                    // Intentionally empty - exception swallowed
                 }
+                finally
+                {
+                    foreach (var proc in processes)
+                    {
+                        try { proc.Dispose(); } catch { /* ignore */ }
+                    }
                 }
 
                 return (false, "Physical Machine");

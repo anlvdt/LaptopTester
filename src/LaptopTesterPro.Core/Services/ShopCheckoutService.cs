@@ -203,11 +203,15 @@ public class ShopCheckoutService : IShopCheckoutService
     {
         progress?.Report(new ShopCheckoutProgress("score", "Computing verdict…", isPartial ? 90 : 95));
 
+        // Exclude failed modules (Error != null) rather than injecting HealthScore = 0
+        int? driverScore = drivers is { Error: null } ? drivers.HealthScore : null;
+        int? startupScore = startup is { Error: null } ? startup.HealthScore : null;
+
         var overall = CalculateOverallScore(
             ScoreHardware(hardware),
             ScoreAntiFake(antiFake),
-            drivers?.HealthScore,
-            startup?.HealthScore,
+            driverScore,
+            startupScore,
             ScoreBatteryPercent(battery));
 
         var band = GetVerdictBand(overall, antiFake);

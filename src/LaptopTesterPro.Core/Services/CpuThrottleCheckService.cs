@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Management;
+using System.Text.RegularExpressions;
 #if NET8_0_WINDOWS_OR_GREATER
 using System.Windows.Forms;
 #endif
@@ -16,6 +17,7 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
 {
     private readonly Computer _computer;
     private readonly ILocalizationService? _loc;
+    private readonly UserModeCpuFrequencyReader _freqReader = new();
     private bool _isInitialized;
 
     // Thresholds (based on ThrottleStop/HWiNFO best practices)
@@ -158,6 +160,33 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
             report.LogicalProcessors = Environment.ProcessorCount;
         }
 
+        // === Sensor / Counter Availability Pre-Check ===
+        // Check before running the 25s stress test so unsupported hardware (VMs / ARM / missing counters)
+        // fails fast without burning 25 seconds of CPU.
+        _freqReader.Prime(report.SpecMaxClockMHz);
+        bool hasUserModeFreq = false;
+        if (!_isInitialized && _freqReader.IsAvailable)
+        {
+            await Task.Delay(150, ct);
+            var probeClock = _freqReader.ReadClockMHz(report.SpecMaxClockMHz);
+            hasUserModeFreq = probeClock > 0;
+        }
+
+        if (!_isInitialized && !hasUserModeFreq)
+        {
+            report.SensorDataAvailable = false;
+            await CheckOsThrottlingAsync(report, ct);
+            report.TestDurationSeconds = sw.Elapsed.TotalSeconds;
+            AnalyzeAndVerdict(report);
+            progress?.Report(new ThrottleCheckProgress
+            {
+                Phase = "Complete",
+                Percent = 100,
+                Message = report.Verdict
+            });
+            return report;
+        }
+
         // ============================================================
         // PHASE 1: IDLE ANALYSIS (3 seconds)
         // ============================================================
@@ -176,7 +205,7 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
             ct.ThrowIfCancellationRequested();
             await Task.Delay(SAMPLE_INTERVAL_MS, ct);
 
-            var (clock, temp) = GetCpuSnapshot();
+            var (clock, temp) = GetCpuSnapshot(report.SpecMaxClockMHz);
             if (clock > 0) idleClocks.Add(clock);
             if (temp > 0) idleTemps.Add(temp);
 
@@ -218,64 +247,70 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         long iterations = 0;
         var stressClocks = new List<float>();
 
-        // Stress all cores
         var stressTasks = new List<Task>();
-        for (int core = 0; core < Environment.ProcessorCount; core++)
+        try
         {
-            stressTasks.Add(Task.Run(() =>
+            // Stress all cores
+            for (int core = 0; core < Environment.ProcessorCount; core++)
             {
-                while (!stressCts.Token.IsCancellationRequested && DateTime.Now < stressEnd)
+                stressTasks.Add(Task.Run(() =>
                 {
-                    // Heavy math to load CPU
-                    double x = 1.0;
-                    for (int j = 0; j < 100_000; j++)
-                        x = Math.Sin(x) * Math.Cos(x) + Math.Sqrt(Math.Abs(x) + 1.0);
-                    Interlocked.Increment(ref iterations);
-                }
-            }, stressCts.Token));
-        }
+                    while (!stressCts.Token.IsCancellationRequested && DateTime.Now < stressEnd)
+                    {
+                        // Heavy math to load CPU
+                        double x = 1.0;
+                        for (int j = 0; j < 100_000; j++)
+                            x = Math.Sin(x) * Math.Cos(x) + Math.Sqrt(Math.Abs(x) + 1.0);
+                        Interlocked.Increment(ref iterations);
+                    }
+                }, stressCts.Token));
+            }
 
-        // Monitor during stress
-        int stressSamples = 0;
-        while (!ct.IsCancellationRequested && DateTime.Now < stressEnd)
+            // Monitor during stress
+            int stressSamples = 0;
+            while (!ct.IsCancellationRequested && DateTime.Now < stressEnd)
+            {
+                await Task.Delay(SAMPLE_INTERVAL_MS, ct);
+                var (clock, temp) = GetCpuSnapshot(report.SpecMaxClockMHz);
+
+                if (clock > peakClock) peakClock = clock;
+                if (temp > peakTemp) peakTemp = temp;
+                endClock = clock;
+                endTemp = temp;
+                stressSamples++;
+
+                // Collect clocks for sustained average (skip warmup samples)
+                if (clock > 0) stressClocks.Add(clock);
+
+                timeline.Add(new ClockSample
+                {
+                    TimestampSeconds = sw.Elapsed.TotalSeconds,
+                    ClockMHz = clock,
+                    TempC = temp,
+                    Phase = "Stress"
+                });
+
+                var pct = 25 + (int)((DateTime.Now - stressEnd.AddSeconds(-STRESS_DURATION_SECONDS)).TotalSeconds
+                                      / STRESS_DURATION_SECONDS * 40);
+                progress?.Report(new ThrottleCheckProgress
+                {
+                    Phase = "Stress Test",
+                    Percent = Math.Clamp(pct, 25, 65),
+                    Message = $"Stress: {clock:F0} MHz | {temp:F0}°C | Peak: {peakClock:F0} MHz",
+                    CurrentClockMHz = clock,
+                    CurrentTempC = temp
+                });
+            }
+        }
+        finally
         {
-            await Task.Delay(SAMPLE_INTERVAL_MS, ct);
-            var (clock, temp) = GetCpuSnapshot();
-
-            if (clock > peakClock) peakClock = clock;
-            if (temp > peakTemp) peakTemp = temp;
-            endClock = clock;
-            endTemp = temp;
-            stressSamples++;
-
-            // Collect clocks for sustained average (skip warmup samples)
-            if (clock > 0) stressClocks.Add(clock);
-
-            timeline.Add(new ClockSample
-            {
-                TimestampSeconds = sw.Elapsed.TotalSeconds,
-                ClockMHz = clock,
-                TempC = temp,
-                Phase = "Stress"
-            });
-
-            var pct = 25 + (int)((DateTime.Now - stressEnd.AddSeconds(-STRESS_DURATION_SECONDS)).TotalSeconds
-                                  / STRESS_DURATION_SECONDS * 40);
-            progress?.Report(new ThrottleCheckProgress
-            {
-                Phase = "Stress Test",
-                Percent = Math.Clamp(pct, 25, 65),
-                Message = $"Stress: {clock:F0} MHz | {temp:F0}°C | Peak: {peakClock:F0} MHz",
-                CurrentClockMHz = clock,
-                CurrentTempC = temp
-            });
+            stressCts.Cancel();
+            try { await Task.WhenAll(stressTasks); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { Debug.WriteLine($"[CpuThrottleCheck] Stress error: {ex.Message}"); }
+            finally { stressCts.Dispose(); }
         }
-
-        stressCts.Cancel();
-        try { await Task.WhenAll(stressTasks); }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { Debug.WriteLine($"[CpuThrottleCheck] Stress error: {ex.Message}"); }
-        finally { stressCts.Dispose(); }
+        ct.ThrowIfCancellationRequested();
 
         // FIX C3: Calculate sustained clock by skipping warmup turbo samples
         var sustainedSamples = stressClocks.Count > WARMUP_SAMPLES_TO_SKIP
@@ -336,7 +371,7 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
                && (DateTime.Now - recoveryStart).TotalSeconds < RECOVERY_TIMEOUT_SECONDS)
         {
             await Task.Delay(SAMPLE_INTERVAL_MS, ct);
-            (recoveryClock, recoveryTemp) = GetCpuSnapshot();
+            (recoveryClock, recoveryTemp) = GetCpuSnapshot(report.SpecMaxClockMHz);
 
             timeline.Add(new ClockSample
             {
@@ -409,46 +444,55 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
     #region Hardware Monitoring Helpers
 
     /// <summary>
-    /// FIX W3: Single hw.Update() per sample to ensure clock & temp are synchronized.
+    /// FIX W3: Single hw.Update() per sample to ensure clock &amp; temp are synchronized.
+    /// Falls back to user-mode PerformanceCounter + WMI thermal zone when kernel drivers are disabled.
     /// </summary>
-    private (float maxCoreClock, float packageTemp) GetCpuSnapshot()
+    private (float maxCoreClock, float packageTemp) GetCpuSnapshot(uint specMaxClockMHz = 0)
     {
         try
         {
-            if (!_isInitialized) return (0, 0);
             float maxClock = 0;
             float packageTemp = 0, coreTemp = 0;
 
-            foreach (var hw in _computer.Hardware)
+            if (_isInitialized)
             {
-                if (hw.HardwareType == HardwareType.Cpu)
+                foreach (var hw in _computer.Hardware)
                 {
-                    hw.Update(); // Single update for both clock & temp
-
-                    foreach (var sensor in hw.Sensors)
+                    if (hw.HardwareType == HardwareType.Cpu)
                     {
-                        if (!sensor.Value.HasValue) continue;
+                        hw.Update(); // Single update for both clock & temp
 
-                        if (sensor.SensorType == SensorType.Clock
-                            && sensor.Name.Contains("Core")
-                            && !sensor.Name.Contains("Bus"))
+                        foreach (var sensor in hw.Sensors)
                         {
-                            if (sensor.Value.Value > maxClock)
-                                maxClock = sensor.Value.Value;
+                            if (!sensor.Value.HasValue) continue;
+
+                            if (sensor.SensorType == SensorType.Clock
+                                && sensor.Name.Contains("Core")
+                                && !sensor.Name.Contains("Bus"))
+                            {
+                                if (sensor.Value.Value > maxClock)
+                                    maxClock = sensor.Value.Value;
+                            }
+                            else if (sensor.SensorType == SensorType.Temperature)
+                            {
+                                if (sensor.Name.Contains("Package"))
+                                    packageTemp = sensor.Value.Value;
+                                else if (sensor.Name.Contains("Core") && sensor.Value.Value > coreTemp)
+                                    coreTemp = sensor.Value.Value;
+                            }
                         }
-                        else if (sensor.SensorType == SensorType.Temperature)
-                        {
-                            if (sensor.Name.Contains("Package"))
-                                packageTemp = sensor.Value.Value;
-                            else if (sensor.Name.Contains("Core") && sensor.Value.Value > coreTemp)
-                                coreTemp = sensor.Value.Value;
-                        }
+                        break; // Only process first CPU
                     }
-                    break; // Only process first CPU
                 }
             }
 
+            if (maxClock <= 0)
+                maxClock = _freqReader.ReadClockMHz(specMaxClockMHz);
+
             float temp = packageTemp > 0 ? packageTemp : coreTemp;
+            if (temp <= 0)
+                temp = TemperatureService.TryReadCpuTempFromWmi();
+
             return (maxClock, temp);
         }
         catch (Exception ex)
@@ -473,8 +517,11 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
                     "root\\cimv2\\power", "SELECT ElementName, IsActive FROM Win32_PowerPlan WHERE IsActive = TRUE");
                 foreach (ManagementObject obj in planSearcher.Get())
                 {
-                    report.PowerPlan = obj["ElementName"]?.ToString() ?? "Unknown";
-                    break;
+                    using (obj)
+                    {
+                        report.PowerPlan = obj["ElementName"]?.ToString() ?? "Unknown";
+                        break;
+                    }
                 }
             }
             catch
@@ -482,24 +529,88 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
                 report.PowerPlan = "Unable to detect";
             }
 
+            // Prefer actual Power Plan Maximum Processor State (PROCTHROTTLEMAX) over
+            // PerformanceCounter "% of Maximum Frequency" which reports dynamic P-state ceiling.
+            int? maxStatePercent = QueryPowerPlanMaxProcessorStatePercent(report.IsOnBattery);
+            if (maxStatePercent is int pct)
+            {
+                report.MaxProcessorStatePercent = pct;
+                report.OsThrottlingDetected = pct < 95;
+                return;
+            }
+
             try
             {
-                // Check Maximum Processor State via registry
                 using var perfCounter = new PerformanceCounter(
                     "Processor Information", "% of Maximum Frequency", "_Total");
-                var maxFreqPercent = perfCounter.NextValue();
-                // Need a second read for accurate value
+                _ = perfCounter.NextValue();
                 System.Threading.Thread.Sleep(100);
-                maxFreqPercent = perfCounter.NextValue();
-                report.MaxProcessorStatePercent = (int)maxFreqPercent;
-                report.OsThrottlingDetected = maxFreqPercent < 95;
+                var maxFreqPercent = perfCounter.NextValue();
+                if (maxFreqPercent > 0)
+                {
+                    report.MaxProcessorStatePercent = (int)maxFreqPercent;
+                    report.OsThrottlingDetected = maxFreqPercent < 95;
+                    return;
+                }
             }
             catch
             {
-                report.MaxProcessorStatePercent = 100;
-                report.OsThrottlingDetected = false;
+                // Counter unavailable
             }
+
+            report.MaxProcessorStatePercent = 100;
+            report.OsThrottlingDetected = false;
         }, ct);
+    }
+
+    private static int? QueryPowerPlanMaxProcessorStatePercent(bool isOnBattery)
+    {
+        if (!OperatingSystem.IsWindows())
+            return null;
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "powercfg",
+                // SUB_PROCESSOR PROCTHROTTLEMAX
+                Arguments = "/query SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using var proc = Process.Start(psi);
+            if (proc == null) return null;
+            var output = proc.StandardOutput.ReadToEnd();
+            if (!proc.WaitForExit(3000))
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+                return null;
+            }
+            return ParsePowerPlanProcessorMaxPercent(output, isOnBattery);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static int? ParsePowerPlanProcessorMaxPercent(string powercfgOutput, bool isOnBattery)
+    {
+        if (string.IsNullOrWhiteSpace(powercfgOutput))
+            return null;
+
+        // Language-agnostic: powercfg prints AC Power Setting Index first, then DC Power Setting Index.
+        var matches = Regex.Matches(powercfgOutput, @":\s*0x([0-9a-fA-F]+)");
+        if (matches.Count < 2)
+            return null;
+
+        var targetMatch = isOnBattery ? matches[^1] : matches[^2];
+        if (int.TryParse(targetMatch.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, null, out var pct))
+            return Math.Clamp(pct, 0, 100);
+
+        return null;
     }
 
     #endregion
@@ -756,6 +867,7 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
 
     public void Dispose()
     {
+        _freqReader.Dispose();
         if (_isInitialized)
         {
             try { _computer.Close(); }

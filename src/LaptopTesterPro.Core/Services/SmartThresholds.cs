@@ -71,11 +71,8 @@ public static class SmartThresholds
             "Parity errors in the data path to media via cache RAM.",
             new ObservedThreshold[]
             {
-                new(93, 94, 1.6312),
-                new(94, 97, 0.0),
-                new(97, 98, 1.8069),
-                new(98, 99, 0.8372),
-                new(99, 100, 0.0933)
+                new(0, 0, 0.0),
+                new(1, long.MaxValue, 1.0)
             }),
 
         // ── ID 187: Reported Uncorrectable Errors ────────────────────────
@@ -239,7 +236,15 @@ public static class SmartThresholds
     /// </summary>
     public static double GetAnnualFailureRate(int attributeId, long rawValue)
     {
-        if (!AtaMetadata.TryGetValue(attributeId, out var meta) || meta.Thresholds is null)
+        // Zero errors on failure-counter attributes always means 0.0 AFR
+        // (including ID 10 Spin Retry Count and ID 184 End-to-End Error).
+        if (rawValue <= 0)
+            return 0.0;
+
+        if (!AtaMetadata.TryGetValue(attributeId, out var meta) || meta.Thresholds is null || meta.Thresholds.Length == 0)
+            return 0.0;
+
+        if (rawValue < meta.Thresholds[0].Low)
             return 0.0;
 
         foreach (var t in meta.Thresholds)
@@ -249,9 +254,7 @@ public static class SmartThresholds
         }
 
         // Value exceeds all buckets — use the last bucket's rate
-        return meta.Thresholds.Length > 0
-            ? meta.Thresholds[^1].AnnualFailureRate
-            : 0.0;
+        return meta.Thresholds[^1].AnnualFailureRate;
     }
 
     /// <summary>

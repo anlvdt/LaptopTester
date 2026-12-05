@@ -46,11 +46,16 @@ public static class SmartHealthHelper
                 if (hours <= 0 && k.PowerOnHours > 0) hours = k.PowerOnHours;
                 if (realloc <= 0 && k.ReallocatedSectors > 0) realloc = k.ReallocatedSectors;
                 if (k.WearLevelPercent is int w) wear = w;
-                // Stricter of the two health scores
-                health = Math.Min(health, k.HealthPercent);
+                // Stricter of the two health scores (preserve Krugertech score when primary is unavailable)
+                var primaryUnavailable = string.Equals(status, "Unavailable", StringComparison.OrdinalIgnoreCase);
+                health = primaryUnavailable && k.HealthPercent > 0
+                    ? k.HealthPercent
+                    : Math.Min(health, k.HealthPercent);
                 if (!string.IsNullOrEmpty(k.Status) &&
                     string.Equals(k.Status, "BAD", StringComparison.OrdinalIgnoreCase))
                     status = "Critical";
+                else if (primaryUnavailable && !string.IsNullOrEmpty(k.Status))
+                    status = k.Status;
                 attrs = k.Attributes;
                 source = "SmartDataService+Krugertech";
             }
@@ -85,6 +90,9 @@ public static class SmartHealthHelper
         {
             foreach (var d in GetAllDrivesSmart())
             {
+                if (string.Equals(d.Status, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(d.Status, "Unknown", StringComparison.OrdinalIgnoreCase))
+                    continue;
                 if (d.HealthPercent < 50) return true;
                 if (string.Equals(d.Status, "BAD", StringComparison.OrdinalIgnoreCase)) return true;
                 if (string.Equals(d.Status, "Critical", StringComparison.OrdinalIgnoreCase)) return true;
@@ -166,6 +174,14 @@ public static class SmartHealthHelper
                     // AFR clamp (same path as SmartDataService)
                     foreach (var attr in attributes)
                     {
+                        if (attr.Id == 184)
+                        {
+                            // ID 184 End-to-End Error: 0 raw = healthy, >= 1 or below normalized threshold = critical
+                            if (attr.RawValue > 0 || (attr.Threshold > 0 && attr.Current > 0 && attr.Current <= attr.Threshold))
+                                healthPercent = Math.Min(healthPercent, 20);
+                            continue;
+                        }
+
                         if (!SmartThresholds.AtaMetadata.TryGetValue(attr.Id, out var meta) || !meta.Critical)
                             continue;
                         var afr = SmartThresholds.GetAnnualFailureRate(attr.Id, attr.RawValue);

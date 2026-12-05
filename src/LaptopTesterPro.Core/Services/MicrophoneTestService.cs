@@ -12,6 +12,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private CancellationTokenSource? _cts;
     private string? _recordingPath;
     private readonly List<byte> _recordingBuffer = new();
+    private readonly object _bufferLock = new();
     private bool _isRecording;
     private byte[]? _recordedData;
     public byte[]? LastRecordedData => _recordedData;
@@ -129,12 +130,17 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     {
         if (_isRecording) return;
 
+        _cts?.Dispose();
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _recordingBuffer.Clear();
+        lock (_bufferLock)
+        {
+            _recordingBuffer.Clear();
+        }
+        DeleteTempRecordingFile();
 
         try
         {
-            _recordingPath = Path.Combine(Path.GetTempPath(), $"mic_test_{DateTime.Now:yyyyMMddHHmmss}.wav");
+            _recordingPath = Path.Combine(Path.GetTempPath(), $"mic_test_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid():N}.wav");
 
             _waveIn = new WaveInEvent
             {
@@ -146,15 +152,21 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
             _waveIn.DataAvailable += (s, e) =>
             {
-                if (_writer != null && _isRecording)
+                double? levelToNotify = null;
+                lock (_bufferLock)
                 {
-                    _writer.Write(e.Buffer, 0, e.BytesRecorded);
-                    _recordingBuffer.AddRange(e.Buffer.Take(e.BytesRecorded));
+                    if (_writer != null && _isRecording && e.BytesRecorded > 0)
+                    {
+                        _writer.Write(e.Buffer, 0, e.BytesRecorded);
+                        for (int i = 0; i < e.BytesRecorded; i++)
+                            _recordingBuffer.Add(e.Buffer[i]);
 
-                    // Calculate input level
-                    var level = CalculateLevel(e.Buffer, e.BytesRecorded);
-                    InputLevelChanged?.Invoke(this, level);
+                        // Calculate input level
+                        levelToNotify = CalculateLevel(e.Buffer, e.BytesRecorded);
+                    }
                 }
+                if (levelToNotify is double level)
+                    InputLevelChanged?.Invoke(this, level);
             };
 
             _waveIn.StartRecording();
@@ -186,17 +198,20 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     public void StopRecording()
     {
         _isRecording = false;
-        _cts?.Cancel();
+        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
 
         _waveIn?.StopRecording();
         _waveIn?.Dispose();
         _waveIn = null;
 
-        _writer?.Dispose();
-        _writer = null;
+        lock (_bufferLock)
+        {
+            _writer?.Dispose();
+            _writer = null;
 
-        // Save recorded data
-        _recordedData = _recordingBuffer.Count > 0 ? _recordingBuffer.ToArray() : null;
+            // Save recorded data
+            _recordedData = _recordingBuffer.Count > 0 ? _recordingBuffer.ToArray() : null;
+        }
 
         InputLevelChanged?.Invoke(this, 0);
     }
@@ -247,13 +262,15 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         _waveOut = null;
     }
 
-    private double CalculateLevel(byte[] buffer, int bytesRecorded)
+    internal static double CalculateLevel(byte[] buffer, int bytesRecorded)
     {
         // Calculate RMS level from 16-bit samples
-        double sum = 0;
         int sampleCount = bytesRecorded / 2;
+        if (sampleCount <= 0 || buffer == null || bytesRecorded > buffer.Length)
+            return 0;
 
-        for (int i = 0; i < bytesRecorded; i += 2)
+        double sum = 0;
+        for (int i = 0; i + 1 < bytesRecorded; i += 2)
         {
             short sample = (short)(buffer[i] | (buffer[i + 1] << 8));
             sum += sample * sample;
@@ -292,6 +309,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             // Calculate noise RMS
             double sum = 0;
             int sampleCount = noiseBuffer.Count / 2;
+            if (sampleCount <= 0) return (0, -60);
             for (int i = 0; i < noiseBuffer.Count - 1; i += 2)
             {
                 short sample = (short)(noiseBuffer[i] | (noiseBuffer[i + 1] << 8));
@@ -319,6 +337,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         // Calculate signal RMS from recorded data
         double sum = 0;
         int sampleCount = recordedData.Length / 2;
+        if (sampleCount <= 0) return 0;
         for (int i = 0; i < recordedData.Length - 1; i += 2)
         {
             short sample = (short)(recordedData[i] | (recordedData[i + 1] << 8));
@@ -330,19 +349,27 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         return Math.Round(20 * Math.Log10(signalRms / noiseRms), 1);
     }
 
+    private void DeleteTempRecordingFile()
+    {
+        var path = _recordingPath;
+        _recordingPath = null;
+        if (!string.IsNullOrEmpty(path) && File.Exists(path))
+        {
+            try { File.Delete(path); } catch {
+                    // Intentionally empty - exception swallowed
+                }
+        }
+    }
+
     public void Dispose()
     {
         StopRecording();
         StopPlayback();
         _cts?.Dispose();
+        _cts = null;
 
         // Clean up temp file
-        if (!string.IsNullOrEmpty(_recordingPath) && File.Exists(_recordingPath))
-        {
-            try { File.Delete(_recordingPath); } catch {
-                    // Intentionally empty - exception swallowed
-                }
-        }
+        DeleteTempRecordingFile();
 
         GC.SuppressFinalize(this);
     }

@@ -10,8 +10,30 @@ public partial class SmartDataService
     /// CrystalDiskInfo-style penalties + Backblaze/Scrutiny AFR clamps
     /// (<see cref="SmartThresholds"/>) for critical raw attributes.
     /// </summary>
-    private static void CalculateHealthScore(SmartData data)
+    internal static void CalculateHealthScore(SmartData data)
     {
+        bool hasAttributeData = data.HasSmartData ||
+                                data.SmartAttributes.Count > 0 ||
+                                data.PredictFailure ||
+                                data.Temperature > 0 ||
+                                data.PowerOnHours > 0 ||
+                                data.PowerCycleCount > 0 ||
+                                data.TotalBytesWritten > 0 ||
+                                data.TotalBytesRead > 0 ||
+                                data.PercentageUsed > 0 ||
+                                data.UnsafeShutdowns > 0 ||
+                                data.MediaErrors > 0;
+        bool wmiUnhealthy = string.Equals(data.WmiHealthStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase);
+        bool wmiWarning = string.Equals(data.WmiHealthStatus, "Warning", StringComparison.OrdinalIgnoreCase);
+
+        // Never fabricate 100% / Good when 0 attributes were read
+        if (!hasAttributeData && !wmiUnhealthy && !wmiWarning)
+        {
+            data.HealthPercent = 0;
+            data.HealthStatus = "Unavailable";
+            return;
+        }
+
         // Start with 100% health
         int health = 100;
         
@@ -30,10 +52,10 @@ public partial class SmartDataService
         health = ApplyAfrClamp(health, 197, data.PendingSectors);
         health = ApplyAfrClamp(health, 198, data.UncorrectableSectors);
         health = ApplyAfrClamp(health, 196, data.ReallocationEventCount);
+        health = ApplyAfrClamp(health, 10, data.SpinRetryCount);
+        if (data.SmartAttributes.TryGetValue(184, out var e2e) && (e2e.RawValue > 0 || e2e.IsBelowThreshold))
+            health = Math.Min(health, 20);
 
-        // SATA attributes without linear/AFR coverage above
-        if (data.SpinRetryCount > 0)
-            health = Math.Min(health, 85);
         if (data.CrcErrorCount > 100)
             health = Math.Min(health, 90);
 
@@ -41,9 +63,13 @@ public partial class SmartDataService
         if (data.HasCriticalAttribute)
             health = Math.Min(health, 20);
 
-        // MSFT_PhysicalDisk OperationalStatus hint
+        // MSFT_PhysicalDisk HealthStatus & OperationalStatus hints
         if (data.WmiHealthPercentHint > 0)
             health = Math.Min(health, data.WmiHealthPercentHint);
+        if (wmiUnhealthy)
+            health = Math.Min(health, 30);
+        else if (wmiWarning)
+            health = Math.Min(health, 75);
 
         // NVMe specific
         if (data.IsNVMe && data.PercentageUsed > 0)
@@ -70,6 +96,11 @@ public partial class SmartDataService
                 data.HasCriticalAttribute = true;
             }
         }
+
+        if (data.IsNVMe && data.MediaErrors > 0)
+        {
+            health = Math.Min(health, 50);
+        }
         
         // Temperature warning
         if (data.Temperature > 60)
@@ -86,13 +117,21 @@ public partial class SmartDataService
         // Ensure health is within bounds
         data.HealthPercent = Math.Max(0, Math.Min(100, health));
         
-        // Set status text
-        data.HealthStatus = data.HealthPercent >= 90 ? "Good" :
-                           data.HealthPercent >= 70 ? "Caution" :
-                           data.HealthPercent >= 50 ? "Bad" : "Critical";
-        
+        // Set status text (never overwrite WMI "Unhealthy" back to "Good")
         if (data.PredictFailure)
+        {
             data.HealthStatus = "Critical - Failure Imminent";
+        }
+        else if (wmiUnhealthy)
+        {
+            data.HealthStatus = "Unhealthy";
+        }
+        else
+        {
+            data.HealthStatus = data.HealthPercent >= 90 ? "Good" :
+                               data.HealthPercent >= 70 ? "Caution" :
+                               data.HealthPercent >= 50 ? "Bad" : "Critical";
+        }
         
         // === SMART DATA RESET DETECTION ===
         // Cross-reference attributes to detect drives with reset SMART data
@@ -172,8 +211,10 @@ public class SmartData
     /// <summary>Win32_DiskDrive.PNPDeviceID — used to match MSStorageDriver_* InstanceName.</summary>
     public string? PnpDeviceId { get; set; }
     
-    public int HealthPercent { get; set; } = 100;
+    public int HealthPercent { get; set; }
     public string HealthStatus { get; set; } = "Unknown";
+    public bool HasSmartData { get; set; }
+    public string? WmiHealthStatus { get; set; }
     public int Temperature { get; set; }
     public bool PredictFailure { get; set; }
     public bool HasCriticalAttribute { get; set; }
@@ -228,7 +269,12 @@ public class SmartData
     {
         get
         {
-            if (PredictFailure || HasCriticalAttribute) return "High";
+            if (string.Equals(HealthStatus, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(HealthStatus, "Unknown", StringComparison.OrdinalIgnoreCase))
+                return "Unknown";
+            if (PredictFailure || HasCriticalAttribute ||
+                string.Equals(HealthStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase))
+                return "High";
             if (ReallocatedSectors > 0 || PendingSectors > 0 || UncorrectableSectors > 0) return "Medium";
             if (HealthPercent < 70) return "Medium";
             return "Low";
@@ -248,7 +294,7 @@ public class SmartAttribute
     public byte Threshold { get; set; }
     public long RawValue { get; set; }
     
-    public bool IsCritical => Id is 5 or 196 or 197 or 198 or 10;
+    public bool IsCritical => Id is 5 or 10 or 184 or 187 or 196 or 197 or 198;
     public bool IsBelowThreshold => Threshold > 0 && Current > 0 && Current <= Threshold;
     
     private static string GetAttributeName(byte id) => id switch
@@ -263,6 +309,7 @@ public class SmartAttribute
         10 => "Spin Retry Count",
         12 => "Power Cycle Count",
         13 => "Soft Read Error Rate",
+        184 => "End-to-End Error",
         187 => "Reported Uncorrectable Errors",
         188 => "Command Timeout",
         190 => "Airflow Temperature",

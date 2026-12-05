@@ -32,17 +32,17 @@ public class GpuBenchmarkService
 
                 // === Test 1: Matrix Multiplication (GFLOPS) ===
                 matrixGflops = BenchmarkMatrixMultiply(device, ct);
-
-                if (ct.IsCancellationRequested) return CreateResult(gpuName, isWarp, matrixGflops, bandwidthGBps, computeScore);
+                ct.ThrowIfCancellationRequested();
 
                 // === Test 2: Memory Bandwidth (GB/s) ===
                 bandwidthGBps = BenchmarkMemoryBandwidth(device, ct);
-
-                if (ct.IsCancellationRequested) return CreateResult(gpuName, isWarp, matrixGflops, bandwidthGBps, computeScore);
+                ct.ThrowIfCancellationRequested();
 
                 // === Test 3: Compute Throughput Score ===
                 computeScore = BenchmarkComputeThroughput(device, ct);
+                ct.ThrowIfCancellationRequested();
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[GpuBenchmarkService] Error: {ex.Message}");
@@ -100,16 +100,21 @@ public class GpuBenchmarkService
 
             // Benchmark
             var sw = Stopwatch.StartNew();
-            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            for (int i = 0; i < iterations; i++)
             {
+                ct.ThrowIfCancellationRequested();
                 device.For(size * size, new MatMulShader(bufferA, bufferB, bufferC, size));
             }
             sw.Stop();
+            ct.ThrowIfCancellationRequested();
+
+            if (sw.Elapsed.TotalSeconds <= 0) return 0;
 
             // FLOPS = 2 * N^3 * iterations / time
             double flops = 2.0 * size * size * size * iterations / sw.Elapsed.TotalSeconds;
             return flops / 1e9; // GFLOPS
         }
+        catch (OperationCanceledException) { throw; }
         catch { return 0; }
     }
 
@@ -132,16 +137,21 @@ public class GpuBenchmarkService
 
             // Benchmark
             var sw = Stopwatch.StartNew();
-            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            for (int i = 0; i < iterations; i++)
             {
+                ct.ThrowIfCancellationRequested();
                 device.For(elements, new CopyShader(source, dest));
             }
             sw.Stop();
+            ct.ThrowIfCancellationRequested();
+
+            if (sw.Elapsed.TotalSeconds <= 0) return 0;
 
             // Bandwidth: read + write = 2 * size * iterations / time
             double bytes = 2.0 * elements * sizeof(float) * iterations;
             return bytes / sw.Elapsed.TotalSeconds / 1e9; // GB/s
         }
+        catch (OperationCanceledException) { throw; }
         catch { return 0; }
     }
 
@@ -164,16 +174,21 @@ public class GpuBenchmarkService
 
             // Benchmark
             var sw = Stopwatch.StartNew();
-            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            for (int i = 0; i < iterations; i++)
             {
+                ct.ThrowIfCancellationRequested();
                 device.For(elements, new ComputeIntensiveShader(buffer));
             }
             sw.Stop();
+            ct.ThrowIfCancellationRequested();
+
+            if (sw.Elapsed.TotalSeconds <= 0) return 0;
 
             // Score: operations per second (each thread does ~10 FP ops)
             double ops = 10.0 * elements * iterations / sw.Elapsed.TotalSeconds;
             return ops / 1e9; // GigaOps/s
         }
+        catch (OperationCanceledException) { throw; }
         catch { return 0; }
     }
 

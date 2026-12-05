@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Management;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
@@ -177,14 +178,19 @@ public partial class SmartDataService
                 data.DiskIndex = index;
                 data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
                 
-                // Detect NVMe
-                var model = data.Model.ToUpperInvariant();
-                var iface = data.InterfaceType.ToUpperInvariant();
-                data.IsNVMe = iface.Contains("NVME") || iface.Contains("PCIE") || 
-                              model.Contains("NVME") || model.Contains("NV");
+                // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
+                data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
                 
                 // Get SMART data
                 GetSmartAttributes(index, data);
+                if (data.IsNVMe && !string.IsNullOrEmpty(data.Model))
+                {
+                    GetNVMeDataFromLibreHardwareMonitor(data);
+                }
+                if (data.Temperature == 0 && !string.IsNullOrEmpty(data.Model))
+                {
+                    data.Temperature = GetStorageTemperature(data.Model);
+                }
                 CalculateHealthScore(data);
                 
                 results.Add(data);
@@ -321,10 +327,7 @@ public partial class SmartDataService
                 data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
                 
                 // Detect if NVMe based on interface or model
-                var model = data.Model.ToUpperInvariant();
-                var iface = data.InterfaceType.ToUpperInvariant();
-                data.IsNVMe = iface.Contains("NVME") || iface.Contains("PCIE") || 
-                              model.Contains("NVME") || model.Contains("NV");
+                data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
             }
             
             // Try MSFT_PhysicalDisk for better NVMe info (FW, SN)
@@ -406,64 +409,317 @@ public partial class SmartDataService
                 }
     }
 
+    internal static bool IsNvmeDrive(string? model, string? interfaceType)
+    {
+        var iface = interfaceType?.ToUpperInvariant() ?? "";
+        if (iface.Contains("NVME") || iface.Contains("PCIE") || iface.Contains("NVM EXPRESS"))
+            return true;
+
+        var modelUpper = model?.ToUpperInvariant() ?? "";
+        return StorageTestService.IsNvmeByModelName(modelUpper);
+    }
+
+    internal static int ClampRawToInt32(long rawValue) =>
+        rawValue <= 0 ? 0 : (int)Math.Min(rawValue, int.MaxValue);
+
+    private const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
+    private const uint GENERIC_READ = 0x80000000;
+    private const uint GENERIC_WRITE = 0x40000000;
+    private const uint FILE_SHARE_READ = 0x00000001;
+    private const uint FILE_SHARE_WRITE = 0x00000002;
+    private const uint OPEN_EXISTING = 3;
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    private static extern IntPtr CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode,
+        IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode,
+        byte[] lpInBuffer, int nInBufferSize,
+        byte[] lpOutBuffer, int nOutBufferSize, out int lpBytesReturned, IntPtr lpOverlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
     private static void GetNVMeSmartData(int diskIndex, SmartData data)
     {
         try
         {
-            // Query MSFT_PhysicalDisk for NVMe health info (requires admin)
+            // 1) Query MSFT_PhysicalDisk -> health status + MSFT_StorageReliabilityCounter association
             using var searcher = new ManagementObjectSearcher(
                 "root\\Microsoft\\Windows\\Storage",
                 "SELECT * FROM MSFT_PhysicalDisk");
             
             foreach (ManagementObject disk in searcher.Get())
             {
-                var deviceId = disk["DeviceId"]?.ToString() ?? "";
-                if (deviceId == diskIndex.ToString())
+                using (disk)
                 {
-                    // Health status
-                    var healthStatus = Convert.ToInt32(disk["HealthStatus"] ?? 0);
-                    data.HealthStatus = healthStatus == 0 ? "Healthy" : healthStatus == 1 ? "Warning" : "Unhealthy";
-                    
-                    // Operational status — recorded as a hint; CalculateHealthScore
-                    // applies it as a cap (direct HealthPercent writes are
-                    // overwritten by the score recomputation).
+                    var deviceId = disk["DeviceId"]?.ToString() ?? "";
+                    if (deviceId != diskIndex.ToString())
+                        continue;
+
+                    // HealthStatus: 0=Healthy, 1=Warning, 2=Unhealthy, 5=Unknown
+                    var healthStatus = Convert.ToInt32(disk["HealthStatus"] ?? 5);
+                    var mappedStatus = healthStatus switch
+                    {
+                        0 => "Healthy",
+                        1 => "Warning",
+                        2 => "Unhealthy",
+                        _ => "Unknown"
+                    };
+                    data.WmiHealthStatus = mappedStatus;
+                    data.HealthStatus = mappedStatus;
+
+                    // OperationalStatus hint — never override "Unhealthy" back to 100
                     var opStatus = disk["OperationalStatus"] as ushort[];
                     if (opStatus != null && opStatus.Length > 0)
                     {
-                        data.WmiHealthPercentHint = opStatus[0] == 2 ? 100 : opStatus[0] == 3 ? 70 : 50;
+                        var opHint = opStatus[0] == 2 ? 100 : opStatus[0] == 3 ? 70 : 50;
+                        if (string.Equals(mappedStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase))
+                            opHint = Math.Min(opHint, 30);
+                        else if (string.Equals(mappedStatus, "Warning", StringComparison.OrdinalIgnoreCase))
+                            opHint = Math.Min(opHint, 75);
+                        data.WmiHealthPercentHint = opHint;
                     }
-                    
-                    // Media type
-                    var mediaType = Convert.ToInt32(disk["MediaType"] ?? 0);
-                    if (mediaType == 4) data.IsNVMe = true; // SSD
-                    
+
+                    // BusType 17 = NVMe, MediaType 4 = SSD
+                    var busType = Convert.ToInt32(disk["BusType"] ?? 0);
+                    if (busType == 17) data.IsNVMe = true;
+
+                    // Query MSFT_StorageReliabilityCounter via association (or GetReliabilityCounter method)
+                    TryReadReliabilityCounters(disk, data);
                     break;
-                }
-            }
-            
-            // Try to get temperature from MSFT_Disk
-            using var diskSearcher = new ManagementObjectSearcher(
-                "root\\Microsoft\\Windows\\Storage",
-                $"SELECT * FROM MSFT_Disk WHERE Number={diskIndex}");
-            
-            foreach (ManagementObject disk in diskSearcher.Get())
-            {
-                // Get reliability counters
-                try
-                {
-                    var result = disk.InvokeMethod("GetReliabilityCounter", null, null);
-                }
-                catch {
-                    // Intentionally empty - exception swallowed
                 }
             }
         }
         catch {
-                    // Intentionally empty - exception swallowed
-                }
-        
-        // Fallback: try WMI SMART
+            // Intentionally empty - WMI Storage namespace unavailable
+        }
+
+        // 2) User-mode IOCTL_STORAGE_QUERY_PROPERTY NVMe log page 0x02 (SMART / Health Info)
+        TryReadNvmeLogPageViaIoctl(diskIndex, data);
+
+        // 3) Fallback: try ATA WMI SMART (some NVMe/RAID drivers bridge SMART here)
         GetATASmartData(diskIndex, data);
+    }
+
+    private static void TryReadReliabilityCounters(ManagementObject physicalDisk, SmartData data)
+    {
+        try
+        {
+            // Path A: WMI Association MSFT_PhysicalDisk -> MSFT_StorageReliabilityCounter
+            foreach (ManagementObject counter in physicalDisk.GetRelated("MSFT_StorageReliabilityCounter"))
+            {
+                using (counter)
+                {
+                    if (ApplyReliabilityCounterObject(counter, data))
+                        return;
+                }
+            }
+        }
+        catch
+        {
+            // Fall through to method invocation
+        }
+
+        try
+        {
+            // Path B: Invoke GetReliabilityCounter on MSFT_PhysicalDisk and read StorageReliabilityCounter out-param
+            using var outParams = physicalDisk.InvokeMethod("GetReliabilityCounter", null, null);
+            if (outParams?["StorageReliabilityCounter"] is ManagementBaseObject counterObj)
+            {
+                ApplyReliabilityCounterObject(counterObj, data);
+            }
+        }
+        catch
+        {
+            // Reliability counters unavailable
+        }
+    }
+
+    private static bool ApplyReliabilityCounterObject(ManagementBaseObject counter, SmartData data)
+    {
+        bool any = false;
+        try
+        {
+            var temp = counter["Temperature"];
+            if (temp != null)
+            {
+                var t = Convert.ToInt32(temp);
+                if (t > 0 && t < 150)
+                {
+                    if (data.Temperature == 0) data.Temperature = t;
+                    any = true;
+                }
+            }
+
+            var wear = counter["Wear"];
+            if (wear != null)
+            {
+                var w = Convert.ToInt32(wear);
+                if (w >= 0 && w <= 255)
+                {
+                    if (data.PercentageUsed == 0) data.PercentageUsed = w;
+                    any = true;
+                }
+            }
+
+            var poh = counter["PowerOnHours"];
+            if (poh != null)
+            {
+                var h = ClampRawToInt32(Convert.ToInt64(poh));
+                if (h > 0 && data.PowerOnHours == 0)
+                    data.PowerOnHours = h;
+                any = true;
+            }
+
+            var cycles = counter["StartStopCycleCount"];
+            if (cycles != null)
+            {
+                var c = ClampRawToInt32(Convert.ToInt64(cycles));
+                if (c > 0 && data.PowerCycleCount == 0)
+                    data.PowerCycleCount = c;
+                any = true;
+            }
+
+            var readUncorrected = counter["ReadErrorsUncorrected"] != null
+                ? ClampRawToInt32(Convert.ToInt64(counter["ReadErrorsUncorrected"])) : 0;
+            var writeUncorrected = counter["WriteErrorsUncorrected"] != null
+                ? ClampRawToInt32(Convert.ToInt64(counter["WriteErrorsUncorrected"])) : 0;
+            if (readUncorrected > 0 || writeUncorrected > 0)
+            {
+                data.MediaErrors = Math.Max(data.MediaErrors, readUncorrected + writeUncorrected);
+                any = true;
+            }
+
+            if (any)
+                data.HasSmartData = true;
+        }
+        catch
+        {
+            // Ignore malformed WMI property
+        }
+        return any;
+    }
+
+    private static bool TryReadNvmeLogPageViaIoctl(int diskIndex, SmartData data)
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        // Try user-mode read/0 access first (some storage stacks allow GENERIC_READ or 0, others require RW)
+        uint[] accessModes = [GENERIC_READ, 0, GENERIC_READ | GENERIC_WRITE];
+        foreach (var access in accessModes)
+        {
+            var handle = CreateFile(
+                $"\\\\.\\PhysicalDrive{diskIndex}",
+                access,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                OPEN_EXISTING,
+                0,
+                IntPtr.Zero);
+
+            if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                continue;
+
+            try
+            {
+                // Try StorageAdapterProtocolSpecificProperty (49) and StorageDeviceProtocolSpecificProperty (50)
+                int[] propertyIds = [49, 50];
+                foreach (var propId in propertyIds)
+                {
+                    var inBuf = new byte[48]; // STORAGE_PROPERTY_QUERY (8) + STORAGE_PROTOCOL_SPECIFIC_DATA (40)
+                    BinaryPrimitives.WriteInt32LittleEndian(inBuf.AsSpan(0, 4), propId);
+                    BinaryPrimitives.WriteInt32LittleEndian(inBuf.AsSpan(4, 4), 0); // PropertyStandardQuery
+                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(8, 4), 3); // ProtocolTypeNvme
+                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(12, 4), 2); // NVMeDataTypeLogPage
+                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(16, 4), 0x02); // SMART / Health Log Page
+                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(20, 4), 0xFFFFFFFF); // Controller-level
+                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(24, 4), 40); // ProtocolDataOffset
+                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(28, 4), 512); // ProtocolDataLength
+
+                    var outBuf = new byte[4096];
+                    if (!DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, inBuf, inBuf.Length,
+                        outBuf, outBuf.Length, out int bytesReturned, IntPtr.Zero))
+                    {
+                        continue;
+                    }
+
+                    if (bytesReturned < 8 + 40 + 512)
+                        continue;
+
+                    int dataOffset = BinaryPrimitives.ReadInt32LittleEndian(outBuf.AsSpan(24, 4));
+                    int dataLength = BinaryPrimitives.ReadInt32LittleEndian(outBuf.AsSpan(28, 4));
+                    int payloadStart = 8 + dataOffset;
+                    if (dataOffset < 40 || dataLength < 512 || payloadStart < 48 || payloadStart + 512 > bytesReturned)
+                        continue;
+
+                    if (TryParseNvmeHealthLogPage(outBuf.AsSpan(payloadStart, 512), data))
+                        return true;
+                }
+            }
+            finally
+            {
+                CloseHandle(handle);
+            }
+        }
+
+        return false;
+    }
+
+    internal static bool TryParseNvmeHealthLogPage(ReadOnlySpan<byte> logPage, SmartData data)
+    {
+        if (logPage.Length < 192)
+            return false;
+
+        byte criticalWarning = logPage[0];
+        if (criticalWarning != 0)
+            data.HasCriticalAttribute = true;
+
+        int tempKelvin = BinaryPrimitives.ReadUInt16LittleEndian(logPage.Slice(1, 2));
+        if (tempKelvin > 273 && tempKelvin < 423)
+            data.Temperature = tempKelvin - 273;
+
+        byte availSpare = logPage[3];
+        byte availSpareThresh = logPage[4];
+        byte pctUsed = logPage[5];
+
+        if (availSpare <= 100)
+            data.AvailableSpare = availSpare;
+        if (availSpareThresh <= 100)
+            data.AvailableSpareThreshold = availSpareThresh;
+        data.PercentageUsed = pctUsed;
+
+        ulong dataUnitsRead = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(32, 8));
+        ulong dataUnitsWritten = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(48, 8));
+        // 1 NVMe data unit = 1000 * 512 bytes = 512,000 bytes
+        const ulong bytesPerUnit = 512_000UL;
+        if (dataUnitsRead > 0)
+            data.TotalBytesRead = dataUnitsRead > (ulong)long.MaxValue / bytesPerUnit
+                ? long.MaxValue
+                : (long)(dataUnitsRead * bytesPerUnit);
+        if (dataUnitsWritten > 0)
+            data.TotalBytesWritten = dataUnitsWritten > (ulong)long.MaxValue / bytesPerUnit
+                ? long.MaxValue
+                : (long)(dataUnitsWritten * bytesPerUnit);
+
+        ulong powerCycles = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(112, 8));
+        ulong powerOnHours = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(128, 8));
+        ulong unsafeShutdowns = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(144, 8));
+        ulong mediaErrors = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(160, 8));
+        ulong errorLogEntries = BinaryPrimitives.ReadUInt64LittleEndian(logPage.Slice(176, 8));
+
+        data.PowerCycleCount = powerCycles > int.MaxValue ? int.MaxValue : (int)powerCycles;
+        data.PowerOnHours = powerOnHours > int.MaxValue ? int.MaxValue : (int)powerOnHours;
+        data.UnsafeShutdowns = unsafeShutdowns > int.MaxValue ? int.MaxValue : (int)unsafeShutdowns;
+        data.MediaErrors = mediaErrors > int.MaxValue ? int.MaxValue : (int)mediaErrors;
+        data.ErrorLogEntries = errorLogEntries > int.MaxValue ? int.MaxValue : (int)errorLogEntries;
+
+        data.HasSmartData = true;
+        return true;
     }
     
     
@@ -500,12 +756,18 @@ public partial class SmartDataService
                         {
                             // Value is in GB, convert to bytes
                             if (sensor.Value.HasValue)
+                            {
                                 data.TotalBytesWritten = (long)(sensor.Value.Value * 1024 * 1024 * 1024);
+                                data.HasSmartData = true;
+                            }
                         }
                         else if (sensorName.Contains("READ") || sensorName.Contains("HOST READ"))
                         {
                             if (sensor.Value.HasValue)
+                            {
                                 data.TotalBytesRead = (long)(sensor.Value.Value * 1024 * 1024 * 1024);
+                                data.HasSmartData = true;
+                            }
                         }
                     }
                     
@@ -519,6 +781,7 @@ public partial class SmartDataService
                         if (sensor.Value.HasValue && data.AvailableSpare == 0)
                         {
                             data.AvailableSpare = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
                             System.Diagnostics.Debug.WriteLine($"  -> AvailableSpare = {data.AvailableSpare} from [{sensor.SensorType}] {sensor.Name}");
                         }
                     }
@@ -534,6 +797,7 @@ public partial class SmartDataService
                         if (sensor.Value.HasValue && data.PercentageUsed == 0)
                         {
                             data.PercentageUsed = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
                             System.Diagnostics.Debug.WriteLine($"  -> PercentageUsed = {data.PercentageUsed} from [{sensor.SensorType}] {sensor.Name}");
                         }
                     }
@@ -550,33 +814,48 @@ public partial class SmartDataService
                         sensorName.Contains("HOURS") || sensorName.Contains("POH"))
                     {
                         if (sensor.Value.HasValue && data.PowerOnHours == 0)
+                        {
                             data.PowerOnHours = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
+                        }
                     }
                     
                     if (sensorName.Contains("POWER CYCLE") || sensorName.Contains("POWER-CYCLE") ||
                         sensorName.Contains("POWER_CYCLE") || sensorName.Contains("CYCLES"))
                     {
                         if (sensor.Value.HasValue && data.PowerCycleCount == 0)
+                        {
                             data.PowerCycleCount = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
+                        }
                     }
                     
                     if (sensorName.Contains("UNSAFE SHUTDOWN") || sensorName.Contains("UNSAFE_SHUTDOWN"))
                     {
                         if (sensor.Value.HasValue)
+                        {
                             data.UnsafeShutdowns = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
+                        }
                     }
                     
                     if (sensorName.Contains("MEDIA ERROR") || sensorName.Contains("MEDIA_ERROR"))
                     {
                         if (sensor.Value.HasValue)
+                        {
                             data.MediaErrors = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
+                        }
                     }
                     
                     // Temperature
                     if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
                     {
                         if (data.Temperature == 0)
+                        {
                             data.Temperature = (int)sensor.Value.Value;
+                            data.HasSmartData = true;
+                        }
                         
                         // Get warning/critical thresholds if available
                         if (sensorName.Contains("WARNING"))
@@ -635,45 +914,46 @@ public partial class SmartDataService
                             Worst = worst,
                             RawValue = rawValue
                         };
+                        data.HasSmartData = true;
                         
                         switch (attrId)
                         {
                             case SMART_ID_RAW_READ_ERROR_RATE:
-                                data.RawReadErrorRate = (int)rawValue;
+                                data.RawReadErrorRate = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_REALLOCATED_SECTORS_COUNT:
-                                data.ReallocatedSectors = (int)rawValue;
+                                data.ReallocatedSectors = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_POWER_ON_HOURS:
-                                data.PowerOnHours = (int)rawValue;
+                                data.PowerOnHours = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_POWER_CYCLE_COUNT:
-                                data.PowerCycleCount = (int)rawValue;
+                                data.PowerCycleCount = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_TEMPERATURE_CELSIUS:
                             case 190: // Airflow Temperature
                                 data.Temperature = (int)(rawValue & 0xFF);
                                 break;
                             case SMART_ID_REALLOCATION_EVENT_COUNT:
-                                data.ReallocationEventCount = (int)rawValue;
+                                data.ReallocationEventCount = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_CURRENT_PENDING_SECTOR:
-                                data.PendingSectors = (int)rawValue;
+                                data.PendingSectors = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_UNCORRECTABLE_SECTOR_COUNT:
-                                data.UncorrectableSectors = (int)rawValue;
+                                data.UncorrectableSectors = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_UDMA_CRC_ERROR_COUNT:
-                                data.CrcErrorCount = (int)rawValue;
+                                data.CrcErrorCount = ClampRawToInt32(rawValue);
                                 break;
                             case SMART_ID_TOTAL_LBA_WRITTEN:
-                                data.TotalBytesWritten = rawValue * 512; // Convert to bytes
+                                data.TotalBytesWritten = rawValue > 0 ? rawValue * 512 : 0; // Convert to bytes
                                 break;
                             case SMART_ID_TOTAL_LBA_READ:
-                                data.TotalBytesRead = rawValue * 512;
+                                data.TotalBytesRead = rawValue > 0 ? rawValue * 512 : 0;
                                 break;
                             case SMART_ID_SPIN_RETRY_COUNT:
-                                data.SpinRetryCount = (int)rawValue;
+                                data.SpinRetryCount = ClampRawToInt32(rawValue);
                                 break;
                         }
                     }
@@ -689,14 +969,6 @@ public partial class SmartDataService
         catch {
                     // Intentionally empty - exception swallowed
                 }
-        
-        // Set health status based on percent
-        if (string.IsNullOrEmpty(data.HealthStatus) || data.HealthStatus == "Unknown")
-        {
-            data.HealthStatus = data.HealthPercent >= 90 ? "Good" : 
-                               data.HealthPercent >= 70 ? "Caution" : 
-                               data.HealthPercent >= 50 ? "Bad" : "Critical";
-        }
     }
     
     private static void GetSmartThresholds(int diskIndex, SmartData data)

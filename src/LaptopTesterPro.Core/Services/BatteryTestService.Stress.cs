@@ -209,13 +209,13 @@ public partial class BatteryTestService
                     TimeSpan estimatedTotal = TimeSpan.Zero;
                     TimeSpan estimatedRemaining = TimeSpan.Zero;
                     
-                    // Strategy 1 (most accurate): actual % drain rate over time
+                    // Strategy 1 (most accurate): actual % drain rate over time (scaled to full 100% battery)
                     if (drainedPercent > 0 && elapsed.TotalMinutes > 1)
                     {
                         var drainRatePerMinute = drainedPercent / elapsed.TotalMinutes;
                         if (drainRatePerMinute > 0)
                         {
-                            estimatedTotal = TimeSpan.FromMinutes(startCharge / drainRatePerMinute);
+                            estimatedTotal = TimeSpan.FromMinutes(100.0 / drainRatePerMinute);
                             estimatedRemaining = TimeSpan.FromMinutes(currentCharge / drainRatePerMinute);
                         }
                     }
@@ -462,9 +462,8 @@ public partial class BatteryTestService
                         UseShellExecute = false,
                         CreateNoWindow = true
                     };
-                    var proc = System.Diagnostics.Process.Start(brightnessPsi);
-                    proc?.WaitForExit(5000);
-                    brightnessSet = proc?.ExitCode == 0;
+                    using var proc = System.Diagnostics.Process.Start(brightnessPsi);
+                    brightnessSet = proc != null && proc.WaitForExit(5000) && proc.ExitCode == 0;
                 }
                 catch (Exception ex)
                 {
@@ -474,16 +473,8 @@ public partial class BatteryTestService
 
                 try
                 {
-                    var volumePsi = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "powershell",
-                        Arguments = "-Command \"$obj = New-Object -ComObject WScript.Shell; $obj.SendKeys([char]173)\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    var proc = System.Diagnostics.Process.Start(volumePsi);
-                    // Only report success when the mute keystroke actually ran.
-                    volumeSet = proc != null && proc.WaitForExit(3000) && proc.ExitCode == 0;
+                    _settingsManager.MuteSystemVolume();
+                    volumeSet = true;
                 }
                 catch (Exception ex)
                 {
@@ -555,13 +546,15 @@ public partial class BatteryTestService
     public (double wearLevel, int estimatedCyclesRemaining, string estimatedLifespan) CalculateBatteryLifespan(
         int designCapacityMWh, int fullChargeCapacityMWh, int cycleCount, string chemistry)
     {
-        // Wear level calculation
-        double wearLevel = 0;
-        if (designCapacityMWh > 0)
+        // Never fabricate "Excellent" / 500 cycles when capacity is unreadable
+        if (designCapacityMWh <= 0 || fullChargeCapacityMWh <= 0)
         {
-            wearLevel = Math.Round((1.0 - (double)fullChargeCapacityMWh / designCapacityMWh) * 100, 1);
-            wearLevel = Math.Max(0, Math.Min(100, wearLevel));
+            return (0, 0, _localization.Get("battery.unknown"));
         }
+
+        // Wear level calculation
+        double wearLevel = Math.Round((1.0 - (double)fullChargeCapacityMWh / designCapacityMWh) * 100, 1);
+        wearLevel = Math.Max(0, Math.Min(100, wearLevel));
 
         // Use BatteryLifePredictionService for prediction logic
         var batteryInfo = new LaptopTesterPro.Core.Models.BatteryInfo(
@@ -589,9 +582,7 @@ public partial class BatteryTestService
             ? Math.Min(cyclesRemainingFromCount, cyclesRemainingFromWear)
             : cyclesRemainingFromWear;
 
-        double healthPercent = designCapacityMWh > 0 
-            ? Math.Min(100.0, (double)fullChargeCapacityMWh / designCapacityMWh * 100)
-            : 100;
+        double healthPercent = Math.Min(100.0, (double)fullChargeCapacityMWh / designCapacityMWh * 100);
 
         string estimatedLifespan;
         if (healthPercent >= 95)

@@ -10,7 +10,7 @@ public class SmartThresholdsTests
     public void ReallocatedSectors_Zero_IsLowRisk()
     {
         var afr = SmartThresholds.GetAnnualFailureRate(5, 0);
-        afr.Should().BeApproximately(0.0252, 0.0001);
+        afr.Should().Be(0.0);
         SmartThresholds.GetRiskLevel(afr).Should().Be("Low");
     }
 
