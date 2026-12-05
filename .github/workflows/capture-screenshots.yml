@@ -1,0 +1,45 @@
+name: Capture Windows Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build UI in Release mode
+        run: dotnet build src/LaptopTesterPro.UI/LaptopTesterPro.UI.csproj -c Release
+
+      - name: Capture application screenshots
+        shell: powershell
+        run: |
+          $exe = (Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTester.exe" | Select-Object -First 1).FullName
+          if (-not $exe) {
+            $exe = (Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTesterPro.UI.exe" | Select-Object -First 1).FullName
+          }
+          if (-not $exe) {
+            throw "Could not find built executable under src/LaptopTesterPro.UI/bin/Release"
+          }
+          Write-Host "Using exe: $exe"
+          ./scripts/capture-screenshots.ps1 -ExePath $exe -OutputDir "captured-screenshots"
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: readme-screenshots
+          path: captured-screenshots/*.png
+          retention-days: 7
