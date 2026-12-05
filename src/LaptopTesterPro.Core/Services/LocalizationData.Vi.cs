@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Chưa quét phần cứng",
             ["dashboard.scanStatusReady"] = "Đã quét phần cứng",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v390.1"] = "LaptopTester 3.9 (GNU GPL v3.0, mở khóa 100%) — nâng cấp toàn diện giao diện UI/UX, động cơ chẩn đoán và độ ổn định",
+            ["whatsnew.v390.2"] = "Cảm biến user-mode cho SMART NVMe & xung CPU, sửa báo nhầm Anti-Fake/Surface, thống nhất chấm điểm và updater SHA-256 nghiêm ngặt",
+            ["whatsnew.v390.3"] = "Tương phản Sáng/Tối chuẩn WCAG AA, bấm mở toàn vùng ComboBox, hiệu ứng loading, vòng đời ViewModel an toàn và accessibility song ngữ",
             ["whatsnew.v3821.1"] = "Phiên bản mã nguồn mở GNU GPL v3.0 (mở khóa 100%) — sửa cảm biến user-mode, SMART NVMe, Anti-Fake/Surface và updater kiểm tra SHA-256",
             ["whatsnew.v3821.2"] = "Đồng bộ Lịch sử tức thì, chuẩn hóa khóa Báo cáo & lọc nguồn, thống nhất ngưỡng Pin và cảnh báo SMART",
             ["whatsnew.v3821.3"] = "Màu Benchmark theo theme, xác nhận trước khi Stress Test pin và đo phần cứng bất đồng bộ mượt hơn",

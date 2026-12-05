@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Hardware not scanned",
             ["dashboard.scanStatusReady"] = "Hardware scanned",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v390.1"] = "LaptopTester 3.9 (GNU GPL v3.0, 100% unlocked) — comprehensive UI/UX, diagnostic engine, and reliability upgrade",
+            ["whatsnew.v390.2"] = "User-mode NVMe SMART & CPU clock fallbacks, accurate Anti-Fake/Surface detection, unified scoring, and fail-closed SHA-256 updater",
+            ["whatsnew.v390.3"] = "WCAG AA Light/Dark contrast, full-width ComboBox hit area, animated loading banners, lifecycle-safe ViewModels, and localized accessibility",
             ["whatsnew.v3821.1"] = "GNU GPL v3.0 open-source release (100% unlocked) — hardened sensors, NVMe SMART, Anti-Fake/Surface accuracy, and fail-closed SHA-256 updater",
             ["whatsnew.v3821.2"] = "Live History sync, canonical Report keys & source filtering, unified battery thresholds, and SMART health alerts",
             ["whatsnew.v3821.3"] = "Theme-aware Benchmark badges, stress test confirmation guard, and smoother async hardware polling",

@@ -74,6 +74,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "3.9.0" => new[]
+            {
+                L("whatsnew.v390.1",
+                    "LaptopTester 3.9 (GNU GPL v3.0, mở khóa 100%) — nâng cấp toàn diện giao diện UI/UX, động cơ chẩn đoán và độ ổn định",
+                    "LaptopTester 3.9 (GNU GPL v3.0, 100% unlocked) — comprehensive UI/UX, diagnostic engine, and reliability upgrade"),
+                L("whatsnew.v390.2",
+                    "Cảm biến user-mode cho SMART NVMe & xung CPU, sửa báo nhầm Anti-Fake/Surface, thống nhất chấm điểm và updater SHA-256 nghiêm ngặt",
+                    "User-mode NVMe SMART & CPU clock fallbacks, accurate Anti-Fake/Surface detection, unified scoring, and fail-closed SHA-256 updater"),
+                L("whatsnew.v390.3",
+                    "Tương phản Sáng/Tối chuẩn WCAG AA, bấm mở toàn vùng ComboBox, hiệu ứng loading, vòng đời ViewModel an toàn và accessibility song ngữ",
+                    "WCAG AA Light/Dark contrast, full-width ComboBox hit area, animated loading banners, lifecycle-safe ViewModels, and localized accessibility"),
+            },
             "3.8.21" => new[]
             {
                 L("whatsnew.v3821.1",
