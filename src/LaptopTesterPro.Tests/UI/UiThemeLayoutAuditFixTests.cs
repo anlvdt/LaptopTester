@@ -123,7 +123,8 @@ public class UiThemeLayoutAuditFixTests
             .Should().Contain("InfoSubtle");
 
         var calendar = ReadUi("Styles", "CalendarStyles.xaml");
-        calendar.Should().NotContain("Value=\"{DynamicResource Accent}\"/>");
+        calendar.Should().Contain("Property=\"TextElement.Foreground\" Value=\"{DynamicResource AccentLight}\"");
+        calendar.Should().NotContain("Property=\"TextElement.Foreground\" Value=\"{DynamicResource Accent}\"");
 
         var customDialog = ReadUi("Views", "CustomDialog.xaml.cs");
         customDialog.Should().Contain("ThemeBrush(\"ErrorAction\"");
