@@ -30,12 +30,20 @@ public sealed class UsageMetricsService : IUsageMetricsService
     private const string Endpoint = "https://us-central1-laptoptester.cloudfunctions.net/recordUsage";
     private const int MaxSessionsPerRequest = 100;
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly ISettingsService? _settingsService;
     private readonly Lazy<string> _installationId = new(LoadOrCreateInstallationId);
     private readonly Lazy<string> _machineHash = new(CreateMachineHash);
+
+    public UsageMetricsService(ISettingsService? settingsService = null)
+    {
+        _settingsService = settingsService;
+    }
 
     public async Task<CommunityUsageMetricsResult?> SyncAsync(string? tier, IEnumerable<string> testSessionIds,
         CancellationToken cancellationToken = default)
     {
+        if (_settingsService?.Settings.EnableAnonymousUsageMetrics == false)
+            return null;
         var sessionHashes = (testSessionIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id)).Select(HashSessionId)
             .Distinct(StringComparer.Ordinal).ToArray();
@@ -48,9 +56,8 @@ public sealed class UsageMetricsService : IUsageMetricsService
             {
                 var payload = new { installationId = Hash(_installationId.Value), machineId = _machineHash.Value,
                     tier = NormalizeTier(tier), testIds };
-                using var response = await HttpClient.PostAsync(Endpoint,
-                    new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
-                    cancellationToken).ConfigureAwait(false);
+                using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                using var response = await HttpClient.PostAsync(Endpoint, content, cancellationToken).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode) continue;
                 await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
                 var result = await JsonSerializer.DeserializeAsync<UsageMetricsResponse>(stream, cancellationToken: cancellationToken)
@@ -69,7 +76,23 @@ public sealed class UsageMetricsService : IUsageMetricsService
 
     public void TrackTestSession(string sessionId)
     {
-        if (!string.IsNullOrWhiteSpace(sessionId)) _ = SyncAsync(null, [sessionId]);
+        if (_settingsService?.Settings.EnableAnonymousUsageMetrics == false)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(sessionId))
+            _ = SafeTrackSessionAsync(sessionId);
+    }
+
+    private async Task SafeTrackSessionAsync(string sessionId)
+    {
+        try
+        {
+            await SyncAsync(null, [sessionId]).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[UsageMetrics] background track failed: {ex.Message}");
+        }
     }
 
     private string HashSessionId(string sessionId) => Hash($"{_installationId.Value}|{sessionId.Trim()}");

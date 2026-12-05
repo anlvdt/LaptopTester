@@ -5,42 +5,26 @@ using LibreHardwareMonitor.Hardware;
 
 namespace LaptopTesterPro.Core.Services;
 
-public class BenchmarkService : IBenchmarkService
+public class BenchmarkService : IBenchmarkService, IDisposable
 {
-    private readonly Computer _computer;
-    private bool _isInitialized;
-    
-    public BenchmarkService()
-    {
-        _computer = new Computer
-        {
-            IsCpuEnabled = true,
-            IsGpuEnabled = true
-        };
-    }
-    
-    private void EnsureInitialized()
-    {
-        if (!HardwareSensorPolicy.LegacyKernelSensorsEnabled)
-            return;
+    private readonly IHardwareMonitorProvider _monitorProvider;
+    private readonly bool _ownsProvider;
 
-        if (!_isInitialized)
-        {
-            _computer.Open();
-            _isInitialized = true;
-        }
+    public BenchmarkService(IHardwareMonitorProvider? monitorProvider = null)
+    {
+        _monitorProvider = monitorProvider ?? HardwareMonitorProvider.Shared;
+        _ownsProvider = monitorProvider != null && !ReferenceEquals(monitorProvider, HardwareMonitorProvider.Shared);
     }
-    
+
     private (double maxTemp, double avgClock) GetCpuMetrics()
     {
-        try
+        return _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
             double maxTemp = 0;
             double totalClock = 0;
             int clockCount = 0;
-            
-            foreach (var hardware in _computer.Hardware)
+
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType == HardwareType.Cpu)
                 {
@@ -60,26 +44,21 @@ public class BenchmarkService : IBenchmarkService
                     }
                 }
             }
-            
+
             double avgClock = clockCount > 0 ? totalClock / clockCount : 0;
             return (maxTemp, avgClock);
-        }
-        catch
-        {
-            return (0, 0);
-        }
+        }, (0.0, 0.0));
     }
-    
+
     private double GetGpuMaxTemp()
     {
-        try
+        return _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
             double maxTemp = 0;
-            
-            foreach (var hardware in _computer.Hardware)
+
+            foreach (var hardware in computer.Hardware)
             {
-                if (hardware.HardwareType == HardwareType.GpuNvidia || 
+                if (hardware.HardwareType == HardwareType.GpuNvidia ||
                     hardware.HardwareType == HardwareType.GpuAmd ||
                     hardware.HardwareType == HardwareType.GpuIntel)
                 {
@@ -94,13 +73,16 @@ public class BenchmarkService : IBenchmarkService
                     }
                 }
             }
-            
+
             return maxTemp;
-        }
-        catch
-        {
-            return 0;
-        }
+        }, 0.0);
+    }
+
+    public void Dispose()
+    {
+        if (_ownsProvider)
+            _monitorProvider.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public async Task<CpuBenchmarkResult> RunCpuBenchmarkAsync(IProgress<int>? progress = null, CancellationToken ct = default)

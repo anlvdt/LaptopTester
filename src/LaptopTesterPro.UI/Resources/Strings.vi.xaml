@@ -3070,5 +3070,7 @@
     <system:String x:Key="Battery.CriticalHealth">Sức khỏe pin rất thấp. Thay pin sớm để tránh tắt đột ngột.</system:String>
     <system:String x:Key="Battery.ExceededCycles">Pin đã vượt số chu kỳ sạc khuyến nghị. Cân nhắc thay pin.</system:String>
     <system:String x:Key="Evaluation.VerdictInsufficientData">CHƯA ĐỦ DỮ LIỆU</system:String>
+    <system:String x:Key="Settings.UsageMetrics">Thống kê sử dụng ẩn danh</system:String>
+    <system:String x:Key="Settings.UsageMetricsDesc">Chỉ gửi mã hash ẩn danh đếm lượt mở/test cộng đồng (không gửi serial hay dữ liệu cá nhân)</system:String>
 
 </ResourceDictionary>

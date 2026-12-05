@@ -36,13 +36,17 @@ public class LicenseCheckService : ILicenseCheckService
 
         try
         {
-            // Check activation status using slmgr.vbs /xpr
-            var xprResult = await RunSlmgrCommandAsync("/xpr");
-            ParseActivationStatus(xprResult, info);
+            // Prefer native WMI SoftwareLicensingProduct (works on Windows 11 24H2+ without VBScript)
+            var checkedViaWmi = await Task.Run(() => TryCheckViaWmi(info));
+            if (!checkedViaWmi)
+            {
+                // Fallback: legacy slmgr.vbs when WMI returns no licensing row
+                var xprResult = await RunSlmgrCommandAsync("/xpr");
+                ParseActivationStatus(xprResult, info);
 
-            // Check detailed license info using slmgr.vbs /dli
-            var dliResult = await RunSlmgrCommandAsync("/dli");
-            ParseDetailedLicenseInfo(dliResult, info);
+                var dliResult = await RunSlmgrCommandAsync("/dli");
+                ParseDetailedLicenseInfo(dliResult, info);
+            }
 
             // Get Windows edition
             info.Edition = GetWindowsEdition();
@@ -54,6 +58,73 @@ public class LicenseCheckService : ILicenseCheckService
         }
 
         return info;
+    }
+
+    private bool TryCheckViaWmi(LicenseInfo info)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT Name, Description, LicenseStatus, PartialProductKey, GracePeriodRemaining " +
+                "FROM SoftwareLicensingProduct " +
+                "WHERE ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL");
+
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                using (obj)
+                {
+                    var partialKey = obj["PartialProductKey"]?.ToString()?.Trim();
+                    if (string.IsNullOrEmpty(partialKey))
+                        continue;
+
+                    info.ProductKey = $"*****-*****-*****-*****-{partialKey}";
+                    var description = obj["Description"]?.ToString() ?? "";
+                    var statusCode = Convert.ToInt32(obj["LicenseStatus"] ?? 0);
+                    var graceMinutes = obj["GracePeriodRemaining"] != null
+                        ? Convert.ToInt64(obj["GracePeriodRemaining"])
+                        : 0L;
+
+                    var isVolume = description.Contains("VOLUME", StringComparison.OrdinalIgnoreCase) ||
+                                   description.Contains("KMS", StringComparison.OrdinalIgnoreCase);
+
+                    if (statusCode == 1) // Licensed
+                    {
+                        info.IsActivated = true;
+                        info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
+                        if (graceMinutes == 0 || !isVolume)
+                        {
+                            info.IsPermanent = true;
+                            info.Status = _localization.Get("license.permanentlyActivated");
+                        }
+                        else
+                        {
+                            info.IsPermanent = false;
+                            var expiry = DateTime.Now.AddMinutes(graceMinutes).ToString("yyyy-MM-dd");
+                            info.ExpirationDate = expiry;
+                            info.Status = string.Format(_localization.Get("license.activatedExpires"), expiry);
+                        }
+                    }
+                    else
+                    {
+                        info.IsActivated = false;
+                        info.IsPermanent = false;
+                        info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
+                        info.Status = statusCode is 2 or 3 or 5 or 6
+                            ? "Chưa kích hoạt (Grace/Notification)"
+                            : "Chưa kích hoạt";
+                    }
+
+                    info.DetailedStatus = description;
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[LicenseCheckService] WMI SoftwareLicensingProduct failed: {ex.Message}");
+        }
+
+        return false;
     }
 
     private async Task<string> RunSlmgrCommandAsync(string argument)

@@ -16,44 +16,20 @@ public interface IStressTestService
 
 public class StressTestService : IStressTestService, IDisposable
 {
-    private readonly Computer _computer;
-    private bool _isInitialized;
+    private readonly IHardwareMonitorProvider _monitorProvider;
+    private readonly bool _ownsProvider;
 
-    public StressTestService()
+    public StressTestService(IHardwareMonitorProvider? monitorProvider = null)
     {
-        _computer = new Computer
-        {
-            IsCpuEnabled = true,
-            IsGpuEnabled = true,
-            IsMotherboardEnabled = true
-        };
-    }
-
-    private void EnsureInitialized()
-    {
-        if (!HardwareSensorPolicy.LegacyKernelSensorsEnabled)
-            return;
-
-        if (!_isInitialized)
-        {
-            try
-            {
-                _computer.Open();
-                _isInitialized = true;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[StressTestService] Failed to open hardware monitor: {ex.Message}");
-            }
-        }
+        _monitorProvider = monitorProvider ?? HardwareMonitorProvider.Shared;
+        _ownsProvider = monitorProvider != null && !ReferenceEquals(monitorProvider, HardwareMonitorProvider.Shared);
     }
 
     private float GetCpuTemperature()
     {
-        try
+        return _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
-            foreach (var hardware in _computer.Hardware)
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType == HardwareType.Cpu)
                 {
@@ -68,12 +44,8 @@ public class StressTestService : IStressTestService, IDisposable
                     }
                 }
             }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[StressTestService] GetCpuTemperature error: {ex.Message}");
-        }
-        return 0;
+            return 0f;
+        }, 0f);
     }
 
     /// <summary>
@@ -82,11 +54,10 @@ public class StressTestService : IStressTestService, IDisposable
     /// </summary>
     private float GetCpuClockSpeed()
     {
-        try
+        return _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
             float maxClock = 0;
-            foreach (var hardware in _computer.Hardware)
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType == HardwareType.Cpu)
                 {
@@ -103,8 +74,7 @@ public class StressTestService : IStressTestService, IDisposable
                 }
             }
             return maxClock;
-        }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[StressTestService] GetCpuClockSpeed error: {ex.Message}"); return 0; }
+        }, 0f);
     }
 
     /// <summary>
@@ -425,10 +395,8 @@ public class StressTestService : IStressTestService, IDisposable
 
     public void Dispose()
     {
-        if (_isInitialized)
-        {
-            _computer.Close();
-        }
+        if (_ownsProvider)
+            _monitorProvider.Dispose();
         GC.SuppressFinalize(this);
     }
 }

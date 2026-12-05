@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace LaptopTesterPro.Core.Services;
 
-public class BatteryTestService : IBatteryTestService
+public class BatteryTestService : IBatteryTestService, IDisposable
 {
     private readonly ILocalizationService _localization;
     private readonly WorkloadSimulationService _workloadService;
@@ -70,16 +70,19 @@ public class BatteryTestService : IBatteryTestService
     /// Helper to read BatteryFullChargedCapacity from WMI (root\wmi), cached 30s during stress.
     /// Returns capacity in mWh, or 0 if unavailable.
     /// </summary>
-    private double GetBatteryFullChargedCapacityMWh()
+    private async Task<double> GetBatteryFullChargedCapacityMWhAsync(CancellationToken ct = default)
     {
         if (_cachedFullChargeMWh > 0 && DateTime.UtcNow - _lastFullChargeWmiUtc < CapacityPollInterval)
             return _cachedFullChargeMWh;
 
+        if (ct.IsCancellationRequested)
+            return _cachedFullChargeMWh;
+
         try
         {
-            var rows = _wmi.QueryAsync(
+            var rows = await _wmi.QueryAsync(
                 "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", @"root\WMI")
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             var row = rows?.FirstOrDefault();
             if (row != null)
             {
@@ -96,16 +99,19 @@ public class BatteryTestService : IBatteryTestService
     }
 
     /// <summary>Discharge rate in watts; WMI polled at most every <see cref="WattagePollInterval"/>.</summary>
-    private double GetDischargeWattageThrottled()
+    private async Task<double> GetDischargeWattageThrottledAsync(CancellationToken ct = default)
     {
         if (DateTime.UtcNow - _lastDischargeWmiUtc < WattagePollInterval && _cachedDischargeW >= 0)
             return _cachedDischargeW;
 
+        if (ct.IsCancellationRequested)
+            return _cachedDischargeW;
+
         try
         {
-            var rows = _wmi.QueryAsync(
+            var rows = await _wmi.QueryAsync(
                 "SELECT DischargeRate FROM BatteryStatus", @"root\WMI")
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             var row = rows?.FirstOrDefault();
             if (row != null)
             {
@@ -366,7 +372,7 @@ public class BatteryTestService : IBatteryTestService
             {
                 GetSystemPowerStatus(out var status);
                 // kernel32 every 1s; WMI wattage throttled to ~5s
-                var wattage = GetDischargeWattageThrottled();
+                var wattage = await GetDischargeWattageThrottledAsync(ct).ConfigureAwait(false);
                 var life = BatteryHealthMath.SanitizeChargePercent(status.BatteryLifePercent);
                 if (life < 0) life = 0; // unknown → 0 for drain series (no 255 spike)
 
@@ -622,12 +628,12 @@ public class BatteryTestService : IBatteryTestService
                     var drainedPercent = startCharge - currentCharge;
 
                     // WMI wattage throttled (~5s); capacity cache 30s — not every loop tick
-                    double wattage = GetDischargeWattageThrottled();
+                    double wattage = await GetDischargeWattageThrottledAsync(ct).ConfigureAwait(false);
 
                     // Fallback: estimate wattage from capacity drop over time
                     if (wattage < 0.1 && drainedPercent > 0 && elapsed.TotalHours > 0)
                     {
-                        var capMWhFallback1 = GetBatteryFullChargedCapacityMWh();
+                        var capMWhFallback1 = await GetBatteryFullChargedCapacityMWhAsync(ct).ConfigureAwait(false);
                         if (capMWhFallback1 > 0)
                         {
                             var drainedWh = capMWhFallback1 * drainedPercent / 100.0 / 1000.0;
@@ -638,7 +644,7 @@ public class BatteryTestService : IBatteryTestService
                     // Fallback: estimate from Windows BatteryLifeTime API
                     if (wattage < 0.1 && status.BatteryLifeTime != 0xFFFFFFFF && status.BatteryLifeTime > 0)
                     {
-                        var capMWhFallback2 = GetBatteryFullChargedCapacityMWh();
+                        var capMWhFallback2 = await GetBatteryFullChargedCapacityMWhAsync(ct).ConfigureAwait(false);
                         if (capMWhFallback2 > 0)
                         {
                             var remainingWh = capMWhFallback2 * currentCharge / 100.0 / 1000.0;
@@ -691,7 +697,7 @@ public class BatteryTestService : IBatteryTestService
                     // Strategy 2: wattage-based (if WMI returns real data)
                     if (estimatedTotal == TimeSpan.Zero && avgWattage > 0.5)
                     {
-                        var capMWhStrategy2 = GetBatteryFullChargedCapacityMWh();
+                        var capMWhStrategy2 = await GetBatteryFullChargedCapacityMWhAsync(ct).ConfigureAwait(false);
                         if (capMWhStrategy2 > 0)
                         {
                             var capacityWh = capMWhStrategy2 / 1000.0;
@@ -726,7 +732,7 @@ public class BatteryTestService : IBatteryTestService
                         double capacityMWh = 0;
 
                         // Try root\wmi first (more accurate)
-                        capacityMWh = GetBatteryFullChargedCapacityMWh();
+                        capacityMWh = await GetBatteryFullChargedCapacityMWhAsync(ct).ConfigureAwait(false);
 
                         // Fallback: try Win32_Battery (standard WMI, always available)
                         if (capacityMWh <= 0)
@@ -1250,6 +1256,12 @@ public class BatteryTestService : IBatteryTestService
             try { File.Delete(path); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Clear stress result delete failed: {ex.Message}"); }
         }
+    }
+
+    public void Dispose()
+    {
+        _testLock.Dispose();
+        GC.SuppressFinalize(this);
     }
 }
 

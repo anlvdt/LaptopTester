@@ -6,7 +6,7 @@ using NAudio.Wave.SampleProviders;
 
 namespace LaptopTesterPro.Core.Services;
 
-public class SpeakerTestService : ISpeakerTestService
+public class SpeakerTestService : ISpeakerTestService, IDisposable
 {
     private CancellationTokenSource? _cts;
     private WaveOutEvent? _waveOut;
@@ -45,7 +45,7 @@ public class SpeakerTestService : ISpeakerTestService
                 try
                 {
                     using var enumerator = new MMDeviceEnumerator();
-                    var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                    using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
                     if (device != null)
                     {
                         var name = device.FriendlyName ?? "Unknown";

@@ -4,7 +4,7 @@ using NAudio.Wave;
 
 namespace LaptopTesterPro.Core.Services;
 
-public class MicrophoneTestService : IMicrophoneTestService
+public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 {
     private WaveInEvent? _waveIn;
     private WaveFileWriter? _writer;
@@ -29,7 +29,7 @@ public class MicrophoneTestService : IMicrophoneTestService
                 try
                 {
                     using var enumerator = new MMDeviceEnumerator();
-                    var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                    using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
                     if (device != null)
                     {
                         var name = device.FriendlyName ?? "Default Microphone";

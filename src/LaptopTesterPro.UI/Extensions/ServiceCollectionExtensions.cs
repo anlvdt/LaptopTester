@@ -14,6 +14,7 @@ internal static class ServiceCollectionExtensions
     // ─── Core Hardware & System ─────────────────────────────────────────────
     internal static IServiceCollection AddHardwareServices(this IServiceCollection services)
     {
+        services.AddSingleton<IHardwareMonitorProvider>(_ => HardwareMonitorProvider.Shared);
         services.AddSingleton<IWmiService, WindowsWmiService>();
         services.AddSingleton<IHardwareService, HardwareService>();
         services.AddSingleton<IAntiFakeService, AntiFakeService>();
@@ -114,7 +115,7 @@ internal static class ServiceCollectionExtensions
     internal static IServiceCollection AddAppServices(this IServiceCollection services)
     {
         services.AddSingleton<ISettingsService, SettingsService>();
-        services.AddSingleton<IUsageMetricsService, UsageMetricsService>();
+        services.AddSingleton<IUsageMetricsService>(sp => new UsageMetricsService(sp.GetService<ISettingsService>()));
         services.AddSingleton<IFeedbackService, FeedbackService>();
         services.AddSingleton<ITestHistoryService, TestHistoryService>();
         services.AddSingleton<ILocalizationService, LocalizationService>();

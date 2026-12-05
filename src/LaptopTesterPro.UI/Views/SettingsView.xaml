@@ -369,6 +369,19 @@
                                           AutomationProperties.Name="{DynamicResource Settings.ShowPageUsageHints}"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.UsageMetrics}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.UsageMetricsDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding EnableAnonymousUsageMetrics}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{DynamicResource Settings.UsageMetrics}"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <StackPanel Orientation="Horizontal">
                             <Button Content="{DynamicResource Settings.OpenFolder}" Command="{Binding OpenDataFolderCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6"/>
                             <Button Content="{DynamicResource Settings.ClearHistory}" Command="{Binding ClearHistoryCommand}" Style="{DynamicResource DangerButton}" Padding="10,6"/>

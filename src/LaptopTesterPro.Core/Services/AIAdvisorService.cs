@@ -14,7 +14,7 @@ namespace LaptopTesterPro.Core.Services;
 /// Kết hợp với HardwareReferenceDatabase để cung cấp context chính xác.
 /// Supports both Vietnamese and English based on app language settings.
 /// </summary>
-public class AIAdvisorService : IAIAdvisorService
+public class AIAdvisorService : IAIAdvisorService, IDisposable
 {
     private readonly HttpClient _httpClient;
     private readonly ISettingsService _settingsService;
@@ -32,7 +32,9 @@ public class AIAdvisorService : IAIAdvisorService
     // In-memory cache of successful responses. Identical hardware specs asked
     // twice (e.g. re-opening a tab) reuse the answer instead of spending quota.
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(6);
+    private const int MaxCacheEntries = 200;
     private readonly ConcurrentDictionary<string, (DateTime At, string Response)> _cache = new();
+    private readonly EventHandler _onSettingsChanged;
 
     private sealed record AiConfig(
         bool IsConfigured,
@@ -53,7 +55,8 @@ public class AIAdvisorService : IAIAdvisorService
         _settingsService = settingsService;
         _localization = localization;
         _refDb = refDb;
-        _settingsService.SettingsChanged += (s, e) => RefreshConfiguration();
+        _onSettingsChanged = (_, _) => RefreshConfiguration();
+        _settingsService.SettingsChanged += _onSettingsChanged;
         RefreshConfiguration();
     }
 
@@ -1452,6 +1455,7 @@ Advice for those wanting this laptop for gaming
 
                     if (!string.IsNullOrWhiteSpace(text))
                     {
+                        PruneCacheIfNeeded();
                         _cache[cacheKey] = (DateTime.UtcNow, text);
                         return Success(category, text, config.ProviderDisplayName);
                     }
@@ -1517,10 +1521,34 @@ Advice for those wanting this laptop for gaming
                uri.IsLoopback;
     }
 
+    private void PruneCacheIfNeeded()
+    {
+        var now = DateTime.UtcNow;
+        foreach (var kv in _cache)
+        {
+            if (now - kv.Value.At >= CacheTtl)
+                _cache.TryRemove(kv.Key, out _);
+        }
+
+        if (_cache.Count < MaxCacheEntries)
+            return;
+
+        var toRemove = _cache.Count - MaxCacheEntries + 1;
+        foreach (var kv in _cache.OrderBy(e => e.Value.At).Take(toRemove))
+            _cache.TryRemove(kv.Key, out _);
+    }
+
     private static string Hash(string input)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return Convert.ToHexString(bytes);
+    }
+
+    public void Dispose()
+    {
+        _settingsService.SettingsChanged -= _onSettingsChanged;
+        _httpClient.Dispose();
+        GC.SuppressFinalize(this);
     }
 }
 

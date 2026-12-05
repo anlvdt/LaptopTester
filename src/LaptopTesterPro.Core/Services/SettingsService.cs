@@ -61,6 +61,12 @@ public class AppSettings
     /// When true, show the short usage tip banner above page content.
     /// </summary>
     public bool ShowPageUsageHints { get; set; } = true;
+
+    /// <summary>
+    /// When true, sends anonymous hashed installation/session counts only (no PII or test contents).
+    /// Can be disabled anytime in Settings.
+    /// </summary>
+    public bool EnableAnonymousUsageMetrics { get; set; } = true;
     
     public AppSettings CreateDiskCopy(string protectedToken)
     {

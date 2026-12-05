@@ -3054,5 +3054,7 @@
     <system:String x:Key="Battery.CriticalHealth">Battery health is critically low. Replace battery soon to avoid unexpected shutdowns.</system:String>
     <system:String x:Key="Battery.ExceededCycles">Battery has exceeded recommended cycle count. Consider replacing battery.</system:String>
     <system:String x:Key="Evaluation.VerdictInsufficientData">INSUFFICIENT DATA</system:String>
+    <system:String x:Key="Settings.UsageMetrics">Anonymous usage statistics</system:String>
+    <system:String x:Key="Settings.UsageMetricsDesc">Send only one-way anonymous hashes to count community runs (never collects serials or personal data)</system:String>
 
 </ResourceDictionary>

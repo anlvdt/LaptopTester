@@ -11,10 +11,7 @@ namespace LaptopTesterPro.Core.Services;
 /// </summary>
 public class SmartDataService
 {
-    // LibreHardwareMonitor computer instance for temperature reading
-    private static Computer? _computer;
     private static readonly object _lock = new();
-    private static bool _lhmInitFailed;
     private static Dictionary<string, int>? _tempCache;
     private static DateTime _tempCacheUtc;
     private static readonly TimeSpan TempCacheTtl = TimeSpan.FromSeconds(8);
@@ -57,48 +54,6 @@ public class SmartDataService
     private const byte NVME_ERROR_LOG_ENTRIES = 15;
 
     /// <summary>
-    /// Initialize LibreHardwareMonitor for storage temperature reading.
-    /// Failures are sticky for the process lifetime (avoid re-Open cost on every SMART read).
-    /// </summary>
-    private static void EnsureComputerInitialized()
-    {
-        if (!HardwareSensorPolicy.LegacyKernelSensorsEnabled)
-        {
-            _lhmInitFailed = true;
-            return;
-        }
-
-        if (_computer != null || _lhmInitFailed) return;
-        
-        lock (_lock)
-        {
-            if (_computer != null || _lhmInitFailed) return;
-            
-            try
-            {
-                _computer = new Computer
-                {
-                    IsCpuEnabled = false,
-                    IsGpuEnabled = false,
-                    IsMemoryEnabled = false,
-                    IsMotherboardEnabled = false,
-                    IsControllerEnabled = false,
-                    IsNetworkEnabled = false,
-                    IsBatteryEnabled = false,
-                    IsStorageEnabled = true
-                };
-                _computer.Open();
-            }
-            catch (Exception ex)
-            {
-                _lhmInitFailed = true;
-                _computer = null;
-                System.Diagnostics.Debug.WriteLine($"[SmartDataService] LHM Open failed: {ex.Message}");
-            }
-        }
-    }
-    
-    /// <summary>
     /// Get storage temperature using LibreHardwareMonitor
     /// </summary>
     public static int GetStorageTemperature(string modelName)
@@ -130,13 +85,10 @@ public class SmartDataService
                 return new Dictionary<string, int>(_tempCache);
         }
 
-        var temps = new Dictionary<string, int>();
-        try
+        var temps = HardwareMonitorProvider.Shared.Execute(computer =>
         {
-            EnsureComputerInitialized();
-            if (_computer == null) return temps;
-            
-            foreach (var hardware in _computer.Hardware)
+            var found = new Dictionary<string, int>();
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType != HardwareType.Storage)
                     continue;
@@ -146,21 +98,18 @@ public class SmartDataService
                 {
                     if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
                     {
-                        temps[hardware.Name ?? "Unknown"] = (int)sensor.Value.Value;
+                        found[hardware.Name ?? "Unknown"] = (int)sensor.Value.Value;
                         break;
                     }
                 }
             }
+            return found;
+        }, new Dictionary<string, int>());
 
-            lock (_lock)
-            {
-                _tempCache = temps;
-                _tempCacheUtc = DateTime.UtcNow;
-            }
-        }
-        catch (Exception ex)
+        lock (_lock)
         {
-            System.Diagnostics.Debug.WriteLine($"[SmartDataService] Temp read failed: {ex.Message}");
+            _tempCache = temps;
+            _tempCacheUtc = DateTime.UtcNow;
         }
         return temps;
     }
@@ -524,14 +473,10 @@ public class SmartDataService
     /// </summary>
     private static void GetNVMeDataFromLibreHardwareMonitor(SmartData data)
     {
-        try
+        var modelSearch = data.Model?.ToUpperInvariant() ?? "";
+        HardwareMonitorProvider.Shared.Execute(computer =>
         {
-            EnsureComputerInitialized();
-            if (_computer == null) return;
-            
-            var modelSearch = data.Model?.ToUpperInvariant() ?? "";
-            
-            foreach (var hardware in _computer.Hardware)
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType != HardwareType.Storage) continue;
                 
@@ -644,10 +589,8 @@ public class SmartDataService
                 // Found matching drive, stop searching
                 break;
             }
-        }
-        catch {
-                    // Intentionally empty - exception swallowed
-                }
+            return true;
+        }, false);
     }
 
     private static void GetATASmartData(int diskIndex, SmartData data)

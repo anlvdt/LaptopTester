@@ -6,37 +6,13 @@ namespace LaptopTesterPro.Core.Services;
 
 public class TemperatureService : ITemperatureService, IDisposable
 {
-    private readonly Computer _computer;
-    private bool _isInitialized;
+    private readonly IHardwareMonitorProvider _monitorProvider;
+    private readonly bool _ownsProvider;
 
-    public TemperatureService()
+    public TemperatureService(IHardwareMonitorProvider? monitorProvider = null)
     {
-        _computer = new Computer
-        {
-            IsCpuEnabled = true,
-            IsGpuEnabled = true,
-            IsMotherboardEnabled = true,
-            IsStorageEnabled = true
-        };
-    }
-
-    private void EnsureInitialized()
-    {
-        if (!HardwareSensorPolicy.LegacyKernelSensorsEnabled)
-            return;
-
-        if (!_isInitialized)
-        {
-            try
-            {
-                _computer.Open();
-                _isInitialized = true;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[TemperatureService] Failed to open hardware monitor: {ex.Message}");
-            }
-        }
+        _monitorProvider = monitorProvider ?? HardwareMonitorProvider.Shared;
+        _ownsProvider = monitorProvider != null && !ReferenceEquals(monitorProvider, HardwareMonitorProvider.Shared);
     }
 
     public async Task<Dictionary<string, float>> GetTemperaturesAsync(CancellationToken cancellationToken = default)
@@ -44,83 +20,69 @@ public class TemperatureService : ITemperatureService, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         return await Task.Run(() =>
         {
-            EnsureInitialized();
             var temps = new Dictionary<string, float>();
-            
-            if (!_isInitialized)
-            {
-                // Hardware monitor failed to open — try WMI fallback only
-                try
-                {
-                    var wmiTemp = GetCpuTempFromWmi();
-                    if (wmiTemp > 0) temps["CPU: Temperature (WMI)"] = wmiTemp;
-                }
-                catch { /* WMI also failed */ }
-                return temps;
-            }
-            
-            bool hasCpuTemp = false;
+            var hasCpuTemp = false;
 
-            foreach (var hardware in _computer.Hardware)
+            _monitorProvider.Execute(computer =>
             {
-                hardware.Update();
-                
-                // Determine component type prefix for clearer display
-                var prefix = hardware.HardwareType switch
+                foreach (var hardware in computer.Hardware)
                 {
-                    HardwareType.Cpu => "CPU",
-                    HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel => "GPU",
-                    HardwareType.Storage => "SSD",
-                    HardwareType.Motherboard => "MB",
-                    _ => ""
-                };
-                
-                foreach (var sensor in hardware.Sensors)
-                {
-                    if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
+                    hardware.Update();
+
+                    var prefix = hardware.HardwareType switch
                     {
-                        string name;
-                        if (hardware.HardwareType == HardwareType.Storage)
-                        {
-                            // For storage, show drive name clearly
-                            name = $"SSD: {hardware.Name}";
-                        }
-                        else if (!string.IsNullOrEmpty(prefix))
-                        {
-                            name = $"{prefix}: {sensor.Name}";
-                            if (prefix == "CPU") hasCpuTemp = true;
-                        }
-                        else
-                        {
-                            name = $"{hardware.Name} - {sensor.Name}";
-                        }
-                        
-                        // Avoid duplicates - keep highest temp for same component
-                        if (!temps.ContainsKey(name) || temps[name] < sensor.Value.Value)
-                        {
-                            temps[name] = sensor.Value.Value;
-                        }
-                    }
-                }
+                        HardwareType.Cpu => "CPU",
+                        HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel => "GPU",
+                        HardwareType.Storage => "SSD",
+                        HardwareType.Motherboard => "MB",
+                        _ => ""
+                    };
 
-                foreach (var subHardware in hardware.SubHardware)
-                {
-                    subHardware.Update();
-                    foreach (var sensor in subHardware.Sensors)
+                    foreach (var sensor in hardware.Sensors)
                     {
                         if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
                         {
-                            var name = $"{subHardware.Name} - {sensor.Name}";
+                            string name;
+                            if (hardware.HardwareType == HardwareType.Storage)
+                            {
+                                name = $"SSD: {hardware.Name}";
+                            }
+                            else if (!string.IsNullOrEmpty(prefix))
+                            {
+                                name = $"{prefix}: {sensor.Name}";
+                                if (prefix == "CPU") hasCpuTemp = true;
+                            }
+                            else
+                            {
+                                name = $"{hardware.Name} - {sensor.Name}";
+                            }
+
                             if (!temps.ContainsKey(name) || temps[name] < sensor.Value.Value)
                             {
                                 temps[name] = sensor.Value.Value;
                             }
                         }
                     }
+
+                    foreach (var subHardware in hardware.SubHardware)
+                    {
+                        subHardware.Update();
+                        foreach (var sensor in subHardware.Sensors)
+                        {
+                            if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
+                            {
+                                var name = $"{subHardware.Name} - {sensor.Name}";
+                                if (!temps.ContainsKey(name) || temps[name] < sensor.Value.Value)
+                                {
+                                    temps[name] = sensor.Value.Value;
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            
-            // Fallback: Try WMI for CPU temperature if LibreHardwareMonitor didn't find it
+                return true;
+            }, false);
+
             if (!hasCpuTemp)
             {
                 try
@@ -202,8 +164,6 @@ public class TemperatureService : ITemperatureService, IDisposable
         Action<Dictionary<string, float>> onUpdate, 
         CancellationToken cancellationToken)
     {
-        EnsureInitialized();
-
         while (!cancellationToken.IsCancellationRequested)
         {
             try
@@ -225,24 +185,18 @@ public class TemperatureService : ITemperatureService, IDisposable
     public async Task<Dictionary<string, float>> GetFanSpeedsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() =>
+        return await Task.Run(() => _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
             var fans = new Dictionary<string, float>();
-            
-            if (!_isInitialized) return fans;
-
-            foreach (var hardware in _computer.Hardware)
+            foreach (var hardware in computer.Hardware)
             {
                 hardware.Update();
-                
-                // Fan sensors are typically on motherboard or its sub-hardware
+
                 foreach (var sensor in hardware.Sensors)
                 {
                     if (sensor.SensorType == SensorType.Fan && sensor.Value.HasValue)
                     {
-                        var name = $"{hardware.Name}: {sensor.Name}";
-                        fans[name] = sensor.Value.Value;
+                        fans[$"{hardware.Name}: {sensor.Name}"] = sensor.Value.Value;
                     }
                 }
 
@@ -253,57 +207,45 @@ public class TemperatureService : ITemperatureService, IDisposable
                     {
                         if (sensor.SensorType == SensorType.Fan && sensor.Value.HasValue)
                         {
-                            var name = $"{subHardware.Name}: {sensor.Name}";
-                            fans[name] = sensor.Value.Value;
+                            fans[$"{subHardware.Name}: {sensor.Name}"] = sensor.Value.Value;
                         }
                     }
                 }
             }
-
             return fans;
-        });
+        }, new Dictionary<string, float>()));
     }
 
     public async Task<Dictionary<string, float>> GetCpuClockSpeedsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() =>
+        return await Task.Run(() => _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
             var clocks = new Dictionary<string, float>();
-            
-            if (!_isInitialized) return clocks;
-
-            foreach (var hardware in _computer.Hardware)
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType != HardwareType.Cpu) continue;
-                
+
                 hardware.Update();
-                
                 foreach (var sensor in hardware.Sensors)
                 {
                     if (sensor.SensorType == SensorType.Clock && sensor.Value.HasValue)
                     {
-                        var name = sensor.Name; // e.g., "Core #0", "Core #1", "Bus Speed"
-                        clocks[name] = sensor.Value.Value; // MHz
+                        clocks[sensor.Name] = sensor.Value.Value;
                     }
                 }
             }
-
             return clocks;
-        });
+        }, new Dictionary<string, float>()));
     }
 
     public async Task<double> GetGpuLoadPercentAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() =>
+        return await Task.Run(() => _monitorProvider.Execute(computer =>
         {
-            EnsureInitialized();
-            if (!_isInitialized) return 0;
-
             double maxLoad = 0;
-            foreach (var hardware in _computer.Hardware)
+            foreach (var hardware in computer.Hardware)
             {
                 if (hardware.HardwareType is not (HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel))
                     continue;
@@ -315,17 +257,14 @@ public class TemperatureService : ITemperatureService, IDisposable
                         maxLoad = Math.Max(maxLoad, sensor.Value.Value);
                 }
             }
-
             return maxLoad;
-        }, cancellationToken);
+        }, 0.0), cancellationToken);
     }
 
     public void Dispose()
     {
-        if (_isInitialized)
-        {
-            _computer.Close();
-        }
+        if (_ownsProvider)
+            _monitorProvider.Dispose();
         GC.SuppressFinalize(this);
     }
 }

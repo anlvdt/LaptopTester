@@ -95,6 +95,9 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>When true, show short usage tip banner above each page.</summary>
     [ObservableProperty] private bool _showPageUsageHints = true;
 
+    /// <summary>When true, sends anonymous hashed installation/session counts.</summary>
+    [ObservableProperty] private bool _enableAnonymousUsageMetrics = true;
+
     // Manual update check
     [ObservableProperty] private bool _isCheckingUpdate;
     [ObservableProperty] private string _updateCheckStatus = "";
@@ -205,6 +208,7 @@ public partial class SettingsViewModel : ObservableObject
             && settings.EnableAiAdvice;
         MaskSensitiveData = settings.MaskSensitiveData;
         ShowPageUsageHints = settings.ShowPageUsageHints;
+        EnableAnonymousUsageMetrics = settings.EnableAnonymousUsageMetrics;
         UpdateAiConfigStatus();
     }
 
@@ -426,6 +430,12 @@ public partial class SettingsViewModel : ObservableObject
                 mainVm.RefreshPageUsageVisibility();
         }
         catch { /* ignore */ }
+    }
+
+    partial void OnEnableAnonymousUsageMetricsChanged(bool value)
+    {
+        _settingsService.Settings.EnableAnonymousUsageMetrics = value;
+        _settingsService.Save();
     }
 
     private void ApplyProviderUi()

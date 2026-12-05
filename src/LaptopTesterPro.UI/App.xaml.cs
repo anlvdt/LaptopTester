@@ -116,10 +116,9 @@ public partial class App : Application
             if (args.Exception.InnerException != null)
                 msg += $"Inner: {args.Exception.InnerException.Message}\n{args.Exception.InnerException.StackTrace}\n";
             msg += "\n";
-            // Try multiple locations to ensure crash log is written
+            // Write crash log to portable logs/ and %LocalAppData% (never pollute Desktop)
             var paths = new[] {
-                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "crash.log"),
-                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "LaptopTester-crash.log"),
+                System.IO.Path.Combine(ExeDir, "logs", "crash.log"),
                 System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaptopTesterPro", "crash.log")
             };
             foreach (var p in paths)
