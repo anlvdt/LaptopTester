@@ -25,6 +25,7 @@
 ## Table of Contents
 
 - [Overview &amp; Philosophy](#overview--philosophy)
+- [Screenshots](#screenshots)
 - [Download &amp; Verification](#download--verification)
 - [Key Features](#key-features)
 - [Security, Privacy &amp; Driver Policy](#security-privacy--driver-policy)
@@ -44,6 +45,22 @@ Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardwar
 - **Zero-Install Portable Binary:** Ships as a self-contained single-file executable for `win-x64` and `win-arm64` on Windows 10 and Windows 11.
 - **No Kernel Drivers / Safe User-Mode Diagnostics:** Operates safely under Windows Smart App Control, VBS/HVCI, and Windows Defender without installing vulnerable kernel drivers such as WinRing0.
 - **Offline-First:** All diagnostics, hardware verification, and report exports run completely offline. Optional online features (GitHub Releases update checks, opt-in anonymous metrics, and BYOK AI analysis) never block core testing.
+
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v3.9.0 Home Dashboard (Dark Theme)" width="900" />
+</p>
+
+| Light Theme &amp; System Overview | Guided Inspection Workflows |
+| :---: | :---: |
+| <img src="docs/screenshots/dashboard-light.png" alt="Home Dashboard (Light Theme)" width="440" /> | <img src="docs/screenshots/workflows.png" alt="Guided Inspection Workflows" width="440" /> |
+| **Hardware Diagnostics Hub** | **Peripherals &amp; Connectivity Hub** |
+| <img src="docs/screenshots/hardware-hub.png" alt="Hardware Diagnostics Hub" width="440" /> | <img src="docs/screenshots/device-hub.png" alt="Peripherals &amp; Connectivity Hub" width="440" /> |
+| **Test Report &amp; Export Summary** | **Command Palette (`Ctrl+K`)** |
+| <img src="docs/screenshots/report.png" alt="Test Report &amp; Export Summary" width="440" /> | <img src="docs/screenshots/command-palette.png" alt="Quick Command Palette (Ctrl+K)" width="440" /> |
 
 ---
 
@@ -166,9 +183,10 @@ cd firebase/functions && npm install && npm test
 
 ```text
 LaptopTesterPro/
-├── .github/workflows/       # CI/CD workflows (build-wpf.yml, release.yml, scan-existing-release.yml)
+├── .github/workflows/       # CI/CD workflows (build-wpf.yml, release.yml, capture-screenshots.yml)
+├── docs/screenshots/        # Native Windows application screenshots for README
 ├── firebase/                # Optional Firebase Cloud Functions & default-deny security rules
-├── scripts/                 # Developer helpers & XAML localization validation scripts
+├── scripts/                 # Developer helpers, screenshot capture & localization checks
 ├── src/
 │   ├── LaptopTesterPro.sln
 │   ├── LaptopTesterPro.Core/    # Diagnostics, hardware sensors, benchmarks, AI advisor, exports
