@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.9.0 (2026-12-05)
+
+- - LaptopTester 3.9 milestone release — OSI-approved GNU GPL v3.0 (100% unlocked) with SignPath Code Signing Policy
+- - Core & Diagnostics: user-mode NVMe SMART & CPU clock fallbacks, fixed SmartThresholds (ID 10/184), fixed Anti-Fake false positives on Intel U/G7 ultrabooks & Microsoft Surface, fixed multi-partition SSD capacity checks, and fail-closed SHA-256 + PE MZ updater verification
+- - ViewModels & Reports: lifecycle-safe Camera/Speaker/QuickTestWizard/Temperature/Charger singletons, synced Display/Touchpad/Storage health to TestResultsStore, unified battery health grading, vi-VN SVG charts, and full MAC/serial ReportPrivacyHelper masking
+- - UI/UX & Accessibility: WCAG AA Light/Dark contrast fixes, TempToColorConverter & fan RPM fixes, full-width DarkComboBox hit area, animated loading banners, responsive Grid text wrapping, and 100% localized EN/VI AutomationProperties
+
 ## v3.8.21 (2026-12-05)
 
 - - Open-source GNU GPL v3.0 (100% unlocked) with SignPath Code Signing Policy
