@@ -1,0 +1,471 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class DashboardViewModel : ObservableObject
+{
+    private static readonly string WebAppUrl = OfficialSources.WebAppUrl;
+
+    // Navigation page constants
+    private const string PageQuickTest = "QuickTest";
+    private const string PageShopCheckout = "ShopCheckout";
+    private const string PageHardware = "Hardware";
+    private const string PageBattery = "Battery";
+    private const string PageAntiFake = "AntiFake";
+    private const string PageBenchmark = "Benchmark";
+    private const string PageReport = "Report";
+    private const string PageDriverHealth = "DriverHealth";
+    private const string PageStartupAudit = "StartupAudit";
+    private const string PageWorkflowSelection = "WorkflowSelection";
+
+    private readonly ILocalizationService _localization;
+    private readonly HardwareViewModel? _hardwareViewModel;
+    private readonly IServiceProvider? _services;
+    private readonly IUsageMetricsService? _usageMetrics;
+    private bool _deferredScanScheduled;
+
+    [ObservableProperty]
+    private string _systemModel = "";
+
+    public string AppVersion => $"LaptopTester v{Services.UpdateService.CurrentVersion}";
+
+    [ObservableProperty]
+    private string _cpuName = "";
+
+    [ObservableProperty]
+    private string _ramInfo = "";
+
+    [ObservableProperty]
+    private string _gpuName = "";
+
+    [ObservableProperty]
+    private string _storageInfo = "";
+
+    [ObservableProperty]
+    private string _displayInfo = "";
+
+    [ObservableProperty]
+    private string _batteryInfo = "";
+
+    [ObservableProperty]
+    private string _osInfo = "";
+
+    /// <summary>True while first hardware strip is still loading (skeleton / muted status).</summary>
+    [ObservableProperty]
+    private bool _isLoading = true;
+
+    /// <summary>True after a full hardware report is available.</summary>
+    [ObservableProperty]
+    private bool _hasHardwareScan;
+
+    [ObservableProperty] private string _communityUsersText = "—";
+    [ObservableProperty] private string _communityMachinesText = "—";
+    [ObservableProperty] private string _communityTestsText = "—";
+
+    // Localized labels
+    [ObservableProperty] private string _loadingText = "";
+    [ObservableProperty] private string _chargingText = "";
+    [ObservableProperty] private string _batteryText = "";
+    [ObservableProperty] private string _noBatteryText = "";
+    [ObservableProperty] private string _unknownText = "";
+    [ObservableProperty] private string _wearText = "";
+    [ObservableProperty] private string _scanStatusText = "";
+
+    public DashboardViewModel(
+        ILocalizationService localization,
+        HardwareViewModel? hardwareViewModel = null,
+        IServiceProvider? services = null,
+        IUsageMetricsService? usageMetrics = null)
+    {
+        _localization = localization;
+        _hardwareViewModel = hardwareViewModel;
+        _services = services;
+        _usageMetrics = usageMetrics;
+        
+        _localization.LanguageChanged += () => 
+        {
+            System.Windows.Application.Current?.Dispatcher?.Invoke(UpdateLabels);
+        };
+        
+        UpdateLabels();
+        
+        TaskHelpers.SafeFireAndForget(LoadDataAsync(), "Dashboard.LoadDataAsync");
+        TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
+    }
+
+    private async Task LoadCommunityUsageAsync()
+    {
+        if (_usageMetrics == null) return;
+        try
+        {
+            var sessionIds = await Task.Run(() => _services?.GetService<ITestHistoryService>()
+                ?.GetAllSessions().Select(session => session.Id).ToArray() ?? Array.Empty<string>());
+            var metrics = await _usageMetrics.SyncAsync("free", sessionIds);
+            if (metrics == null) return;
+            await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                CommunityUsersText = metrics.TotalUsers.ToString("N0");
+                CommunityMachinesText = metrics.TotalMachinesTested.ToString("N0");
+                CommunityTestsText = metrics.TotalTests.ToString("N0");
+            });
+        }
+        catch (Exception ex) { Log.Debug(ex, "[DashboardViewModel] Community usage metrics unavailable"); }
+    }
+
+    private void UpdateLabels()
+    {
+        LoadingText = _localization.Get("dashboard.loading");
+        ChargingText = _localization.Get("dashboard.charging");
+        BatteryText = _localization.Get("dashboard.battery");
+        NoBatteryText = _localization.Get("dashboard.noBattery");
+        UnknownText = _localization.Get("dashboard.unknown");
+        WearText = _localization.Get("dashboard.wear");
+        RefreshScanStatusText();
+    }
+
+    private void RefreshScanStatusText()
+    {
+        if (IsLoading)
+            ScanStatusText = _localization.Get("dashboard.scanStatusLoading");
+        else if (HasHardwareScan)
+            ScanStatusText = _localization.Get("dashboard.scanStatusReady");
+        else
+            ScanStatusText = _localization.Get("dashboard.scanStatusPending");
+    }
+
+    private async Task LoadDataAsync()
+    {
+        IsLoading = true;
+        HasHardwareScan = false;
+        RefreshScanStatusText();
+
+        // Set initial loading text
+        CpuName = LoadingText;
+        RamInfo = LoadingText;
+        GpuName = LoadingText;
+        StorageInfo = LoadingText;
+        DisplayInfo = LoadingText;
+        BatteryInfo = LoadingText;
+        
+        // If HardwareViewModel already has data, use it
+        if (_hardwareViewModel?.Report != null)
+        {
+            await Task.Run(() => LoadFromHardwareViewModel());
+            return;
+        }
+
+        // Lightweight strip first (no full WMI hardware scan)
+        await Task.Run(LoadBasicSystemInfo);
+
+        // Defer full scan until UI is idle — keeps Home responsive on shop PCs
+        if (_hardwareViewModel != null && !_deferredScanScheduled)
+        {
+            _deferredScanScheduled = true;
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null)
+            {
+                _ = dispatcher.BeginInvoke(async () =>
+                {
+                    try
+                    {
+                        await ScheduleDeferredHardwareScanAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "[DashboardViewModel] Deferred hardware scan failed");
+                    }
+                }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+        }
+    }
+
+    private async Task ScheduleDeferredHardwareScanAsync()
+    {
+        if (_hardwareViewModel == null) return;
+        if (_hardwareViewModel.Report != null)
+        {
+            await Task.Run(() => LoadFromHardwareViewModel());
+            return;
+        }
+
+        _hardwareViewModel.PropertyChanged += OnHardwarePropertyChangedForDashboard;
+
+        if (!_hardwareViewModel.IsLoading && _hardwareViewModel.Report == null)
+        {
+            await _hardwareViewModel.ScanHardwareCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void OnHardwarePropertyChangedForDashboard(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_hardwareViewModel == null) return;
+        if (e.PropertyName == nameof(HardwareViewModel.IsLoading) &&
+            !_hardwareViewModel.IsLoading &&
+            _hardwareViewModel.Report != null)
+        {
+            TaskHelpers.SafeFireAndForget(
+                Task.Run(() => LoadFromHardwareViewModel()),
+                "Dashboard.LoadFromHardwareViewModel");
+        }
+    }
+    
+    /// <summary>
+    /// Load data from HardwareViewModel (already scanned).
+    /// Runs on background thread to avoid blocking UI with WMI queries.
+    /// </summary>
+    private void LoadFromHardwareViewModel()
+    {
+        if (_hardwareViewModel?.Report == null) return;
+        
+        var report = _hardwareViewModel.Report;
+        
+        // System - use HardwareService's already-resolved model (handles OEM codes, generic values, etc.)
+        var manufacturer = report.System?.Manufacturer ?? "";
+        var model = report.System?.Model ?? "";
+        
+        // Avoid duplicating manufacturer in display (e.g., "HP HP ProBook 430 G8")
+        string systemModel;
+        if (!string.IsNullOrWhiteSpace(model) && model.StartsWith(manufacturer, StringComparison.OrdinalIgnoreCase))
+            systemModel = model;
+        else
+            systemModel = $"{manufacturer} {model}".Trim();
+        
+        if (string.IsNullOrWhiteSpace(systemModel)) systemModel = _localization.Get("dashboard.windowsPc");
+        
+        // CPU - from HardwareViewModel
+        var cpuName = report.Cpu?.Name ?? UnknownText;
+        
+        // RAM - from HardwareViewModel
+        var ramGB = (report.Ram?.TotalCapacity ?? 0) / (1024.0 * 1024 * 1024);
+        var ramSpeed = report.Ram?.Speed ?? 0;
+        var ramType = report.Ram?.MemoryType?.Trim();
+        var hasRamType = !string.IsNullOrWhiteSpace(ramType) &&
+                         !string.Equals(ramType, "Unknown", StringComparison.OrdinalIgnoreCase);
+        var ramSpecification = (hasRamType, ramSpeed > 0) switch
+        {
+            (true, true) => $"{ramType}-{ramSpeed}",
+            (true, false) => ramType,
+            (false, true) => $"{ramSpeed} MT/s",
+            _ => null
+        };
+        var ramInfo = string.IsNullOrEmpty(ramSpecification)
+            ? $"{ramGB:F0} GB"
+            : $"{ramGB:F0} GB {ramSpecification}";
+        
+        // GPU - from HardwareViewModel
+        var gpuName = _hardwareViewModel.GpuName;
+        if (string.IsNullOrWhiteSpace(gpuName) || gpuName == _localization.Get("hardware.notScanned"))
+        {
+            gpuName = report.Gpus?.FirstOrDefault()?.Name ?? UnknownText;
+        }
+        
+        // Storage - from HardwareViewModel (internal drives only)
+        var storageCount = _hardwareViewModel.StorageCount;
+        var totalGB = _hardwareViewModel.TotalStorageGB;
+        var storageTypes = _hardwareViewModel.StorageTypes;
+        var storageInfo = string.Format(_localization.Get("dashboard.driveFormat"), totalGB, storageCount, storageTypes);
+        
+        // Display - WMI query (safe on background thread)
+        string displayInfo = "";
+        try
+        {
+            using var displaySearcher = new System.Management.ManagementObjectSearcher(
+                "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController");
+            foreach (System.Management.ManagementObject obj in displaySearcher.Get())
+            {
+                var width = obj["CurrentHorizontalResolution"]?.ToString() ?? "0";
+                var height = obj["CurrentVerticalResolution"]?.ToString() ?? "0";
+                displayInfo = $"{width} x {height}";
+                break;
+            }
+        }
+        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Display query error"); }
+        
+        // Battery - use shared method
+        string batteryInfo = QueryBatteryInfo(healthPercent: _hardwareViewModel.Report?.Battery?.HealthPercent);
+
+        
+        // OS Info - WMI query (safe on background thread)
+        string osInfo = "";
+        try
+        {
+            using var osSearcher = new System.Management.ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
+            foreach (System.Management.ManagementObject obj in osSearcher.Get())
+            {
+                var caption = obj["Caption"]?.ToString() ?? "";
+                osInfo = caption.Replace("Microsoft ", "").Trim();
+                break;
+            }
+        }
+        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] OS query error"); }
+        
+        // Update UI on dispatcher thread
+        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        {
+            SystemModel = systemModel;
+            CpuName = cpuName;
+            RamInfo = ramInfo;
+            GpuName = gpuName;
+            StorageInfo = storageInfo;
+            DisplayInfo = displayInfo;
+            BatteryInfo = batteryInfo;
+            OsInfo = osInfo;
+            HasHardwareScan = true;
+            IsLoading = false;
+            RefreshScanStatusText();
+        });
+    }
+    
+    /// <summary>
+    /// Load basic info when HardwareViewModel is not available
+    /// </summary>
+    private void LoadBasicSystemInfo()
+    {
+        try
+        {
+            string displayInfo = "";
+            
+            // Display WMI query
+            try
+            {
+                using var searcher = new System.Management.ManagementObjectSearcher(
+                    "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController");
+                foreach (System.Management.ManagementObject obj in searcher.Get())
+                {
+                    var width = obj["CurrentHorizontalResolution"]?.ToString() ?? "0";
+                    var height = obj["CurrentVerticalResolution"]?.ToString() ?? "0";
+                    displayInfo = $"{width} x {height}";
+                    break;
+                }
+            }
+            catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Display query error (basic)"); }
+            
+            // Battery WMI query — use shared method
+            string batteryInfo = QueryBatteryInfo();
+            
+            // Update UI on dispatcher thread
+            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+            {
+                SystemModel = _localization.Get("dashboard.windowsPc");
+                CpuName = _localization.Get("hardware.notScanned");
+                RamInfo = _localization.Get("hardware.notScanned");
+                GpuName = _localization.Get("hardware.notScanned");
+                StorageInfo = _localization.Get("hardware.notScanned");
+                DisplayInfo = displayInfo;
+                BatteryInfo = batteryInfo;
+                IsLoading = false;
+                HasHardwareScan = false;
+                RefreshScanStatusText();
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[DashboardViewModel] LoadBasicSystemInfo failed");
+            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+            {
+                SystemModel = _localization.Get("dashboard.windowsPc");
+                IsLoading = false;
+                HasHardwareScan = false;
+                RefreshScanStatusText();
+            });
+        }
+    }
+
+    private void NavigateTo(string page)
+    {
+        var mainWindow = System.Windows.Application.Current.MainWindow;
+        if (mainWindow?.DataContext is MainViewModel mainVm)
+        {
+            mainVm.NavigateToCommand.Execute(page);
+        }
+    }
+
+    [RelayCommand]
+    private void NavigateToQuickTest() => NavigateTo(PageQuickTest);
+
+    [RelayCommand]
+    private void NavigateToShopCheckout() => NavigateTo(PageShopCheckout);
+
+    [RelayCommand]
+    private void NavigateToWorkflow() => NavigateTo(PageWorkflowSelection);
+
+    [RelayCommand]
+    private void OpenWebApp() => UrlHelper.OpenUrl(WebAppUrl);
+
+    [RelayCommand]
+    private void NavigateToHardware() => NavigateTo(PageHardware);
+
+    [RelayCommand]
+    private void NavigateToBattery() => NavigateTo(PageBattery);
+
+    [RelayCommand]
+    private void NavigateToAntiFake() => NavigateTo(PageAntiFake);
+
+    [RelayCommand]
+    private void NavigateToBenchmark() => NavigateTo(PageBenchmark);
+
+    [RelayCommand]
+    private void NavigateToReport() => NavigateTo(PageReport);
+
+    [RelayCommand]
+    private void NavigateToDriverHealth() => NavigateTo(PageDriverHealth);
+
+    [RelayCommand]
+    private void NavigateToStartupAudit() => NavigateTo(PageStartupAudit);
+
+    /// <summary>Shop shortcut: open Report for buyer-facing export (mask + buyer template).</summary>
+    [RelayCommand]
+    private void NavigateToBuyerExport() => NavigateTo(PageReport);
+
+    [RelayCommand]
+    private void OpenUrl(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[DashboardViewModel] Failed to open URL: {Url}", url);
+        }
+    }
+
+    /// <summary>
+    /// Shared WMI query for battery info. Avoids duplication between LoadFromHardwareViewModel and LoadBasicSystemInfo.
+    /// </summary>
+    private string QueryBatteryInfo(double? healthPercent = null)
+    {
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                "SELECT EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery");
+            bool hasBattery = false;
+            foreach (System.Management.ManagementObject obj in searcher.Get())
+            {
+                hasBattery = true;
+                var charge = obj["EstimatedChargeRemaining"]?.ToString() ?? "0";
+                var status = Convert.ToInt32(obj["BatteryStatus"] ?? 0);
+                var statusText = status == 2 ? ChargingText : BatteryText;
+                
+                if (healthPercent.HasValue && healthPercent.Value > 0)
+                {
+                    var wearPercent = 100 - healthPercent.Value;
+                    return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
+                }
+                return $"{charge}% ({statusText})";
+            }
+            if (!hasBattery) return NoBatteryText;
+        }
+        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Battery query error"); }
+        return "";
+    }
+}

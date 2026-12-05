@@ -1,0 +1,110 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace LaptopTesterPro.Core.Services;
+
+/// <summary>Anonymous, aggregate community usage metrics with no PII or test contents.</summary>
+public interface IUsageMetricsService
+{
+    Task<CommunityUsageMetricsResult?> SyncAsync(string? tier, IEnumerable<string> testSessionIds,
+        CancellationToken cancellationToken = default);
+    void TrackTestSession(string sessionId);
+}
+
+public sealed class CommunityUsageMetricsResult
+{
+    public long TotalUsers { get; init; }
+    public long TotalMachinesTested { get; init; }
+    public long TotalTests { get; init; }
+}
+
+/// <summary>
+/// Uses a random local installation ID and a hash of Windows MachineGuid. Only
+/// SHA-256 hashes leave the device; no serial number, email, machine name, or
+/// test result is collected.
+/// </summary>
+public sealed class UsageMetricsService : IUsageMetricsService
+{
+    private const string Endpoint = "https://us-central1-laptoptester.cloudfunctions.net/recordUsage";
+    private const int MaxSessionsPerRequest = 100;
+    private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly Lazy<string> _installationId = new(LoadOrCreateInstallationId);
+    private readonly Lazy<string> _machineHash = new(CreateMachineHash);
+
+    public async Task<CommunityUsageMetricsResult?> SyncAsync(string? tier, IEnumerable<string> testSessionIds,
+        CancellationToken cancellationToken = default)
+    {
+        var sessionHashes = (testSessionIds ?? [])
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Select(HashSessionId)
+            .Distinct(StringComparer.Ordinal).ToArray();
+        CommunityUsageMetricsResult? latest = null;
+        var chunks = sessionHashes.Length == 0 ? [Array.Empty<string>()] : sessionHashes.Chunk(MaxSessionsPerRequest);
+
+        foreach (var testIds in chunks)
+        {
+            try
+            {
+                var payload = new { installationId = Hash(_installationId.Value), machineId = _machineHash.Value,
+                    tier = NormalizeTier(tier), testIds };
+                using var response = await HttpClient.PostAsync(Endpoint,
+                    new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
+                    cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) continue;
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                var result = await JsonSerializer.DeserializeAsync<UsageMetricsResponse>(stream, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                if (result?.success == true && result.metrics != null)
+                    latest = new CommunityUsageMetricsResult { TotalUsers = result.metrics.totalUsers,
+                        TotalMachinesTested = result.metrics.totalMachinesTested, TotalTests = result.metrics.totalTests };
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UsageMetrics] sync skipped: {ex.Message}");
+            }
+        }
+        return latest;
+    }
+
+    public void TrackTestSession(string sessionId)
+    {
+        if (!string.IsNullOrWhiteSpace(sessionId)) _ = SyncAsync(null, [sessionId]);
+    }
+
+    private string HashSessionId(string sessionId) => Hash($"{_installationId.Value}|{sessionId.Trim()}");
+    private static string NormalizeTier(string? tier) => tier?.ToLowerInvariant() switch
+    { "trial" => "trial", "pro" => "pro", "shop" => "shop", _ => "free" };
+
+    private static string LoadOrCreateInstallationId()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaptopTesterPro");
+        var path = Path.Combine(folder, "usage-installation-id");
+        try
+        {
+            if (File.Exists(path) && Guid.TryParse(File.ReadAllText(path).Trim(), out var existing)) return existing.ToString("N");
+            Directory.CreateDirectory(folder);
+            var created = Guid.NewGuid().ToString("N");
+            File.WriteAllText(path, created);
+            return created;
+        }
+        catch { return Guid.NewGuid().ToString("N"); }
+    }
+
+    private static string CreateMachineHash()
+    {
+        string machineGuid = "";
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography");
+            machineGuid = key?.GetValue("MachineGuid") as string ?? "";
+        }
+        catch { }
+        var source = string.IsNullOrWhiteSpace(machineGuid) ? $"{Environment.MachineName}|{Environment.UserDomainName}" : machineGuid;
+        return Hash($"LaptopTesterPro-usage-machine-v1|{source}");
+    }
+
+    private static string Hash(string source) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))).ToLowerInvariant();
+    private sealed class UsageMetricsResponse { public bool success { get; set; } public UsageMetricsDto? metrics { get; set; } }
+    private sealed class UsageMetricsDto { public long totalUsers { get; set; } public long totalMachinesTested { get; set; } public long totalTests { get; set; } }
+}

@@ -1,0 +1,636 @@
+using System.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
+using LaptopTesterPro.UI.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Win32;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly ISettingsService _settingsService;
+    private readonly ILocalizationService _localization;
+    private readonly ITestHistoryService? _historyService;
+    private readonly IFeedbackService? _feedbackService;
+
+    /// <summary>Brand + version for About card.</summary>
+    public string AppDisplayName => $"LaptopTester v{UpdateService.CurrentVersion}";
+
+    [ObservableProperty] private bool _isVietnamese = true;
+    [ObservableProperty] private bool _isEnglish = false;
+    [ObservableProperty] private bool _isThemeDark = true;
+    [ObservableProperty] private bool _isThemeLight = false;
+    [ObservableProperty] private bool _isThemeSystem = false;
+    [ObservableProperty] private bool _enableKeyboardShortcuts = true;
+    [ObservableProperty] private int _totalTestsRun = 0;
+    [ObservableProperty] private string _lastTestDate = "";
+    
+    // Localized labels
+    [ObservableProperty] private string _title = "";
+    [ObservableProperty] private string _subtitle = "";
+    [ObservableProperty] private string _lblInterface = "";
+    [ObservableProperty] private string _lblDarkMode = "";
+    [ObservableProperty] private string _lblDarkModeDesc = "";
+    [ObservableProperty] private string _lblLanguage = "";
+    [ObservableProperty] private string _lblLanguageDesc = "";
+    [ObservableProperty] private string _lblShortcuts = "";
+    [ObservableProperty] private string _lblEnableShortcuts = "";
+    [ObservableProperty] private string _lblEnableShortcutsDesc = "";
+    [ObservableProperty] private string _lblShortcutsList = "";
+    [ObservableProperty] private string _lblGuide = "";
+    [ObservableProperty] private string _lblShowGuide = "";
+    [ObservableProperty] private string _lblShowGuideDesc = "";
+    [ObservableProperty] private string _lblViewGuide = "";
+    [ObservableProperty] private string _lblData = "";
+    [ObservableProperty] private string _lblTotalTests = "";
+    [ObservableProperty] private string _lblOpenFolder = "";
+    [ObservableProperty] private string _lblClearHistory = "";
+    [ObservableProperty] private string _lblAbout = "";
+    [ObservableProperty] private string _lblDeveloper = "";
+    [ObservableProperty] private string _lblCredits = "";
+    [ObservableProperty] private string _lblCreditsDesc = "";
+    [ObservableProperty] private string _totalTestsDisplay = "";
+    [ObservableProperty] private string _lastTestDisplay = "";
+    [ObservableProperty] private string _versionDisplay = "";
+    
+    // Shortcut labels
+    [ObservableProperty] private string _lblHome = "";
+    [ObservableProperty] private string _lblWorkflow = "";
+    [ObservableProperty] private string _lblHardware = "";
+    [ObservableProperty] private string _lblDevices = "";
+    [ObservableProperty] private string _lblReport = "";
+    [ObservableProperty] private string _lblSettings = "";
+    [ObservableProperty] private string _lblHistory = "";
+    [ObservableProperty] private string _lblBack = "";
+    
+    // AI Settings
+    [ObservableProperty] private string _cloudflareAccountId = "";
+    [ObservableProperty] private string _cloudflareApiToken = "";
+    [ObservableProperty] private bool _enableAiAdvice = false; // Default OFF - user must configure API
+    [ObservableProperty] private string _aiConfigStatus = "";
+    [ObservableProperty] private string _aiProvider = LlmProviderCatalog.Cloudflare;
+    [ObservableProperty] private string _aiModel = "";
+    [ObservableProperty] private string _aiBaseUrl = "";
+    [ObservableProperty] private bool _showAiAccountId = true;
+    [ObservableProperty] private bool _showAiBaseUrl = false;
+    [ObservableProperty] private string _aiProviderDocsUrl = "";
+    [ObservableProperty] private string _aiProviderHint = "";
+
+    /// <summary>Provider list for Settings ComboBox (Id + DisplayName).</summary>
+    public IReadOnlyList<LlmProviderCatalog.ProviderDef> AiProviders => LlmProviderCatalog.All;
+
+    /// <summary>Free/public-friendly presets shown as one-click suggestions.</summary>
+    public IReadOnlyList<LlmProviderCatalog.ProviderDef> FreeAiPresets => LlmProviderCatalog.FreeTierSuggestions;
+
+    /// <summary>When true, report exports mask serial/MAC for buyer sharing.</summary>
+    [ObservableProperty] private bool _maskSensitiveData = false;
+
+    /// <summary>When true, show short usage tip banner above each page.</summary>
+    [ObservableProperty] private bool _showPageUsageHints = true;
+
+    // Manual update check
+    [ObservableProperty] private bool _isCheckingUpdate;
+    [ObservableProperty] private string _updateCheckStatus = "";
+
+    // Feedback is sent by the backend through Gmail SMTP. No SMTP credential is
+    // stored in or delivered to the desktop application.
+    [ObservableProperty] private string _feedbackCategory = "bug";
+    [ObservableProperty] private string _feedbackSubject = "";
+    [ObservableProperty] private string _feedbackMessage = "";
+    [ObservableProperty] private string _feedbackReplyToEmail = "";
+    [ObservableProperty] private bool _isSendingFeedback;
+    [ObservableProperty] private string _feedbackStatus = "";
+
+    public ObservableCollection<FeedbackCategoryOption> FeedbackCategories { get; } = new();
+
+    public SettingsViewModel(
+        ISettingsService settingsService,
+        ILocalizationService localization,
+        ITestHistoryService? historyService = null,
+        IFeedbackService? feedbackService = null)
+    {
+        _settingsService = settingsService;
+        _localization = localization;
+        _historyService = historyService;
+        _feedbackService = feedbackService;
+        _localization.LanguageChanged += UpdateLabels;
+        LoadSettings();
+        UpdateLabels();
+    }
+
+    [RelayCommand]
+    private async Task SendFeedbackAsync()
+    {
+        if (IsSendingFeedback || _feedbackService is null) return;
+
+        var subject = FeedbackSubject.Trim();
+        var message = FeedbackMessage.Trim();
+        if (subject.Length < 3 || message.Length < 10)
+        {
+            FeedbackStatus = _localization.Get("settings.feedbackInvalid");
+            return;
+        }
+
+        IsSendingFeedback = true;
+        FeedbackStatus = _localization.Get("settings.feedbackSending");
+        try
+        {
+            var result = await _feedbackService.SendAsync(new FeedbackSubmission(
+                FeedbackCategory,
+                subject,
+                message,
+                FeedbackReplyToEmail,
+                UpdateService.CurrentVersion,
+                IsEnglish ? "en" : "vi",
+                $"{Environment.OSVersion.VersionString}; {Environment.Is64BitOperatingSystem}; {System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}"));
+
+            FeedbackStatus = result.Success
+                ? _localization.Get("settings.feedbackSent")
+                : result.ErrorCode switch
+                {
+                    "RATE_LIMITED" => _localization.Get("settings.feedbackRateLimited"),
+                    "NETWORK_ERROR" or "TIMEOUT" => _localization.Get("settings.feedbackNetworkError"),
+                    "INVALID_INPUT" => _localization.Get("settings.feedbackInvalid"),
+                    _ => _localization.Get("settings.feedbackError")
+                };
+
+            if (result.Success)
+            {
+                FeedbackSubject = "";
+                FeedbackMessage = "";
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[Settings] Feedback submission failed");
+            FeedbackStatus = _localization.Get("settings.feedbackError");
+        }
+        finally
+        {
+            IsSendingFeedback = false;
+        }
+    }
+
+    private void LoadSettings()
+    {
+        var settings = _settingsService.Settings;
+        IsVietnamese = settings.Language == "vi";
+        IsEnglish = settings.Language == "en";
+        var theme = settings.Theme ?? ThemeManager.Dark;
+        IsThemeDark = string.Equals(theme, ThemeManager.Dark, StringComparison.OrdinalIgnoreCase);
+        IsThemeLight = string.Equals(theme, ThemeManager.Light, StringComparison.OrdinalIgnoreCase);
+        IsThemeSystem = string.Equals(theme, ThemeManager.System, StringComparison.OrdinalIgnoreCase);
+        if (!IsThemeDark && !IsThemeLight && !IsThemeSystem)
+            IsThemeDark = true;
+        EnableKeyboardShortcuts = settings.EnableKeyboardShortcuts;
+        RefreshHistory();
+        
+        // AI Settings - Default OFF
+        CloudflareAccountId = settings.CloudflareAccountId ?? "";
+        CloudflareApiToken = settings.CloudflareApiToken ?? "";
+        AiProvider = string.IsNullOrWhiteSpace(settings.AiProvider) ? LlmProviderCatalog.Cloudflare : settings.AiProvider;
+        AiModel = settings.AiModel ?? "";
+        AiBaseUrl = settings.AiBaseUrl ?? "";
+        ApplyProviderUi();
+        var def = LlmProviderCatalog.Get(AiProvider);
+        EnableAiAdvice = LlmProviderCatalog.IsConfigured(
+            def, settings.EnableAiAdvice, CloudflareApiToken, CloudflareAccountId, AiBaseUrl, AiModel)
+            && settings.EnableAiAdvice;
+        MaskSensitiveData = settings.MaskSensitiveData;
+        ShowPageUsageHints = settings.ShowPageUsageHints;
+        UpdateAiConfigStatus();
+    }
+
+    private void UpdateLabels()
+    {
+        RefreshFeedbackCategories();
+        Title = _localization.Get("settings.title");
+        Subtitle = _localization.Get("settings.subtitle");
+        LblInterface = _localization.Get("settings.interface");
+        LblDarkMode = _localization.Get("settings.darkMode");
+        LblDarkModeDesc = _localization.Get("settings.darkModeDesc");
+        LblLanguage = _localization.Get("settings.language");
+        LblLanguageDesc = _localization.Get("settings.languageDesc");
+        LblShortcuts = _localization.Get("settings.shortcuts");
+        LblEnableShortcuts = _localization.Get("settings.enableShortcuts");
+        LblEnableShortcutsDesc = _localization.Get("settings.enableShortcutsDesc");
+        LblShortcutsList = _localization.Get("settings.shortcutsList");
+        LblGuide = _localization.Get("settings.guide");
+        LblShowGuide = _localization.Get("settings.showGuide");
+        LblShowGuideDesc = _localization.Get("settings.showGuideDesc");
+        LblViewGuide = _localization.Get("settings.viewGuide");
+        LblData = _localization.Get("settings.data");
+        LblTotalTests = _localization.Get("settings.totalTests");
+        LblOpenFolder = _localization.Get("settings.openFolder");
+        LblClearHistory = _localization.Get("settings.clearHistory");
+        LblAbout = _localization.Get("settings.about");
+        LblDeveloper = _localization.Get("settings.developer");
+        LblCredits = _localization.Get("settings.credits");
+        LblCreditsDesc = _localization.Get("settings.creditsDesc");
+        
+        // Shortcuts
+        LblHome = _localization.Get("shortcut.home");
+        LblWorkflow = _localization.Get("shortcut.workflow");
+        LblHardware = _localization.Get("shortcut.hardware");
+        LblDevices = _localization.Get("shortcut.devices");
+        LblReport = _localization.Get("shortcut.report");
+        LblSettings = _localization.Get("shortcut.settings");
+        LblHistory = _localization.Get("shortcut.history");
+        LblBack = _localization.Get("shortcut.back");
+        
+        // Dynamic
+        TotalTestsDisplay = string.Format(_localization.Get("common.times"), TotalTestsRun);
+        LastTestDisplay = string.IsNullOrEmpty(LastTestDate) 
+            ? string.Format(_localization.Get("settings.lastTest"), _localization.Get("common.noData"))
+            : string.Format(_localization.Get("settings.lastTest"), LastTestDate);
+        VersionDisplay = string.Format(_localization.Get("settings.version"), UpdateService.CurrentVersion);
+        OnPropertyChanged(nameof(AppDisplayName));
+        UpdateAiConfigStatus();
+    }
+
+    private void RefreshFeedbackCategories()
+    {
+        var selected = FeedbackCategory;
+        FeedbackCategories.Clear();
+        FeedbackCategories.Add(new("bug", _localization.Get("settings.feedbackCategoryBug")));
+        FeedbackCategories.Add(new("feature", _localization.Get("settings.feedbackCategoryFeature")));
+        FeedbackCategories.Add(new("report", _localization.Get("settings.feedbackCategoryReport")));
+        FeedbackCategories.Add(new("hardware", _localization.Get("settings.feedbackCategoryHardware")));
+        FeedbackCategories.Add(new("other", _localization.Get("settings.feedbackCategoryOther")));
+        FeedbackCategory = FeedbackCategories.Any(option => option.Id == selected) ? selected : "bug";
+    }
+
+    public void RefreshHistory()
+    {
+        var loadedFromHistory = false;
+        try
+        {
+            var sessions = _historyService?.GetAllSessions() ?? new List<TestSession>();
+            if (sessions.Count > 0)
+            {
+                TotalTestsRun = sessions.Count;
+                LastTestDate = sessions.Max(s => s.Date).ToString("dd/MM/yyyy HH:mm");
+                loadedFromHistory = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Settings] History summary unavailable");
+        }
+
+        if (!loadedFromHistory)
+        {
+            TotalTestsRun = _settingsService.Settings.TotalTestsRun;
+            LastTestDate = _settingsService.Settings.LastTestDate ?? "";
+        }
+
+        TotalTestsDisplay = string.Format(_localization.Get("common.times"), TotalTestsRun);
+        LastTestDisplay = string.IsNullOrEmpty(LastTestDate)
+            ? string.Format(_localization.Get("settings.lastTest"), _localization.Get("common.noData"))
+            : string.Format(_localization.Get("settings.lastTest"), LastTestDate);
+    }
+
+    partial void OnIsVietnameseChanged(bool value)
+    {
+        if (value)
+        {
+            IsEnglish = false;
+            _settingsService.Settings.Language = "vi";
+            _settingsService.Save();
+            _localization.SetLanguage("vi");
+        }
+    }
+
+    partial void OnIsEnglishChanged(bool value)
+    {
+        if (value)
+        {
+            IsVietnamese = false;
+            _settingsService.Settings.Language = "en";
+            _settingsService.Save();
+            _localization.SetLanguage("en");
+        }
+    }
+
+    partial void OnEnableKeyboardShortcutsChanged(bool value)
+    {
+        _settingsService.Settings.EnableKeyboardShortcuts = value;
+        _settingsService.Save();
+    }
+
+    partial void OnIsThemeDarkChanged(bool value)
+    {
+        if (!value) return;
+        IsThemeLight = false;
+        IsThemeSystem = false;
+        ApplyThemeMode(ThemeManager.Dark);
+    }
+
+    partial void OnIsThemeLightChanged(bool value)
+    {
+        if (!value) return;
+        IsThemeDark = false;
+        IsThemeSystem = false;
+        ApplyThemeMode(ThemeManager.Light);
+    }
+
+    partial void OnIsThemeSystemChanged(bool value)
+    {
+        if (!value) return;
+        IsThemeDark = false;
+        IsThemeLight = false;
+        ApplyThemeMode(ThemeManager.System);
+    }
+
+    private void ApplyThemeMode(string mode)
+    {
+        _settingsService.Settings.Theme = mode;
+        _settingsService.Save();
+        ThemeManager.Apply(mode);
+    }
+
+    partial void OnCloudflareAccountIdChanged(string value)
+    {
+        _settingsService.Settings.CloudflareAccountId = value;
+        _settingsService.Save();
+        UpdateAiConfigStatus();
+    }
+
+    partial void OnCloudflareApiTokenChanged(string value)
+    {
+        _settingsService.Settings.CloudflareApiToken = value;
+        _settingsService.Save();
+        UpdateAiConfigStatus();
+    }
+
+    partial void OnAiProviderChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        _settingsService.Settings.AiProvider = value;
+        // Prefill defaults when switching provider (don't wipe custom model if already set for same provider)
+        var def = LlmProviderCatalog.Get(value);
+        if (string.IsNullOrWhiteSpace(AiModel))
+            AiModel = def.DefaultModel;
+        if (string.IsNullOrWhiteSpace(AiBaseUrl) && !def.NeedsBaseUrl)
+            AiBaseUrl = def.DefaultBaseUrl;
+        else if (def.NeedsBaseUrl && string.IsNullOrWhiteSpace(AiBaseUrl))
+            AiBaseUrl = "";
+        _settingsService.Settings.AiModel = AiModel;
+        _settingsService.Settings.AiBaseUrl = AiBaseUrl;
+        _settingsService.Save();
+        ApplyProviderUi();
+        UpdateAiConfigStatus();
+    }
+
+    partial void OnAiModelChanged(string value)
+    {
+        _settingsService.Settings.AiModel = value ?? "";
+        _settingsService.Save();
+        UpdateAiConfigStatus();
+    }
+
+    partial void OnAiBaseUrlChanged(string value)
+    {
+        _settingsService.Settings.AiBaseUrl = value ?? "";
+        _settingsService.Save();
+        UpdateAiConfigStatus();
+    }
+
+    partial void OnEnableAiAdviceChanged(bool value)
+    {
+        _settingsService.Settings.EnableAiAdvice = value;
+        _settingsService.Save();
+        UpdateAiConfigStatus();
+    }
+
+    partial void OnMaskSensitiveDataChanged(bool value)
+    {
+        _settingsService.Settings.MaskSensitiveData = value;
+        _settingsService.Save();
+    }
+
+    partial void OnShowPageUsageHintsChanged(bool value)
+    {
+        _settingsService.Settings.ShowPageUsageHints = value;
+        _settingsService.Save();
+        try
+        {
+            if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+                mainVm.RefreshPageUsageVisibility();
+        }
+        catch { /* ignore */ }
+    }
+
+    private void ApplyProviderUi()
+    {
+        var def = LlmProviderCatalog.Get(AiProvider);
+        ShowAiAccountId = def.NeedsAccountId;
+        ShowAiBaseUrl = def.NeedsBaseUrl || def.Id == LlmProviderCatalog.Custom;
+        AiProviderDocsUrl = def.DocsUrl;
+        AiProviderHint = def.Description;
+        if (string.IsNullOrWhiteSpace(AiModel) && !string.IsNullOrWhiteSpace(def.DefaultModel))
+            AiModel = def.DefaultModel;
+    }
+
+    private void UpdateAiConfigStatus()
+    {
+        if (!EnableAiAdvice)
+        {
+            AiConfigStatus = _localization.Get("settings.aiDisabled");
+            return;
+        }
+
+        var def = LlmProviderCatalog.Get(AiProvider);
+        var ok = LlmProviderCatalog.IsConfigured(
+            def, true, CloudflareApiToken, CloudflareAccountId, AiBaseUrl, AiModel);
+
+        if (!ok)
+        {
+            AiConfigStatus = _localization.Get("settings.aiNotConfigured");
+            return;
+        }
+
+        var model = LlmProviderCatalog.ResolveModel(def, AiModel);
+        AiConfigStatus = string.Format(
+            _localization.Get("settings.aiConfiguredFmt") ?? "Configured — {0} / {1}",
+            def.DisplayName,
+            model);
+    }
+
+    [RelayCommand]
+    private void OpenAiProviderDocs()
+    {
+        var url = string.IsNullOrWhiteSpace(AiProviderDocsUrl)
+            ? LlmProviderCatalog.Get(AiProvider).DocsUrl
+            : AiProviderDocsUrl;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Settings] OpenAiProviderDocs failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Manual update check from Settings (same pipeline as startup auto-check).</summary>
+    [RelayCommand]
+    private async Task CheckForUpdateAsync()
+    {
+        if (IsCheckingUpdate) return;
+        IsCheckingUpdate = true;
+        UpdateCheckStatus = _localization.Get("settings.updateChecking");
+        try
+        {
+            var updateService = new UpdateService();
+            var result = await updateService.CheckForUpdateAsync();
+
+            if (!string.IsNullOrWhiteSpace(result.ErrorMessage) && !result.HasUpdate)
+            {
+                UpdateCheckStatus = string.Format(
+                    _localization.Get("settings.updateError"),
+                    result.ErrorMessage);
+                return;
+            }
+
+            if (!result.HasUpdate || result.LatestVersion == null)
+            {
+                UpdateCheckStatus = string.Format(
+                    _localization.Get("settings.updateLatest"),
+                    UpdateService.CurrentVersion);
+                return;
+            }
+
+            UpdateCheckStatus = string.Format(
+                _localization.Get("settings.updateAvailable"),
+                result.LatestVersion.Version);
+
+            var app = System.Windows.Application.Current;
+            if (app?.Dispatcher == null) return;
+            await app.Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = new UpdateDialog(result.LatestVersion, forceUpdate: result.ForceUpdate)
+                {
+                    Owner = app.MainWindow,
+                    Topmost = true
+                };
+                dialog.ShowDialog();
+            });
+        }
+        catch (Exception ex)
+        {
+            UpdateCheckStatus = string.Format(_localization.Get("settings.updateError"), ex.Message);
+            Serilog.Log.Warning(ex, "[Settings] Manual update check failed");
+        }
+        finally
+        {
+            IsCheckingUpdate = false;
+        }
+    }
+
+    /// <summary>One-click apply free provider defaults (user still pastes their own key).</summary>
+    [RelayCommand]
+    private void ApplyAiPreset(string? providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId)) return;
+        var def = LlmProviderCatalog.Get(providerId);
+        AiProvider = def.Id;
+        AiModel = def.DefaultModel;
+        AiBaseUrl = def.DefaultBaseUrl;
+        _settingsService.Settings.AiProvider = def.Id;
+        _settingsService.Settings.AiModel = def.DefaultModel;
+        _settingsService.Settings.AiBaseUrl = def.DefaultBaseUrl;
+        _settingsService.Save();
+        ApplyProviderUi();
+        UpdateAiConfigStatus();
+    }
+
+    [RelayCommand]
+    private void ResetOnboarding()
+    {
+        _settingsService.Settings.ShowOnboarding = true;
+        _settingsService.Save();
+        CustomDialog.Show(
+            _localization.Get("dialog.guideResetTitle"),
+            _localization.Get("dialog.guideReset"),
+            DialogType.Success);
+    }
+
+    [RelayCommand]
+    private void OpenOnboarding()
+    {
+        // Navigate to Onboarding view
+        var mainWindow = System.Windows.Application.Current.MainWindow;
+        if (mainWindow?.DataContext is MainViewModel mainVm)
+        {
+            mainVm.NavigateToCommand.Execute("Onboarding");
+        }
+    }
+
+    [RelayCommand]
+    private void ClearHistory()
+    {
+        var confirmed = CustomDialog.Confirm(
+            _localization.Get("dialog.clearHistoryTitle"),
+            _localization.Get("dialog.clearHistoryConfirm"));
+
+        if (confirmed)
+        {
+            try
+            {
+                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                var historyFolder = System.IO.Path.Combine(appData, "LaptopTesterPro", "History");
+                if (System.IO.Directory.Exists(historyFolder))
+                {
+                    System.IO.Directory.Delete(historyFolder, true);
+                    System.IO.Directory.CreateDirectory(historyFolder);
+                }
+                TotalTestsRun = 0;
+                LastTestDate = "";
+                _settingsService.Settings.TotalTestsRun = 0;
+                _settingsService.Settings.LastTestDate = "";
+                _settingsService.Save();
+                UpdateLabels();
+                CustomDialog.Show(
+                    _localization.Get("dialog.success"),
+                    _localization.Get("dialog.clearHistorySuccess"),
+                    DialogType.Success);
+            }
+            catch (Exception ex)
+            {
+                CustomDialog.Show(
+                    _localization.Get("dialog.error"),
+                    string.Format(_localization.Get("dialog.clearHistoryError"), ex.Message),
+                    DialogType.Error);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        try
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var appFolder = System.IO.Path.Combine(appData, "LaptopTesterPro");
+            System.IO.Directory.CreateDirectory(appFolder);
+            System.Diagnostics.Process.Start("explorer.exe", appFolder);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[Settings] Failed to open data folder");
+        }
+    }
+}
+
+public sealed record FeedbackCategoryOption(string Id, string DisplayName)
+{
+    public override string ToString() => DisplayName;
+}

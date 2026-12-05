@@ -1,0 +1,63 @@
+<UserControl x:Class="LaptopTesterPro.UI.Controls.DarkComboBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border x:Name="MainBorder"
+            Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4"
+            Padding="10,8"
+            MinHeight="44"
+            Cursor="Hand"
+            Focusable="True"
+            KeyboardNavigation.IsTabStop="True"
+            MouseLeftButtonUp="MainBorder_Click"
+            KeyDown="MainBorder_KeyDown"
+            AutomationProperties.Name="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Selected Text -->
+            <TextBlock x:Name="SelectedText"
+                       Grid.Column="0"
+                       Text="{DynamicResource Common.Select}"
+                       Foreground="{DynamicResource TextPrimary}"
+                       VerticalAlignment="Center"
+                       FontSize="{DynamicResource BodyFontSize}"/>
+
+            <!-- Dropdown Arrow -->
+            <TextBlock Grid.Column="1"
+                       Text="&#xE70D;"
+                       FontFamily="Segoe MDL2 Assets"
+                       FontSize="{DynamicResource SmallFontSize}"
+                       Foreground="{DynamicResource TextSecondary}"
+                       VerticalAlignment="Center"
+                       Margin="8,0,0,0"/>
+
+            <!-- Popup with Options -->
+            <Popup x:Name="OptionsPopup"
+                   PlacementTarget="{Binding ElementName=MainBorder}"
+                   Placement="Bottom"
+                   StaysOpen="False"
+                   AllowsTransparency="True">
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="4"
+                        Margin="0,4,0,0"
+                        MinWidth="{Binding ActualWidth, ElementName=MainBorder}">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.35" Color="Black"/>
+                    </Border.Effect>
+                    <StackPanel x:Name="OptionsPanel"
+                                KeyboardNavigation.TabNavigation="Cycle"/>
+                </Border>
+            </Popup>
+        </Grid>
+    </Border>
+</UserControl>

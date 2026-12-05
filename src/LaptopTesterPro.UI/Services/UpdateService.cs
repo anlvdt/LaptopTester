@@ -1,0 +1,634 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using LaptopTesterPro.Core.Services;
+using Serilog;
+
+namespace LaptopTesterPro.UI.Services;
+
+public class VersionInfo
+{
+    [System.Text.Json.Serialization.JsonPropertyName("version")]
+    public string Version { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonPropertyName("version_code")]
+    public int VersionCode { get; set; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("download_url")]
+    public string DownloadUrl { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonPropertyName("release_date")]
+    public string ReleaseDate { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonPropertyName("changelog")]
+    public string[] Changelog { get; set; } = Array.Empty<string>();
+
+    [System.Text.Json.Serialization.JsonPropertyName("min_version")]
+    public string MinVersion { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonPropertyName("force_update")]
+    public bool ForceUpdate { get; set; }
+}
+
+public class UpdateCheckResult
+{
+    public bool HasUpdate { get; set; }
+    public bool ForceUpdate { get; set; }
+    public VersionInfo? LatestVersion { get; set; }
+    public string? ErrorMessage { get; set; }
+}
+
+public class AutoUpdateResult
+{
+    public bool Success { get; set; }
+    public string? ErrorMessage { get; set; }
+    /// <summary>True when an external updater script was launched; caller should shut down the app.</summary>
+    public bool RestartScheduled { get; set; }
+}
+
+public class UpdateService
+{
+    private static readonly string[] VersionUrls =
+    {
+        "https://www.laptoptester.io.vn/version.json",
+        "https://laptoptester.io.vn/version.json",
+    };
+    private readonly HttpClient _httpClient;
+
+    /// <summary>Hosts allowed for auto-update package downloads.</summary>
+    private static readonly HashSet<string> AllowedDownloadHosts =
+        new(OfficialSources.AllowedDownloadHosts, StringComparer.OrdinalIgnoreCase);
+
+    // Current app version - update this when releasing new version
+    public static readonly string CurrentVersion = "3.8.19";
+    public static readonly int CurrentVersionCode = 399;
+
+    public UpdateService()
+    {
+        _httpClient = new HttpClient
+        {
+            Timeout = TimeSpan.FromMinutes(10)
+        };
+        // GitHub release assets require a User-Agent
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"LaptopTesterPro/{CurrentVersion}");
+    }
+
+    public async Task<UpdateCheckResult> CheckForUpdateAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            string? response = null;
+            Exception? lastError = null;
+            foreach (var url in VersionUrls)
+            {
+                try
+                {
+                    response = await _httpClient.GetStringAsync(url, cts.Token);
+                    break;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    lastError = ex;
+                }
+            }
+            if (response == null)
+                throw lastError ?? new HttpRequestException("No version endpoint responded");
+
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+
+            var latestVersion = JsonSerializer.Deserialize<VersionInfo>(response, options);
+
+            if (latestVersion == null)
+            {
+                return new UpdateCheckResult
+                {
+                    HasUpdate = false,
+                    ErrorMessage = "Invalid version info"
+                };
+            }
+
+            var hasUpdate = latestVersion.VersionCode > CurrentVersionCode;
+
+            return new UpdateCheckResult
+            {
+                HasUpdate = hasUpdate,
+                ForceUpdate = hasUpdate && latestVersion.ForceUpdate,
+                LatestVersion = latestVersion
+            };
+        }
+        catch (HttpRequestException ex)
+        {
+            return new UpdateCheckResult
+            {
+                HasUpdate = false,
+                ErrorMessage = $"Network error: {ex.Message}"
+            };
+        }
+        catch (TaskCanceledException)
+        {
+            return new UpdateCheckResult
+            {
+                HasUpdate = false,
+                ErrorMessage = "Request timeout"
+            };
+        }
+        catch (Exception ex)
+        {
+            return new UpdateCheckResult
+            {
+                HasUpdate = false,
+                ErrorMessage = ex.Message
+            };
+        }
+    }
+
+    /// <summary>
+    /// Opens the download page only when the URL is https and on an allowlisted host.
+    /// </summary>
+    public bool OpenDownloadPage(string url)
+    {
+        if (!IsAllowedDownloadUrl(url, out var uri) || uri == null)
+        {
+            Log.Warning("[Update] Blocked download URL (not on allowlist): {Url}", url);
+            return false;
+        }
+
+        try
+        {
+            UrlHelper.OpenUrl(uri.AbsoluteUri);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "[Update] Failed to open download page");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Download the update package, stage files, launch an external apply script,
+    /// and signal the host app to exit so files can be replaced, then restart.
+    /// </summary>
+    public async Task<AutoUpdateResult> DownloadAndScheduleRestartAsync(
+        string downloadUrl,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAllowedDownloadUrl(downloadUrl, out var uri) || uri == null)
+        {
+            return new AutoUpdateResult
+            {
+                Success = false,
+                ErrorMessage = "Download link is not trusted."
+            };
+        }
+
+        var stagingRoot = Path.Combine(Path.GetTempPath(), "LaptopTesterUpdate", Guid.NewGuid().ToString("N"));
+        var packagePath = Path.Combine(stagingRoot, "package.bin");
+        var extractDir = Path.Combine(stagingRoot, "extract");
+
+        try
+        {
+            Directory.CreateDirectory(stagingRoot);
+            Directory.CreateDirectory(extractDir);
+
+            Log.Information("[Update] Downloading {Url} → {Path}", uri.AbsoluteUri, packagePath);
+            await DownloadFileAsync(uri.AbsoluteUri, packagePath, progress, cancellationToken).ConfigureAwait(false);
+
+            // Identify package type
+            var isZip = IsZipFile(packagePath) ||
+                        uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+            if (isZip)
+            {
+                ZipFile.ExtractToDirectory(packagePath, extractDir, overwriteFiles: true);
+            }
+            else
+            {
+                // Single-file exe payload — keep original filename when possible (versioned name)
+                var payloadName = Path.GetFileName(uri.AbsolutePath);
+                if (string.IsNullOrWhiteSpace(payloadName) ||
+                    !payloadName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    payloadName = $"LaptopTester-v{CurrentVersion}.exe";
+                }
+                var destExe = Path.Combine(extractDir, payloadName);
+                File.Copy(packagePath, destExe, overwrite: true);
+            }
+
+            // Flatten if zip nested a single folder (before locating exe)
+            FlattenIfSingleSubfolder(extractDir);
+
+            // Ensure we have the main executable somewhere under extractDir
+            var newExe = FindUpdatedExecutable(extractDir);
+            if (newExe == null)
+            {
+                return new AutoUpdateResult
+                {
+                    Success = false,
+                    ErrorMessage = "Update package does not contain a LaptopTester executable."
+                };
+            }
+
+            var newExeName = Path.GetFileName(newExe);
+            var appDir = App.ExeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            // Also write a .ps1 on disk for support/debug; primary launch uses -EncodedCommand.
+            var ps1Path = Path.Combine(stagingRoot, "apply-update.ps1");
+            var applyScript = BuildApplyPowerShell(Environment.ProcessId, appDir, extractDir, newExeName);
+            File.WriteAllText(ps1Path, applyScript, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            Log.Information("[Update] Launching apply PowerShell; app dir={AppDir}; exe={Exe}; staging={Staging}",
+                appDir, newExeName, stagingRoot);
+
+            if (!LaunchDetachedApplyScript(applyScript, ps1Path, stagingRoot))
+            {
+                return new AutoUpdateResult
+                {
+                    Success = false,
+                    ErrorMessage = "Could not start update installer (PowerShell)."
+                };
+            }
+
+            // Brief pause so the detached host process is fully spawned before we exit
+            await Task.Delay(800, cancellationToken).ConfigureAwait(false);
+
+            return new AutoUpdateResult
+            {
+                Success = true,
+                RestartScheduled = true
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            return new AutoUpdateResult { Success = false, ErrorMessage = "Update cancelled." };
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[Update] Download/apply failed");
+            try
+            {
+                if (Directory.Exists(stagingRoot))
+                    Directory.Delete(stagingRoot, recursive: true);
+            }
+            catch { /* ignore cleanup */ }
+
+            return new AutoUpdateResult
+            {
+                Success = false,
+                ErrorMessage = ex.Message
+            };
+        }
+    }
+
+    private async Task DownloadFileAsync(
+        string url,
+        string destinationPath,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(
+            url,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        var total = response.Content.Headers.ContentLength ?? -1L;
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var output = new FileStream(
+            destinationPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 81920,
+            useAsync: true);
+
+        var buffer = new byte[81920];
+        long readTotal = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            readTotal += read;
+            if (total > 0)
+                progress?.Report(Math.Min(100.0, readTotal * 100.0 / total));
+            else
+                progress?.Report(-1); // indeterminate
+        }
+
+        progress?.Report(100);
+    }
+
+    private static bool IsZipFile(string path)
+    {
+        try
+        {
+            Span<byte> header = stackalloc byte[4];
+            using var fs = File.OpenRead(path);
+            if (fs.Read(header) < 4) return false;
+            // PK\x03\x04 or empty zip PK\x05\x06
+            return header[0] == 0x50 && header[1] == 0x4B;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Locates the app exe in an extracted package.
+    /// Prefers versioned names (LaptopTester-v3.8.6.exe), then legacy LaptopTesterPro.exe.
+    /// </summary>
+    private static string? FindUpdatedExecutable(string root)
+    {
+        // Prefer versioned single-file: LaptopTester-vX.Y.Z.exe
+        string? best = null;
+        foreach (var file in Directory.EnumerateFiles(root, "LaptopTester-v*.exe", SearchOption.AllDirectories))
+        {
+            // Pick the deepest or first match; packages usually have one
+            best = file;
+            break;
+        }
+        if (best != null) return best;
+
+        var legacy = Path.Combine(root, "LaptopTesterPro.exe");
+        if (File.Exists(legacy)) return legacy;
+
+        foreach (var file in Directory.EnumerateFiles(root, "LaptopTesterPro.exe", SearchOption.AllDirectories))
+            return file;
+
+        // Any LaptopTester*.exe (covers "LaptopTester v3.8.6.exe" etc.)
+        foreach (var file in Directory.EnumerateFiles(root, "LaptopTester*.exe", SearchOption.AllDirectories))
+            return file;
+
+        return null;
+    }
+
+    private static void FlattenIfSingleSubfolder(string extractDir)
+    {
+        var entries = Directory.GetFileSystemEntries(extractDir);
+        if (entries.Length != 1) return;
+        if (!Directory.Exists(entries[0])) return;
+
+        var sub = entries[0];
+        foreach (var item in Directory.GetFileSystemEntries(sub))
+        {
+            var name = Path.GetFileName(item);
+            var dest = Path.Combine(extractDir, name);
+            if (Directory.Exists(item))
+            {
+                if (Directory.Exists(dest))
+                    Directory.Delete(dest, true);
+                Directory.Move(item, dest);
+            }
+            else
+            {
+                if (File.Exists(dest)) File.Delete(dest);
+                File.Move(item, dest);
+            }
+        }
+
+        try { Directory.Delete(sub, true); } catch { /* ignore */ }
+    }
+
+    private static string PsSingleQuote(string value) =>
+        "'" + (value ?? string.Empty).Replace("'", "''") + "'";
+
+    /// <summary>
+    /// PowerShell apply script: wait for PID exit → copy exe → start new → cleanup.
+    /// Logs to %TEMP%\LaptopTester-update-apply.log and {AppDir}\logs\update-apply.log.
+    /// </summary>
+    private static string BuildApplyPowerShell(int pid, string appDir, string sourceDir, string newExeName)
+    {
+        var safeName = Path.GetFileName(newExeName);
+        if (string.IsNullOrWhiteSpace(safeName) ||
+            safeName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            safeName = $"LaptopTester-v{CurrentVersion}.exe";
+        }
+
+        // Bake literals — no untrusted input beyond our own paths
+        var qPid = pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var qApp = PsSingleQuote(appDir);
+        var qSrc = PsSingleQuote(sourceDir);
+        var qExe = PsSingleQuote(safeName);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'Continue'");
+        sb.AppendLine($"$WaitPid = {qPid}");
+        sb.AppendLine($"$AppDir = {qApp}");
+        sb.AppendLine($"$SourceDir = {qSrc}");
+        sb.AppendLine($"$ExeName = {qExe}");
+        sb.AppendLine("$Target = Join-Path $AppDir $ExeName");
+        sb.AppendLine("$SrcExe = Join-Path $SourceDir $ExeName");
+        sb.AppendLine("$TempLog = Join-Path $env:TEMP 'LaptopTester-update-apply.log'");
+        sb.AppendLine("$AppLog = Join-Path $AppDir 'logs\\update-apply.log'");
+        sb.AppendLine("function Log([string]$m) {");
+        sb.AppendLine("  $line = '[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m");
+        sb.AppendLine("  try { Add-Content -LiteralPath $TempLog -Value $line -Encoding UTF8 } catch {}");
+        sb.AppendLine("  try {");
+        sb.AppendLine("    $d = Split-Path -Parent $AppLog");
+        sb.AppendLine("    if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }");
+        sb.AppendLine("    Add-Content -LiteralPath $AppLog -Value $line -Encoding UTF8");
+        sb.AppendLine("  } catch {}");
+        sb.AppendLine("}");
+        sb.AppendLine("Log \"apply start pid=$WaitPid target=$Target\"");
+        sb.AppendLine("Log \"source=$SourceDir exe=$ExeName\"");
+        // Wait up to 120s for old process to exit
+        sb.AppendLine("$deadline = (Get-Date).AddSeconds(120)");
+        sb.AppendLine("while ((Get-Date) -lt $deadline) {");
+        sb.AppendLine("  if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { break }");
+        sb.AppendLine("  Start-Sleep -Milliseconds 400");
+        sb.AppendLine("}");
+        sb.AppendLine("try { Stop-Process -Id $WaitPid -Force -ErrorAction SilentlyContinue } catch {}");
+        sb.AppendLine("Start-Sleep -Seconds 2");
+        sb.AppendLine("Log 'process exited; copying'");
+        // Copy with retries (file lock)
+        sb.AppendLine("$copied = $false");
+        sb.AppendLine("for ($i = 1; $i -le 20; $i++) {");
+        sb.AppendLine("  try {");
+        sb.AppendLine("    if (Test-Path -LiteralPath $SrcExe) {");
+        sb.AppendLine("      Copy-Item -LiteralPath $SrcExe -Destination $Target -Force -ErrorAction Stop");
+        sb.AppendLine("    } else {");
+        sb.AppendLine("      Get-ChildItem -LiteralPath $SourceDir -File -ErrorAction Stop | ForEach-Object {");
+        sb.AppendLine("        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $AppDir $_.Name) -Force -ErrorAction Stop");
+        sb.AppendLine("      }");
+        sb.AppendLine("    }");
+        sb.AppendLine("    if (Test-Path -LiteralPath $Target) { $copied = $true; Log \"copy ok try=$i\"; break }");
+        sb.AppendLine("  } catch { Log \"copy try=$i fail: $($_.Exception.Message)\" }");
+        sb.AppendLine("  Start-Sleep -Seconds 1");
+        sb.AppendLine("}");
+        sb.AppendLine("if (-not $copied) { Log \"FAILED: target missing after copy: $Target\"; exit 2 }");
+        // Remove older versioned exes
+        sb.AppendLine("Get-ChildItem -LiteralPath $AppDir -Filter 'LaptopTester*.exe' -File -ErrorAction SilentlyContinue | ForEach-Object {");
+        sb.AppendLine("  if ($_.Name -ne $ExeName) {");
+        sb.AppendLine("    try { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction Stop; Log \"deleted old $($_.Name)\" }");
+        sb.AppendLine("    catch { Log \"delete fail $($_.Name): $($_.Exception.Message)\" }");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        sb.AppendLine("$legacy = Join-Path $AppDir 'LaptopTesterPro.exe'");
+        sb.AppendLine("if ((Test-Path -LiteralPath $legacy) -and ($ExeName -ne 'LaptopTesterPro.exe')) {");
+        sb.AppendLine("  try { Remove-Item -LiteralPath $legacy -Force; Log 'deleted legacy LaptopTesterPro.exe' } catch {}");
+        sb.AppendLine("}");
+        sb.AppendLine("Start-Sleep -Milliseconds 500");
+        // Start new process — must outlive this script
+        sb.AppendLine("try {");
+        sb.AppendLine("  $p = Start-Process -FilePath $Target -WorkingDirectory $AppDir -PassThru");
+        sb.AppendLine("  Log \"started new process id=$($p.Id) path=$Target\"");
+        sb.AppendLine("} catch {");
+        sb.AppendLine("  Log \"Start-Process failed: $($_.Exception.Message)\"");
+        sb.AppendLine("  try {");
+        sb.AppendLine("    $psi = New-Object System.Diagnostics.ProcessStartInfo");
+        sb.AppendLine("    $psi.FileName = $Target");
+        sb.AppendLine("    $psi.WorkingDirectory = $AppDir");
+        sb.AppendLine("    $psi.UseShellExecute = $true");
+        sb.AppendLine("    [Diagnostics.Process]::Start($psi) | Out-Null");
+        sb.AppendLine("    Log 'started via ProcessStartInfo UseShellExecute'");
+        sb.AppendLine("  } catch {");
+        sb.AppendLine("    Log \"all start methods failed: $($_.Exception.Message)\"");
+        sb.AppendLine("    exit 3");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        // Cleanup staging (parent of SourceDir)
+        sb.AppendLine("Start-Sleep -Seconds 2");
+        sb.AppendLine("try {");
+        sb.AppendLine("  $staging = Split-Path -Parent $SourceDir");
+        sb.AppendLine("  if ($staging -and (Test-Path -LiteralPath $staging)) {");
+        sb.AppendLine("    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction Stop");
+        sb.AppendLine("    Log \"cleaned staging $staging\"");
+        sb.AppendLine("  }");
+        sb.AppendLine("} catch { Log \"cleanup: $($_.Exception.Message)\" }");
+        sb.AppendLine("Log 'apply done'");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Launch apply script fully detached from the WPF process tree (survives Application.Shutdown).
+    /// Primary: powershell -EncodedCommand. Fallback: -File, then cmd start.
+    /// </summary>
+    private static bool LaunchDetachedApplyScript(string scriptBody, string ps1Path, string stagingRoot)
+    {
+        var psExe = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            @"WindowsPowerShell\v1.0\powershell.exe");
+        if (!File.Exists(psExe))
+            psExe = "powershell.exe";
+
+        // -EncodedCommand expects UTF-16LE base64
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(scriptBody));
+
+        // 1) EncodedCommand + UseShellExecute (best detachment)
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = psExe,
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {encoded}",
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = stagingRoot,
+                ErrorDialog = false
+            };
+            using var p = Process.Start(psi);
+            if (p != null)
+            {
+                Log.Information("[Update] Detached apply via EncodedCommand, launcher pid={Pid}", p.Id);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[Update] EncodedCommand launch failed");
+        }
+
+        // 2) -File script
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = psExe,
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{ps1Path}\"",
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = stagingRoot,
+                ErrorDialog = false
+            };
+            using var p = Process.Start(psi);
+            if (p != null)
+            {
+                Log.Information("[Update] Detached apply via -File, launcher pid={Pid}", p.Id);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[Update] -File launch failed");
+        }
+
+        // 3) cmd start (last resort)
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                Arguments = $"/c start \"LaptopTesterUpdate\" /MIN \"{psExe}\" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{ps1Path}\"",
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = stagingRoot,
+                ErrorDialog = false
+            };
+            using var p = Process.Start(psi);
+            if (p != null)
+            {
+                Log.Information("[Update] Detached apply via cmd start, launcher pid={Pid}", p.Id);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[Update] All apply launch methods failed");
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Validates remote download URLs. HTTPS only; host allowlist;
+    /// GitHub paths restricted to anlvdt/LaptopTester* release assets.
+    /// </summary>
+    public static bool IsAllowedDownloadUrl(string? url, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out uri))
+            return false;
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!AllowedDownloadHosts.Contains(uri.Host))
+            return false;
+
+        if (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            // Only our org release/download paths — blocks github.com/evil/...
+            var path = uri.AbsolutePath;
+            return path.StartsWith("/anlvdt/LaptopTester", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return true;
+    }
+}

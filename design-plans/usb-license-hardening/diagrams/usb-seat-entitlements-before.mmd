@@ -1,0 +1,9 @@
+flowchart LR
+  U[Portable app and license.dat] --> C[Desktop LicenseService]
+  C --> M[Machine fingerprint]
+  M --> T[Trial Registry and trial endpoint]
+  M --> S[Shop machine-seat binding]
+  C --> P[Portable Pro entitlement]
+  S --> L[Machine-bound signed Shop lease]
+  T --> F[(Firestore trials by machine/email)]
+  S --> D[(Firestore boundMachines)]

@@ -1,0 +1,83 @@
+{
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22"
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "hosting": [
+    {
+      "target": "landing",
+      "public": "public",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "index_backup.html", "index_backup_*.html"],
+      "headers": [
+      {
+        "source": "**/*",
+        "headers": [
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "X-Frame-Options", "value": "DENY" },
+          { "key": "Permissions-Policy", "value": "geolocation=(), camera=(), microphone=()" },
+          { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fonts.googleapis.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" }
+        ]
+      },
+      {
+        "source": "tailwind.css",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+        ]
+      },
+      {
+        "source": "version.json",
+        "headers": [
+          { "key": "Access-Control-Allow-Origin", "value": "*" },
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+        ]
+      },
+      {
+        "source": "**/*.html",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        ]
+      }
+      ]
+    },
+    {
+      "target": "admin",
+      "public": "admin-tools",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**",
+        "generate-license.js",
+        "package.json",
+        "package-lock.json",
+        "signing-key.pem",
+        "signing-public.json",
+        "serviceAccountKey.json",
+        "test-license.html"
+      ],
+      "rewrites": [
+        { "source": "**", "destination": "/admin.html" }
+      ],
+      "headers": [
+        {
+          "source": "**/*",
+          "headers": [
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Referrer-Policy", "value": "no-referrer" },
+            { "key": "X-Frame-Options", "value": "DENY" },
+            { "key": "Permissions-Policy", "value": "geolocation=(), camera=(), microphone=()" },
+            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+            { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.laptoptester.io.vn; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.laptoptester.io.vn https://laptoptester.io.vn https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://firebasestorage.googleapis.com https://us-central1-laptoptester.cloudfunctions.net https://api.github.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" }
+          ]
+        }
+      ]
+    }
+  ]
+}

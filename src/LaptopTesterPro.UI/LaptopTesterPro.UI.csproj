@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Version first so $(Version) expands in AssemblyName / Product -->
+    <Version>3.8.19</Version>
+    <FileVersion>3.8.19.0</FileVersion>
+    <InformationalVersion>3.8.19</InformationalVersion>
+    <!-- Versioned exe: LaptopTester-v3.8.6.exe (auto-update finds LaptopTester*.exe) -->
+    <AssemblyName>LaptopTester-v$(Version)</AssemblyName>
+    <Product>LaptopTester v$(Version)</Product>
+    <AssemblyTitle>LaptopTester v$(Version)</AssemblyTitle>
+    <Description>Portable non-commercial open-source laptop hardware diagnostic tool (CPU, battery, storage, sensors).</Description>
+    <Company>anlvdt</Company>
+    <Authors>anlvdt</Authors>
+    <Copyright>Copyright © anlvdt</Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
+    <!-- Bundle Content/Assets + native deps into the single-file exe -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Customer builds: no PDB next to exe -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <!-- Required for cross-platform build from macOS/Linux -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app-icon.ico" />
+    <Resource Include="Assets\app-icon-512.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+    <PackageReference Include="ModernWpfUI" Version="0.9.6" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LaptopTesterPro.Core\LaptopTesterPro.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bundled into single-file via IncludeAllContentForSelfExtract -->
+    <Content Include="Assets\**" Exclude="Assets\app-icon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Battery stress test files from Duy Luân's laptop_battery_test repo -->
+    <Content Include="Assets\TestFiles\Office\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
+    </Content>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+flowchart LR
+  U[Connected USB] --> I[Windows volume-to-physical-disk identity]
+  I --> C[USB entitlement client]
+  C -->|challenge and proof| V[Versioned entitlement API]
+  V --> O[Owner/email verification]
+  V --> R[USB slot and session policy]
+  R --> D[(Firestore licenses / usbDevices)]
+  V --> K[Server signing key]
+  K --> L[Signed USB lease]
+  L --> C
+  C -->|machine pseudonym only| A[(TTL risk events)]

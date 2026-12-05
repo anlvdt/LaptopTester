@@ -1,0 +1,155 @@
+[
+  {
+    "file": "01-home-desktop.png",
+    "label": "Trang chủ desktop",
+    "route": "/vi",
+    "title": "Laptopia — Kiểm tra laptop cũ trước khi mua bán",
+    "url": "http://localhost:3000/vi",
+    "h1": "Kiểm tra laptop cũ trước khi mua bán.",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh TRẠM KIỂM TRA LAPTOP Kiểm tra laptop cũ trước khi mua bán. Không cài đặt, không đăng ký. Chạy kiểm tra nhanh để lấy tổng quan máy cũ, kiểm tra chi tiết từng linh kiện, rồi xem khoảng giá tham khảo theo thị trường laptop đã qua sử dụng. Bắt đầu kiểm tra nhanh Định giá laptop cũ 1 Bấm Bắt đầu Không cần cài đặt, không cần đăng ký 2 Làm theo hướng dẫn Từng bước, mỗi bước có chú thích rõ ràng 3 Nhận báo cáo Xem ngay máy có lỗi gì, in PDF nếu cần Không cần cài đặt Mọi bài kiểm tra chạy trực tiếp trong trình duyệt. Riêng tư & an toàn Bài kiểm tra, định giá và tư vấn chạy bằng dữ liệu cục bộ hoặc ngu"
+  },
+  {
+    "file": "02-test-hub-desktop.png",
+    "label": "Hub bài kiểm tra",
+    "route": "/vi/test",
+    "title": "Kiểm tra laptop cũ — 8 mục trong trình duyệt | Laptopia",
+    "url": "http://localhost:3000/vi/test",
+    "h1": "Kiểm tra chi tiết",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh 8 BÀI KIỂM TRA Kiểm tra chi tiết Lựa chọn bài kiểm tra cho từng linh kiện riêng biệt với nhiều chỉ số đo lường và hướng dẫn cụ thể. Giới hạn chẩn đoán Laptopia là công cụ sàng lọc trong trình duyệt, không phải phòng lab hay chứng nhận máy không lỗi. Kết quả dựa trên Web API, sự kiện trình duyệt và xác nhận của người dùng. Mục nào trình duyệt không quan sát được sẽ được ghi là chưa khả dụng hoặc cần kiểm tra bằng công cụ hệ điều hành. Màn hình Dead pixel, màu sắc, ghosting, backlight bleed ~2 phút Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi ~1 phút Touchpad Di chuyển con trỏ, clic"
+  },
+  {
+    "file": "03-quick-test-start.png",
+    "label": "Quick Test start",
+    "route": "/vi/test/quick",
+    "title": "Kiểm tra nhanh 2-3 phút — Kiểm tra toàn diện laptop | Laptopia",
+    "url": "http://localhost:3000/vi/test/quick",
+    "h1": "This page couldn’t load",
+    "excerpt": "This page couldn’t load Reload to try again, or go back. Reload Back"
+  },
+  {
+    "file": "04-display-test.png",
+    "label": "Display test",
+    "route": "/vi/test/display",
+    "title": "Kiểm tra màn hình — Dead pixel, màu sắc, ghosting | Laptopia",
+    "url": "http://localhost:3000/vi/test/display",
+    "h1": "Màn hình",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Màn hình BÀI KIỂM TRA · 9 MẪU Màn hình Điểm chết, màu sắc, hở sáng, banding, ghosting, calibration. Kiểm tra "
+  },
+  {
+    "file": "05-keyboard-test.png",
+    "label": "Keyboard test",
+    "route": "/vi/test/keyboard",
+    "title": "Kiểm tra bàn phím — Phát hiện phím lỗi và phím kẹt | Laptopia",
+    "url": "http://localhost:3000/vi/test/keyboard",
+    "h1": "Bàn phím",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Bàn phím BÀI KIỂM TRA · ~2 PHÚT Bàn phím Chọn đúng layout theo model máy, rồi nhấn từng phím để kiểm tra keyd"
+  },
+  {
+    "file": "06-touchpad-test.png",
+    "label": "Touchpad test",
+    "route": "/vi/test/touchpad",
+    "title": "Kiểm tra touchpad — Con trỏ, click, cuộn và vùng rê | Laptopia",
+    "url": "http://localhost:3000/vi/test/touchpad",
+    "h1": "Touchpad",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Touchpad BÀI KIỂM TRA · ~2 PHÚT Touchpad Sàng lọc phản hồi con trỏ: click, cuộn, vùng rê và đường di chuyển. "
+  },
+  {
+    "file": "07-camera-test.png",
+    "label": "Camera permission/test",
+    "route": "/vi/test/camera",
+    "title": "Kiểm tra camera — Webcam, độ phân giải và luồng hình ảnh | Laptopia",
+    "url": "http://localhost:3000/vi/test/camera",
+    "h1": "Camera",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Camera BÀI KIỂM TRA · ~30 GIÂY Camera Webcam, độ phân giải thực, tốc độ khung hình. Hiển thị thông số thực từ"
+  },
+  {
+    "file": "08-microphone-test.png",
+    "label": "Microphone permission/test",
+    "route": "/vi/test/microphone",
+    "title": "Kiểm tra micro — Đo âm lượng, ghi âm thử | Laptopia",
+    "url": "http://localhost:3000/vi/test/microphone",
+    "h1": "Micro",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Micro BÀI KIỂM TRA · ~30 GIÂY Micro Hiệu chuẩn nền trước, rồi đo giọng nói bằng dBFS, SNR, clipping và tỉ lệ "
+  },
+  {
+    "file": "09-speaker-test.png",
+    "label": "Speaker test",
+    "route": "/vi/test/speaker",
+    "title": "Kiểm tra loa — Kênh trái/phải, tần số âm thanh | Laptopia",
+    "url": "http://localhost:3000/vi/test/speaker",
+    "h1": "Loa",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Loa BÀI KIỂM TRA · ~2 PHÚT Loa Nghe thử kênh trái/phải và một số mốc tần số từ 60 Hz đến 16 kHz. Bạn xác nhận"
+  },
+  {
+    "file": "10-battery-test.png",
+    "label": "Battery test",
+    "route": "/vi/test/battery",
+    "title": "Kiểm tra Pin — Mức pin và trạng thái sạc | Laptopia",
+    "url": "http://localhost:3000/vi/test/battery",
+    "h1": "Pin",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Ước lượng tải xuống, độ trễ HTTP, kết nối Trang chủ Bài kiểm tra Pin BÀI KIỂM TRA · ~30 GIÂY Pin Mức pin, trạng thái sạc, thời gian còn lại. Đọc dữ liệu thực từ Battery Statu"
+  },
+  {
+    "file": "11-network-test.png",
+    "label": "Network test",
+    "route": "/vi/test/network",
+    "title": "Kiểm tra mạng — Ước lượng tốc độ tải và độ trễ HTTP | Laptopia",
+    "url": "http://localhost:3000/vi/test/network",
+    "h1": "Mạng",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trợ lý kiểm tra Trợ lý kiểm tra Sàng lọc phần cứng có hướng dẫn Tiến trình 0/8 (0%) 0 0 8 Màn hình Dead pixel, màu sắc, ghosting, backlight bleed Bàn phím Kiểm tra từng phím, phát hiện phím kẹt hoặc lỗi Touchpad Di chuyển con trỏ, click, cuộn và vùng rê Camera Webcam, độ phân giải và luồng hình ảnh Micro Đo âm lượng, ghi âm thử, noise floor Loa Kênh trái/phải, tần số, âm lượng Pin Mức pin hiện tại, trạng thái sạc/xả Mạng Đang kiểm tra Trang chủ Bài kiểm tra Mạng BÀI KIỂM TRA · ~15 GIÂY Mạng Độ trễ HTTP (median nhiều mẫu), tốc độ tải ước lượng, Network Information API. Đang chạy Online Chất lư"
+  },
+  {
+    "file": "12-report-sample.png",
+    "label": "Sample report",
+    "route": "/vi/report?sample=true",
+    "title": "Laptopia — Kiểm tra laptop cũ trước khi mua bán",
+    "url": "http://localhost:3000/vi/report?sample=true",
+    "h1": null,
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Bạn đang xem báo cáo kiểm tra mẫu của Dell XPS 13. Bắt đầu kiểm tra máy thật Trang chủ Báo cáo kiểm tra laptop cũ 87 ĐIỂM TỔNG BÁO CÁO DÀNH CHO Dell XPS 13 9320 Intel Core i7-1360P · 16 GB RAM · 512 GB SSD · 13.4\" FHD+ Máy còn rất tốt 6 trên 8 bài đạt hoàn toàn. 2 cần xem xét kỹ. JSON PDF In Phần mềm khuyên dùng ĐẠT 6 LƯU Ý 2 LỖI 0 THỜI GIAN QUÉT 58s Tính trung thực của báo cáo Báo cáo là bản ghi phiên sàng lọc, không phải chứng nhận kỹ thuật, kiểm định chất lượng hay bảo hành tình trạng máy. Điểm tổng là chỉ số ước lượng từ các mục đã kiểm tra, không phải tiêu chuẩn phòng lab. Kết quả bỏ qua"
+  },
+  {
+    "file": "13-software-tool.png",
+    "label": "Software tool",
+    "route": "/vi/tools/software",
+    "title": "Phần mềm thiết yếu • Essential Software Hub | Laptopia",
+    "url": "http://localhost:3000/vi/tools/software",
+    "h1": "Lựa chọn phần mềm hàng loạt",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trang chủ Phần mềm thiết yếu CÀI ĐẶT HÀNG LOẠT KHÔNG QUẢNG CÁO Lựa chọn phần mềm hàng loạt Tích hợp phong cách Ninite. Hãy chọn các phần mềm cần thiết bên dưới để tạo một dòng lệnh duy nhất, giúp tự động tải sạch trực tiếp từ trang chủ chính thức và cài đặt hàng loạt nhanh chóng. Tuyên bố về bản quyền & Tải phần mềm sạch Laptopia chỉ cung cấp liên kết tải xuống sạch trực tiếp từ trang chủ của nhà phát triển hoặc mã lệnh cài đặt nhanh (winget/brew) không đổi mã nguồn. Chúng tôi KHÔNG cung cấp giấy phép bẻ khóa (crack) hay kích hoạt trái phép. Khuyến nghị người dùng ưu tiên sử dụng phần mềm miễ"
+  },
+  {
+    "file": "14-advisor-tool.png",
+    "label": "Advisor tool",
+    "route": "/vi/tools/advisor",
+    "title": "Tư vấn mua bán laptop cũ | Laptopia",
+    "url": "http://localhost:3000/vi/tools/advisor",
+    "h1": "Tư vấn mua/bán laptop cũ",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trang chủ Tư vấn laptop cũ TRỢ LÝ CỤC BỘ • KHÔNG API KEY Tư vấn mua/bán laptop cũ Nhận tư vấn mua laptop cũ, bán lại, nâng RAM/SSD và kiểm tra các rủi ro thường ảnh hưởng giá bằng dữ liệu cục bộ. Không gọi AI bên ngoài, không yêu cầu người dùng nhập key. Giới hạn trợ lý Trợ lý Laptopia dùng quy tắc cục bộ và thông tin trình duyệt đọc được. Đây là gợi ý mua/bán/nâng cấp, không phải tư vấn kỹ thuật có bảo hành hay định giá tuyệt đối. NHU CẦU CHÍNH 💻 Học tập / Văn phòng 🎮 Chơi game / Giải trí 🔥 Đồ hoạ / Lập trình nặng MỨC NGÂN SÁCH Học sinh / Giá rẻ Tầm trung (12 - 22Tr) Cao cấp (Trên 22Tr) T"
+  },
+  {
+    "file": "15-settings-tool.png",
+    "label": "Settings tool",
+    "route": "/vi/tools/settings",
+    "title": "Nguồn dữ liệu & trợ lý | Laptopia",
+    "url": "http://localhost:3000/vi/tools/settings",
+    "h1": "Nguồn dữ liệu kiểm tra",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh Trang chủ Nguồn dữ liệu DỮ LIỆU CỤC BỘ • KHÔNG API KEY Nguồn dữ liệu kiểm tra Laptopia sử dụng dữ liệu snapshot cục bộ và các adapter công khai không cần key để hỗ trợ kiểm tra phần cứng và khả năng tương thích của máy. Người dùng không cần nhập API key. NGUYÊN TẮC HOẠT ĐỘNG Nguồn công khai khi có Steam và Wikidata có thể được gọi qua route được kiểm soát; không cần người dùng cung cấp key. Không gọi AI ngoài Không có form API key, không gửi thông tin kiểm tra sang provider AI, bảo mật tuyệt đối dữ liệu phần cứng. QUYỀN RIÊNG TƯ Không lưu, yêu cầu hoặc truyền API key của người dùng. Camera và"
+  },
+  {
+    "file": "16-about-page.png",
+    "label": "About page",
+    "route": "/vi/about",
+    "title": "Giới thiệu — Laptopia | Laptopia",
+    "url": "http://localhost:3000/vi/about",
+    "h1": "Giới thiệu Laptopia",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh ← Laptopia Giới thiệu Laptopia Laptopia là công cụ kiểm tra laptop cũ miễn phí, chạy hoàn toàn trong trình duyệt. Bạn không cần cài phần mềm hay tạo tài khoản. Chúng tôi giúp bạn tự sàng lọc màn hình, bàn phím, camera, micro, loa, touchpad, pin và mạng trước khi mua/bán laptop đã qua sử dụng — rồi nhận báo cáo và khoảng giá tham khảo khi cần. Dữ liệu camera và micro được xử lý cục bộ, không tải lên máy chủ. Bài kiểm tra mạng tạo request thử không kèm dữ liệu cá nhân để ước lượng độ trễ và tải xuống. Laptopia có thể hiển thị gợi ý Shopee Affiliate được gắn nhãn rõ; các liên kết này không ảnh h"
+  },
+  {
+    "file": "17-privacy-page.png",
+    "label": "Privacy page",
+    "route": "/vi/privacy",
+    "title": "Quyền riêng tư — Laptopia | Laptopia",
+    "url": "http://localhost:3000/vi/privacy",
+    "h1": "Quyền riêng tư",
+    "excerpt": "Skip to main content Laptopia Kiểm tra nhanh Kiểm tra chi tiết Phần mềm VI EN Bắt đầu kiểm tra nhanh ← Laptopia Quyền riêng tư Laptopia không thu thập dữ liệu cá nhân định danh. Phần lớn bài kiểm tra chạy cục bộ trên trình duyệt; bài mạng tạo request thử không kèm dữ liệu cá nhân để đo độ trễ và tải xuống. Camera và micro chỉ bật khi bạn cho phép — dùng để hiển thị preview và đo âm thanh trong phiên kiểm tra. Kết quả kiểm tra được lưu tạm trong sessionStorage trên máy bạn cho đến khi bạn đóng tab hoặc reset. Chúng tôi không bán dữ liệu cho bên thứ ba. Định giá dùng snapshot cục bộ; trợ lý tư vấn dùng quy tắc cục bộ và không yêu cầu API key. Khi bấm liên kết Shopee Affiliate, trình duyệt chuy"
+  }
+]

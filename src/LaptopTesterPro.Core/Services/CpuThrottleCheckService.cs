@@ -1,0 +1,765 @@
+﻿using System.Diagnostics;
+using System.Management;
+#if NET8_0_WINDOWS_OR_GREATER
+using System.Windows.Forms;
+#endif
+using LibreHardwareMonitor.Hardware;
+
+namespace LaptopTesterPro.Core.Services;
+
+/// <summary>
+/// Advanced CPU throttle detection using LibreHardwareMonitor + WMI + Performance Counters.
+/// 4-phase approach: Idle Check → Mini Stress → Recovery → OS/Software Check.
+/// Detects all major throttle types including BD PROCHOT permanent lock.
+/// </summary>
+public class CpuThrottleCheckService : ICpuThrottleCheckService
+{
+    private readonly Computer _computer;
+    private readonly ILocalizationService? _loc;
+    private bool _isInitialized;
+
+    // Thresholds (based on ThrottleStop/HWiNFO best practices)
+    private const float IDLE_CLOCK_ABNORMAL_PERCENT = 40f;   // <40% of effective max at idle = abnormal
+    private const float CLOCK_DROP_MINOR = 10f;               // >10% drop = minor throttle
+    private const float CLOCK_DROP_MODERATE = 20f;             // >20% drop = moderate
+    private const float CLOCK_DROP_SEVERE = 35f;               // >35% drop = severe
+    private const float CLOCK_DROP_CRITICAL = 50f;             // >50% drop = critical / locked
+    private const float THERMAL_THROTTLE_TEMP = 90f;           // >90°C likely thermal throttle
+    private const float BD_PROCHOT_CLOCK_THRESHOLD = 800f;     // <800 MHz under stress = BD PROCHOT suspect
+    private const float BD_PROCHOT_IDLE_THRESHOLD = 600f;      // <600 MHz at idle with low temp = suspicious
+    private const float RECOVERY_TIMEOUT_SECONDS = 10f;
+    private const int STRESS_DURATION_SECONDS = 12;
+    private const int SAMPLE_INTERVAL_MS = 500;
+    private const int WARMUP_SAMPLES_TO_SKIP = 4;             // Skip first 4 samples (2s) for turbo warmup
+
+    private string L(string key) => _loc?.Get(key) ?? key;
+    private string Lf(string key, params object[] args)
+    {
+        var fmt = L(key);
+        try { return string.Format(fmt, args); }
+        catch { return fmt; }
+    }
+
+    /// <summary>
+    /// Single source of truth for quick clock-vs-temperature throttle verdicts
+    /// inside running tests (stress loop, temperature monitor). Temperature-
+    /// gated severity tiers; the full 4-phase analysis stays in
+    /// <see cref="RunFullCheckAsync"/>. Replaces the per-service naive
+    /// "clock dropped >15% from peak" copies.
+    /// </summary>
+    public static (bool IsThrottling, string Severity, string? Warning) EvaluateQuickThrottle(
+        float referenceClockMhz, float currentClockMhz, float cpuTempC)
+    {
+        if (referenceClockMhz <= 0 || currentClockMhz <= 0)
+            return (false, "Unknown", null);
+
+        var ratio = currentClockMhz / referenceClockMhz;
+
+        // Case 1: Severe throttling — clock dropped >40% AND temp >85°C
+        if (ratio < 0.6 && cpuTempC > 85)
+            return (true, "Severe",
+                $"⚠️ SEVERE thermal throttling: CPU at {currentClockMhz:F0}MHz ({ratio:P0} of {referenceClockMhz:F0}MHz base) while temp is {cpuTempC:F0}°C — cooling system likely failing");
+
+        // Case 2: Moderate throttling — clock dropped >20% AND temp >90°C
+        if (ratio < 0.8 && cpuTempC > 90)
+            return (true, "Moderate",
+                $"⚠️ Thermal throttling: CPU at {currentClockMhz:F0}MHz ({ratio:P0} of base) at {cpuTempC:F0}°C — thermal paste may need replacement");
+
+        // Case 3: Light throttling — clock dropped >15% AND temp >95°C
+        if (ratio < 0.85 && cpuTempC > 95)
+            return (true, "Light",
+                $"ℹ️ CPU slightly throttling at {cpuTempC:F0}°C — consider cleaning vents and fans");
+
+        // Case 4: Very high temp but no significant clock drop yet
+        if (cpuTempC > 95 && ratio >= 0.85)
+            return (false, "Warning",
+                $"ℹ️ CPU temperature critical ({cpuTempC:F0}°C) but not throttling yet — monitor closely");
+
+        return (false, "Normal", null);
+    }
+
+    public CpuThrottleCheckService(ILocalizationService? localization = null)
+    {
+        _loc = localization;
+        _computer = new Computer
+        {
+            IsCpuEnabled = true,
+            IsGpuEnabled = false,
+            IsMotherboardEnabled = true
+        };
+    }
+
+    private void EnsureInitialized()
+    {
+        if (!HardwareSensorPolicy.LegacyKernelSensorsEnabled)
+            return;
+
+        if (!_isInitialized)
+        {
+            try
+            {
+                _computer.Open();
+                _isInitialized = true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CpuThrottleCheck] Failed to open hardware monitor: {ex.Message}");
+            }
+        }
+    }
+
+    public async Task<CpuThrottleReport> RunFullCheckAsync(
+        IProgress<ThrottleCheckProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        EnsureInitialized();
+        var report = new CpuThrottleReport();
+        var sw = Stopwatch.StartNew();
+        var timeline = new List<ClockSample>();
+
+        // === Detect battery vs AC ===
+        try
+        {
+#if NET8_0_WINDOWS_OR_GREATER
+            report.IsOnBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
+#else
+            // Non-Windows fallback: WMI battery query
+            try
+            {
+                using var searcher = new ManagementObjectSearcher("SELECT BatteryStatus FROM Win32_Battery");
+                report.IsOnBattery = searcher.Get().OfType<ManagementObject>().Any(m =>
+                    Convert.ToInt32(m["BatteryStatus"]) == 1);
+            }
+            catch
+            {
+                report.IsOnBattery = false;
+            }
+#endif
+        }
+        catch { report.IsOnBattery = false; }
+
+        // === Get CPU Identity from WMI ===
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT Name, MaxClockSpeed, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                report.CpuName = obj["Name"]?.ToString()?.Trim() ?? "Unknown";
+                report.SpecMaxClockMHz = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0);
+                report.CoreCount = Convert.ToInt32(obj["NumberOfCores"] ?? 0);
+                report.LogicalProcessors = Convert.ToInt32(obj["NumberOfLogicalProcessors"] ?? 0);
+                break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CpuThrottleCheck] WMI CPU info error: {ex.Message}");
+            report.CoreCount = Environment.ProcessorCount;
+            report.LogicalProcessors = Environment.ProcessorCount;
+        }
+
+        // ============================================================
+        // PHASE 1: IDLE ANALYSIS (3 seconds)
+        // ============================================================
+        progress?.Report(new ThrottleCheckProgress
+        {
+            Phase = "Idle Analysis",
+            Percent = 5,
+            Message = "Đang phân tích xung nhịp ở trạng thái nghỉ..."
+        });
+
+        var idleClocks = new List<float>();
+        var idleTemps = new List<float>();
+
+        for (int i = 0; i < 6; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            await Task.Delay(SAMPLE_INTERVAL_MS, ct);
+
+            var (clock, temp) = GetCpuSnapshot();
+            if (clock > 0) idleClocks.Add(clock);
+            if (temp > 0) idleTemps.Add(temp);
+
+            timeline.Add(new ClockSample
+            {
+                TimestampSeconds = sw.Elapsed.TotalSeconds,
+                ClockMHz = clock,
+                TempC = temp,
+                Phase = "Idle"
+            });
+
+            progress?.Report(new ThrottleCheckProgress
+            {
+                Phase = "Idle Analysis",
+                Percent = 5 + (i * 3),
+                Message = $"Idle: {clock:F0} MHz | {temp:F0}°C",
+                CurrentClockMHz = clock,
+                CurrentTempC = temp
+            });
+        }
+
+        report.IdleClockMHz = idleClocks.Count > 0 ? idleClocks.Average() : 0;
+        report.IdleTempC = idleTemps.Count > 0 ? idleTemps.Average() : 0;
+
+        // ============================================================
+        // PHASE 2: MINI STRESS TEST (12 seconds)
+        // ============================================================
+        progress?.Report(new ThrottleCheckProgress
+        {
+            Phase = "Stress Test",
+            Percent = 25,
+            Message = "Đang chạy stress test ngắn để phát hiện throttle..."
+        });
+
+        float peakClock = 0, peakTemp = 0;
+        float endClock = 0, endTemp = 0;
+        var stressEnd = DateTime.Now.AddSeconds(STRESS_DURATION_SECONDS);
+        var stressCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        long iterations = 0;
+        var stressClocks = new List<float>();
+
+        // Stress all cores
+        var stressTasks = new List<Task>();
+        for (int core = 0; core < Environment.ProcessorCount; core++)
+        {
+            stressTasks.Add(Task.Run(() =>
+            {
+                while (!stressCts.Token.IsCancellationRequested && DateTime.Now < stressEnd)
+                {
+                    // Heavy math to load CPU
+                    double x = 1.0;
+                    for (int j = 0; j < 100_000; j++)
+                        x = Math.Sin(x) * Math.Cos(x) + Math.Sqrt(Math.Abs(x) + 1.0);
+                    Interlocked.Increment(ref iterations);
+                }
+            }, stressCts.Token));
+        }
+
+        // Monitor during stress
+        int stressSamples = 0;
+        while (!ct.IsCancellationRequested && DateTime.Now < stressEnd)
+        {
+            await Task.Delay(SAMPLE_INTERVAL_MS, ct);
+            var (clock, temp) = GetCpuSnapshot();
+
+            if (clock > peakClock) peakClock = clock;
+            if (temp > peakTemp) peakTemp = temp;
+            endClock = clock;
+            endTemp = temp;
+            stressSamples++;
+
+            // Collect clocks for sustained average (skip warmup samples)
+            if (clock > 0) stressClocks.Add(clock);
+
+            timeline.Add(new ClockSample
+            {
+                TimestampSeconds = sw.Elapsed.TotalSeconds,
+                ClockMHz = clock,
+                TempC = temp,
+                Phase = "Stress"
+            });
+
+            var pct = 25 + (int)((DateTime.Now - stressEnd.AddSeconds(-STRESS_DURATION_SECONDS)).TotalSeconds
+                                  / STRESS_DURATION_SECONDS * 40);
+            progress?.Report(new ThrottleCheckProgress
+            {
+                Phase = "Stress Test",
+                Percent = Math.Clamp(pct, 25, 65),
+                Message = $"Stress: {clock:F0} MHz | {temp:F0}°C | Peak: {peakClock:F0} MHz",
+                CurrentClockMHz = clock,
+                CurrentTempC = temp
+            });
+        }
+
+        stressCts.Cancel();
+        try { await Task.WhenAll(stressTasks); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Debug.WriteLine($"[CpuThrottleCheck] Stress error: {ex.Message}"); }
+        finally { stressCts.Dispose(); }
+
+        // FIX C3: Calculate sustained clock by skipping warmup turbo samples
+        var sustainedSamples = stressClocks.Count > WARMUP_SAMPLES_TO_SKIP
+            ? stressClocks.Skip(WARMUP_SAMPLES_TO_SKIP).ToList()
+            : stressClocks;
+        float sustainedClock = sustainedSamples.Count > 0 ? sustainedSamples.Average() : peakClock;
+
+        report.StressPeakClockMHz = peakClock;
+        report.StressSustainedClockMHz = sustainedClock;
+        report.StressEndClockMHz = endClock;
+        report.StressPeakTempC = peakTemp;
+        report.StressEndTempC = endTemp;
+
+        // FIX C3: Use sustained average instead of instantaneous peak to calculate drop
+        // This avoids false positives from normal turbo boost → sustained clock transition
+        report.ClockDropPercent = sustainedClock > 0
+            ? ((sustainedClock - endClock) / sustainedClock) * 100f : 0;
+        // Clamp to 0 if endClock is higher than sustained (clock went UP at end = no drop)
+        if (report.ClockDropPercent < 0) report.ClockDropPercent = 0;
+
+        // FIX C1: Use effective max = max(WMI spec, observed peak) for correct % calculations
+        // WMI MaxClockSpeed returns BASE clock, not turbo. Peak observed is closer to real max.
+        report.EffectiveMaxClockMHz = Math.Max(report.SpecMaxClockMHz, peakClock);
+        report.ClockVsSpecPercent = report.EffectiveMaxClockMHz > 0
+            ? (peakClock / report.EffectiveMaxClockMHz) * 100f : 0;
+
+        // FIX C1: Recalculate idle percent using effective max
+        report.IdleClockPercent = report.EffectiveMaxClockMHz > 0
+            ? (report.IdleClockMHz / report.EffectiveMaxClockMHz) * 100f
+            : 0;
+        report.IdleClockAbnormal = report.IdleClockPercent < IDLE_CLOCK_ABNORMAL_PERCENT
+                                   && report.IdleClockMHz > 0;
+
+        // Detect sensor unavailability: if ALL phase readings are 0, sensors didn't work
+        bool hasAnyClockReading = idleClocks.Any(c => c > 0) || stressClocks.Any(c => c > 0);
+        report.SensorDataAvailable = hasAnyClockReading;
+
+        // ============================================================
+        // PHASE 3: RECOVERY ANALYSIS (up to 10 seconds)
+        // ============================================================
+        progress?.Report(new ThrottleCheckProgress
+        {
+            Phase = "Recovery",
+            Percent = 70,
+            Message = "Đang kiểm tra khả năng phục hồi xung nhịp..."
+        });
+
+        var recoveryStart = DateTime.Now;
+        float recoveryClock = 0;
+        float recoveryTemp = 0;
+        bool recovered = false;
+        // FIX W1: Use effective max (which accounts for turbo) for recovery threshold
+        float normalThreshold = report.EffectiveMaxClockMHz > 0
+            ? report.EffectiveMaxClockMHz * 0.70f  // 70% of effective max = recovered
+            : sustainedClock * 0.85f;               // fallback: 85% of sustained
+
+        while (!ct.IsCancellationRequested
+               && (DateTime.Now - recoveryStart).TotalSeconds < RECOVERY_TIMEOUT_SECONDS)
+        {
+            await Task.Delay(SAMPLE_INTERVAL_MS, ct);
+            (recoveryClock, recoveryTemp) = GetCpuSnapshot();
+
+            timeline.Add(new ClockSample
+            {
+                TimestampSeconds = sw.Elapsed.TotalSeconds,
+                ClockMHz = recoveryClock,
+                TempC = recoveryTemp,
+                Phase = "Recovery"
+            });
+
+            if (recoveryClock >= normalThreshold)
+            {
+                recovered = true;
+                break;
+            }
+
+            var rpct = 70 + (int)(((DateTime.Now - recoveryStart).TotalSeconds / RECOVERY_TIMEOUT_SECONDS) * 15);
+            progress?.Report(new ThrottleCheckProgress
+            {
+                Phase = "Recovery",
+                Percent = Math.Clamp(rpct, 70, 85),
+                Message = $"Recovery: {recoveryClock:F0} MHz | {recoveryTemp:F0}°C",
+                CurrentClockMHz = recoveryClock,
+                CurrentTempC = recoveryTemp
+            });
+        }
+
+        report.RecoveryClockMHz = recoveryClock;
+        report.RecoveryTempC = recoveryTemp;
+        report.RecoveryTimeSeconds = (float)(DateTime.Now - recoveryStart).TotalSeconds;
+        report.RecoveredToNormal = recovered;
+
+        // ============================================================
+        // PHASE 4: OS / SOFTWARE CHECK
+        // ============================================================
+        progress?.Report(new ThrottleCheckProgress
+        {
+            Phase = "OS Check",
+            Percent = 88,
+            Message = "Đang kiểm tra cài đặt nguồn Windows..."
+        });
+
+        await CheckOsThrottlingAsync(report, ct);
+
+        // ============================================================
+        // ANALYSIS & VERDICT
+        // ============================================================
+        progress?.Report(new ThrottleCheckProgress
+        {
+            Phase = "Analysis",
+            Percent = 95,
+            Message = "Đang phân tích kết quả..."
+        });
+
+        report.ClockTimeline = timeline;
+        report.TestDurationSeconds = sw.Elapsed.TotalSeconds;
+        AnalyzeAndVerdict(report);
+
+        progress?.Report(new ThrottleCheckProgress
+        {
+            Phase = "Complete",
+            Percent = 100,
+            Message = report.Verdict,
+            CurrentClockMHz = recoveryClock,
+            CurrentTempC = recoveryTemp
+        });
+
+        return report;
+    }
+
+    #region Hardware Monitoring Helpers
+
+    /// <summary>
+    /// FIX W3: Single hw.Update() per sample to ensure clock & temp are synchronized.
+    /// </summary>
+    private (float maxCoreClock, float packageTemp) GetCpuSnapshot()
+    {
+        try
+        {
+            if (!_isInitialized) return (0, 0);
+            float maxClock = 0;
+            float packageTemp = 0, coreTemp = 0;
+
+            foreach (var hw in _computer.Hardware)
+            {
+                if (hw.HardwareType == HardwareType.Cpu)
+                {
+                    hw.Update(); // Single update for both clock & temp
+
+                    foreach (var sensor in hw.Sensors)
+                    {
+                        if (!sensor.Value.HasValue) continue;
+
+                        if (sensor.SensorType == SensorType.Clock
+                            && sensor.Name.Contains("Core")
+                            && !sensor.Name.Contains("Bus"))
+                        {
+                            if (sensor.Value.Value > maxClock)
+                                maxClock = sensor.Value.Value;
+                        }
+                        else if (sensor.SensorType == SensorType.Temperature)
+                        {
+                            if (sensor.Name.Contains("Package"))
+                                packageTemp = sensor.Value.Value;
+                            else if (sensor.Name.Contains("Core") && sensor.Value.Value > coreTemp)
+                                coreTemp = sensor.Value.Value;
+                        }
+                    }
+                    break; // Only process first CPU
+                }
+            }
+
+            float temp = packageTemp > 0 ? packageTemp : coreTemp;
+            return (maxClock, temp);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CpuThrottleCheck] GetCpuSnapshot error: {ex.Message}");
+            return (0, 0);
+        }
+    }
+
+    #endregion
+
+    #region OS Throttling Check
+
+    private async Task CheckOsThrottlingAsync(CpuThrottleReport report, CancellationToken ct)
+    {
+        await Task.Run(() =>
+        {
+            try
+            {
+                // Check Windows Power Plan
+                using var planSearcher = new ManagementObjectSearcher(
+                    "root\\cimv2\\power", "SELECT ElementName, IsActive FROM Win32_PowerPlan WHERE IsActive = TRUE");
+                foreach (ManagementObject obj in planSearcher.Get())
+                {
+                    report.PowerPlan = obj["ElementName"]?.ToString() ?? "Unknown";
+                    break;
+                }
+            }
+            catch
+            {
+                report.PowerPlan = "Unable to detect";
+            }
+
+            try
+            {
+                // Check Maximum Processor State via registry
+                using var perfCounter = new PerformanceCounter(
+                    "Processor Information", "% of Maximum Frequency", "_Total");
+                var maxFreqPercent = perfCounter.NextValue();
+                // Need a second read for accurate value
+                System.Threading.Thread.Sleep(100);
+                maxFreqPercent = perfCounter.NextValue();
+                report.MaxProcessorStatePercent = (int)maxFreqPercent;
+                report.OsThrottlingDetected = maxFreqPercent < 95;
+            }
+            catch
+            {
+                report.MaxProcessorStatePercent = 100;
+                report.OsThrottlingDetected = false;
+            }
+        }, ct);
+    }
+
+    #endregion
+
+    #region Analysis Engine
+
+    private void AnalyzeAndVerdict(CpuThrottleReport report)
+    {
+        var issues = new List<ThrottleIssue>();
+
+        // === Sensor Validation ===
+        // If LibreHardwareMonitor couldn't read any data (e.g. Apple Silicon VM, ARM, unsupported CPU),
+        // all clock readings will be 0. We MUST NOT say "normal" — report sensor failure instead.
+        if (!report.SensorDataAvailable)
+        {
+            report.Issues = issues;
+            report.IsThrottled = false;
+            report.OverallSeverity = ThrottleSeverity.Normal;
+            report.Verdict = L("cpuThrottle.issue.noSensor.verdict");
+            return;
+        }
+
+        // FIX C2: BD PROCHOT / Permanent Clock Lock — tightened detection
+        // Only flag if BOTH idle AND stress are locked at very low clocks.
+        // Modern CPUs with SpeedStep/SpeedShift normally idle at 400-800 MHz.
+        if (report.IdleClockMHz > 0 && report.IdleClockMHz < BD_PROCHOT_IDLE_THRESHOLD
+            && report.IdleTempC < 70)
+        {
+            // Low clock + low temp at idle — check stress behavior to confirm
+            if (report.StressPeakClockMHz < BD_PROCHOT_CLOCK_THRESHOLD
+                && report.StressPeakClockMHz > 0)
+            {
+                // Cannot boost even under load = permanent lock
+                issues.Add(new ThrottleIssue
+                {
+                    Type = ThrottleType.PermanentClockLock,
+                    Severity = ThrottleSeverity.Critical,
+                    Title = L("cpuThrottle.issue.lock.title"),
+                    Description = Lf("cpuThrottle.issue.lock.desc",
+                        report.StressPeakClockMHz, report.SpecMaxClockMHz, report.IdleTempC),
+                    Recommendation = L("cpuThrottle.issue.lock.fix"),
+                    Data = new Dictionary<string, object>
+                    {
+                        ["StressPeakClockMHz"] = report.StressPeakClockMHz,
+                        ["SpecMaxMHz"] = report.SpecMaxClockMHz,
+                        ["IdleTempC"] = report.IdleTempC
+                    }
+                });
+            }
+            // FIX C2: Only flag intermittent BD PROCHOT if idle is extremely low AND
+            // there were sudden drops during stress (check timeline for dips below threshold)
+            else if (HasSuddenClockDips(report.ClockTimeline, BD_PROCHOT_CLOCK_THRESHOLD))
+            {
+                issues.Add(new ThrottleIssue
+                {
+                    Type = ThrottleType.BdProchot,
+                    Severity = ThrottleSeverity.Severe,
+                    Title = L("cpuThrottle.issue.bdProchot.title"),
+                    Description = Lf("cpuThrottle.issue.bdProchot.desc",
+                        report.IdleClockMHz, BD_PROCHOT_CLOCK_THRESHOLD),
+                    Recommendation = L("cpuThrottle.issue.bdProchot.fix"),
+                    Data = new Dictionary<string, object>
+                    {
+                        ["IdleClockMHz"] = report.IdleClockMHz,
+                        ["PeakClockMHz"] = report.StressPeakClockMHz
+                    }
+                });
+            }
+        }
+
+        // === Check 2: Thermal Throttling ===
+        // FIX W6: Only check thermal if temp >= threshold (exclusive with power limit)
+        if (report.ClockDropPercent > CLOCK_DROP_MINOR && report.StressPeakTempC >= THERMAL_THROTTLE_TEMP)
+        {
+            var severity = report.ClockDropPercent switch
+            {
+                >= CLOCK_DROP_CRITICAL => ThrottleSeverity.Critical,
+                >= CLOCK_DROP_SEVERE => ThrottleSeverity.Severe,
+                >= CLOCK_DROP_MODERATE => ThrottleSeverity.Moderate,
+                _ => ThrottleSeverity.Minor
+            };
+
+            issues.Add(new ThrottleIssue
+            {
+                Type = ThrottleType.ThermalThrottle,
+                Severity = severity,
+                Title = L("cpuThrottle.issue.thermal.title"),
+                Description = Lf("cpuThrottle.issue.thermal.desc",
+                    report.ClockDropPercent, report.StressSustainedClockMHz, report.StressEndClockMHz, report.StressPeakTempC),
+                Recommendation = L("cpuThrottle.issue.thermal.fix"),
+                Data = new Dictionary<string, object>
+                {
+                    ["SustainedClockMHz"] = report.StressSustainedClockMHz,
+                    ["EndClockMHz"] = report.StressEndClockMHz,
+                    ["DropPercent"] = report.ClockDropPercent,
+                    ["PeakTempC"] = report.StressPeakTempC
+                }
+            });
+        }
+
+        // === Check 3: Power Limit Throttling ===
+        // FIX W6: Only check power limit if temp is BELOW thermal threshold (mutually exclusive)
+        if (report.ClockDropPercent > CLOCK_DROP_MINOR
+            && report.StressPeakTempC < THERMAL_THROTTLE_TEMP
+            && report.IdleClockMHz >= BD_PROCHOT_IDLE_THRESHOLD)
+        {
+            var severity = report.ClockDropPercent switch
+            {
+                >= CLOCK_DROP_SEVERE => ThrottleSeverity.Severe,
+                >= CLOCK_DROP_MODERATE => ThrottleSeverity.Moderate,
+                _ => ThrottleSeverity.Minor
+            };
+
+            var desc = Lf("cpuThrottle.issue.power.desc", report.ClockDropPercent, report.StressPeakTempC);
+
+            // FIX W5: Annotate if on battery
+            if (report.IsOnBattery)
+            {
+                desc += " " + L("cpuThrottle.issue.power.batteryNote");
+                // Downgrade severity on battery — this is expected behavior
+                if (severity > ThrottleSeverity.Minor)
+                    severity = ThrottleSeverity.Minor;
+            }
+
+            issues.Add(new ThrottleIssue
+            {
+                Type = ThrottleType.PowerLimitThrottle,
+                Severity = severity,
+                Title = report.IsOnBattery
+                    ? L("cpuThrottle.issue.power.titleBattery")
+                    : L("cpuThrottle.issue.power.title"),
+                Description = desc,
+                Recommendation = report.IsOnBattery
+                    ? L("cpuThrottle.issue.power.fixBattery")
+                    : L("cpuThrottle.issue.power.fix"),
+                Data = new Dictionary<string, object>
+                {
+                    ["DropPercent"] = report.ClockDropPercent,
+                    ["TempAtDrop"] = report.StressPeakTempC,
+                    ["IsOnBattery"] = report.IsOnBattery
+                }
+            });
+        }
+
+        // === Check 4: Clock never reaches spec ===
+        // FIX C1: Use EffectiveMaxClockMHz (max of WMI base + observed peak) as reference
+        // Only meaningful if WMI spec > observed peak (CPU can't reach its own base clock)
+        if (report.SpecMaxClockMHz > 0
+            && report.StressPeakClockMHz > 0
+            && report.StressPeakClockMHz < report.SpecMaxClockMHz * 0.80f
+            && !issues.Any(i => i.Type == ThrottleType.PermanentClockLock))
+        {
+            var achievedPercent = (report.StressPeakClockMHz / report.SpecMaxClockMHz) * 100f;
+            issues.Add(new ThrottleIssue
+            {
+                Type = ThrottleType.CurrentEdpLimit,
+                Severity = achievedPercent < 60 ? ThrottleSeverity.Severe : ThrottleSeverity.Moderate,
+                Title = L("cpuThrottle.issue.clockSpec.title"),
+                Description = Lf("cpuThrottle.issue.clockSpec.desc",
+                    report.StressPeakClockMHz, achievedPercent, report.SpecMaxClockMHz),
+                Recommendation = L("cpuThrottle.issue.clockSpec.fix"),
+                Data = new Dictionary<string, object>
+                {
+                    ["PeakClockMHz"] = report.StressPeakClockMHz,
+                    ["SpecMaxMHz"] = report.SpecMaxClockMHz,
+                    ["AchievedPercent"] = achievedPercent
+                }
+            });
+        }
+
+        // === Check 5: OS/Software Throttling ===
+        if (report.OsThrottlingDetected)
+        {
+            issues.Add(new ThrottleIssue
+            {
+                Type = ThrottleType.SoftwareOsThrottle,
+                Severity = report.MaxProcessorStatePercent < 50
+                    ? ThrottleSeverity.Severe : ThrottleSeverity.Minor,
+                Title = L("cpuThrottle.issue.os.title"),
+                Description = Lf("cpuThrottle.issue.os.desc",
+                    report.MaxProcessorStatePercent, report.PowerPlan),
+                Recommendation = L("cpuThrottle.issue.os.fix"),
+                Data = new Dictionary<string, object>
+                {
+                    ["MaxProcessorPercent"] = report.MaxProcessorStatePercent,
+                    ["PowerPlan"] = report.PowerPlan
+                }
+            });
+        }
+
+        // === Check 6: Slow Recovery ===
+        // FIX W7: Use ThrottleType.SlowRecovery instead of ThermalThrottle
+        if (!report.RecoveredToNormal && report.RecoveryTimeSeconds >= RECOVERY_TIMEOUT_SECONDS
+            && report.ClockDropPercent > CLOCK_DROP_MINOR)
+        {
+            // Don't add if already have permanent lock
+            if (!issues.Any(i => i.Type == ThrottleType.PermanentClockLock))
+            {
+                issues.Add(new ThrottleIssue
+                {
+                    Type = ThrottleType.SlowRecovery,
+                    Severity = ThrottleSeverity.Moderate,
+                    Title = L("cpuThrottle.issue.recovery.title"),
+                    Description = Lf("cpuThrottle.issue.recovery.desc",
+                        report.RecoveryTimeSeconds, report.RecoveryClockMHz),
+                    Recommendation = L("cpuThrottle.issue.recovery.fix"),
+                    Data = new Dictionary<string, object>
+                    {
+                        ["RecoveryClockMHz"] = report.RecoveryClockMHz,
+                        ["RecoveryTimeS"] = report.RecoveryTimeSeconds
+                    }
+                });
+            }
+        }
+
+        // === Build Verdict ===
+        report.Issues = issues;
+        report.IsThrottled = issues.Count > 0;
+        report.OverallSeverity = issues.Count > 0
+            ? issues.Max(i => i.Severity)
+            : ThrottleSeverity.Normal;
+
+        // FIX W5: Annotate verdict if on battery
+        var batteryNote = report.IsOnBattery ? " " + L("cpuThrottle.verdict.batteryNote") : "";
+
+        report.Verdict = report.OverallSeverity switch
+        {
+            ThrottleSeverity.Critical => L("cpuThrottle.verdict.critical") + batteryNote,
+            ThrottleSeverity.Severe => Lf("cpuThrottle.verdict.severe", report.ClockDropPercent) + batteryNote,
+            ThrottleSeverity.Moderate => Lf("cpuThrottle.verdict.moderate", report.ClockDropPercent) + batteryNote,
+            ThrottleSeverity.Minor => Lf("cpuThrottle.verdict.minor", report.ClockDropPercent) + batteryNote,
+            _ => L("cpuThrottle.verdict.normal") + batteryNote
+        };
+    }
+
+    /// <summary>
+    /// Detect sudden clock dips in timeline (BD PROCHOT intermittent pattern).
+    /// Returns true if there are stress-phase samples that dipped below threshold.
+    /// </summary>
+    private static bool HasSuddenClockDips(List<ClockSample> timeline, float threshold)
+    {
+        var stressSamples = timeline.Where(s => s.Phase == "Stress" && s.ClockMHz > 0).ToList();
+        if (stressSamples.Count < 3) return false;
+
+        // Check if any stress sample dipped below threshold while others were above
+        var aboveCount = stressSamples.Count(s => s.ClockMHz >= threshold);
+        var belowCount = stressSamples.Count(s => s.ClockMHz < threshold);
+
+        // Intermittent = some above, some below (not all below = permanent lock, handled separately)
+        return belowCount > 0 && aboveCount > 0;
+    }
+
+    #endregion
+
+    public void Dispose()
+    {
+        if (_isInitialized)
+        {
+            try { _computer.Close(); }
+            catch (Exception ex) { Debug.WriteLine($"[CpuThrottleCheck] Computer.Close failed: {ex.Message}"); }
+        }
+    }
+}

@@ -1,0 +1,686 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="f9dc29ae-b857-4e8d-964f-d9f7e8472da8" name="ALe01@L-VNHC-ANLE01 2026-01-30 16:07:35" runUser="AP\ALe01" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-01-30T16:07:35.5294813+07:00" queuing="2026-01-30T16:07:35.5294816+07:00" start="2026-01-30T16:07:34.7322409+07:00" finish="2026-01-30T16:08:07.6149234+07:00" />
+  <TestSettings name="default" id="4d2fbdfa-9d74-4b19-ac5d-a7d186f1b95b">
+    <Deployment runDeploymentRoot="ALe01_L-VNHC-ANLE01_2026-01-30_16_07_35" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="4b249688-faba-41c3-8c00-36b8b5bcde3e" testId="9ef7eb5d-48b1-df41-6b63-0d43be9573fe" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: Low, expected: &quot;Low&quot;)" computerName="L-VNHC-ANLE01" duration="00:00:00.0099180" startTime="2026-01-30T16:07:35.4653711+07:00" endTime="2026-01-30T16:07:35.4653713+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4b249688-faba-41c3-8c00-36b8b5bcde3e" />
+    <UnitTestResult executionId="cce82de6-414a-4752-b1fb-fdee61a65a23" testId="6b401f12-2164-3f5b-78ae-cd9a600dccb8" testName="LaptopTesterPro.Tests.Services.ValuationServiceTests.GetUpgradeRecommendations_ShouldSuggestStorage_WhenLowCapacity" computerName="L-VNHC-ANLE01" duration="00:00:00.0006384" startTime="2026-01-30T16:07:35.4967705+07:00" endTime="2026-01-30T16:07:35.4967706+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="cce82de6-414a-4752-b1fb-fdee61a65a23" />
+    <UnitTestResult executionId="5d60ce55-f0d8-428f-a9d1-b4340aa1dc9d" testId="a964d6b0-d1e7-194b-b64e-495e9c110e9e" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test08_AnalyzeBenchmarkAsync" computerName="L-VNHC-ANLE01" duration="00:00:04.6635412" startTime="2026-01-30T16:08:07.5423930+07:00" endTime="2026-01-30T16:08:07.5423933+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5d60ce55-f0d8-428f-a9d1-b4340aa1dc9d">
+      <Output>
+        <StdOut>=== Test 8: Benchmark Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+[PHÂN TÍCH HIỆU NĂNG]
+9/10 - Đánh giá tổng quan hiệu năng thực tế so với kỳ vọng linh kiện này.
+
+[CPU]
+- Đánh giá sức mạnh xử lý: Hiệu năng thực tế của CPU Intel Core i7-13700H đạt đúng 100% kỳ vọng, điều này cho thấy CPU hoạt động ổn định và hiệu quả.
+- So sánh nhanh với 1 CPU cùng đời hoặc đời trước: So với CPU Intel Core i7-13700H, CPU Core i7-11800H đời trước có hiệu năng thấp hơn khoảng 20%, điều này cho thấy sự cải tiến đáng kể của CPU Intel Core i7-13700H.
+
+[GPU]
+- Đánh giá khả năng đồ họa thực tế: Hiệu năng thực tế của GPU NVIDIA GeForce RTX 4070 Laptop GPU đạt khoảng 80% kỳ vọng, điều này cho thấy GPU hoạt động ổn định nhưng có thể không đạt được hiệu suất tối đa.
+- Liệt kê ít nhất 3 game phổ biến (LOL, Valorant, Cyberpunk...) và mức settings dự kiến:
+ + LOL: Mức settings cao (Ultra) - 60 FPS
+ + Valorant: Mức settings cao (Ultra) - 144 FPS
+ + Cyberpunk 2077: Mức settings cao (Ultra) - 60 FPS
+
+[RAM]
+- Đánh giá tốc độ RAM: Tốc độ đọc và ghi của RAM đạt khoảng 45000 MB/s và 42000 MB/s, điều này cho thấy RAM hoạt động ổn định và hiệu quả.
+
+[NHIỆT ĐỘ]
+- Tản nhiệt có tốt không?: Nhiệt độ tối đa của máy đạt khoảng 78°C, điều này cho thấy tản nhiệt hoạt động ổn định và hiệu quả.
+- Ở 78°C máy có bị giảm hiệu năng (throttle) không?: Không có thông tin về hiệu năng giảm do nhiệt độ.
+
+[CÔNG VIỆC PHÙ HỢP]
+- Gợi ý các công việc mà cấu hình này cân được mượt mà nhất:
+ + Làm việc văn phòng
+ + Chơi game (LOL, Valorant, Cyberpunk 2077)
+ + Sử dụng phần mềm đồ họa
+
+[HẠN CHẾ &amp; CẢNH BÁO]
+- Cảnh báo về nghẽn cổ chai (bottleneck) nếu có, hoặc vấn đề nhiệt độ/RAM: Không có thông tin về nghẽn cổ chai hoặc vấn đề nhiệt độ/RAM.
+
+[LỜI KHUYÊN ĐẦU TƯ]
+Dựa vào hiệu năng benchmark thực tế:
+- Nếu hiệu năng đạt 90-100% kỳ vọng: Giá thị trường chuẩn
+- Nếu hiệu năng 80-90%: Nên trả giá thấp hơn 10-15%
+- Nếu hiệu năng dưới 80%: Cần kiểm tra lại máy, có thể bị throttle hoặc lỗi
+
+Kết luận: Với hiệu năng này, giá hợp lý là khoảng 20-25 triệu đồng.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="dc52a6f1-eb34-4c5b-9add-64cce5dd8240" testId="1c82fd12-4785-61db-408f-60a2ab7dca2d" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 60, cycleCount: 700, expectedMonths: 12)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000037" startTime="2026-01-30T16:07:35.4966847+07:00" endTime="2026-01-30T16:07:35.4966847+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="dc52a6f1-eb34-4c5b-9add-64cce5dd8240" />
+    <UnitTestResult executionId="bc7f4644-d89d-4796-8479-6c93e8c579d2" testId="16e985d2-6c4a-6be0-4707-07ad56b4a92c" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: Critical, expected: &quot;Critical&quot;)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000460" startTime="2026-01-30T16:07:35.4947479+07:00" endTime="2026-01-30T16:07:35.4947480+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="bc7f4644-d89d-4796-8479-6c93e8c579d2" />
+    <UnitTestResult executionId="6535607e-b9d9-4138-adc6-d64b2a24fcb7" testId="ee5f2fab-34db-6bf3-fb68-f5e2d898c561" testName="LaptopTesterPro.Tests.Services.TemperatureServiceTests.Dispose_ShouldNotThrow" computerName="L-VNHC-ANLE01" duration="00:00:00.0159334" startTime="2026-01-30T16:07:35.4973605+07:00" endTime="2026-01-30T16:07:35.4973605+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6535607e-b9d9-4138-adc6-d64b2a24fcb7" />
+    <UnitTestResult executionId="8d60cd85-5ea9-4bbe-a535-f8ef334bc1c9" testId="2b984ce9-3954-dd5b-888e-8134d72fac83" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.GpuInfo_ShouldInitializeCorrectly" computerName="L-VNHC-ANLE01" duration="00:00:00.0007697" startTime="2026-01-30T16:07:35.4968004+07:00" endTime="2026-01-30T16:07:35.4968005+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8d60cd85-5ea9-4bbe-a535-f8ef334bc1c9" />
+    <UnitTestResult executionId="902cd445-2b5e-4dbd-989b-73d75b9f2d19" testId="d0a87d38-b4bb-3517-1f18-255f482a6141" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: High, expected: &quot;High&quot;)" computerName="L-VNHC-ANLE01" duration="00:00:00.0002379" startTime="2026-01-30T16:07:35.4945358+07:00" endTime="2026-01-30T16:07:35.4945359+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="902cd445-2b5e-4dbd-989b-73d75b9f2d19" />
+    <UnitTestResult executionId="4747d836-6e34-4b85-a315-1880b2520cd5" testId="2531fdf3-0a76-862e-eef7-2196cd9a2b1c" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithGoodHealth_ShouldNotBeCritical" computerName="L-VNHC-ANLE01" duration="00:00:00.0013542" startTime="2026-01-30T16:07:35.4978712+07:00" endTime="2026-01-30T16:07:35.4978713+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4747d836-6e34-4b85-a315-1880b2520cd5" />
+    <UnitTestResult executionId="dcbedc2e-c9fc-4fa5-8e0a-053dd0bd0dce" testId="33cc7bd9-e4e6-7f96-120a-cb584ad317e7" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 80, cycleCount: 300, expectedMonths: 24)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000041" startTime="2026-01-30T16:07:35.4965294+07:00" endTime="2026-01-30T16:07:35.4965295+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="dcbedc2e-c9fc-4fa5-8e0a-053dd0bd0dce" />
+    <UnitTestResult executionId="ea1e74bf-1cae-48d7-a4c8-bf6d356957fc" testId="9e0ee162-fa7c-4c7e-492f-d712cd5a5ea9" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 40, cycleCount: 1000, expectedMonths: 3)" computerName="L-VNHC-ANLE01" duration="00:00:00.0094165" startTime="2026-01-30T16:07:35.4647287+07:00" endTime="2026-01-30T16:07:35.4647288+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ea1e74bf-1cae-48d7-a4c8-bf6d356957fc" />
+    <UnitTestResult executionId="9aa0df31-431f-4564-979c-e514903ac829" testId="817b9e0d-0b59-f2d3-2431-e6c63ff42fa7" testName="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetCpuInfoAsync_ShouldReturnCorrectInfo_WhenWmiReturnsData" computerName="L-VNHC-ANLE01" duration="00:00:00.0021685" startTime="2026-01-30T16:07:35.5217565+07:00" endTime="2026-01-30T16:07:35.5217566+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9aa0df31-431f-4564-979c-e514903ac829" />
+    <UnitTestResult executionId="a116a28a-430c-42af-9832-a21cad67f666" testId="b37df5a0-7fb3-f1ee-779c-50d26384bb6e" testName="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetSystemInfoAsync_ShouldDetectVM_WhenManufacturerIsTwitchy" computerName="L-VNHC-ANLE01" duration="00:00:00.0748312" startTime="2026-01-30T16:07:35.5194732+07:00" endTime="2026-01-30T16:07:35.5194737+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a116a28a-430c-42af-9832-a21cad67f666" />
+    <UnitTestResult executionId="a1dafc4c-0f50-4695-a28b-a08728be0774" testId="697e569d-6621-e86c-4f06-1004fb4efbbd" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamCapacity_ShouldConvertCorrectly(bytes: 17179869184, expectedGB: 16)" computerName="L-VNHC-ANLE01" duration="00:00:00.0023065" startTime="2026-01-30T16:07:35.4973037+07:00" endTime="2026-01-30T16:07:35.4973038+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a1dafc4c-0f50-4695-a28b-a08728be0774" />
+    <UnitTestResult executionId="9cc85099-75da-400d-aef0-5fd93242339e" testId="fb61293f-2967-8a97-55f5-eafd6124f142" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithCriticalHealth_ShouldMarkAsCritical" computerName="L-VNHC-ANLE01" duration="00:00:00.0010159" startTime="2026-01-30T16:07:35.4979870+07:00" endTime="2026-01-30T16:07:35.4979870+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9cc85099-75da-400d-aef0-5fd93242339e" />
+    <UnitTestResult executionId="5475fd56-6705-438d-a284-881e12ab23e2" testId="e2e93008-274c-e3c8-cc7d-8b28f9b2ff2f" testName="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetRamInfoAsync_ShouldCalculateTotalCapacity_FromWmi" computerName="L-VNHC-ANLE01" duration="00:00:00.0055480" startTime="2026-01-30T16:07:35.5274345+07:00" endTime="2026-01-30T16:07:35.5274349+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5475fd56-6705-438d-a284-881e12ab23e2" />
+    <UnitTestResult executionId="9c824d92-d5a6-4cdf-badb-237cd69675d1" testId="43540a1a-1094-26b3-395c-2ca482a83105" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test09_AnalyzeTemperatureAsync" computerName="L-VNHC-ANLE01" duration="00:00:02.5089904" startTime="2026-01-30T16:07:46.6531913+07:00" endTime="2026-01-30T16:07:46.6531916+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9c824d92-d5a6-4cdf-badb-237cd69675d1">
+      <Output>
+        <StdOut>=== Test 9: Temperature Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+Tình trạng nhiệt:
+
+Tốt
+
+CPU - 65°C
+- Đánh giá so với ngưỡng chuẩn: Bình thường (ngưỡng cảnh báo: 90°C, nhiệt độ tối đa: 100°C)
+
+GPU - 70°C
+- Đánh giá nhiệt GPU: Bình thường (ngưỡng cảnh báo: 85°C, nhiệt độ tối đa: 100°C)
+
+SSD - 45°C
+- Đánh giá nhiệt SSD: Bình thường (ngưỡng cảnh báo: 65°C, nhiệt độ tối đa: 70°C)
+
+Hệ thống tản nhiệt:
+- Đánh giá tổng thể hệ thống tản nhiệt: Bình thường
+- Có cần vệ sinh/thay keo tản nhiệt không?: Không cần
+
+Cảnh báo:
+- Các vấn đề cần lưu ý: Không có vấn đề nghiêm trọng nào được phát hiện
+
+Khuyên nghị:
+- Lời khuyên cho người mua: Laptop này có thể hoạt động tốt trong điều kiện bình thường, nhưng cần lưu ý rằng nhiệt độ CPU và GPU có thể tăng cao khi sử dụng nặng. Người mua nên kiểm tra hệ thống tản nhiệt và vệ sinh thường xuyên để đảm bảo hiệu suất và tuổi thọ của laptop.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="5d77ba44-591c-498e-b702-2b023287c3bb" testId="e0d85dab-cac3-06d7-a5cc-ceca3cebfacc" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test04_AnalyzeBatteryAsync" computerName="L-VNHC-ANLE01" duration="00:00:03.2879335" startTime="2026-01-30T16:07:49.9413356+07:00" endTime="2026-01-30T16:07:49.9413358+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5d77ba44-591c-498e-b702-2b023287c3bb">
+      <Output>
+        <StdOut>=== Test 4: Battery Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+Tình trạng: Pin của laptop này còn tốt, với sức khỏe đạt 90% và dung lượng hiện tại vẫn trong ngưỡng thiết kế. Điều này cho thấy pin vẫn còn có thể sử dụng được một thời gian dài.
+
+Khuyên nghị: Khách hàng không cần lo lắng về pin này, vì nó vẫn còn hoạt động tốt. Tuy nhiên, để đảm bảo tuổi thọ pin, hãy cố gắng sạc pin đầy khi không sử dụng và tránh để pin cạn kiệt hoàn toàn.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="304c0ef8-9e32-48b7-a188-4773236e6192" testId="c5518695-e0dd-4b81-e5b0-e2d9ea51c4c3" testName="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetGpuInfoAsync_ShouldReturnVirtualGpuInfo_WhenRunningInVM" computerName="L-VNHC-ANLE01" duration="00:00:00.0018818" startTime="2026-01-30T16:07:35.5294497+07:00" endTime="2026-01-30T16:07:35.5294503+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="304c0ef8-9e32-48b7-a188-4773236e6192" />
+    <UnitTestResult executionId="12618ce7-b534-4828-97f8-1e2e504cb316" testId="b3f2bebb-a21c-5ac3-963e-3da8044a0296" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithZeroHealth_ShouldReturnZeroMonths" computerName="L-VNHC-ANLE01" duration="00:00:00.0001301" startTime="2026-01-30T16:07:35.4980516+07:00" endTime="2026-01-30T16:07:35.4980516+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="12618ce7-b534-4828-97f8-1e2e504cb316" />
+    <UnitTestResult executionId="6f36318c-01ee-49fc-9b1d-46fbb2127010" testId="83a1dc62-85d3-f9c6-3f6d-d645302d7527" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ConfidenceShouldDecreaseWithCycles(cycleCount: 300, expectedMinConfidence: 0,75)" computerName="L-VNHC-ANLE01" duration="00:00:00.0002560" startTime="2026-01-30T16:07:35.4973537+07:00" endTime="2026-01-30T16:07:35.4973538+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6f36318c-01ee-49fc-9b1d-46fbb2127010" />
+    <UnitTestResult executionId="db20263a-e747-45d2-8ba6-2927e413be0b" testId="18fbcb20-5b1a-074b-ac4a-9dd6c49aa666" testName="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldNotDetectBottleneck_WhenBalanced" computerName="L-VNHC-ANLE01" duration="00:00:00.0456755" startTime="2026-01-30T16:07:35.5716887+07:00" endTime="2026-01-30T16:07:35.5716889+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="db20263a-e747-45d2-8ba6-2927e413be0b">
+      <Output>
+        <ErrorInfo>
+          <Message>Expected result.Analysis "✓ CPU-GPU: Cân bằng tốt (High + High)" to contain "cân bằng".</Message>
+          <StackTrace>   at FluentAssertions.Execution.XUnit2TestFramework.Throw(String message)&#xD;
+   at FluentAssertions.Execution.TestFrameworkProvider.Throw(String message)&#xD;
+   at FluentAssertions.Execution.DefaultAssertionStrategy.HandleFailure(String message)&#xD;
+   at FluentAssertions.Execution.AssertionScope.FailWith(Func`1 failReasonFunc)&#xD;
+   at FluentAssertions.Execution.AssertionScope.FailWith(Func`1 failReasonFunc)&#xD;
+   at FluentAssertions.Execution.AssertionScope.FailWith(String message, Object[] args)&#xD;
+   at FluentAssertions.Primitives.StringAssertions`1.Contain(String expected, String because, Object[] becauseArgs)&#xD;
+   at LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldNotDetectBottleneck_WhenBalanced() in F:\LaptopTesterPro\src\LaptopTesterPro.Tests\Services\UnifiedAdvisorServiceTests.cs:line 67&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="bc6d6d0c-61ea-4577-bfd9-f9a1025dbdf5" testId="9aa00b8d-f3fb-d9a6-12e0-d786842a928e" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test06_AnalyzeOverallV1Async" computerName="L-VNHC-ANLE01" duration="00:00:03.2125353" startTime="2026-01-30T16:07:38.6576224+07:00" endTime="2026-01-30T16:07:38.6576227+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="bc6d6d0c-61ea-4577-bfd9-f9a1025dbdf5">
+      <Output>
+        <StdOut>=== Test 6: Overall Analysis V1 ===&#xD;
+Success: True&#xD;
+Analysis:
+**NHẬN XÉT TỔNG THỂ**
+8.0/10 - Máy có hiệu năng tốt, pin còn tốt, nhưng không có tính năng nâng cấp RAM.
+
+**MỤC ĐÍCH SỬ DỤNG**
+- Văn phòng: Luôn OK cho Word, Excel, PowerPoint, Email, Zoom, Teams
+- Lập trình: VS Code/Docker/Android Studio có chạy mượt
+- Đồ họa: Photoshop/Premiere chỉnh được 1080p
+- Gaming: FPS cụ thể cho từng game (LOL: 60-80, Valorant: 40-60, GTA V: 30-50)
+
+**ƯU ĐIỂM CHI TIẾT**
+- Hiệu năng CPU tốt hơn so với chuẩn
+- Hiệu năng GPU tốt hơn so với chuẩn
+- Pin còn tốt, không cần thay
+
+**HẠN CHẾ &amp; LƯU Ý**
+- Không có tính năng nâng cấp RAM
+- Không có dữ liệu nhiệt độ
+
+**GIÁ TRỊ ƯỚC TÍNH**
+ raison được khoảng 8-10 triệu đồng tại thị trường VN
+
+**TƯ VẤN MUA SẮM**
+✅ ĐÁNG MUA nếu: Bạn cần một máy văn phòng có hiệu năng tốt, pin còn tốt và có thể sử dụng cho các tác vụ cơ bản.
+⚠️ CÂN NHẮC nếu: Bạn cần tính năng nâng cấp RAM.
+❌ KHÔNG NÊN nếu: Bạn cần một máy gaming mạnh.
+
+Lời khuyên cuối: Bạn nên kiểm tra lại tình trạng pin và hiệu năng của máy trước khi mua.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e3173af3-edc1-40ea-8f75-2b00112acfb2" testId="fd5318b0-f49b-94ae-363a-258a56d9768e" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test05_AnalyzeGpuAsync" computerName="L-VNHC-ANLE01" duration="00:00:01.6547015" startTime="2026-01-30T16:07:57.6819521+07:00" endTime="2026-01-30T16:07:57.6819523+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e3173af3-edc1-40ea-8f75-2b00112acfb2">
+      <Output>
+        <StdOut>=== Test 5: GPU Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+PHÂN LOẠI: Mid-range
+
+KHẢ NĂNG:
+- eSports: Mượt
+- Game AAA: Tạm được ở low-medium
+- Ray Tracing: Hỗ trợ
+
+CÔNG VIỆC SÁNG TẠO:
+- Khả năng edit video và render 3D khá tốt, nhưng có thể gặp sự cố nếu xử lý các dự án phức tạp.
+- Thiết kế: VRAM 6 GB có thể hạn chế khả năng xử lý các dự án thiết kế phức tạp.
+
+LƯU Ý:
+- Cần kiểm tra tình trạng nhiệt độ và hiệu suất của GPU khi sử dụng.
+- Có thể cần cập nhật driver để tối ưu hóa hiệu suất.
+
+KHUYẾN NGHỊ:
+- Người mua nên kiểm tra tình trạng của GPU và laptop trước khi mua.
+- Nên cập nhật driver và kiểm tra hiệu suất của GPU sau khi mua.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="fea010f6-45c7-4942-81a1-ccf9d1c43bc6" testId="d9bba7f9-d676-fc3a-8d8c-12c69906a73f" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 100, cycleCount: 0, expectedMonths: 36)" computerName="L-VNHC-ANLE01" duration="00:00:00.0005565" startTime="2026-01-30T16:07:35.4948201+07:00" endTime="2026-01-30T16:07:35.4948202+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fea010f6-45c7-4942-81a1-ccf9d1c43bc6" />
+    <UnitTestResult executionId="0cdc8212-6d39-4f71-9a5a-d4338f078303" testId="7e61f7bf-1b58-ddc8-4cdd-92219f63a96d" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.HardwareReport_ShouldContainAllComponents" computerName="L-VNHC-ANLE01" duration="00:00:00.0011022" startTime="2026-01-30T16:07:35.4984674+07:00" endTime="2026-01-30T16:07:35.4984674+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0cdc8212-6d39-4f71-9a5a-d4338f078303" />
+    <UnitTestResult executionId="4f171b4b-f0dc-414b-991e-fd88d5ba7de2" testId="cd184d60-70aa-26a1-50e1-f00429cb5f1f" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamCapacity_ShouldConvertCorrectly(bytes: 34359738368, expectedGB: 32)" computerName="L-VNHC-ANLE01" duration="00:00:00.0002927" startTime="2026-01-30T16:07:35.4973791+07:00" endTime="2026-01-30T16:07:35.4973791+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4f171b4b-f0dc-414b-991e-fd88d5ba7de2" />
+    <UnitTestResult executionId="63ac5ff1-1e97-4bd2-9266-c623ef04cd83" testId="310a7302-2e82-2776-ae11-7e6a45b105d0" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test07_AnalyzeOverallV2Async" computerName="L-VNHC-ANLE01" duration="00:00:05.1963196" startTime="2026-01-30T16:08:02.8785120+07:00" endTime="2026-01-30T16:08:02.8785125+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="63ac5ff1-1e97-4bd2-9266-c623ef04cd83">
+      <Output>
+        <StdOut>=== Test 7: Overall Analysis V2 (Detailed) ===&#xD;
+Success: True&#xD;
+Analysis:
+[NHẬN XÉT TỔNG THỂ]
+9/10 - Laptop này có thể xử lý đa nhiệm mạnh mẽ, đồ họa tốt và đủ RAM cho các tác vụ cùng lúc.
+
+[HIỆU NĂNG THỰC TẾ]
+Văn phòng (Word, Excel, Chrome):
+- Mở được ~20 tab Chrome + Word + Excel cùng lúc mượt mà
+- Khởi động Office trong ~2 giây
+- Xử lý file Excel 10,000 dòng: mượt
+
+Lập trình (VS Code, Docker):
+- Build project React/Angular: ~2 giây
+- Chạy Docker container: mượt với 10 container
+- Compile C++/Java project lớn: ~5 phút
+
+Đồ họa (Photoshop, Premiere):
+- Photoshop file 50MP: mượt
+- Render video 1080p 10 phút: ~5 phút
+- Render video 4K 10 phút: ~15 phút
+- Export ảnh RAW: ~1 giây/ảnh
+
+AI/ML:
+- Không có NPU, dùng CPU/GPU cho AI tasks
+- Stable Diffusion: ~10 phút/ảnh
+
+Gaming (dựa trên GPU 10.500 điểm):
+- LOL/Valorant: ~120 FPS (High/Ultra)
+- GTA V: ~80 FPS (Medium/High)  
+- Cyberpunk 2077: ~60 FPS (Low/Medium/High)
+- Elden Ring: ~80 FPS (Medium/High)
+
+[ĐIỂM MẠNH]
+- CPU: Single-Core 2.500 điểm - mạnh mẽ cho các tác vụ nặng
+- CPU: Multi-Core 14.000 điểm - xử lý đa nhiệm mạnh mẽ
+- RAM: 32GB DDR5-5600 - đủ cho 20 tác vụ cùng lúc
+- GPU: 10.500 điểm - chơi được game nặng và đồ họa tốt
+- Ổ cứng: 1TB NVMe SSD (3500 MB/s) - tốc độ boot và load app nhanh
+
+[HẠN CHẾ]
+- Không có NPU
+
+[GIÁ TRỊ ƯỚC TÍNH]
+- CPU AMD Ryzen 7 7840HS (Mobile High-End, năm 2023): 15 triệu
+- RAM 32GB DDR5: 3 triệu (giá thị trường ~100k/GB)
+- Ổ cứng 1TB NVMe SSD (3500 MB/s): 5 triệu (giá thị trường ~2.5k/GB cho NVMe)
+- GPU NVIDIA GeForce RTX 4060 Laptop GPU: 10 triệu (nếu rời)
+=&gt; TỔNG GIÁ TRỊ: 33 triệu VNĐ
+=&gt; So với mua mới cùng cấu hình (~40 triệu): tiết kiệm ~17%
+
+[KHUYẾN NGHỊ]
+Phù hợp NHẤT cho:
+- Người dùng cần xử lý đa nhiệm mạnh mẽ và đồ họa tốt
+- Người dùng cần chơi game nặng và đồ họa tốt
+
+KHÔNG nên mua nếu:
+- Cần render 8K thì GPU yếu
+- Cần sử dụng NPU cho AI tasks</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="447862c5-fe29-4d11-9818-7ddb6ffe86d2" testId="2721fdf2-c1a3-4f2f-e583-f05d4a5771c6" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test02_AnalyzeRamAsync" computerName="L-VNHC-ANLE01" duration="00:00:01.2941377" startTime="2026-01-30T16:07:53.0017381+07:00" endTime="2026-01-30T16:07:53.0017382+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="447862c5-fe29-4d11-9818-7ddb6ffe86d2">
+      <Output>
+        <StdOut>=== Test 2: RAM Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+**PHÂN LOẠI**
+Thực tế, RAM này thuộc phân khúc tiêu chuẩn, đủ cho hầu hết tác vụ.
+
+**PHÙ HỢP CHO**
+- Sử dụng cho công việc văn phòng, lướt web, xem phim.
+- Dùng cho học sinh, sinh viên.
+
+**NÂNG CẤP**
+Có thể nâng cấp RAM này lên. Nên nâng lên ít nhất 32 GB để có thể chạy được các ứng dụng nặng và đa nhiệm.
+
+**LƯU Ý**
+Không có cảnh báo đặc biệt.
+
+**KHUYẾN NGHỊ**
+Người mua nên kiểm tra xem laptop cũ có thể nâng cấp RAM lên được hay không trước khi mua.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="ae40c20c-eb17-441e-b4eb-2982bd1cad86" testId="66eb778e-7e62-2a66-a202-3325dab27585" testName="LaptopTesterPro.Tests.Services.TemperatureServiceTests.TemperatureService_ShouldInstantiate" computerName="L-VNHC-ANLE01" duration="00:00:00.0000992" startTime="2026-01-30T16:07:35.4978515+07:00" endTime="2026-01-30T16:07:35.4978516+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ae40c20c-eb17-441e-b4eb-2982bd1cad86" />
+    <UnitTestResult executionId="0ea7ba32-e083-46a7-9877-091497040430" testId="61085c34-5aa2-1416-9032-3e19ec81565e" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: None, expected: &quot;Safe&quot;)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000158" startTime="2026-01-30T16:07:35.4947840+07:00" endTime="2026-01-30T16:07:35.4947840+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0ea7ba32-e083-46a7-9877-091497040430" />
+    <UnitTestResult executionId="e7c4fb9d-9009-4764-b525-2b992899e181" testId="906171c6-3fd7-1ba0-c655-5e255abdcf3d" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamInfo_ShouldInitializeCorrectly" computerName="L-VNHC-ANLE01" duration="00:00:00.0016027" startTime="2026-01-30T16:07:35.4978978+07:00" endTime="2026-01-30T16:07:35.4978979+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e7c4fb9d-9009-4764-b525-2b992899e181" />
+    <UnitTestResult executionId="0ce73739-8ba3-427d-b3c5-a07907af9214" testId="a1812e4a-e218-b2f1-4533-ecab8bc59362" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 70, cycleCount: 500, expectedMonths: 18)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000036" startTime="2026-01-30T16:07:35.4967418+07:00" endTime="2026-01-30T16:07:35.4967418+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0ce73739-8ba3-427d-b3c5-a07907af9214" />
+    <UnitTestResult executionId="6e72778b-c2d4-413f-9e75-05bc05b039a4" testId="04881839-9b04-c479-cc6e-e7ac0ef8bc06" testName="LaptopTesterPro.Tests.Services.ValuationServiceTests.GetUpgradeRecommendations_ShouldSuggestRam_WhenLowCapacity" computerName="L-VNHC-ANLE01" duration="00:00:00.0102628" startTime="2026-01-30T16:07:35.4653852+07:00" endTime="2026-01-30T16:07:35.4653853+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6e72778b-c2d4-413f-9e75-05bc05b039a4" />
+    <UnitTestResult executionId="9d0b4b73-9691-4c62-8893-488d7829933a" testId="0be3a985-9b69-08bf-c296-76c0b9426b79" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test10_AnalyzeGameCompatibilityAsync" computerName="L-VNHC-ANLE01" duration="00:00:05.4864526" startTime="2026-01-30T16:07:44.1440406+07:00" endTime="2026-01-30T16:07:44.1440408+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9d0b4b73-9691-4c62-8893-488d7829933a">
+      <Output>
+        <StdOut>=== Test 10: Game Compatibility Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+[ĐÁNH GIÁ TỔNG QUAN]
+Máy này thuộc phân khúc Entry Gaming.
+
+[GAME PHÙ HỢP]
+- Thể loại game phù hợp nhất: Game hành động, game chiến thuật, game MOBA
+- Settings khuyến nghị: Medium
+
+[GAME KHÔNG PHÙ HỢP]
+- Thể loại game nên tránh: Game đòi hỏi hiệu suất cao, game có đồ họa phức tạp
+- Lý do: GPU NVIDIA GeForce GTX 1650 không đủ mạnh để chơi game đòi hỏi hiệu suất cao.
+
+[NÂNG CẤP ĐỀ XUẤT]
+- Nâng cấp nào sẽ cải thiện gaming: Thêm RAM, nâng cấp SSD
+- Ưu tiên nâng cấp gì trước: Thêm RAM
+
+[LƯU Ý KHI CHƠI GAME]
+- Tips để tối ưu hiệu năng: Tắt các ứng dụng không cần thiết, giảm độ phân giải, giảm chất lượng hình ảnh
+- Cài đặt Windows/Driver: Cài đặt Windows 10 64 bit, cập nhật driver cho GPU và RAM
+
+[KHUYẾN NGHỊ]
+Lời khuyên cho người muốn mua laptop này để chơi game: Trước khi mua, hãy kiểm tra cấu hình laptop và so sánh với các tiêu chuẩn chơi game. Nếu laptop không đáp ứng được các tiêu chuẩn chơi game, hãy cân nhắc mua laptop có cấu hình mạnh hơn.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="be8ca6c6-fb21-4f93-81a9-607bcd220529" testId="ac5a4fa2-3e91-4c5b-09f1-d7e4ab7b9fa0" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 50, cycleCount: 900, expectedMonths: 6)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000112" startTime="2026-01-30T16:07:35.4948630+07:00" endTime="2026-01-30T16:07:35.4948630+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="be8ca6c6-fb21-4f93-81a9-607bcd220529" />
+    <UnitTestResult executionId="6d4ebd78-baa0-449b-952c-09139589cec5" testId="a823f94b-87d7-b186-dc0c-3366ef5a720c" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test01_AnalyzeCpuAsync" computerName="L-VNHC-ANLE01" duration="00:00:03.0250065" startTime="2026-01-30T16:07:56.0270243+07:00" endTime="2026-01-30T16:07:56.0270246+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6d4ebd78-baa0-449b-952c-09139589cec5">
+      <Output>
+        <StdOut>=== Test 1: CPU Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+**PHÂN LOẠI**
+Mid-range
+
+**HIỆU NĂNG**
+Điểm benchmark thực tế của CPU Intel Core i5-1340P là 15000, so với các CPU khác trong cùng phân khúc, đây là một con số khá tốt.
+
+**PHÙ HỢP CHO**
+- Người dùng cần xử lý nhiều tác vụ cùng lúc, như làm việc, xem phim, chơi game.
+- Người dùng cần hiệu suất cao cho các tác vụ như biên tập video, thiết kế đồ họa.
+- Người dùng cần hiệu suất cao cho các tác vụ như phát triển ứng dụng, lập trình.
+
+**LƯU Ý**
+Không có vấn đề về hiệu suất, nhưng cần lưu ý rằng CPU có thể trở nên nóng khi sử dụng trong thời gian dài.
+
+**KHUYẾN NGHỊ**
+Người mua nên kiểm tra thông số kỹ thuật của laptop cũ để đảm bảo CPU Intel Core i5-1340P được hỗ trợ.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="a58c903f-6752-455b-9cc4-638b42f9c58f" testId="99224b6e-8ea2-cd4e-0b21-ca4651d7f718" testName="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test03_AnalyzeStorageAsync" computerName="L-VNHC-ANLE01" duration="00:00:01.7655446" startTime="2026-01-30T16:07:51.7073879+07:00" endTime="2026-01-30T16:07:51.7073881+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a58c903f-6752-455b-9cc4-638b42f9c58f">
+      <Output>
+        <StdOut>=== Test 3: Storage Analysis ===&#xD;
+Success: True&#xD;
+Analysis:
+[PHÂN LOẠI]
+Máy tính cơ bản/Standard - dựa trên dữ liệu tham chiếu, đây là một ổ cứng NVMe cao cấp
+
+[HIỆU NĂNG]
+Hiệu suất đọc và ghi của ổ cứng này đạt 100% so với chuẩn, tốc độ đọc tối đa lên đến 3.500 MB/s và tốc độ ghi tối đa lên đến 3.000 MB/s, đây là một trong những ổ cứng có hiệu suất cao nhất trên thị trường
+
+[SỨC KHỎE]
+Sức khỏe của ổ cứng này là 95%, được đánh giá là xuất sắc
+
+[LƯU Ý]
+Không có cảnh báo nào về ổ cứng này
+
+[KHUYẾN NGHỊ]
+Người mua nên cân nhắc việc sử dụng ổ cứng này cho các mục đích đòi hỏi hiệu suất cao, như chơi game, chỉnh sửa video, hoặc sử dụng các ứng dụng chuyên nghiệp.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="3167056a-94a1-4d4c-97c5-a7b06405c63f" testId="7d50699d-c109-30e6-5479-0b6ee4251538" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamCapacity_ShouldConvertCorrectly(bytes: 8589934592, expectedGB: 8)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000109" startTime="2026-01-30T16:07:35.4974361+07:00" endTime="2026-01-30T16:07:35.4974361+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3167056a-94a1-4d4c-97c5-a7b06405c63f" />
+    <UnitTestResult executionId="10ae2577-97f8-4b1b-b9f7-2857c93d2240" testId="42120445-1c10-0323-a240-98f51428eb9b" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_ShouldInitializeWithDefaultValues" computerName="L-VNHC-ANLE01" duration="00:00:00.0034545" startTime="2026-01-30T16:07:35.4979565+07:00" endTime="2026-01-30T16:07:35.4979565+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="10ae2577-97f8-4b1b-b9f7-2857c93d2240" />
+    <UnitTestResult executionId="d0b39c1c-1410-44dc-97c7-ad038e152f03" testId="586a5378-0510-d33c-8b37-f9b40a20c5e4" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_IsSuspicious_ShouldBeTrueWhenRiskLevelIsHigh" computerName="L-VNHC-ANLE01" duration="00:00:00.0001834" startTime="2026-01-30T16:07:35.4984419+07:00" endTime="2026-01-30T16:07:35.4984420+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d0b39c1c-1410-44dc-97c7-ad038e152f03" />
+    <UnitTestResult executionId="59774be2-41fb-4787-b5ab-aaf1c34e7d49" testId="3fb2c788-10ab-3379-c0ee-669f4329b55e" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: Medium, expected: &quot;Medium&quot;)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000059" startTime="2026-01-30T16:07:35.4948078+07:00" endTime="2026-01-30T16:07:35.4948079+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="59774be2-41fb-4787-b5ab-aaf1c34e7d49" />
+    <UnitTestResult executionId="17a8b6c0-56f2-4dca-ac01-8caaeac0bb1f" testId="fe4d9ede-8c2b-025e-2bb5-d81866b8dc37" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ConfidenceShouldDecreaseWithCycles(cycleCount: 800, expectedMinConfidence: 0,59999999999999998)" computerName="L-VNHC-ANLE01" duration="00:00:00.0029188" startTime="2026-01-30T16:07:35.4973260+07:00" endTime="2026-01-30T16:07:35.4973260+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="17a8b6c0-56f2-4dca-ac01-8caaeac0bb1f" />
+    <UnitTestResult executionId="0d252181-517c-46e3-9fbf-55d94513dfe6" testId="c04693a2-7ced-e5e2-ccf8-deea38249741" testName="LaptopTesterPro.Tests.Services.AntiFakeServiceTests.DetectSpoofingSoftwareAsync_ShouldReturnList" computerName="L-VNHC-ANLE01" duration="00:00:00.0172541" startTime="2026-01-30T16:07:35.4985502+07:00" endTime="2026-01-30T16:07:35.4985503+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0d252181-517c-46e3-9fbf-55d94513dfe6" />
+    <UnitTestResult executionId="ede09572-15f7-445c-9d17-02905a2af682" testId="ad8ba4cc-6194-7afc-7fc8-0fb6356cca81" testName="LaptopTesterPro.Tests.Models.HardwareModelsTests.CpuInfo_ShouldInitializeCorrectly" computerName="L-VNHC-ANLE01" duration="00:00:00.0099259" startTime="2026-01-30T16:07:35.4606873+07:00" endTime="2026-01-30T16:07:35.4607739+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ede09572-15f7-445c-9d17-02905a2af682" />
+    <UnitTestResult executionId="48907415-34c9-426e-a327-750987fbd8ac" testId="5206e060-de95-65e0-9d73-15f570c7583e" testName="LaptopTesterPro.Tests.Services.ValuationServiceTests.EstimateValue_ShouldApplyBatteryPenalty" computerName="L-VNHC-ANLE01" duration="00:00:00.0002410" startTime="2026-01-30T16:07:35.4985306+07:00" endTime="2026-01-30T16:07:35.4985306+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="48907415-34c9-426e-a327-750987fbd8ac" />
+    <UnitTestResult executionId="c907096c-f706-4a1e-a075-3b31cdbbd291" testId="e4b1c740-0c09-2956-ee58-6f69c09fff58" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_WithIndicators_ShouldContainIndicatorMessages" computerName="L-VNHC-ANLE01" duration="00:00:00.0020255" startTime="2026-01-30T16:07:35.4968265+07:00" endTime="2026-01-30T16:07:35.4968265+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c907096c-f706-4a1e-a075-3b31cdbbd291" />
+    <UnitTestResult executionId="d210cd73-992a-4672-a600-950f912aa4d0" testId="191ce723-b1de-17fb-46f4-5119962c491a" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ConfidenceShouldDecreaseWithCycles(cycleCount: 50, expectedMinConfidence: 0,90000000000000002)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000119" startTime="2026-01-30T16:07:35.4974240+07:00" endTime="2026-01-30T16:07:35.4974240+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d210cd73-992a-4672-a600-950f912aa4d0" />
+    <UnitTestResult executionId="9abd9d50-e061-4ce8-83e7-e6f3e55cf0ce" testId="275dde12-2dc1-d308-2221-63bcbd1e7d82" testName="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldDetectBottleneck_WhenCpuIsWayStrongerThanGpu" computerName="L-VNHC-ANLE01" duration="00:00:00.0755698" startTime="2026-01-30T16:07:35.5201654+07:00" endTime="2026-01-30T16:07:35.5201655+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9abd9d50-e061-4ce8-83e7-e6f3e55cf0ce" />
+    <UnitTestResult executionId="26a66428-88e6-4e2e-b4e7-fe48bbb7d205" testId="20292c40-76fe-22ee-2044-40a01e8db788" testName="LaptopTesterPro.Tests.Services.AntiFakeServiceTests.ScanForSpoofingAsync_ShouldHaveScanTime" computerName="L-VNHC-ANLE01" duration="00:00:01.8172781" startTime="2026-01-30T16:07:37.2863929+07:00" endTime="2026-01-30T16:07:37.2863934+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="26a66428-88e6-4e2e-b4e7-fe48bbb7d205" />
+    <UnitTestResult executionId="25241ee8-db7e-447f-a84a-8eb13deab24b" testId="cb269771-4aea-42a7-e50c-6bf96a0b4913" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ShouldProvideConfidenceLevel" computerName="L-VNHC-ANLE01" duration="00:00:00.0005545" startTime="2026-01-30T16:07:35.4984867+07:00" endTime="2026-01-30T16:07:35.4984867+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="25241ee8-db7e-447f-a84a-8eb13deab24b" />
+    <UnitTestResult executionId="4af784bb-f499-4e3b-8faa-b8fba39d45ab" testId="c6d0dd47-9301-7d1c-5c94-1929575dcc22" testName="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.GetSmartUpgrades_ShouldReturnRecommendations_FromValuationService" computerName="L-VNHC-ANLE01" duration="00:00:00.0080826" startTime="2026-01-30T16:07:35.5758103+07:00" endTime="2026-01-30T16:07:35.5758108+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4af784bb-f499-4e3b-8faa-b8fba39d45ab" />
+    <UnitTestResult executionId="ce503233-064e-431e-95dc-ac5cf8180a17" testId="98965d3b-7591-91e2-58c8-458e4928ef3a" testName="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 90, cycleCount: 100, expectedMonths: 30)" computerName="L-VNHC-ANLE01" duration="00:00:00.0000036" startTime="2026-01-30T16:07:35.4967157+07:00" endTime="2026-01-30T16:07:35.4967157+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ce503233-064e-431e-95dc-ac5cf8180a17" />
+    <UnitTestResult executionId="b10aac5a-1cb6-4f34-8fbf-dee365478f03" testId="c144f98b-b44a-9951-6102-8f937a9ac6ce" testName="LaptopTesterPro.Tests.Services.AntiFakeServiceTests.ScanForSpoofingAsync_ShouldReturnReport" computerName="L-VNHC-ANLE01" duration="00:00:01.1051610" startTime="2026-01-30T16:07:38.3918577+07:00" endTime="2026-01-30T16:07:38.3918582+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b10aac5a-1cb6-4f34-8fbf-dee365478f03" />
+    <UnitTestResult executionId="4bdd0c7a-fbbd-4cf0-a189-26381ed356bf" testId="c8c7e765-1639-14ba-334f-d5ad4a290568" testName="LaptopTesterPro.Tests.Services.ValuationServiceTests.EstimateValue_ShouldReturnCorrectRange_ForFlagshipLaptop" computerName="L-VNHC-ANLE01" duration="00:00:00.0065801" startTime="2026-01-30T16:07:35.4985050+07:00" endTime="2026-01-30T16:07:35.4985050+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4bdd0c7a-fbbd-4cf0-a189-26381ed356bf" />
+    <UnitTestResult executionId="83dab1e2-ad20-45f5-bf44-b9ddb3b0a316" testId="bdde644f-90f0-c0a8-70fa-c75cc11d2866" testName="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_IsSuspicious_ShouldBeFalseWhenRiskLevelIsNone" computerName="L-VNHC-ANLE01" duration="00:00:00.0003230" startTime="2026-01-30T16:07:35.4980121+07:00" endTime="2026-01-30T16:07:35.4980121+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="83dab1e2-ad20-45f5-bf44-b9ddb3b0a316" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 60, cycleCount: 700, expectedMonths: 12)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="1c82fd12-4785-61db-408f-60a2ab7dca2d">
+      <Execution id="dc52a6f1-eb34-4c5b-9add-64cce5dd8240" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.HardwareReport_ShouldContainAllComponents" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="7e61f7bf-1b58-ddc8-4cdd-92219f63a96d">
+      <Execution id="0cdc8212-6d39-4f71-9a5a-d4338f078303" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="HardwareReport_ShouldContainAllComponents" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 100, cycleCount: 0, expectedMonths: 36)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="d9bba7f9-d676-fc3a-8d8c-12c69906a73f">
+      <Execution id="fea010f6-45c7-4942-81a1-ccf9d1c43bc6" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: Low, expected: &quot;Low&quot;)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="9ef7eb5d-48b1-df41-6b63-0d43be9573fe">
+      <Execution id="4b249688-faba-41c3-8c00-36b8b5bcde3e" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="RiskLevel_ShouldReturnCorrectDescription" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ConfidenceShouldDecreaseWithCycles(cycleCount: 800, expectedMinConfidence: 0,59999999999999998)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="fe4d9ede-8c2b-025e-2bb5-d81866b8dc37">
+      <Execution id="17a8b6c0-56f2-4dca-ac01-8caaeac0bb1f" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_ConfidenceShouldDecreaseWithCycles" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test02_AnalyzeRamAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="2721fdf2-c1a3-4f2f-e583-f05d4a5771c6">
+      <Execution id="447862c5-fe29-4d11-9818-7ddb6ffe86d2" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test02_AnalyzeRamAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: None, expected: &quot;Safe&quot;)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="61085c34-5aa2-1416-9032-3e19ec81565e">
+      <Execution id="0ea7ba32-e083-46a7-9877-091497040430" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="RiskLevel_ShouldReturnCorrectDescription" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_IsSuspicious_ShouldBeFalseWhenRiskLevelIsNone" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="bdde644f-90f0-c0a8-70fa-c75cc11d2866">
+      <Execution id="83dab1e2-ad20-45f5-bf44-b9ddb3b0a316" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="AntiFakeReport_IsSuspicious_ShouldBeFalseWhenRiskLevelIsNone" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_WithIndicators_ShouldContainIndicatorMessages" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="e4b1c740-0c09-2956-ee58-6f69c09fff58">
+      <Execution id="c907096c-f706-4a1e-a075-3b31cdbbd291" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="AntiFakeReport_WithIndicators_ShouldContainIndicatorMessages" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.AntiFakeServiceTests.ScanForSpoofingAsync_ShouldReturnReport" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="c144f98b-b44a-9951-6102-8f937a9ac6ce">
+      <Execution id="b10aac5a-1cb6-4f34-8fbf-dee365478f03" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.AntiFakeServiceTests" name="ScanForSpoofingAsync_ShouldReturnReport" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: High, expected: &quot;High&quot;)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="d0a87d38-b4bb-3517-1f18-255f482a6141">
+      <Execution id="902cd445-2b5e-4dbd-989b-73d75b9f2d19" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="RiskLevel_ShouldReturnCorrectDescription" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamCapacity_ShouldConvertCorrectly(bytes: 8589934592, expectedGB: 8)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="7d50699d-c109-30e6-5479-0b6ee4251538">
+      <Execution id="3167056a-94a1-4d4c-97c5-a7b06405c63f" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="RamCapacity_ShouldConvertCorrectly" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.AntiFakeServiceTests.ScanForSpoofingAsync_ShouldHaveScanTime" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="20292c40-76fe-22ee-2044-40a01e8db788">
+      <Execution id="26a66428-88e6-4e2e-b4e7-fe48bbb7d205" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.AntiFakeServiceTests" name="ScanForSpoofingAsync_ShouldHaveScanTime" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 50, cycleCount: 900, expectedMonths: 6)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="ac5a4fa2-3e91-4c5b-09f1-d7e4ab7b9fa0">
+      <Execution id="be8ca6c6-fb21-4f93-81a9-607bcd220529" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 90, cycleCount: 100, expectedMonths: 30)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="98965d3b-7591-91e2-58c8-458e4928ef3a">
+      <Execution id="ce503233-064e-431e-95dc-ac5cf8180a17" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test10_AnalyzeGameCompatibilityAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="0be3a985-9b69-08bf-c296-76c0b9426b79">
+      <Execution id="9d0b4b73-9691-4c62-8893-488d7829933a" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test10_AnalyzeGameCompatibilityAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.ValuationServiceTests.EstimateValue_ShouldApplyBatteryPenalty" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="5206e060-de95-65e0-9d73-15f570c7583e">
+      <Execution id="48907415-34c9-426e-a327-750987fbd8ac" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.ValuationServiceTests" name="EstimateValue_ShouldApplyBatteryPenalty" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test08_AnalyzeBenchmarkAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="a964d6b0-d1e7-194b-b64e-495e9c110e9e">
+      <Execution id="5d60ce55-f0d8-428f-a9d1-b4340aa1dc9d" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test08_AnalyzeBenchmarkAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ShouldProvideConfidenceLevel" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="cb269771-4aea-42a7-e50c-6bf96a0b4913">
+      <Execution id="25241ee8-db7e-447f-a84a-8eb13deab24b" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_ShouldProvideConfidenceLevel" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.GetSmartUpgrades_ShouldReturnRecommendations_FromValuationService" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="c6d0dd47-9301-7d1c-5c94-1929575dcc22">
+      <Execution id="4af784bb-f499-4e3b-8faa-b8fba39d45ab" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests" name="GetSmartUpgrades_ShouldReturnRecommendations_FromValuationService" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamInfo_ShouldInitializeCorrectly" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="906171c6-3fd7-1ba0-c655-5e255abdcf3d">
+      <Execution id="e7c4fb9d-9009-4764-b525-2b992899e181" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="RamInfo_ShouldInitializeCorrectly" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithZeroHealth_ShouldReturnZeroMonths" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="b3f2bebb-a21c-5ac3-963e-3da8044a0296">
+      <Execution id="12618ce7-b534-4828-97f8-1e2e504cb316" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithZeroHealth_ShouldReturnZeroMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldDetectBottleneck_WhenCpuIsWayStrongerThanGpu" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="275dde12-2dc1-d308-2221-63bcbd1e7d82">
+      <Execution id="9abd9d50-e061-4ce8-83e7-e6f3e55cf0ce" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests" name="AssessBottleneck_ShouldDetectBottleneck_WhenCpuIsWayStrongerThanGpu" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_IsSuspicious_ShouldBeTrueWhenRiskLevelIsHigh" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="586a5378-0510-d33c-8b37-f9b40a20c5e4">
+      <Execution id="d0b39c1c-1410-44dc-97c7-ad038e152f03" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="AntiFakeReport_IsSuspicious_ShouldBeTrueWhenRiskLevelIsHigh" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 70, cycleCount: 500, expectedMonths: 18)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="a1812e4a-e218-b2f1-4533-ecab8bc59362">
+      <Execution id="0ce73739-8ba3-427d-b3c5-a07907af9214" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetRamInfoAsync_ShouldCalculateTotalCapacity_FromWmi" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="e2e93008-274c-e3c8-cc7d-8b28f9b2ff2f">
+      <Execution id="5475fd56-6705-438d-a284-881e12ab23e2" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.HardwareServiceTests" name="GetRamInfoAsync_ShouldCalculateTotalCapacity_FromWmi" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamCapacity_ShouldConvertCorrectly(bytes: 34359738368, expectedGB: 32)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="cd184d60-70aa-26a1-50e1-f00429cb5f1f">
+      <Execution id="4f171b4b-f0dc-414b-991e-fd88d5ba7de2" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="RamCapacity_ShouldConvertCorrectly" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetGpuInfoAsync_ShouldReturnVirtualGpuInfo_WhenRunningInVM" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="c5518695-e0dd-4b81-e5b0-e2d9ea51c4c3">
+      <Execution id="304c0ef8-9e32-48b7-a188-4773236e6192" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.HardwareServiceTests" name="GetGpuInfoAsync_ShouldReturnVirtualGpuInfo_WhenRunningInVM" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test09_AnalyzeTemperatureAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="43540a1a-1094-26b3-395c-2ca482a83105">
+      <Execution id="9c824d92-d5a6-4cdf-badb-237cd69675d1" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test09_AnalyzeTemperatureAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.TemperatureServiceTests.Dispose_ShouldNotThrow" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="ee5f2fab-34db-6bf3-fb68-f5e2d898c561">
+      <Execution id="6535607e-b9d9-4138-adc6-d64b2a24fcb7" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.TemperatureServiceTests" name="Dispose_ShouldNotThrow" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 40, cycleCount: 1000, expectedMonths: 3)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="9e0ee162-fa7c-4c7e-492f-d712cd5a5ea9">
+      <Execution id="ea1e74bf-1cae-48d7-a4c8-bf6d356957fc" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetSystemInfoAsync_ShouldDetectVM_WhenManufacturerIsTwitchy" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="b37df5a0-7fb3-f1ee-779c-50d26384bb6e">
+      <Execution id="a116a28a-430c-42af-9832-a21cad67f666" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.HardwareServiceTests" name="GetSystemInfoAsync_ShouldDetectVM_WhenManufacturerIsTwitchy" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ConfidenceShouldDecreaseWithCycles(cycleCount: 50, expectedMinConfidence: 0,90000000000000002)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="191ce723-b1de-17fb-46f4-5119962c491a">
+      <Execution id="d210cd73-992a-4672-a600-950f912aa4d0" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_ConfidenceShouldDecreaseWithCycles" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test05_AnalyzeGpuAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="fd5318b0-f49b-94ae-363a-258a56d9768e">
+      <Execution id="e3173af3-edc1-40ea-8f75-2b00112acfb2" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test05_AnalyzeGpuAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_ConfidenceShouldDecreaseWithCycles(cycleCount: 300, expectedMinConfidence: 0,75)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="83a1dc62-85d3-f9c6-3f6d-d645302d7527">
+      <Execution id="6f36318c-01ee-49fc-9b1d-46fbb2127010" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_ConfidenceShouldDecreaseWithCycles" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test03_AnalyzeStorageAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="99224b6e-8ea2-cd4e-0b21-ca4651d7f718">
+      <Execution id="a58c903f-6752-455b-9cc4-638b42f9c58f" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test03_AnalyzeStorageAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.ValuationServiceTests.EstimateValue_ShouldReturnCorrectRange_ForFlagshipLaptop" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="c8c7e765-1639-14ba-334f-d5ad4a290568">
+      <Execution id="4bdd0c7a-fbbd-4cf0-a189-26381ed356bf" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.ValuationServiceTests" name="EstimateValue_ShouldReturnCorrectRange_ForFlagshipLaptop" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.RamCapacity_ShouldConvertCorrectly(bytes: 17179869184, expectedGB: 16)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="697e569d-6621-e86c-4f06-1004fb4efbbd">
+      <Execution id="a1dafc4c-0f50-4695-a28b-a08728be0774" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="RamCapacity_ShouldConvertCorrectly" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test07_AnalyzeOverallV2Async" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="310a7302-2e82-2776-ae11-7e6a45b105d0">
+      <Execution id="63ac5ff1-1e97-4bd2-9266-c623ef04cd83" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test07_AnalyzeOverallV2Async" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.AntiFakeServiceTests.DetectSpoofingSoftwareAsync_ShouldReturnList" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="c04693a2-7ced-e5e2-ccf8-deea38249741">
+      <Execution id="0d252181-517c-46e3-9fbf-55d94513dfe6" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.AntiFakeServiceTests" name="DetectSpoofingSoftwareAsync_ShouldReturnList" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithCriticalHealth_ShouldMarkAsCritical" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="fb61293f-2967-8a97-55f5-eafd6124f142">
+      <Execution id="9cc85099-75da-400d-aef0-5fd93242339e" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithCriticalHealth_ShouldMarkAsCritical" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.GpuInfo_ShouldInitializeCorrectly" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="2b984ce9-3954-dd5b-888e-8134d72fac83">
+      <Execution id="8d60cd85-5ea9-4bbe-a535-f8ef334bc1c9" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="GpuInfo_ShouldInitializeCorrectly" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths(healthPercent: 80, cycleCount: 300, expectedMonths: 24)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="33cc7bd9-e4e6-7f96-120a-cb584ad317e7">
+      <Execution id="dcbedc2e-c9fc-4fa5-8e0a-053dd0bd0dce" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithHealthAndCycles_ShouldReturnCorrectMonths" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.HardwareModelsTests.CpuInfo_ShouldInitializeCorrectly" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="ad8ba4cc-6194-7afc-7fc8-0fb6356cca81">
+      <Execution id="ede09572-15f7-445c-9d17-02905a2af682" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.HardwareModelsTests" name="CpuInfo_ShouldInitializeCorrectly" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test04_AnalyzeBatteryAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="e0d85dab-cac3-06d7-a5cc-ceca3cebfacc">
+      <Execution id="5d77ba44-591c-498e-b702-2b023287c3bb" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test04_AnalyzeBatteryAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: Critical, expected: &quot;Critical&quot;)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="16e985d2-6c4a-6be0-4707-07ad56b4a92c">
+      <Execution id="bc7f4644-d89d-4796-8479-6c93e8c579d2" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="RiskLevel_ShouldReturnCorrectDescription" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests.PredictLifespan_WithGoodHealth_ShouldNotBeCritical" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="2531fdf3-0a76-862e-eef7-2196cd9a2b1c">
+      <Execution id="4747d836-6e34-4b85-a315-1880b2520cd5" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.BatteryLifePredictionServiceTests" name="PredictLifespan_WithGoodHealth_ShouldNotBeCritical" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.ValuationServiceTests.GetUpgradeRecommendations_ShouldSuggestStorage_WhenLowCapacity" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="6b401f12-2164-3f5b-78ae-cd9a600dccb8">
+      <Execution id="cce82de6-414a-4752-b1fb-fdee61a65a23" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.ValuationServiceTests" name="GetUpgradeRecommendations_ShouldSuggestStorage_WhenLowCapacity" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test01_AnalyzeCpuAsync" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="a823f94b-87d7-b186-dc0c-3366ef5a720c">
+      <Execution id="6d4ebd78-baa0-449b-952c-09139589cec5" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test01_AnalyzeCpuAsync" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.HardwareServiceTests.GetCpuInfoAsync_ShouldReturnCorrectInfo_WhenWmiReturnsData" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="817b9e0d-0b59-f2d3-2431-e6c63ff42fa7">
+      <Execution id="9aa0df31-431f-4564-979c-e514903ac829" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.HardwareServiceTests" name="GetCpuInfoAsync_ShouldReturnCorrectInfo_WhenWmiReturnsData" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.RiskLevel_ShouldReturnCorrectDescription(level: Medium, expected: &quot;Medium&quot;)" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="3fb2c788-10ab-3379-c0ee-669f4329b55e">
+      <Execution id="59774be2-41fb-4787-b5ab-aaf1c34e7d49" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="RiskLevel_ShouldReturnCorrectDescription" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.TemperatureServiceTests.TemperatureService_ShouldInstantiate" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="66eb778e-7e62-2a66-a202-3325dab27585">
+      <Execution id="ae40c20c-eb17-441e-b4eb-2982bd1cad86" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.TemperatureServiceTests" name="TemperatureService_ShouldInstantiate" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Models.AntiFakeReportTests.AntiFakeReport_ShouldInitializeWithDefaultValues" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="42120445-1c10-0323-a240-98f51428eb9b">
+      <Execution id="10ae2577-97f8-4b1b-b9f7-2857c93d2240" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Models.AntiFakeReportTests" name="AntiFakeReport_ShouldInitializeWithDefaultValues" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.AIPromptIntegrationTests.Test06_AnalyzeOverallV1Async" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="9aa00b8d-f3fb-d9a6-12e0-d786842a928e">
+      <Execution id="bc6d6d0c-61ea-4577-bfd9-f9a1025dbdf5" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.AIPromptIntegrationTests" name="Test06_AnalyzeOverallV1Async" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.ValuationServiceTests.GetUpgradeRecommendations_ShouldSuggestRam_WhenLowCapacity" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="04881839-9b04-c479-cc6e-e7ac0ef8bc06">
+      <Execution id="6e72778b-c2d4-413f-9e75-05bc05b039a4" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.ValuationServiceTests" name="GetUpgradeRecommendations_ShouldSuggestRam_WhenLowCapacity" />
+    </UnitTest>
+    <UnitTest name="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldNotDetectBottleneck_WhenBalanced" storage="f:\laptoptesterpro\src\laptoptesterpro.tests\bin\debug\net8.0-windows\laptoptesterpro.tests.dll" id="18fbcb20-5b1a-074b-ac4a-9dd6c49aa666">
+      <Execution id="db20263a-e747-45d2-8ba6-2927e413be0b" />
+      <TestMethod codeBase="F:\LaptopTesterPro\src\LaptopTesterPro.Tests\bin\Debug\net8.0-windows\LaptopTesterPro.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests" name="AssessBottleneck_ShouldNotDetectBottleneck_WhenBalanced" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="9ef7eb5d-48b1-df41-6b63-0d43be9573fe" executionId="4b249688-faba-41c3-8c00-36b8b5bcde3e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6b401f12-2164-3f5b-78ae-cd9a600dccb8" executionId="cce82de6-414a-4752-b1fb-fdee61a65a23" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a964d6b0-d1e7-194b-b64e-495e9c110e9e" executionId="5d60ce55-f0d8-428f-a9d1-b4340aa1dc9d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1c82fd12-4785-61db-408f-60a2ab7dca2d" executionId="dc52a6f1-eb34-4c5b-9add-64cce5dd8240" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="16e985d2-6c4a-6be0-4707-07ad56b4a92c" executionId="bc7f4644-d89d-4796-8479-6c93e8c579d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ee5f2fab-34db-6bf3-fb68-f5e2d898c561" executionId="6535607e-b9d9-4138-adc6-d64b2a24fcb7" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2b984ce9-3954-dd5b-888e-8134d72fac83" executionId="8d60cd85-5ea9-4bbe-a535-f8ef334bc1c9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d0a87d38-b4bb-3517-1f18-255f482a6141" executionId="902cd445-2b5e-4dbd-989b-73d75b9f2d19" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2531fdf3-0a76-862e-eef7-2196cd9a2b1c" executionId="4747d836-6e34-4b85-a315-1880b2520cd5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="33cc7bd9-e4e6-7f96-120a-cb584ad317e7" executionId="dcbedc2e-c9fc-4fa5-8e0a-053dd0bd0dce" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9e0ee162-fa7c-4c7e-492f-d712cd5a5ea9" executionId="ea1e74bf-1cae-48d7-a4c8-bf6d356957fc" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="817b9e0d-0b59-f2d3-2431-e6c63ff42fa7" executionId="9aa0df31-431f-4564-979c-e514903ac829" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b37df5a0-7fb3-f1ee-779c-50d26384bb6e" executionId="a116a28a-430c-42af-9832-a21cad67f666" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="697e569d-6621-e86c-4f06-1004fb4efbbd" executionId="a1dafc4c-0f50-4695-a28b-a08728be0774" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fb61293f-2967-8a97-55f5-eafd6124f142" executionId="9cc85099-75da-400d-aef0-5fd93242339e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e2e93008-274c-e3c8-cc7d-8b28f9b2ff2f" executionId="5475fd56-6705-438d-a284-881e12ab23e2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="43540a1a-1094-26b3-395c-2ca482a83105" executionId="9c824d92-d5a6-4cdf-badb-237cd69675d1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e0d85dab-cac3-06d7-a5cc-ceca3cebfacc" executionId="5d77ba44-591c-498e-b702-2b023287c3bb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c5518695-e0dd-4b81-e5b0-e2d9ea51c4c3" executionId="304c0ef8-9e32-48b7-a188-4773236e6192" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b3f2bebb-a21c-5ac3-963e-3da8044a0296" executionId="12618ce7-b534-4828-97f8-1e2e504cb316" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="83a1dc62-85d3-f9c6-3f6d-d645302d7527" executionId="6f36318c-01ee-49fc-9b1d-46fbb2127010" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="18fbcb20-5b1a-074b-ac4a-9dd6c49aa666" executionId="db20263a-e747-45d2-8ba6-2927e413be0b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9aa00b8d-f3fb-d9a6-12e0-d786842a928e" executionId="bc6d6d0c-61ea-4577-bfd9-f9a1025dbdf5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fd5318b0-f49b-94ae-363a-258a56d9768e" executionId="e3173af3-edc1-40ea-8f75-2b00112acfb2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d9bba7f9-d676-fc3a-8d8c-12c69906a73f" executionId="fea010f6-45c7-4942-81a1-ccf9d1c43bc6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7e61f7bf-1b58-ddc8-4cdd-92219f63a96d" executionId="0cdc8212-6d39-4f71-9a5a-d4338f078303" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cd184d60-70aa-26a1-50e1-f00429cb5f1f" executionId="4f171b4b-f0dc-414b-991e-fd88d5ba7de2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="310a7302-2e82-2776-ae11-7e6a45b105d0" executionId="63ac5ff1-1e97-4bd2-9266-c623ef04cd83" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2721fdf2-c1a3-4f2f-e583-f05d4a5771c6" executionId="447862c5-fe29-4d11-9818-7ddb6ffe86d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="66eb778e-7e62-2a66-a202-3325dab27585" executionId="ae40c20c-eb17-441e-b4eb-2982bd1cad86" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="61085c34-5aa2-1416-9032-3e19ec81565e" executionId="0ea7ba32-e083-46a7-9877-091497040430" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="906171c6-3fd7-1ba0-c655-5e255abdcf3d" executionId="e7c4fb9d-9009-4764-b525-2b992899e181" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a1812e4a-e218-b2f1-4533-ecab8bc59362" executionId="0ce73739-8ba3-427d-b3c5-a07907af9214" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="04881839-9b04-c479-cc6e-e7ac0ef8bc06" executionId="6e72778b-c2d4-413f-9e75-05bc05b039a4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0be3a985-9b69-08bf-c296-76c0b9426b79" executionId="9d0b4b73-9691-4c62-8893-488d7829933a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ac5a4fa2-3e91-4c5b-09f1-d7e4ab7b9fa0" executionId="be8ca6c6-fb21-4f93-81a9-607bcd220529" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a823f94b-87d7-b186-dc0c-3366ef5a720c" executionId="6d4ebd78-baa0-449b-952c-09139589cec5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="99224b6e-8ea2-cd4e-0b21-ca4651d7f718" executionId="a58c903f-6752-455b-9cc4-638b42f9c58f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7d50699d-c109-30e6-5479-0b6ee4251538" executionId="3167056a-94a1-4d4c-97c5-a7b06405c63f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="42120445-1c10-0323-a240-98f51428eb9b" executionId="10ae2577-97f8-4b1b-b9f7-2857c93d2240" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="586a5378-0510-d33c-8b37-f9b40a20c5e4" executionId="d0b39c1c-1410-44dc-97c7-ad038e152f03" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3fb2c788-10ab-3379-c0ee-669f4329b55e" executionId="59774be2-41fb-4787-b5ab-aaf1c34e7d49" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fe4d9ede-8c2b-025e-2bb5-d81866b8dc37" executionId="17a8b6c0-56f2-4dca-ac01-8caaeac0bb1f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c04693a2-7ced-e5e2-ccf8-deea38249741" executionId="0d252181-517c-46e3-9fbf-55d94513dfe6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ad8ba4cc-6194-7afc-7fc8-0fb6356cca81" executionId="ede09572-15f7-445c-9d17-02905a2af682" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5206e060-de95-65e0-9d73-15f570c7583e" executionId="48907415-34c9-426e-a327-750987fbd8ac" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e4b1c740-0c09-2956-ee58-6f69c09fff58" executionId="c907096c-f706-4a1e-a075-3b31cdbbd291" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="191ce723-b1de-17fb-46f4-5119962c491a" executionId="d210cd73-992a-4672-a600-950f912aa4d0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="275dde12-2dc1-d308-2221-63bcbd1e7d82" executionId="9abd9d50-e061-4ce8-83e7-e6f3e55cf0ce" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="20292c40-76fe-22ee-2044-40a01e8db788" executionId="26a66428-88e6-4e2e-b4e7-fe48bbb7d205" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cb269771-4aea-42a7-e50c-6bf96a0b4913" executionId="25241ee8-db7e-447f-a84a-8eb13deab24b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c6d0dd47-9301-7d1c-5c94-1929575dcc22" executionId="4af784bb-f499-4e3b-8faa-b8fba39d45ab" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="98965d3b-7591-91e2-58c8-458e4928ef3a" executionId="ce503233-064e-431e-95dc-ac5cf8180a17" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c144f98b-b44a-9951-6102-8f937a9ac6ce" executionId="b10aac5a-1cb6-4f34-8fbf-dee365478f03" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c8c7e765-1639-14ba-334f-d5ad4a290568" executionId="4bdd0c7a-fbbd-4cf0-a189-26381ed356bf" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="bdde644f-90f0-c0a8-70fa-c75cc11d2866" executionId="83dab1e2-ad20-45f5-bf44-b9ddb3b0a316" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="56" executed="56" passed="55" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.5.3.1+6b60a9e56a (64-bit .NET 8.0.23)&#xD;
+[xUnit.net 00:00:00.09]   Discovering: LaptopTesterPro.Tests&#xD;
+[xUnit.net 00:00:00.14]   Discovered:  LaptopTesterPro.Tests&#xD;
+[xUnit.net 00:00:00.14]   Starting:    LaptopTesterPro.Tests&#xD;
+[xUnit.net 00:00:00.30]       Expected result.Analysis "✓ CPU-GPU: Cân bằng tốt (High + High)" to contain "cân bằng".&#xD;
+[xUnit.net 00:00:00.30]       Stack Trace:&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Execution.XUnit2TestFramework.Throw(String message)&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Execution.TestFrameworkProvider.Throw(String message)&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Execution.DefaultAssertionStrategy.HandleFailure(String message)&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Execution.AssertionScope.FailWith(Func`1 failReasonFunc)&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Execution.AssertionScope.FailWith(Func`1 failReasonFunc)&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Execution.AssertionScope.FailWith(String message, Object[] args)&#xD;
+[xUnit.net 00:00:00.30]            at FluentAssertions.Primitives.StringAssertions`1.Contain(String expected, String because, Object[] becauseArgs)&#xD;
+[xUnit.net 00:00:00.30]         F:\LaptopTesterPro\src\LaptopTesterPro.Tests\Services\UnifiedAdvisorServiceTests.cs(67,0): at LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldNotDetectBottleneck_WhenBalanced()&#xD;
+[xUnit.net 00:00:00.30]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:00.30]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:32.28]   Finished:    LaptopTesterPro.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="L-VNHC-ANLE01" outcome="Error" timestamp="2026-01-30T16:07:35.5702296+07:00">
+        <Text>[xUnit.net 00:00:00.30]     LaptopTesterPro.Tests.Services.UnifiedAdvisorServiceTests.AssessBottleneck_ShouldNotDetectBottleneck_WhenBalanced [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

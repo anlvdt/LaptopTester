@@ -1,0 +1,96 @@
+<UserControl x:Class="LaptopTesterPro.UI.Controls.DarkDatePicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border x:Name="MainBorder"
+            Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4"
+            Padding="10,8"
+            MinHeight="44">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Date Text -->
+            <TextBlock x:Name="DateText"
+                       Grid.Column="0"
+                       Text="{DynamicResource DatePicker.SelectDate}"
+                       Foreground="{DynamicResource TextPrimary}"
+                       VerticalAlignment="Center"
+                       FontSize="{DynamicResource BodyFontSize}"/>
+
+            <!-- Calendar Icon Button -->
+            <Button x:Name="CalendarButton"
+                    Grid.Column="1"
+                    Content="&#xE787;"
+                    FontFamily="Segoe MDL2 Assets"
+                    FontSize="{DynamicResource BodyFontSize}"
+                    Foreground="{DynamicResource TextSecondary}"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    Padding="4,0,0,0"
+                    Click="CalendarButton_Click"
+                    AutomationProperties.Name="{DynamicResource DatePicker.SelectDate}"
+                    ToolTip="{DynamicResource DatePicker.SelectDate}"/>
+
+            <!-- Popup with Calendar -->
+            <Popup x:Name="CalendarPopup"
+                   PlacementTarget="{Binding ElementName=MainBorder}"
+                   Placement="Bottom"
+                   StaysOpen="False"
+                   AllowsTransparency="True">
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12"
+                        Margin="0,4,0,0">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.35" Color="Black"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <!-- Month/Year Header -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="PrevMonthBtn" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"
+                                    Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0"
+                                    Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="PrevMonth_Click"
+                                    AutomationProperties.Name="{DynamicResource DatePicker.PreviousMonth}"/>
+                            <TextBlock x:Name="MonthYearText" Grid.Column="1"
+                                       Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Button x:Name="NextMonthBtn" Grid.Column="2" Content="&#xE76C;" FontFamily="Segoe MDL2 Assets"
+                                    Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0"
+                                    Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="NextMonth_Click"
+                                    AutomationProperties.Name="{DynamicResource DatePicker.NextMonth}"/>
+                        </Grid>
+
+                        <!-- Day Headers -->
+                        <UniformGrid x:Name="DayHeaders" Columns="7" Margin="0,0,0,8">
+                            <TextBlock Text="{DynamicResource DatePicker.Sun}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Mon}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Tue}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Wed}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Thu}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Fri}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Sat}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                        </UniformGrid>
+
+                        <!-- Days Grid -->
+                        <UniformGrid x:Name="DaysGrid" Columns="7" Rows="6"
+                                     KeyboardNavigation.TabNavigation="Cycle"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </Grid>
+    </Border>
+</UserControl>

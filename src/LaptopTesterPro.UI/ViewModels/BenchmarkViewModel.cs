@@ -1,0 +1,882 @@
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
+using LaptopTesterPro.UI;
+using LaptopTesterPro.UI.Views;
+using System.Collections.ObjectModel;
+using System.Windows.Media;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class BenchmarkViewModel : ObservableObject
+{
+    private readonly IBenchmarkService? _benchmarkService;
+    private readonly IHardwareService? _hardwareService;
+    private readonly IExpertAdvisorService? _advisorService;
+    private readonly ILocalizationService? _localization;
+    private readonly IBenchmarkReferenceService? _referenceService;
+    private readonly IAIAdvisorService? _aiAdvisorService;
+    private readonly ITemperatureService? _temperatureService;
+    private CancellationTokenSource? _cts;
+    private System.Timers.Timer? _realtimeTimer;
+
+    // Localization helper
+    private string L(string key) => _localization?.Get(key) ?? key;
+
+    [ObservableProperty] private bool _isTesting;
+    [ObservableProperty] private bool _hasResult;
+    [ObservableProperty] private bool _hasWarnings;
+
+    // Hardware Info
+    [ObservableProperty] private string _cpuName = "";
+    [ObservableProperty] private string _gpuName = "";
+    [ObservableProperty] private string _gpuVram = "---";
+    [ObservableProperty] private string _gpuType = "";
+    [ObservableProperty] private string _memoryInfo = "";
+
+    // CPU Scores
+    [ObservableProperty] private int _singleCoreScore;
+    [ObservableProperty] private int _multiCoreScore;
+    [ObservableProperty] private string _singleCoreRating = "";
+    [ObservableProperty] private string _multiCoreRating = "";
+
+    // GPU Scores
+    [ObservableProperty] private int _gpuScore;
+    [ObservableProperty] private string _gpuRating = "";
+
+    // Memory Scores
+    [ObservableProperty] private double _memoryReadSpeed;
+    [ObservableProperty] private double _memoryWriteSpeed;
+    [ObservableProperty] private double _memoryCopySpeed;
+    [ObservableProperty] private double _memoryLatency;
+
+    // Progress & Status
+    [ObservableProperty] private int _testProgress;
+    [ObservableProperty] private string _statusMessage = "";
+    [ObservableProperty] private string _currentPhase = "";
+
+    // Real-time Stats
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemperatureDisplay))]
+    [NotifyPropertyChangedFor(nameof(HasValidTemperature))]
+    private double _temperature;
+
+    public string TemperatureDisplay => Temperature > 0 && Temperature <= 120
+        ? $"{Temperature:F0}°C"
+        : "N/A";
+
+    public bool HasValidTemperature => Temperature > 0 && Temperature <= 120;
+    [ObservableProperty] private double _clockSpeed;
+    [ObservableProperty] private double _cpuUsage;
+    [ObservableProperty] private double _gpuUsage;
+    [ObservableProperty] private bool _isOverheating;
+
+    // Expert Advice
+    [ObservableProperty] private string _overallRating = "";
+    [ObservableProperty] private int _overallScore;
+    [ObservableProperty] private Brush _overallRatingColor = Brushes.White;
+    [ObservableProperty] private Brush _overallRatingBackground = new SolidColorBrush(Color.FromRgb(30, 30, 30));
+    
+    // AI Advice
+    [ObservableProperty] private string _aiAdvice = "";
+    [ObservableProperty] private bool _isLoadingAiAdvice;
+    [ObservableProperty] private string _referenceInfo = "";
+    
+    // AI Advice Sections for better display
+    public ObservableCollection<AiAdviceSection> AiSections { get; } = new();
+    
+    [ObservableProperty] private bool _hasAiSections;
+    
+
+    // VM Detection
+    public bool IsVirtualMachine => VmDetectionService.IsVirtualMachine;
+    public string VmWarningMessage => VmDetectionService.WarningMessage;
+
+    // AI vs Expert Advice visibility
+    public bool IsAiConfigured => _aiAdvisorService?.IsConfigured ?? false;
+    public bool ShowExpertAdvice => !IsAiConfigured;
+
+    // Collections
+    public ObservableCollection<CpuComparisonItem> CpuComparisons { get; } = new();
+    public ObservableCollection<string> SuitableUseCases { get; } = new();
+    public ObservableCollection<string> Warnings { get; } = new();
+
+    public BenchmarkViewModel() : this(null, null, null, null, null, null, null) { }
+
+    public BenchmarkViewModel(IBenchmarkService? benchmarkService, IHardwareService? hardwareService, 
+        IExpertAdvisorService? advisorService, ILocalizationService? localization,
+        IBenchmarkReferenceService? referenceService = null, IAIAdvisorService? aiAdvisorService = null,
+        ITemperatureService? temperatureService = null)
+    {
+        _benchmarkService = benchmarkService;
+        _hardwareService = hardwareService;
+        _advisorService = advisorService;
+        _localization = localization;
+        _referenceService = referenceService ?? new BenchmarkReferenceService();
+        _aiAdvisorService = aiAdvisorService;
+        _temperatureService = temperatureService;
+        
+        StatusMessage = L("benchmark.clickToStart");
+        _ = LoadHardwareInfoAsync(); // Fire-and-forget with async Task
+        InitializeComparisons();
+        _ = LoadRealtimeStatsAsync();
+    }
+
+    private async Task LoadRealtimeStatsAsync()
+    {
+        if (_hardwareService == null) return;
+        
+        try
+        {
+            var cpuInfo = await _hardwareService.GetCpuInfoAsync();
+            ClockSpeed = cpuInfo.MaxClockSpeed;
+            CpuUsage = 5;
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] Ignore errors : {ex.Message}"); }
+    }
+
+    private void StartRealtimeMonitoring()
+    {
+        _realtimeTimer?.Stop();
+        _realtimeTimer = new System.Timers.Timer(500); // Update every 500ms
+        _realtimeTimer.Elapsed += (s, e) => UpdateRealtimeStats();
+        _realtimeTimer.Start();
+    }
+
+    private void StopRealtimeMonitoring()
+    {
+        _realtimeTimer?.Stop();
+        _realtimeTimer?.Dispose();
+        _realtimeTimer = null;
+    }
+
+    private double _lastTemperature;
+    private double _lastClockSpeed;
+    private double _lastCpuUsage;
+    private double _lastGpuUsage;
+    private int _statsBusy; // reentrancy guard for 500ms timer + slow WMI
+
+    private void UpdateRealtimeStats()
+    {
+        if (!IsTesting) return;
+        // Never run WMI on UI thread — timer callback + Dispatcher.Invoke was janking the UI
+        if (System.Threading.Interlocked.CompareExchange(ref _statsBusy, 1, 0) != 0) return;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                double cpu = _lastCpuUsage;
+                try
+                {
+                    using var cpuSearcher = new System.Management.ManagementObjectSearcher(
+                        "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'");
+                    foreach (var obj in cpuSearcher.Get())
+                    {
+                        cpu = Convert.ToDouble(obj["PercentProcessorTime"]);
+                        break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] CPU usage WMI failed: {ex.Message}");
+                }
+
+                var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                if (dispatcher != null)
+                {
+                    await dispatcher.InvokeAsync(() =>
+                    {
+                        if (!IsTesting) return;
+                        _lastCpuUsage = cpu;
+                        CpuUsage = cpu;
+                        IsOverheating = _lastTemperature > 90 && _lastTemperature <= 120;
+                    });
+                }
+
+                await UpdateGpuLoadAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _statsBusy, 0);
+            }
+        });
+    }
+
+    private void RestoreLastStats()
+    {
+        // Restore last known values after benchmark completes
+        if (_lastTemperature > 0) Temperature = _lastTemperature;
+        if (_lastClockSpeed > 0) ClockSpeed = _lastClockSpeed;
+        if (_lastCpuUsage > 0) CpuUsage = _lastCpuUsage;
+        if (_lastGpuUsage > 0) GpuUsage = _lastGpuUsage;
+    }
+
+    private async Task UpdateGpuLoadAsync()
+    {
+        if (_temperatureService == null || !IsTesting) return;
+        try
+        {
+            var load = await _temperatureService.GetGpuLoadPercentAsync();
+            await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                _lastGpuUsage = load;
+                GpuUsage = load;
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] GPU load read failed: {ex.Message}");
+        }
+    }
+
+    private async Task LoadHardwareInfoAsync()
+    {
+        try
+        {
+            if (_hardwareService == null)
+            {
+                CpuName = L("benchmark.serviceError");
+                GpuName = L("benchmark.serviceError");
+                GpuVram = "---";
+                GpuType = "";
+                MemoryInfo = L("benchmark.serviceError");
+                return;
+            }
+
+            var cpuInfo = await _hardwareService.GetCpuInfoAsync();
+            CpuName = cpuInfo.Name;
+
+            var gpuList = await _hardwareService.GetGpuInfoAsync();
+            var gpuInfo = gpuList.FirstOrDefault();
+            if (gpuInfo != null)
+            {
+                GpuName = gpuInfo.Name;
+                var vramGB = gpuInfo.VideoMemory / (1024.0 * 1024 * 1024);
+                GpuVram = vramGB > 0.5 ? $"{vramGB:F0}GB" : L("benchmark.shared");
+                GpuType = gpuInfo.Name.ToLower().Contains("intel") || gpuInfo.Name.ToLower().Contains("amd radeon graphics") 
+                    ? L("benchmark.integrated") : L("benchmark.discrete");
+            }
+
+            var ramInfo = await _hardwareService.GetRamInfoAsync();
+            var totalGB = ramInfo.TotalCapacity / (1024.0 * 1024 * 1024);
+            var memType = !string.IsNullOrEmpty(ramInfo.MemoryType) ? ramInfo.MemoryType : "DDR";
+            MemoryInfo = $"{totalGB:F0}GB {memType}-{ramInfo.Speed}";
+        }
+        catch (Exception ex)
+        {
+            CpuName = $"{L("common.error")}: {ex.Message}";
+            GpuName = L("hardware.errorLoadingGpu");
+            MemoryInfo = L("hardware.errorLoadingRam");
+        }
+    }
+
+    private void InitializeComparisons()
+    {
+        // Reference CPUs for comparison (2026 standards)
+        CpuComparisons.Clear();
+        CpuComparisons.Add(new CpuComparisonItem("i9-14900K", 3200, 0, false));
+        CpuComparisons.Add(new CpuComparisonItem("Ryzen 9 7950X", 2900, 0, false));
+        CpuComparisons.Add(new CpuComparisonItem("i7-13700K", 2500, 0, false));
+        CpuComparisons.Add(new CpuComparisonItem("i5-13600K", 2100, 0, false));
+        CpuComparisons.Add(new CpuComparisonItem("Ryzen 5 7600X", 1900, 0, false));
+        CpuComparisons.Add(new CpuComparisonItem(L("benchmark.yourCpu"), 0, 0, true));
+    }
+
+
+    [RelayCommand]
+    private async Task RunAllBenchmarksAsync()
+    {
+        _cts = new CancellationTokenSource();
+        IsTesting = true;
+        TestProgress = 0;
+        ResetScores();
+        StartRealtimeMonitoring();
+
+        try
+        {
+            // CPU Benchmark (0-50%)
+            CurrentPhase = "CPU Benchmark";
+            StatusMessage = L("benchmark.testingSingleCore");
+            await RunCpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p / 2));
+
+            // GPU Benchmark (50-75%)
+            CurrentPhase = "GPU Benchmark";
+            StatusMessage = L("benchmark.testingGpu");
+            await RunGpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = 50 + p / 4));
+
+            // Memory Benchmark (75-100%)
+            CurrentPhase = "Memory Benchmark";
+            StatusMessage = L("benchmark.testingMemory");
+            await RunMemoryBenchmarkInternalAsync(new Progress<int>(p => TestProgress = 75 + p / 4));
+
+            CalculateOverallScore();
+            StatusMessage = L("benchmark.complete");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = L("benchmark.stopped");
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"{L("common.error")}: {ex.Message}";
+        }
+        finally
+        {
+            StopRealtimeMonitoring();
+            RestoreLastStats();
+            IsTesting = false;
+            CurrentPhase = "";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RunCpuBenchmarkAsync()
+    {
+        _cts = new CancellationTokenSource();
+        IsTesting = true;
+        TestProgress = 0;
+        SingleCoreScore = 0;
+        MultiCoreScore = 0;
+        StartRealtimeMonitoring();
+
+        try
+        {
+            CurrentPhase = "CPU Benchmark";
+            await RunCpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p));
+            CalculateOverallScore();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = L("benchmark.stopped");
+        }
+        finally
+        {
+            StopRealtimeMonitoring();
+            RestoreLastStats();
+            IsTesting = false;
+            CurrentPhase = "";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RunGpuBenchmarkAsync()
+    {
+        _cts = new CancellationTokenSource();
+        IsTesting = true;
+        TestProgress = 0;
+        GpuScore = 0;
+        StartRealtimeMonitoring();
+
+        try
+        {
+            CurrentPhase = "GPU Benchmark";
+            await RunGpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p));
+            CalculateOverallScore();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = L("benchmark.stopped");
+        }
+        finally
+        {
+            StopRealtimeMonitoring();
+            RestoreLastStats();
+            IsTesting = false;
+            CurrentPhase = "";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RunMemoryBenchmarkAsync()
+    {
+        _cts = new CancellationTokenSource();
+        IsTesting = true;
+        TestProgress = 0;
+        MemoryReadSpeed = 0;
+        MemoryWriteSpeed = 0;
+        StartRealtimeMonitoring();
+
+        try
+        {
+            CurrentPhase = "Memory Benchmark";
+            await RunMemoryBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p));
+            CalculateOverallScore();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = L("benchmark.stopped");
+        }
+        finally
+        {
+            StopRealtimeMonitoring();
+            RestoreLastStats();
+            IsTesting = false;
+            CurrentPhase = "";
+        }
+    }
+
+    private async Task RunCpuBenchmarkInternalAsync(IProgress<int> progress)
+    {
+        StatusMessage = L("benchmark.testingSingleCore");
+
+        if (_benchmarkService == null)
+        {
+            StatusMessage = L("error.benchmarkService");
+            return;
+        }
+
+        var result = await _benchmarkService.RunCpuBenchmarkAsync(progress, _cts!.Token);
+        SingleCoreScore = result.SingleCoreScore;
+        MultiCoreScore = result.MultiCoreScore;
+        
+        // Store real values from benchmark result
+        _lastTemperature = result.MaxTempC > 0 ? result.MaxTempC : _lastTemperature;
+        _lastClockSpeed = result.AvgClockMHz > 0 ? result.AvgClockMHz : _lastClockSpeed;
+        Temperature = _lastTemperature;
+        ClockSpeed = _lastClockSpeed;
+        IsOverheating = result.MaxTempC > 90;
+
+        // Update ratings
+        SingleCoreRating = GetSingleCoreRating(SingleCoreScore);
+        MultiCoreRating = GetMultiCoreRating(MultiCoreScore);
+        
+        // Update comparison chart
+        UpdateCpuComparison(SingleCoreScore);
+
+        StatusMessage = $"CPU: S:{SingleCoreScore:N0} M:{MultiCoreScore:N0}";
+        
+        TestResultsStore.Instance.UpdateResult(TestNames.CPUBenchmark, TestStatus.Passed, 
+            $"Single: {SingleCoreScore:N0} | Multi: {MultiCoreScore:N0}");
+    }
+
+    private async Task RunGpuBenchmarkInternalAsync(IProgress<int> progress)
+    {
+        StatusMessage = L("benchmark.testingGpu");
+
+        if (_benchmarkService == null)
+        {
+            StatusMessage = L("error.benchmarkService");
+            return;
+        }
+
+        var result = await _benchmarkService.RunGpuBenchmarkAsync(progress, _cts!.Token);
+        GpuScore = result.Score;
+        
+        // Store real values from benchmark result
+        _lastTemperature = result.MaxTempC > 0 ? result.MaxTempC : _lastTemperature;
+        Temperature = _lastTemperature;
+        IsOverheating = result.MaxTempC > 85 && result.MaxTempC <= 120;
+
+        // Prefer service rating (DX12 scale) when present; else map by score bands
+        GpuRating = !string.IsNullOrWhiteSpace(result.Rating) ? result.Rating : GetGpuRating(GpuScore);
+        StatusMessage = string.IsNullOrWhiteSpace(result.Disclaimer)
+            ? $"GPU: {GpuScore:N0} pts"
+            : $"GPU: {GpuScore:N0} pts · {result.Disclaimer}";
+        
+        TestResultsStore.Instance.UpdateResult(TestNames.GPUBenchmark, TestStatus.Passed,
+            string.IsNullOrWhiteSpace(result.Disclaimer)
+                ? $"Score: {GpuScore:N0} | {GpuRating}"
+                : $"Score: {GpuScore:N0} | {GpuRating} | {result.Disclaimer}");
+    }
+
+    private async Task RunMemoryBenchmarkInternalAsync(IProgress<int> progress)
+    {
+        StatusMessage = L("benchmark.testingMemory");
+
+        if (_benchmarkService == null)
+        {
+            StatusMessage = L("error.benchmarkService");
+            return;
+        }
+
+        var result = await _benchmarkService.RunMemoryBenchmarkAsync(progress, _cts!.Token);
+        MemoryReadSpeed = result.ReadMBps;
+        MemoryWriteSpeed = result.WriteMBps;
+        MemoryCopySpeed = result.CopyMBps;
+        MemoryLatency = result.LatencyNs;
+
+        StatusMessage = $"RAM: R:{MemoryReadSpeed:N0} W:{MemoryWriteSpeed:N0} MB/s";
+        
+        TestResultsStore.Instance.UpdateResult(TestNames.RAM, TestStatus.Passed, 
+            $"R:{MemoryReadSpeed:N0} W:{MemoryWriteSpeed:N0} MB/s | {MemoryLatency:F1}ns");
+    }
+
+    [RelayCommand]
+    private void StopBenchmark()
+    {
+        _cts?.Cancel();
+        IsTesting = false;
+        StatusMessage = L("benchmark.stopped");
+        CurrentPhase = "";
+    }
+
+    private void ResetScores()
+    {
+        SingleCoreScore = 0;
+        MultiCoreScore = 0;
+        GpuScore = 0;
+        MemoryReadSpeed = 0;
+        MemoryWriteSpeed = 0;
+        MemoryCopySpeed = 0;
+        MemoryLatency = 0;
+        // Don't reset real-time stats - they should persist after benchmark
+        // Temperature = 0;
+        // ClockSpeed = 0;
+        // CpuUsage = 0;
+        // GpuUsage = 0;
+        SingleCoreRating = "";
+        MultiCoreRating = "";
+        GpuRating = "";
+        HasResult = false;
+        SuitableUseCases.Clear();
+        Warnings.Clear();
+    }
+
+    private void UpdateCpuComparison(int score)
+    {
+        var maxScore = 3200; // i9-14900K reference
+        foreach (var item in CpuComparisons)
+        {
+            if (item.IsCurrentCpu)
+            {
+                item.Score = score;
+            }
+            item.BarWidth = Math.Min(200, (item.Score / (double)maxScore) * 200);
+        }
+        
+        // Sort by score descending
+        var sorted = CpuComparisons.OrderByDescending(x => x.Score).ToList();
+        CpuComparisons.Clear();
+        foreach (var item in sorted)
+        {
+            CpuComparisons.Add(item);
+        }
+    }
+
+    private void CalculateOverallScore()
+    {
+        HasResult = SingleCoreScore > 0 || GpuScore > 0 || MemoryReadSpeed > 0;
+        if (!HasResult) return;
+
+        // Use reference service for accurate comparison
+        var benchmarkResult = new BenchmarkTestResult(
+            CpuName, GpuName, SingleCoreScore, MultiCoreScore, GpuScore,
+            MemoryReadSpeed, MemoryWriteSpeed);
+        
+        var comparison = _referenceService?.CompareBenchmark(benchmarkResult);
+        
+        if (comparison != null)
+        {
+            // Use reference-based assessment
+            OverallScore = (int)((comparison.SingleCorePercent + comparison.MultiCorePercent + comparison.GpuPercent) / 3);
+            
+            SuitableUseCases.Clear();
+            Warnings.Clear();
+            
+            foreach (var useCase in comparison.SuitableUseCases)
+                SuitableUseCases.Add(useCase);
+            
+            foreach (var warning in comparison.Warnings)
+                Warnings.Add(warning);
+            
+            // Set rating based on tier
+            SetRatingFromTier(comparison.OverallTier);
+            
+            // Build reference info - show useful information
+            var refInfo = new System.Text.StringBuilder();
+            if (comparison.CpuReference != null)
+            {
+                refInfo.AppendLine($"CPU: {comparison.CpuReference.Name}");
+                refInfo.AppendLine(string.Format(L("benchmark.segmentLabel"), comparison.CpuReference.Tier));
+                refInfo.AppendLine(string.Format(L("benchmark.tdpLabel"), comparison.CpuReference.TdpW));
+                refInfo.AppendLine(string.Format(L("benchmark.sourceLabel"), comparison.CpuReference.Source));
+            }
+            if (comparison.GpuReference != null)
+            {
+                refInfo.AppendLine($"GPU: {comparison.GpuReference.Name}");
+                refInfo.AppendLine(string.Format(L("benchmark.segmentLabel"), comparison.GpuReference.Tier));
+                if (comparison.GpuReference.VramGB > 0)
+                    refInfo.AppendLine(string.Format(L("benchmark.vramLabel"), comparison.GpuReference.VramGB));
+                else
+                    refInfo.AppendLine(L("benchmark.typeIntegrated"));
+            }
+            ReferenceInfo = refInfo.ToString();
+        }
+        else
+        {
+            // Fallback to simple assessment
+            SetSimpleRating();
+        }
+        
+        HasWarnings = Warnings.Count > 0;
+        
+        // Request AI advice asynchronously
+        _ = GetAiAdviceAsync(benchmarkResult, comparison);
+    }
+    
+    private void SetRatingFromTier(string tier)
+    {
+        OverallRating = tier;
+        var lowerTier = tier.ToLowerInvariant();
+        
+        if (lowerTier.Contains("flagship") || lowerTier.Contains("cao cấp"))
+        {
+            OverallRatingColor = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(16, 185, 129)) { Opacity = 0.15 };
+        }
+        else if (lowerTier.Contains("high") || lowerTier.Contains("hiệu năng") || lowerTier.Contains("gaming"))
+        {
+            OverallRatingColor = new SolidColorBrush(Color.FromRgb(59, 130, 246));
+            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(59, 130, 246)) { Opacity = 0.15 };
+        }
+        else if (lowerTier.Contains("mid") || lowerTier.Contains("tầm trung"))
+        {
+            OverallRatingColor = new SolidColorBrush(Color.FromRgb(139, 92, 246));
+            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(139, 92, 246)) { Opacity = 0.15 };
+        }
+        else if (lowerTier.Contains("ultrabook") || lowerTier.Contains("văn phòng"))
+        {
+            OverallRatingColor = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(245, 158, 11)) { Opacity = 0.15 };
+        }
+        else
+        {
+            OverallRatingColor = new SolidColorBrush(Color.FromRgb(156, 163, 175));
+            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(156, 163, 175)) { Opacity = 0.15 };
+        }
+    }
+    
+    private void SetSimpleRating()
+    {
+        SuitableUseCases.Clear();
+        Warnings.Clear();
+        
+        if (SingleCoreScore > 2000 && GpuScore > 10000)
+        {
+            OverallRating = L("benchmark.highPerformance");
+            SuitableUseCases.Add(L("benchmark.suitableGaming"));
+        }
+        else if (SingleCoreScore > 1500)
+        {
+            OverallRating = L("benchmark.goodOffice");
+            SuitableUseCases.Add(L("benchmark.suitableOffice"));
+        }
+        else
+        {
+            OverallRating = L("benchmark.basicTier");
+            SuitableUseCases.Add(L("benchmark.suitableLight"));
+        }
+        
+        OverallRatingColor = new SolidColorBrush(Color.FromRgb(156, 163, 175));
+        OverallRatingBackground = new SolidColorBrush(Color.FromRgb(156, 163, 175)) { Opacity = 0.15 };
+    }
+    
+    private async Task GetAiAdviceAsync(BenchmarkTestResult result, BenchmarkComparison? comparison)
+    {
+        if (_aiAdvisorService == null)
+        {
+            AiAdvice = L("ai.serviceNotAvailable");
+            HasAiSections = false;
+            return;
+        }
+        
+        if (!_aiAdvisorService.IsConfigured)
+        {
+            AiAdvice = L("ai.notConfigured");
+            HasAiSections = false;
+            return;
+        }
+        
+        IsLoadingAiAdvice = true;
+        AiAdvice = L("ai.analyzing");
+        AiSections.Clear();
+        HasAiSections = false;
+        
+        try
+        {
+            var aiResult = await _aiAdvisorService.AnalyzeBenchmarkAsync(
+                result.CpuName,
+                result.SingleCoreScore,
+                result.MultiCoreScore,
+                result.GpuName,
+                result.GpuScore,
+                result.MemoryReadMBps,
+                result.MemoryWriteMBps,
+                0, // latency
+                _lastTemperature
+            );
+            
+            if (aiResult.Success)
+            {
+                AiAdvice = aiResult.RawResponse;
+                ParseAiSections(aiResult.RawResponse);
+            }
+            else
+            {
+                AiAdvice = string.Format(L("ai.cannotGetAdvice"), aiResult.ErrorMessage);
+            }
+        }
+        catch (Exception ex)
+        {
+            AiAdvice = string.Format(L("common.errorFormat"), ex.Message);
+        }
+        finally
+        {
+            IsLoadingAiAdvice = false;
+        }
+    }
+    
+    private void ParseAiSections(string rawResponse)
+    {
+        if (string.IsNullOrWhiteSpace(rawResponse)) return;
+        
+        // Parse sections from AI response
+        var sectionPatterns = new Dictionary<string, string>
+        {
+            { "[PHÂN TÍCH HIỆU NĂNG]", "Info" },
+            { "[PHAN TICH HIEU NANG]", "Info" },
+            { "[CÔNG VIỆC PHÙ HỢP]", "Success" },
+            { "[CONG VIEC PHU HOP]", "Success" },
+            { "[HẠN CHẾ & CẢNH BÁO]", "Warning" },
+            { "[HAN CHE & CANH BAO]", "Warning" },
+            { "[LỜI KHUYÊN ĐẦU TƯ]", "Info" },
+            { "[LOI KHUYEN DAU TU]", "Info" },
+
+            { "[CPU]", "Success" },
+            { "[GPU]", "Warning" },
+            { "[RAM]", "Success" },
+            { "[NHIỆT ĐỘ]", "Info" },
+            { "[NHIET DO]", "Info" },
+            
+            // Legacy for compatibility
+            { "[ĐIỂM TỔNG THỂ]", "Info" },
+            { "[PHÙ HỢP CHO]", "Success" },
+            { "[KHUYẾN NGHỊ]", "Info" },
+            { "[KẾT LUẬN]", "Success" },
+        };
+        
+        var lines = rawResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        AiAdviceSection? currentSection = null;
+        var contentBuilder = new System.Text.StringBuilder();
+        
+        foreach (var line in lines)
+        {
+            var trimmedLine = line.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
+            
+            // Check if this line starts a new section
+            bool isNewSection = false;
+            foreach (var pattern in sectionPatterns)
+            {
+                if (trimmedLine.ToUpper().Contains(pattern.Key))
+                {
+                    // Save previous section
+                    if (currentSection != null)
+                    {
+                        currentSection.Content = contentBuilder.ToString().Trim();
+                        if (!string.IsNullOrWhiteSpace(currentSection.Content))
+                        {
+                            System.Windows.Application.Current?.Dispatcher?.Invoke(() => AiSections.Add(currentSection));
+                        }
+                    }
+                    
+                    // Extract title (remove brackets and asterisks)
+                    var title = trimmedLine
+                        .Replace("[", "").Replace("]", "")
+                        .Replace("**", "").Replace("*", "")
+                        .Trim();
+                    
+                    currentSection = new AiAdviceSection
+                    {
+                        Title = title,
+                        IconColor = pattern.Value
+                    };
+                    contentBuilder.Clear();
+                    isNewSection = true;
+                    break;
+                }
+            }
+            
+            if (!isNewSection && currentSection != null)
+            {
+                // Clean up markdown formatting
+                var cleanLine = trimmedLine
+                    .Replace("**", "")
+                    .Replace("*", "")
+                    .TrimStart('-', ' ');
+                if (!string.IsNullOrWhiteSpace(cleanLine))
+                    contentBuilder.AppendLine(cleanLine);
+            }
+        }
+        
+        // Add last section
+        if (currentSection != null)
+        {
+            currentSection.Content = contentBuilder.ToString().Trim();
+            if (!string.IsNullOrWhiteSpace(currentSection.Content))
+            {
+                System.Windows.Application.Current?.Dispatcher?.Invoke(() => AiSections.Add(currentSection));
+            }
+        }
+
+        HasAiSections = AiSections.Count > 0;
+    }
+    
+
+
+    private string GetSingleCoreRating(int score)
+    {
+        if (score >= 2000) return L("benchmark.tier.flagship");
+        if (score >= 1700) return L("benchmark.tier.highend");
+        if (score >= 1400) return L("benchmark.tier.midrange");
+        if (score >= 1000) return L("benchmark.tier.budget");
+        return L("benchmark.tier.entry");
+    }
+
+    private string GetMultiCoreRating(int score)
+    {
+        if (score >= 20000) return L("benchmark.tier.flagship");
+        if (score >= 14000) return L("benchmark.tier.highend");
+        if (score >= 10000) return L("benchmark.tier.midrange");
+        if (score >= 6000) return L("benchmark.tier.budget");
+        return L("benchmark.tier.entry");
+    }
+
+    private string GetGpuRating(int score)
+    {
+        if (score >= 15000) return L("benchmark.tier.flagship");
+        if (score >= 10000) return L("benchmark.tier.highend");
+        if (score >= 6000) return L("benchmark.tier.midrange");
+        if (score >= 3000) return L("benchmark.tier.budget");
+        return L("benchmark.tier.integrated");
+    }
+}
+
+public partial class CpuComparisonItem : ObservableObject
+{
+    public string Name { get; set; }
+    
+    [ObservableProperty] private int _score;
+    [ObservableProperty] private double _barWidth;
+    
+    public bool IsCurrentCpu { get; set; }
+    
+    public string FontWeight => IsCurrentCpu ? "Bold" : "Normal";
+    public Brush Color => IsCurrentCpu 
+        ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(29, 185, 84)) 
+        : new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 100, 100));
+    public Brush TextColor => IsCurrentCpu 
+        ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(29, 185, 84)) 
+        : new SolidColorBrush(System.Windows.Media.Color.FromRgb(180, 180, 180));
+
+    public CpuComparisonItem(string name, int score, double barWidth, bool isCurrentCpu)
+    {
+        Name = name;
+        Score = score;
+        BarWidth = barWidth;
+        IsCurrentCpu = isCurrentCpu;
+    }
+}

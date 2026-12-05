@@ -1,0 +1,437 @@
+using System.Diagnostics;
+using System.Management;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+
+namespace LaptopTesterPro.Core.Services;
+
+public class WiFiTestService : IWiFiTestService
+{
+    // Shared HttpClient — avoids socket exhaustion from repeated new HttpClient()
+    private static readonly HttpClient _httpClient = CreateHttpClient();
+
+    private static HttpClient CreateHttpClient()
+    {
+        var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        c.DefaultRequestHeaders.TryAddWithoutValidation(
+            "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LaptopTesterPro/3.8");
+        return c;
+    }
+    // === Native WiFi API P/Invoke ===
+    [DllImport("wlanapi.dll", SetLastError = true)]
+    private static extern int WlanOpenHandle(int dwClientVersion, IntPtr pReserved, out int pdwNegotiatedVersion, out IntPtr phClientHandle);
+    
+    [DllImport("wlanapi.dll", SetLastError = true)]
+    private static extern int WlanCloseHandle(IntPtr hClientHandle, IntPtr pReserved);
+    
+    [DllImport("wlanapi.dll", SetLastError = true)]
+    private static extern int WlanEnumInterfaces(IntPtr hClientHandle, IntPtr pReserved, out IntPtr ppInterfaceList);
+    
+    [DllImport("wlanapi.dll")]
+    private static extern void WlanFreeMemory(IntPtr pMemory);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WLAN_INTERFACE_INFO
+    {
+        public Guid InterfaceGuid;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string strInterfaceDescription;
+        public int isState; // WLAN_INTERFACE_STATE
+    }
+
+    public async Task<WiFiAdapterInfo> GetAdapterInfoAsync()
+    {
+        return await Task.Run(() =>
+        {
+            try
+            {
+                // === Layer 1: Native WiFi API (language-independent, most reliable) ===
+                try
+                {
+                    if (WlanOpenHandle(2, IntPtr.Zero, out _, out var clientHandle) == 0)
+                    {
+                        try
+                        {
+                            if (WlanEnumInterfaces(clientHandle, IntPtr.Zero, out var pList) == 0 && pList != IntPtr.Zero)
+                            {
+                                try
+                                {
+                                    // First 4 bytes = dwNumberOfItems
+                                    int count = Marshal.ReadInt32(pList);
+                                    if (count > 0)
+                                    {
+                                        // Offset 8 (4 bytes count + 4 bytes index) to first WLAN_INTERFACE_INFO
+                                        var infoPtr = pList + 8;
+                                        var info = Marshal.PtrToStructure<WLAN_INTERFACE_INFO>(infoPtr);
+                                        
+                                        // Get MAC from NetworkInterface matching this adapter
+                                        string mac = "Unknown";
+                                        bool enabled = info.isState > 0; // 0 = not_ready
+                                        
+                                        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                                        {
+                                            if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 &&
+                                                ni.Description == info.strInterfaceDescription)
+                                            {
+                                                mac = string.Join(":", ni.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")));
+                                                enabled = ni.OperationalStatus == OperationalStatus.Up;
+                                                break;
+                                            }
+                                        }
+                                        
+                                        return new WiFiAdapterInfo(info.strInterfaceDescription, mac, enabled);
+                                    }
+                                }
+                                finally { WlanFreeMemory(pList); }
+                            }
+                        }
+                        finally { WlanCloseHandle(clientHandle, IntPtr.Zero); }
+                    }
+                }
+                catch { /* Native WiFi not available, try WMI */ }
+
+                // === Layer 2: WMI with AdapterTypeID=9 (language-independent) ===
+                using var searcher = new ManagementObjectSearcher(
+                    "SELECT Name, MACAddress, NetEnabled FROM Win32_NetworkAdapter WHERE " +
+                    "(AdapterTypeID = 9 OR Name LIKE '%Wi-Fi%' OR Name LIKE '%Wireless%' OR " +
+                    "Name LIKE '%WLAN%' OR Name LIKE '%802.11%' OR Name LIKE '%WiFi%') " +
+                    "AND PhysicalAdapter = TRUE");
+
+                foreach (var adapter in searcher.Get().Cast<ManagementObject>())
+                {
+                    var name = adapter["Name"]?.ToString() ?? "Unknown";
+                    var mac = adapter["MACAddress"]?.ToString() ?? "Unknown";
+                    var enabled = Convert.ToBoolean(adapter["NetEnabled"] ?? false);
+
+                    return new WiFiAdapterInfo(name, mac, enabled);
+                }
+
+                // === Layer 3: .NET NetworkInterface ===
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
+                    {
+                        var mac = string.Join(":", ni.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")));
+                        return new WiFiAdapterInfo(ni.Description, mac, ni.OperationalStatus == OperationalStatus.Up);
+                    }
+                }
+
+                return new WiFiAdapterInfo("Not Found", "N/A", false);
+            }
+            catch
+            {
+                return new WiFiAdapterInfo("Unknown", "N/A", false);
+            }
+        });
+    }
+
+    public async Task<List<WiFiNetworkInfo>> ScanNetworksAsync()
+    {
+        return await Task.Run(() =>
+        {
+            var networks = new List<WiFiNetworkInfo>();
+
+            try
+            {
+                // Use netsh to scan WiFi networks
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "netsh",
+                    Arguments = "wlan show networks mode=bssid",
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                using var process = Process.Start(psi);
+                if (process == null) return networks;
+
+                var output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+
+                // Parse output — bilingual patterns for EN and VI netsh
+                var ssidPattern = new Regex(@"SSID\s*\d*\s*:\s*(.+)", RegexOptions.Multiline);
+                var signalPattern = new Regex(@"(?:Signal|T(?:í|i)n hi(?:ệ|e)u)\s*:\s*(\d+)%", RegexOptions.Multiline);
+                var authPattern = new Regex(@"(?:Authentication|X(?:á|a)c th(?:ự|u)c)\s*:\s*(.+)", RegexOptions.Multiline);
+
+                var ssidMatches = ssidPattern.Matches(output);
+                var signalMatches = signalPattern.Matches(output);
+                var authMatches = authPattern.Matches(output);
+
+                var currentConnection = GetCurrentConnectionSync();
+
+                for (int i = 0; i < ssidMatches.Count; i++)
+                {
+                    var ssid = ssidMatches[i].Groups[1].Value.Trim();
+                    if (string.IsNullOrEmpty(ssid)) continue;
+
+                    var signal = i < signalMatches.Count 
+                        ? int.Parse(signalMatches[i].Groups[1].Value) 
+                        : 0;
+                    var auth = i < authMatches.Count 
+                        ? authMatches[i].Groups[1].Value.Trim() 
+                        : "Unknown";
+                    var isConnected = currentConnection?.Ssid == ssid;
+
+                    networks.Add(new WiFiNetworkInfo(ssid, signal, auth, isConnected));
+                }
+            }
+            catch {
+                    // Intentionally empty - exception swallowed
+                }
+
+            return networks.OrderByDescending(n => n.SignalStrength).ToList();
+        });
+    }
+
+    public async Task<WiFiConnectionInfo?> GetCurrentConnectionAsync()
+    {
+        return await Task.Run(GetCurrentConnectionSync);
+    }
+
+    private WiFiConnectionInfo? GetCurrentConnectionSync()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "netsh",
+                Arguments = "wlan show interfaces",
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using var process = Process.Start(psi);
+            if (process == null) return null;
+
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+
+            // Check both EN and VI disconnected states
+            if ((!output.Contains("State") && !output.Contains("Trạng thái") && !output.Contains("Tr\u1ea1ng th\u00e1i")) ||
+                output.Contains("disconnected") || output.Contains("đã ngắt kết nối") || output.Contains("\u0111\u00e3 ng\u1eaft k\u1ebft n\u1ed1i"))
+                return null;
+
+            // Bilingual regex patterns for EN and VI netsh output
+            var ssidMatch = Regex.Match(output, @"SSID\s*:\s*(.+)");
+            var signalMatch = Regex.Match(output, @"(?:Signal|T(?:í|i)n hi(?:ệ|e)u)\s*:\s*(\d+)%");
+            var speedMatch = Regex.Match(output, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))\s*:\s*(\d+)");
+            var channelMatch = Regex.Match(output, @"(?:Channel|K(?:ê|e)nh)\s*:\s*(\d+)");
+            var radioTypeMatch = Regex.Match(output, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)\s*:\s*(.+)");
+
+            if (!ssidMatch.Success) return null;
+
+            var ssid = ssidMatch.Groups[1].Value.Trim();
+            var signal = signalMatch.Success ? int.Parse(signalMatch.Groups[1].Value) : 0;
+            var speed = speedMatch.Success ? int.Parse(speedMatch.Groups[1].Value) : 0;
+            var channel = channelMatch.Success ? int.Parse(channelMatch.Groups[1].Value) : 0;
+            
+            // Determine band from channel number
+            string band = "Unknown";
+            if (channel > 0)
+            {
+                if (channel >= 1 && channel <= 14)
+                    band = "2.4 GHz";
+                else if (channel >= 36 && channel <= 177)
+                    band = "5 GHz";
+                else if (channel >= 1 && channel <= 233) // Wi-Fi 6E channels
+                    band = "6 GHz";
+            }
+            
+            // Fallback: determine from radio type string
+            if (band == "Unknown" && radioTypeMatch.Success)
+            {
+                var radioType = radioTypeMatch.Groups[1].Value.Trim().ToLower();
+                if (radioType.Contains("ax") || radioType.Contains("ac") || radioType.Contains("n"))
+                    band = speed > 72 ? "5 GHz (estimated)" : "2.4 GHz (estimated)";
+            }
+            
+            // Band warning: connected to 2.4GHz when adapter supports 5GHz
+            string? bandWarning = null;
+            if (band.StartsWith("2.4"))
+            {
+                if (speed > 72) // If adapter supports high link speeds, it likely supports 5GHz 
+                    bandWarning = "ℹ️ Connected to 2.4 GHz band — try connecting to 5 GHz for better speed";
+                else
+                    bandWarning = "ℹ️ Connected to 2.4 GHz band — range is good but speed is limited";
+            }
+
+            // Get IP info
+            string ip = "N/A", gateway = "N/A";
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 &&
+                    ni.OperationalStatus == OperationalStatus.Up)
+                {
+                    var props = ni.GetIPProperties();
+                    var ipv4 = props.UnicastAddresses
+                        .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+                    if (ipv4 != null) ip = ipv4.Address.ToString();
+
+                    var gw = props.GatewayAddresses
+                        .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork);
+                    if (gw != null) gateway = gw.Address.ToString();
+                    break;
+                }
+            }
+
+            return new WiFiConnectionInfo(ssid, signal, ip, gateway, speed, band, channel, bandWarning);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<SpeedTestResult> RunSpeedTestAsync(CancellationToken ct = default)
+    {
+        // Real speed test using ping, download and upload
+        var (ping, jitter) = await MeasurePingWithJitterAsync(ct);
+        var download = await MeasureDownloadSpeedAsync(ct);
+        var upload = await MeasureUploadSpeedAsync(ct);
+
+        return new SpeedTestResult(download, upload, ping, jitter);
+    }
+
+    private async Task<(int avgPing, double jitter)> MeasurePingWithJitterAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var ping = new Ping();
+            var targets = new[] { "8.8.8.8", "1.1.1.1", "208.67.222.222" };
+            var times = new List<long>();
+
+            // 10 pings for better statistical significance (jitter needs multiple samples)
+            for (int round = 0; round < 3; round++)
+            {
+                foreach (var target in targets)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    try
+                    {
+                        var reply = await ping.SendPingAsync(target, 1000);
+                        if (reply.Status == IPStatus.Success)
+                            times.Add(reply.RoundtripTime);
+                    }
+                    catch {
+                        // Intentionally empty - exception swallowed
+                    }
+                }
+            }
+
+            if (times.Count == 0) return (999, 0);
+
+            var avgPing = (int)times.Average();
+
+            // Jitter = standard deviation of RTTs
+            var mean = times.Average();
+            var sumSquaredDiffs = times.Sum(t => (t - mean) * (t - mean));
+            var jitter = Math.Round(Math.Sqrt(sumSquaredDiffs / times.Count), 1);
+
+            return (avgPing, jitter);
+        }
+        catch
+        {
+            return (999, 0);
+        }
+    }
+
+    private async Task<double> MeasureDownloadSpeedAsync(CancellationToken ct)
+    {
+        // Prefer Cloudflare (CDN, accurate streaming). Fallback list for blocked regions.
+        // Sample 2 successful endpoints and take max (avoids under-report from cold path).
+        var testUrls = new[]
+        {
+            ("https://speed.cloudflare.com/__down?bytes=25000000", 25_000_000L),
+            ("https://speed.cloudflare.com/__down?bytes=10000000", 10_000_000L),
+            ("http://speedtest.tele2.net/10MB.zip", 10_485_760L),
+            ("http://ipv4.download.thinkbroadband.com/10MB.zip", 10_485_760L),
+        };
+
+        var samples = new List<double>(3);
+        foreach (var (url, maxBytes) in testUrls)
+        {
+            if (ct.IsCancellationRequested || samples.Count >= 2) break;
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct)
+                    .ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) continue;
+
+                await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                var buffer = new byte[128 * 1024];
+                long totalBytes = 0;
+                int bytesRead;
+                // Longer sample window = better accuracy on high-Mbps links
+                while ((bytesRead = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
+                {
+                    totalBytes += bytesRead;
+                    if (sw.Elapsed.TotalSeconds >= 8 || totalBytes >= maxBytes) break;
+                }
+                sw.Stop();
+
+                // Require ≥500KB and ≥1.5s so TCP slow-start does not dominate
+                if (totalBytes >= 500_000 && sw.Elapsed.TotalSeconds >= 1.5)
+                {
+                    var sizeMb = totalBytes / 1024.0 / 1024.0;
+                    var speedMbps = (sizeMb * 8) / sw.Elapsed.TotalSeconds;
+                    samples.Add(speedMbps);
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[WiFiTestService] Download sample failed: {ex.Message}");
+            }
+        }
+
+        if (samples.Count == 0) return 0;
+        // Best successful sample (CDN path usually highest / most representative of peak)
+        return Math.Round(samples.Max(), 1);
+    }
+    
+    private async Task<double> MeasureUploadSpeedAsync(CancellationToken ct)
+    {
+        // 4MB payload — 1MB under-reports on fast links (handshake dominates)
+        var data = new byte[4 * 1_048_576];
+        Random.Shared.NextBytes(data);
+
+        var testUrls = new[]
+        {
+            "https://speed.cloudflare.com/__up",
+            "https://httpbin.org/post"
+        };
+
+        var samples = new List<double>(2);
+        foreach (var url in testUrls)
+        {
+            if (ct.IsCancellationRequested || samples.Count >= 2) break;
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                using var content = new ByteArrayContent(data);
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+                using var response = await _httpClient.PostAsync(url, content, ct).ConfigureAwait(false);
+                sw.Stop();
+
+                if (response.IsSuccessStatusCode && sw.Elapsed.TotalSeconds >= 0.5)
+                {
+                    var sizeMb = data.Length / 1024.0 / 1024.0;
+                    samples.Add((sizeMb * 8) / sw.Elapsed.TotalSeconds);
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[WiFiTestService] Upload sample failed: {ex.Message}");
+            }
+        }
+
+        if (samples.Count == 0) return 0;
+        return Math.Round(samples.Max(), 1);
+    }
+}

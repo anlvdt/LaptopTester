@@ -1,0 +1,151 @@
+﻿<UserControl x:Class="LaptopTesterPro.UI.Views.BIOSCheckView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
+             Background="{DynamicResource AppBackground}"
+             AutomationProperties.AutomationId="BIOSCheckView">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Padding="0,0,4,0">
+    <Grid Margin="{DynamicResource PageRootMargin}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Workflow Navigation Bar -->
+        <views:WorkflowNavigationBar Grid.Row="0" TestId="bios"/>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="1" Margin="0,0,0,12">
+            <TextBlock  AutomationProperties.Name="BIOS Check" AutomationProperties.AutomationId="BiosTitle" Text="{DynamicResource BIOS.Title}" Style="{DynamicResource PageTitle}"/>
+            <TextBlock Text="{DynamicResource BIOS.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
+        </StackPanel>
+
+        <!-- Disclaimer -->
+        <Border Grid.Row="2" Background="{DynamicResource InfoSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource AccentLight}" BorderThickness="1">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Text="{DynamicResource BIOS.Disclaimer}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 3 Column Layout -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- CỘT 1: Cách vào BIOS + Hiệu năng -->
+            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                <!-- Cách vào BIOS -->
+                <Border Style="{DynamicResource CardCompact}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource BIOS.HowToEnter}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource BIOS.DellKey}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.HPKey}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.LenovoKey}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.ASUSKey}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.AcerKey}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.MSIKey}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Hiệu năng CPU -->
+                <Border Style="{DynamicResource CardCompact}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource BIOS.CPUPerformance}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource BIOS.IntelTurbo}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.AMDBoost}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.CStates}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.VTx}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- RAM -->
+                <Border Style="{DynamicResource CardCompact}">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource BIOS.RAM}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource BIOS.XMP}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource BIOS.RAMCheck}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- CỘT 2: Cảnh báo mật khẩu BIOS -->
+            <Border Grid.Column="1" Background="{DynamicResource ErrorSubtle}" Padding="14" Margin="6,0,6,0" CornerRadius="8" BorderBrush="{DynamicResource Error}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource BIOS.PasswordWarning}" FontWeight="Bold" Foreground="{DynamicResource ErrorOnSubtle}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="{DynamicResource BIOS.CheckNow}" Foreground="{DynamicResource ErrorLight}" FontWeight="SemiBold" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="{DynamicResource BIOS.SupervisorPwd}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    <TextBlock Text="{DynamicResource BIOS.SupervisorPwdWarn}" Foreground="{DynamicResource ErrorLight}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="{DynamicResource BIOS.HDDPwd}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    <TextBlock Text="{DynamicResource BIOS.HDDPwdWarn}" Foreground="{DynamicResource ErrorLight}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
+
+                    <Border Background="{DynamicResource Error}" Opacity="0.2" Height="1" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="{DynamicResource BIOS.ThinkPadSpecial}" Foreground="{DynamicResource ErrorLight}" FontWeight="SemiBold" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{DynamicResource BIOS.ThinkPadPwd1}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    <TextBlock Text="{DynamicResource BIOS.ThinkPadPwd2}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    <TextBlock Text="{DynamicResource BIOS.ThinkPadPwd3}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="{DynamicResource BIOS.RejectBuy}" Foreground="{DynamicResource Error}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- CỘT 3: Bảo mật + ThinkPad -->
+            <StackPanel Grid.Column="2" Margin="6,0,0,0">
+                <!-- Bảo mật khác -->
+                <Border Background="{DynamicResource WarningSubtle}" Padding="14" Margin="0,0,0,8" CornerRadius="8" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource BIOS.OtherSecurity}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Warning}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource BIOS.Computrace}" Foreground="{DynamicResource WarningLight}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.IntelAMT}" Foreground="{DynamicResource WarningLight}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.SecureBoot}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.TPM}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ThinkPad đặc biệt -->
+                <Border Background="{DynamicResource InfoSubtle}" Padding="14" CornerRadius="8" BorderBrush="{DynamicResource Info}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource BIOS.ThinkPadSettings}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource BIOS.BatteryThreshold}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.RapidCharge}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.AlwaysOnUSB}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource BIOS.FnCtrlSwap}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- Kết quả - Bottom -->
+        <Border Grid.Row="4" Style="{DynamicResource CardCompact}" Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource BIOS.ResultQuestion}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}"/>
+                    <TextBlock x:Name="ResultText" Text="" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}" Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <Button x:Name="BtnOk" Grid.Column="1" Content="{DynamicResource BIOS.PassButton}" Click="OnBiosOk" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0" Padding="16,10"/>
+                <Button x:Name="BtnFail" Grid.Column="2" Content="{DynamicResource BIOS.FailButton}" Click="OnBiosFail" Style="{DynamicResource DangerButton}" Padding="16,10"/>
+            </Grid>
+        </Border>
+    </Grid>
+    </ScrollViewer>
+</UserControl>

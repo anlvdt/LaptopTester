@@ -1,0 +1,420 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Runtime.InteropServices;
+using Microsoft.Extensions.DependencyInjection;
+using LaptopTesterPro.UI.ViewModels;
+using LaptopTesterPro.UI.Services;
+using LaptopTesterPro.Core.Services;
+
+namespace LaptopTesterPro.UI.Views;
+
+public partial class MainWindow : Window
+{
+    private readonly ISettingsService? _settingsService;
+    private readonly IQuickTestNavigationService? _quickTestNavigation;
+    private readonly ILocalizationService? _localization;
+    private MainViewModel? _mainVm;
+
+    public MainWindow()
+    {
+        try
+        {
+            InitializeComponent();
+            _mainVm = App.Services.GetRequiredService<MainViewModel>();
+            DataContext = _mainVm;
+            _settingsService = App.Services.GetService<ISettingsService>();
+            _quickTestNavigation = App.Services.GetService<IQuickTestNavigationService>();
+            _localization = App.Services.GetService<ILocalizationService>();
+            Title = $"LaptopTester v{Services.UpdateService.CurrentVersion}";
+
+            // Fit restored (non-maximized) size to the monitor work area
+            ClampToWorkArea();
+            
+            // Register keyboard shortcuts
+            PreviewKeyDown += MainWindow_PreviewKeyDown;
+            SourceInitialized += MainWindow_SourceInitialized;
+            SizeChanged += MainWindow_SizeChanged;
+            DpiChanged += (_, _) => ApplyResponsiveLayout(ActualWidth, ActualHeight);
+            Loaded += (_, _) => ApplyResponsiveLayout(ActualWidth, ActualHeight);
+
+            // Fade content on every navigation (UX-04) — Loaded-only animation never re-fired
+            _mainVm.PropertyChanged += MainViewModel_PropertyChanged;
+            ApplyResponsiveLayout(ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
+            
+            // Check if should show onboarding
+            if (_settingsService?.Settings.ShowOnboarding == true)
+            {
+                _mainVm.NavigateToCommand.Execute("Onboarding");
+            }
+        }
+        catch (Exception ex)
+        {
+            var logPath = System.IO.Path.Combine(App.ExeDir, "crash.log");
+            var msg = $"[{DateTime.Now}] MainWindow constructor failed: {ex.Message}\n{ex.StackTrace}\n";
+            if (ex.InnerException != null)
+            {
+                msg += $"Inner: {ex.InnerException.Message}\n{ex.InnerException.StackTrace}\n";
+            }
+            msg += "\n";
+            System.IO.File.AppendAllText(logPath, msg);
+            throw;
+        }
+    }
+
+    private void MainViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.CurrentView))
+            PlayContentFadeIn();
+        else if (e.PropertyName == nameof(MainViewModel.IsCommandPaletteOpen)
+                 && _mainVm?.IsCommandPaletteOpen == true)
+            FocusCommandPaletteSearch();
+    }
+
+    private void FocusCommandPaletteSearch()
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            CommandPaletteSearchBox?.Focus();
+            CommandPaletteSearchBox?.SelectAll();
+        }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void PlayContentFadeIn()
+    {
+        if (MainContentHost == null) return;
+        var anim = new DoubleAnimation
+        {
+            From = 0.0,
+            To = 1.0,
+            Duration = TimeSpan.FromMilliseconds(150),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        MainContentHost.BeginAnimation(UIElement.OpacityProperty, anim);
+    }
+
+    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ApplyResponsiveLayout(e.NewSize.Width, e.NewSize.Height);
+
+    private void ApplyResponsiveLayout(double width, double height)
+    {
+        // Use icon-only navigation first, then remove the brand block on very
+        // narrow effective viewports such as 720p at 150–175% Windows scaling.
+        _mainVm?.SetViewportMode(
+            compact: width > 0 && width < 1180,
+            narrow: width > 0 && (width < 900 || height < 520));
+
+        // Spacing / type scale for 720p shops and high-res / low-DPI-scaling monitors
+        var dpiScale = 1.0;
+        try
+        {
+            var source = PresentationSource.FromVisual(this);
+            if (source?.CompositionTarget != null)
+                dpiScale = source.CompositionTarget.TransformToDevice.M11;
+        }
+        catch
+        {
+            /* keep 1.0 */
+        }
+
+        UiLayoutDensity.Apply(width, height, dpiScale);
+    }
+
+    /// <summary>Ensure default Height/Width never exceed the working area (taskbar-safe).</summary>
+    private void ClampToWorkArea()
+    {
+        try
+        {
+            var work = SystemParameters.WorkArea;
+            if (work.Width <= 0 || work.Height <= 0) return;
+
+            // Leave a little margin when not maximized so borders stay on-screen
+            var maxW = Math.Max(MinWidth, work.Width - 16);
+            var maxH = Math.Max(MinHeight, work.Height - 16);
+            if (Width > maxW) Width = maxW;
+            if (Height > maxH) Height = maxH;
+            if (Left + Width > work.Right) Left = Math.Max(work.Left, work.Right - Width);
+            if (Top + Height > work.Bottom) Top = Math.Max(work.Top, work.Bottom - Height);
+        }
+        catch
+        {
+            /* ignore — maximize path still uses WM_GETMINMAXINFO */
+        }
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var mainVm = DataContext as MainViewModel;
+        if (mainVm == null) return;
+
+        // A keyboard test must receive every key, including Esc, F1-F7 and
+        // Ctrl+K/Ctrl+H. The Window preview handler is earlier in WPF's input
+        // route than the page, so global shortcuts must yield while capture is
+        // active or the user is navigated away before the key can be tested.
+        if (IsKeyboardCaptureActive(mainVm))
+            return;
+
+        // Ctrl+K / Ctrl+P always available for command palette (even if other shortcuts off)
+        if (Keyboard.Modifiers == ModifierKeys.Control && (e.Key == Key.K || e.Key == Key.P))
+        {
+            mainVm.OpenCommandPaletteCommand.Execute(null);
+            FocusCommandPaletteSearch();
+            e.Handled = true;
+            return;
+        }
+
+        if (mainVm.IsCommandPaletteOpen)
+        {
+            if (e.Key == Key.Escape)
+            {
+                mainVm.CloseCommandPaletteCommand.Execute(null);
+                e.Handled = true;
+            }
+            return;
+        }
+
+        // Check if keyboard shortcuts are enabled
+        if (_settingsService?.Settings.EnableKeyboardShortcuts != true) return;
+
+        // Handle keyboard shortcuts
+        switch (e.Key)
+        {
+            case Key.F1:
+                mainVm.NavigateToCommand.Execute("Dashboard");
+                TabDashboard.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.F2:
+                mainVm.NavigateToCommand.Execute("WorkflowSelection");
+                e.Handled = true;
+                break;
+            case Key.F3:
+                mainVm.NavigateToCommand.Execute("HardwareHub");
+                e.Handled = true;
+                break;
+            case Key.F4:
+                mainVm.NavigateToCommand.Execute("DeviceHub");
+                e.Handled = true;
+                break;
+            case Key.F5:
+                mainVm.NavigateToCommand.Execute("Report");
+                e.Handled = true;
+                break;
+            case Key.F6:
+                mainVm.NavigateToCommand.Execute("Settings");
+                e.Handled = true;
+                break;
+            case Key.F7:
+                mainVm.NavigateToCommand.Execute("History");
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                mainVm.GoBackCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.H:
+                if (Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    mainVm.GoHomeCommand.Execute(null);
+                    TabDashboard.IsChecked = true;
+                    e.Handled = true;
+                }
+                break;
+        }
+    }
+
+    private static bool IsKeyboardCaptureActive(MainViewModel mainVm) =>
+        mainVm.CurrentPage == NavigationPages.Keyboard
+        || mainVm.CurrentView is QuickTestWizardViewModel { WaitingForKeyboardTest: true };
+
+    private void CommandPaletteBackdrop_Click(object sender, MouseButtonEventArgs e)
+    {
+        _mainVm?.CloseCommandPaletteCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void CommandPaletteSearch_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_mainVm == null) return;
+        switch (e.Key)
+        {
+            case Key.Down:
+                _mainVm.CommandPaletteMoveSelectionCommand.Execute("down");
+                e.Handled = true;
+                break;
+            case Key.Up:
+                _mainVm.CommandPaletteMoveSelectionCommand.Execute("up");
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                _mainVm.ExecuteSelectedCommandCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                _mainVm.CloseCommandPaletteCommand.Execute(null);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void CommandPaletteList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_mainVm == null) return;
+        if (e.Key == Key.Enter)
+        {
+            _mainVm.ExecuteSelectedCommandCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _mainVm.CloseCommandPaletteCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void CommandPaletteList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        _mainVm?.ExecuteSelectedCommandCommand.Execute(null);
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var mainVm = DataContext as MainViewModel;
+        mainVm?.NavigateToCommand.Execute("Settings");
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            MaximizeButton_Click(sender, e);
+        }
+        else
+        {
+            DragMove();
+        }
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        UpdateMaximizeGlyph();
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        UpdateMaximizeGlyph();
+    }
+
+    private void UpdateMaximizeGlyph()
+    {
+        if (MaximizeGlyph == null || RestoreGlyph == null) return;
+        var restored = WindowState == WindowState.Maximized;
+        MaximizeGlyph.Visibility = restored ? Visibility.Collapsed : Visibility.Visible;
+        RestoreGlyph.Visibility = restored ? Visibility.Visible : Visibility.Collapsed;
+        var tip = TryFindResource(restored ? "MainWindow.RestoreTooltip" : "MainWindow.MaximizeTooltip") as string
+                  ?? (restored ? "Restore" : "Maximize");
+        MaximizeBtn.ToolTip = tip;
+        System.Windows.Automation.AutomationProperties.SetName(MaximizeBtn, tip);
+    }
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!e.Cancel && _quickTestNavigation?.IsInQuickTestMode == true)
+        {
+            var confirmed = ConfirmDialog.ShowConfirm(
+                _localization?.Get("mainWindow.closeDuringTestTitle") ?? "Test in progress",
+                _localization?.Get("mainWindow.closeDuringTestMessage")
+                    ?? "A quick test is still in progress. Close the app and discard this progress?",
+                _localization?.Get("mainWindow.closeApp") ?? "Close app",
+                _localization?.Get("dialog.no") ?? "Continue testing",
+                owner: this);
+            if (!confirmed)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+
+        base.OnClosing(e);
+    }
+
+    // === Fix: WindowStyle=None + Maximized covers taskbar ===
+    private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(WndProc);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_GETMINMAXINFO = 0x0024;
+        if (msg == WM_GETMINMAXINFO)
+        {
+            var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+            var monitor = MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */);
+            if (monitor != IntPtr.Zero)
+            {
+                var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (GetMonitorInfo(monitor, ref monitorInfo))
+                {
+                    var work = monitorInfo.rcWork;
+                    var monitor_rect = monitorInfo.rcMonitor;
+                    mmi.ptMaxPosition.X = work.Left - monitor_rect.Left;
+                    mmi.ptMaxPosition.Y = work.Top - monitor_rect.Top;
+                    mmi.ptMaxSize.X = work.Right - work.Left;
+                    mmi.ptMaxSize.Y = work.Bottom - work.Top;
+                }
+            }
+            Marshal.StructureToPtr(mmi, lParam, true);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+}

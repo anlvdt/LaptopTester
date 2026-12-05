@@ -1,0 +1,12 @@
+<UserControl x:Class="LaptopTesterPro.UI.Controls.AudioWaveformControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinHeight="80"
+             HorizontalAlignment="Stretch"
+             VerticalAlignment="Stretch">
+    <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16,8"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Canvas x:Name="WaveformCanvas" ClipToBounds="True"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+    </Border>
+</UserControl>

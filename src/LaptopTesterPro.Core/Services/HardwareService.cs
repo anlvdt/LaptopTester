@@ -1,0 +1,957 @@
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using LaptopTesterPro.Core.Models;
+
+namespace LaptopTesterPro.Core.Services;
+
+public class HardwareService : IHardwareService
+{
+    private readonly IWmiService _wmiService;
+    
+    // Detect if running in VM
+    private bool _isVirtualMachine;
+    private string _vmType = "";
+
+    // Full-report TTL so Dashboard → ShopCheckout → AntiFake don't re-scan within seconds
+    private static readonly TimeSpan FullReportTtl = TimeSpan.FromSeconds(12);
+    private static readonly object FullReportLock = new();
+    private static HardwareReport? _fullReportCache;
+    private static DateTime _fullReportExpiresUtc;
+
+    // Regex to detect OEM-style internal codes (e.g., HP "103C_5335FK", "83B3", etc.)
+    // Matches strings like: "103C_5335FK", "83B3", "20Y1S02400" — no spaces, alphanumeric + underscores
+    private static readonly Regex OemCodePattern = new(
+        @"^[A-Z0-9]{2,6}[_][A-Z0-9]+$|^[A-Z0-9]{4,12}$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public HardwareService(IWmiService wmiService)
+    {
+        _wmiService = wmiService;
+    }
+    
+    // For backwards compatibility if DI container isn't updated yet or for tests
+    public HardwareService() : this(new WindowsWmiService()) { }
+
+    /// <summary>Force next <see cref="GetFullReportAsync"/> to re-query (after hardware change).</summary>
+    public static void InvalidateFullReportCache()
+    {
+        lock (FullReportLock)
+        {
+            _fullReportCache = null;
+            _fullReportExpiresUtc = DateTime.MinValue;
+        }
+        WindowsWmiService.InvalidateCache();
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern void GetSystemInfo(out SYSTEM_INFO lpSystemInfo);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_INFO
+    {
+        public ushort wProcessorArchitecture;
+        public ushort wReserved;
+        public uint dwPageSize;
+        public IntPtr lpMinimumApplicationAddress;
+        public IntPtr lpMaximumApplicationAddress;
+        public IntPtr dwActiveProcessorMask;
+        public uint dwNumberOfProcessors;
+        public uint dwProcessorType;
+        public uint dwAllocationGranularity;
+        public ushort wProcessorLevel;
+        public ushort wProcessorRevision;
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetPhysicallyInstalledSystemMemory(out long TotalMemoryInKilobytes);
+
+    public async Task<SystemInfo> GetSystemInfoAsync()
+    {
+        // Parallel + projected columns — less COM payload than SELECT *
+        var systemTask = _wmiService.QueryAsync(
+            "SELECT Manufacturer, Model, SystemFamily FROM Win32_ComputerSystem");
+        var biosTask = _wmiService.QueryAsync(
+            "SELECT SerialNumber, SMBIOSBIOSVersion FROM Win32_BIOS");
+        var productTask = _wmiService.QueryAsync(
+            "SELECT Vendor, Version, Name FROM Win32_ComputerSystemProduct");
+        var baseboardTask = _wmiService.QueryAsync(
+            "SELECT Product FROM Win32_BaseBoard");
+        await Task.WhenAll(systemTask, biosTask, productTask, baseboardTask);
+
+        var system = (await systemTask)?.FirstOrDefault();
+        var bios = (await biosTask)?.FirstOrDefault();
+        // Get commercial name from Win32_ComputerSystemProduct (e.g., "ThinkPad T14 Gen 6")
+        var product = (await productTask)?.FirstOrDefault();
+        // Get baseboard product name (HP often stores readable name here, e.g., "ProBook 4540s")
+        var baseboard = (await baseboardTask)?.FirstOrDefault();
+
+        var manufacturer = GetValue(system, "Manufacturer") ?? "Unknown";
+        var model = GetValue(system, "Model") ?? "Unknown";
+        var systemFamily = GetValue(system, "SystemFamily") ?? "";
+        
+        // Try to get commercial name from Win32_ComputerSystemProduct
+        var vendor = GetValue(product, "Vendor") ?? "";
+        var version = GetValue(product, "Version") ?? "";
+        var productName = GetValue(product, "Name") ?? "";
+        var baseboardProduct = GetValue(baseboard, "Product") ?? "";
+        
+        // Generic placeholder values used by various OEMs
+        var genericValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "System Version", "None", "Not Specified", "Default string",
+            "To Be Filled By O.E.M.", "System Product Name", "Type1ProductConfigId",
+            "Base Board Product"
+        };
+        
+        // Detect generic/useless values including OEM internal codes
+        bool IsGeneric(string val) => string.IsNullOrWhiteSpace(val) 
+            || genericValues.Contains(val) 
+            || val.StartsWith("System ", StringComparison.OrdinalIgnoreCase)
+            || (!val.Contains(' ') && OemCodePattern.IsMatch(val)); // e.g., "103C_5335FK", "83B3"
+        
+        // Version usually contains commercial name like "ThinkPad T14 Gen 6"
+        string commercialModel;
+        if (!IsGeneric(version))
+        {
+            commercialModel = version;
+        }
+        else if (!IsGeneric(productName))
+        {
+            commercialModel = productName;
+        }
+        else if (!IsGeneric(systemFamily))
+        {
+            // Dell uses SystemFamily for product line (e.g., "Latitude", "Inspiron")
+            commercialModel = systemFamily;
+        }
+        else if (!IsGeneric(baseboardProduct))
+        {
+            // HP often stores readable product name in BaseBoard (e.g., "ProBook 4540s")
+            commercialModel = baseboardProduct;
+        }
+        else
+        {
+            commercialModel = model;
+        }
+        
+        // Use vendor from product if manufacturer is generic
+        if (!string.IsNullOrWhiteSpace(vendor) && 
+            (manufacturer == "Unknown" || manufacturer.Contains("To Be Filled")))
+        {
+            manufacturer = vendor;
+        }
+        
+        // Detect VM
+        DetectVirtualMachine(manufacturer, model);
+
+        // Clean up model name - remove generic suffixes
+        commercialModel = commercialModel
+            .Replace("Notebook PC", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Notebook", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Laptop", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
+
+        return new SystemInfo(
+            Manufacturer: manufacturer,
+            Model: commercialModel,
+            SerialNumber: GetValue(bios, "SerialNumber") ?? "Unknown",
+            BiosVersion: GetValue(bios, "SMBIOSBIOSVersion") ?? "Unknown",
+            OsVersion: Environment.OSVersion.ToString()
+        );
+    }
+
+    private void DetectVirtualMachine(string manufacturer, string model)
+    {
+        var mfgLower = manufacturer.ToLower();
+        var modelLower = model.ToLower();
+        
+        if (mfgLower.Contains("parallels") || modelLower.Contains("parallels"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "Parallels";
+        }
+        else if (mfgLower.Contains("vmware") || modelLower.Contains("vmware"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "VMware";
+        }
+        else if (mfgLower.Contains("virtualbox") || modelLower.Contains("virtualbox"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "VirtualBox";
+        }
+        else if (mfgLower.Contains("microsoft") && modelLower.Contains("virtual"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "Hyper-V";
+        }
+        else if (mfgLower.Contains("qemu") || modelLower.Contains("qemu"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "QEMU";
+        }
+        else if (mfgLower.Contains("kvm") || modelLower.Contains("kvm") || modelLower.Contains("rhev"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "KVM";
+        }
+        else if (mfgLower.Contains("xen") || modelLower.Contains("xen") || modelLower.Contains("hvm"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "Xen";
+        }
+        else if (modelLower.Contains("wsl") || modelLower.Contains("windows subsystem"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "WSL2";
+        }
+        else if (mfgLower.Contains("citrix") || modelLower.Contains("citrix") || modelLower.Contains("xenserver"))
+        {
+            _isVirtualMachine = true;
+            _vmType = "Citrix";
+        }
+    }
+
+    public async Task<CpuInfo> GetCpuInfoAsync()
+    {
+        var cpuItems = await _wmiService.QueryAsync(
+            "SELECT Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, Architecture, ProcessorId, Description FROM Win32_Processor");
+        var cpu = cpuItems?.FirstOrDefault();
+
+        var rawName = GetValue(cpu, "Name")?.Trim() ?? "Unknown";
+        var processorId = GetValue(cpu, "ProcessorId");
+        var description = GetValue(cpu, "Description");
+        
+        // Try to get better CPU name detection for Intel Core Ultra series
+        // WMI sometimes returns generic names like "Core i5" for newer CPUs
+        var betterName = GetImprovedCpuName(rawName, processorId, description);
+
+        return new CpuInfo(
+            Name: betterName,
+            Manufacturer: GetValue(cpu, "Manufacturer") ?? "Unknown",
+            Cores: Convert.ToInt32(cpu?.GetValueOrDefault("NumberOfCores") ?? 0),
+            Threads: Convert.ToInt32(cpu?.GetValueOrDefault("NumberOfLogicalProcessors") ?? 0),
+            MaxClockSpeed: Convert.ToDouble(cpu?.GetValueOrDefault("MaxClockSpeed") ?? 0),
+            Architecture: GetArchitecture(Convert.ToInt32(cpu?.GetValueOrDefault("Architecture") ?? 0))
+        );
+    }
+
+    private string GetImprovedCpuName(string rawName, string? processorId, string? description)
+    {
+        // Clean up the raw name - remove (R), (TM), Unicode ®/™, extra spaces
+        var cleanedName = rawName
+            .Replace("(R)", "")
+            .Replace("(TM)", "")
+            .Replace("(r)", "")
+            .Replace("(tm)", "")
+            .Replace("\u00AE", "")   // ® Unicode
+            .Replace("\u2122", "")   // ™ Unicode
+            .Replace("  ", " ")
+            .Trim();
+        
+        // If it already contains "Ultra", it's properly detected - just clean it up
+        if (cleanedName.ToLower().Contains("ultra"))
+        {
+            return cleanedName;
+        }
+        
+        var nameLower = cleanedName.ToLower();
+        
+        // Check if it's a generic Intel name that needs improvement
+        if (nameLower.Contains("intel") && (nameLower.Contains("core i") || nameLower.Contains("core")))
+        {
+            // For Intel Core Ultra, WMI might return generic name
+            // Try to detect from description or other sources
+            if (!string.IsNullOrEmpty(description))
+            {
+                var descLower = description.ToLower();
+                if (descLower.Contains("ultra"))
+                {
+                    // This might be a Core Ultra processor
+                    // Return the description which usually has more details
+                    return description.Trim();
+                }
+            }
+            
+            // If ProcessorId is available, we might be able to infer more
+            // For now, add a note that full name might not be available
+            if (cleanedName.Length < 15 && !cleanedName.Contains("@"))
+            {
+                return cleanedName + " (Detection may be limited by Windows)";
+            }
+        }
+        
+        return cleanedName;
+    }
+
+    public async Task<RamInfo> GetRamInfoAsync()
+    {
+        long totalCapacity = 0;
+        int speed = 0;
+        string manufacturer = "Unknown";
+        int slotsUsed = 0;
+        int slotsTotal = 0;
+        long maxCapacity = 0;
+        string memoryType = "Unknown";
+        var modules = new List<RamModuleInfo>();
+
+        // Parallel: modules + slot array
+        try
+        {
+            var ramsTask = _wmiService.QueryAsync(
+                "SELECT Capacity, Speed, ConfiguredClockSpeed, Manufacturer, PartNumber, DeviceLocator, BankLabel, SMBIOSMemoryType FROM Win32_PhysicalMemory");
+            var arraysTask = _wmiService.QueryAsync(
+                "SELECT MemoryDevices, MaxCapacity, MaxCapacityEx FROM Win32_PhysicalMemoryArray");
+            await Task.WhenAll(ramsTask, arraysTask);
+
+            var rams = await ramsTask;
+            totalCapacity = rams?.Sum(r => Convert.ToInt64(r.GetValueOrDefault("Capacity") ?? 0)) ?? 0;
+            foreach (var ram in rams ?? [])
+            {
+                var capacity = GetLongValue(ram, "Capacity");
+                var ratedSpeed = GetIntValue(ram, "Speed");
+                var configuredSpeed = GetIntValue(ram, "ConfiguredClockSpeed");
+                var moduleType = MapSmbiosMemoryType(GetIntValue(ram, "SMBIOSMemoryType"));
+                modules.Add(new RamModuleInfo(
+                    PartNumber: (GetValue(ram, "PartNumber") ?? "Unknown").Trim(),
+                    Manufacturer: (GetValue(ram, "Manufacturer") ?? "Unknown").Trim(),
+                    Capacity: capacity,
+                    Speed: ratedSpeed,
+                    ConfiguredSpeed: configuredSpeed,
+                    DeviceLocator: (GetValue(ram, "DeviceLocator") ?? "Unknown").Trim(),
+                    BankLabel: (GetValue(ram, "BankLabel") ?? "Unknown").Trim(),
+                    MemoryType: moduleType));
+            }
+
+            slotsUsed = modules.Count(module => module.Capacity > 0);
+            var firstRam = modules.FirstOrDefault();
+            if (firstRam != null)
+            {
+                speed = firstRam.ConfiguredSpeed > 0 ? firstRam.ConfiguredSpeed : firstRam.Speed;
+                memoryType = firstRam.MemoryType;
+                var makers = modules.Select(module => module.Manufacturer)
+                    .Where(value => !string.IsNullOrWhiteSpace(value) && value != "Unknown")
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
+                manufacturer = string.Join(" / ", makers);
+                if (string.IsNullOrWhiteSpace(manufacturer)) manufacturer = "Unknown";
+            }
+
+            var memArrays = await arraysTask;
+            slotsTotal = memArrays?.Sum(arr => Convert.ToInt32(arr.GetValueOrDefault("MemoryDevices") ?? 0)) ?? 0;
+            maxCapacity = memArrays?.Sum(array =>
+            {
+                var maxKb = GetLongValue(array, "MaxCapacityEx");
+                if (maxKb <= 0) maxKb = GetLongValue(array, "MaxCapacity");
+                return maxKb > 0 && maxKb <= long.MaxValue / 1024 ? maxKb * 1024 : 0;
+            }) ?? 0;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HardwareService] RAM WMI: {ex.Message}");
+        }
+
+        // If WMI failed or returned 0 (common in VMs), use kernel32 API
+        if (totalCapacity == 0)
+        {
+            try
+            {
+                if (GetPhysicallyInstalledSystemMemory(out long totalKb))
+                {
+                    totalCapacity = totalKb * 1024; // Convert KB to bytes
+                }
+            }
+            catch {
+                    // Intentionally empty - exception swallowed
+                }
+        }
+
+        // Fallback to Win32_ComputerSystem
+        if (totalCapacity == 0)
+        {
+            try
+            {
+                var csItems = await _wmiService.QueryAsync("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem");
+                var cs = csItems?.FirstOrDefault();
+                totalCapacity = Convert.ToInt64(cs?.GetValueOrDefault("TotalPhysicalMemory") ?? 0);
+            }
+            catch {
+                    // Intentionally empty - exception swallowed
+                }
+        }
+
+        // A VM exposes virtual memory, not physical DIMM slots. Never invent a
+        // DDR generation, bus speed, or upgrade path from the host platform.
+        if (_isVirtualMachine)
+        {
+            slotsTotal = 0;
+            slotsUsed = 0;
+            maxCapacity = 0;
+            speed = 0;
+            memoryType = "Unknown";
+            manufacturer = $"Virtual ({_vmType})";
+            modules.Clear();
+        }
+
+        return new RamInfo(
+            TotalCapacity: totalCapacity,
+            Speed: speed,
+            Manufacturer: manufacturer,
+            SlotCount: slotsTotal,
+            MemoryType: memoryType
+        )
+        {
+            UsedSlotCount = slotsUsed,
+            MaxCapacity = maxCapacity,
+            Modules = modules,
+            SlotCountUnknown = slotsTotal <= 0 && !_isVirtualMachine
+        };
+    }
+
+    // === DXGI P/Invoke for accurate GPU detection ===
+    [DllImport("dxgi.dll", PreserveSig = true)]
+    private static extern int CreateDXGIFactory([MarshalAs(UnmanagedType.LPStruct)] Guid riid, out IntPtr ppFactory);
+
+    [ComImport, Guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IDXGIFactory
+    {
+        int EnumAdapters(uint Adapter, out IntPtr ppAdapter);
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DXGI_ADAPTER_DESC
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
+        public uint VendorId;
+        public uint DeviceId;
+        public uint SubSysId;
+        public uint Revision;
+        public nuint DedicatedVideoMemory;
+        public nuint DedicatedSystemMemory;
+        public nuint SharedSystemMemory;
+        public long AdapterLuid;
+    }
+
+    public async Task<List<GpuInfo>> GetGpuInfoAsync()
+    {
+        var gpus = new List<GpuInfo>();
+
+        // NOTE: DXGI COM interop (IDXGIFactory.EnumAdapters) causes AccessViolationException
+        // on some systems which cannot be caught by try/catch in .NET 8 and kills the process.
+        // Using WMI only for GPU detection (AdapterRAM capped at 4GB for 32-bit field).
+        // Original DXGI code disabled below:
+#if false // DXGI disabled — causes AccessViolationException
+        try
+        {
+            // Note: async lambda so WMI query can be awaited (never use .Result on UI/async paths).
+            await Task.Run(async () =>
+            {
+                var factoryGuid = typeof(IDXGIFactory).GUID;
+                if (CreateDXGIFactory(factoryGuid, out var pFactory) == 0)
+                {
+                    try
+                    {
+                        var factory = (IDXGIFactory)Marshal.GetObjectForIUnknown(pFactory);
+                        uint i = 0;
+                        while (factory.EnumAdapters(i, out var pAdapter) == 0)
+                        {
+                            try
+                            {
+                                // GetDesc is at vtable index 8 for IDXGIAdapter
+                                var desc = new DXGI_ADAPTER_DESC();
+                                // IDXGIAdapter::GetDesc — read vtable manually
+                                var vtable = Marshal.ReadIntPtr(pAdapter);
+                                var getDescPtr = Marshal.ReadIntPtr(vtable, 8 * IntPtr.Size); // Method index 8
+                                var getDesc = Marshal.GetDelegateForFunctionPointer<GetDescDelegate>(getDescPtr);
+                                
+                                if (getDesc(pAdapter, out desc) == 0)
+                                {
+                                    var name = desc.Description?.TrimEnd('\0') ?? "Unknown";
+                                    var vram = (long)desc.DedicatedVideoMemory;
+                                    
+                                    // Skip Microsoft Basic Render Driver
+                                    if (!name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) &&
+                                        !name.Contains("Basic Render", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        var manufacturer = desc.VendorId switch
+                                        {
+                                            0x10DE => "NVIDIA",
+                                            0x1002 or 0x1022 => "AMD",
+                                            0x8086 => "Intel",
+                                            0x1414 => "Microsoft",
+                                            _ => "Unknown"
+                                        };
+
+                                        // Get driver version from WMI (DXGI doesn't provide it)
+                                        string driverVersion = "Unknown";
+                                        try
+                                        {
+                                            var wmiGpus = await _wmiService.QueryAsync("SELECT DriverVersion FROM Win32_VideoController");
+                                            var matched = wmiGpus?.FirstOrDefault(g =>
+                                            {
+                                                var wmiName = g.GetValueOrDefault("Name")?.ToString() ?? "";
+                                                return wmiName.Contains(name.Split(' ')[0], StringComparison.OrdinalIgnoreCase);
+                                            });
+                                            driverVersion = matched?.GetValueOrDefault("DriverVersion")?.ToString() ?? "Unknown";
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            System.Diagnostics.Debug.WriteLine($"[HardwareService] DXGI path WMI driver version failed: {ex.Message}");
+                                        }
+
+                                        gpus.Add(new GpuInfo(name, manufacturer, vram, driverVersion));
+                                    }
+                                }
+                            }
+                            finally { Marshal.Release(pAdapter); }
+                            i++;
+                        }
+                    }
+                    finally { Marshal.Release(pFactory); }
+                }
+            });
+        }
+        catch { /* DXGI not available */ }
+#endif
+
+        // === WMI for name/driver + multi-source VRAM (AdapterRAM is uint32 → max ~4GB) ===
+        var gpuItems = await _wmiService.QueryAsync(
+            "SELECT Name, AdapterCompatibility, AdapterRAM, DriverVersion, PNPDeviceID FROM Win32_VideoController");
+
+        if (gpuItems == null) return new List<GpuInfo>();
+
+        // Registry: HardwareInformation.qwMemorySize is QWORD dedicated VRAM (no 4GB cap)
+        var regVramByDesc = ReadGpuVramFromRegistry();
+
+        gpus = new List<GpuInfo>();
+        foreach (var gpu in gpuItems)
+        {
+            var name = GetValue(gpu, "Name") ?? "Unknown";
+            if (name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Basic Render", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var manufacturer = GetValue(gpu, "AdapterCompatibility") ?? "Unknown";
+            var driver = GetValue(gpu, "DriverVersion") ?? "Unknown";
+            long wmiVram = Convert.ToInt64(gpu.GetValueOrDefault("AdapterRAM") ?? 0);
+
+            // Prefer registry QWORD when present and larger / when WMI hits classic 4GB ceiling
+            long vram = ResolveDedicatedVram(name, wmiVram, regVramByDesc);
+
+            gpus.Add(new GpuInfo(name, manufacturer, vram, driver));
+        }
+
+        return gpus;
+    }
+
+    /// <summary>
+    /// Read dedicated VRAM from display-class registry (qwMemorySize is 64-bit).
+    /// Key: SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\####
+    /// </summary>
+    private static Dictionary<string, long> ReadGpuVramFromRegistry()
+    {
+        var map = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                return map;
+
+            using var classKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            if (classKey == null) return map;
+
+            foreach (var subName in classKey.GetSubKeyNames())
+            {
+                // Adapter instances are "0000", "0001", ...
+                if (subName.Length != 4 || !subName.All(char.IsDigit)) continue;
+                try
+                {
+                    using var adapter = classKey.OpenSubKey(subName);
+                    if (adapter == null) continue;
+
+                    var desc = adapter.GetValue("DriverDesc") as string
+                               ?? adapter.GetValue("Device Description") as string
+                               ?? "";
+                    if (string.IsNullOrWhiteSpace(desc)) continue;
+
+                    long bytes = 0;
+                    var qw = adapter.GetValue("HardwareInformation.qwMemorySize");
+                    if (qw is long l) bytes = l;
+                    else if (qw is int i) bytes = i;
+                    else if (qw is byte[] arr && arr.Length >= 8)
+                        bytes = BitConverter.ToInt64(arr, 0);
+
+                    if (bytes > 0)
+                        map[desc.Trim()] = bytes;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[HardwareService] GPU reg {subName}: {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HardwareService] GPU registry VRAM: {ex.Message}");
+        }
+        return map;
+    }
+
+    /// <summary>
+    /// Pick best dedicated VRAM: registry QWORD preferred over WMI when WMI is 0 or saturates at ~4GB.
+    /// </summary>
+    internal static long ResolveDedicatedVram(
+        string gpuName,
+        long wmiAdapterRam,
+        IReadOnlyDictionary<string, long> regVramByDesc)
+    {
+        long reg = 0;
+        if (regVramByDesc.Count > 0)
+        {
+            // Exact then fuzzy match DriverDesc ↔ WMI Name
+            if (regVramByDesc.TryGetValue(gpuName, out var exact))
+                reg = exact;
+            else
+            {
+                foreach (var kv in regVramByDesc)
+                {
+                    if (gpuName.Contains(kv.Key, StringComparison.OrdinalIgnoreCase) ||
+                        kv.Key.Contains(gpuName, StringComparison.OrdinalIgnoreCase) ||
+                        NamesShareToken(gpuName, kv.Key))
+                    {
+                        reg = Math.Max(reg, kv.Value);
+                    }
+                }
+            }
+        }
+
+        // WMI AdapterRAM is UInt32 — values near 4GB often mean "capped / unknown high"
+        const long fourGb = 4L * 1024 * 1024 * 1024;
+        bool wmiSuspect = wmiAdapterRam <= 0
+                          || wmiAdapterRam >= fourGb - (64L * 1024 * 1024); // ≥ ~3.94 GB
+
+        if (reg > 0 && (wmiSuspect || reg > wmiAdapterRam))
+            return reg;
+        if (wmiAdapterRam > 0 && !wmiSuspect)
+            return wmiAdapterRam;
+        if (reg > 0)
+            return reg;
+        return Math.Max(0, wmiAdapterRam);
+    }
+
+    private static bool NamesShareToken(string a, string b)
+    {
+        // Match on distinctive tokens (e.g. "RTX 4060", "RX 7600")
+        static IEnumerable<string> Tokens(string s) =>
+            s.Split(new[] { ' ', '/', '(', ')' }, StringSplitOptions.RemoveEmptyEntries)
+             .Where(t => t.Length >= 3 && !t.Equals("Intel", StringComparison.OrdinalIgnoreCase)
+                                      && !t.Equals("NVIDIA", StringComparison.OrdinalIgnoreCase)
+                                      && !t.Equals("AMD", StringComparison.OrdinalIgnoreCase)
+                                      && !t.Equals("Graphics", StringComparison.OrdinalIgnoreCase));
+
+        var ta = Tokens(a).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Tokens(b).Count(t => ta.Contains(t)) >= 2;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int GetDescDelegate(IntPtr pAdapter, out DXGI_ADAPTER_DESC pDesc);
+
+    public async Task<List<StorageInfo>> GetStorageInfoAsync()
+    {
+        // Win32_DiskDrive labels both HDDs and many SSDs as "Fixed hard disk media".
+        // The Storage namespace exposes the actual media type and spindle information.
+        // Parallel: Storage namespace + DiskDrive (projected columns).
+        var physicalTask = _wmiService.QueryAsync(
+            "SELECT DeviceId, MediaType, SpindleSpeed, BusType, PhysicalLocation, FriendlyName FROM MSFT_PhysicalDisk",
+            @"root\Microsoft\Windows\Storage");
+        var diskTask = _wmiService.QueryAsync(
+            "SELECT Model, Size, InterfaceType, MediaType, Index, SerialNumber, FirmwareRevision, PNPDeviceID FROM Win32_DiskDrive");
+        await Task.WhenAll(physicalTask, diskTask);
+
+        List<Dictionary<string, object?>>? physicalDisks = null;
+        try { physicalDisks = await physicalTask; }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HardwareService] MSFT_PhysicalDisk: {ex.Message}");
+        }
+
+        var physicalDiskMap = new Dictionary<int, (int MediaType, uint SpindleSpeed, int BusType, string PhysicalLocation)>();
+        foreach (var physicalDisk in physicalDisks ?? [])
+        {
+            if (!int.TryParse(GetValue(physicalDisk, "DeviceId"), out var deviceId))
+                continue;
+
+            physicalDiskMap[deviceId] = (
+                GetIntValue(physicalDisk, "MediaType"),
+                GetUIntValue(physicalDisk, "SpindleSpeed"),
+                GetIntValue(physicalDisk, "BusType"),
+                (GetValue(physicalDisk, "PhysicalLocation") ?? "Unknown").Trim());
+        }
+
+        var diskItems = await diskTask;
+        
+        if (diskItems == null) return new List<StorageInfo>();
+        
+        return diskItems.Select(disk => {
+            var model = GetValue(disk, "Model") ?? "Unknown";
+            var rawInterface = GetValue(disk, "InterfaceType") ?? "Unknown";
+            var mediaType = GetValue(disk, "MediaType") ?? "Unknown";
+            var diskIndex = GetIntValue(disk, "Index");
+            physicalDiskMap.TryGetValue(diskIndex, out var physicalDisk);
+
+            var interfaceType = DetectStorageInterface(
+                model, rawInterface, mediaType,
+                physicalDisk.MediaType, physicalDisk.SpindleSpeed, physicalDisk.BusType);
+            
+            return new StorageInfo(
+                Model: model,
+                Capacity: Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0),
+                MediaType: mediaType,
+                InterfaceType: interfaceType,
+                SerialNumber: GetValue(disk, "SerialNumber")?.Trim() ?? "Unknown"
+            )
+            {
+                DiskIndex = diskIndex,
+                BusType = physicalDisk.BusType,
+                FirmwareRevision = (GetValue(disk, "FirmwareRevision") ?? "Unknown").Trim(),
+                PhysicalLocation = physicalDisk.PhysicalLocation ?? "Unknown",
+                PnpDeviceId = (GetValue(disk, "PNPDeviceID") ?? "Unknown").Trim()
+            };
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Detect actual storage interface type based on model name
+    /// WMI often reports "SCSI" for NVMe drives, so we need smarter detection
+    /// </summary>
+    private static string DetectStorageInterface(
+        string model, string rawInterface, string mediaType,
+        int physicalMediaType = 0, uint spindleSpeed = 0, int busType = 0)
+    {
+        var modelLower = model.ToLower();
+        var interfaceLower = rawInterface.ToLower();
+
+        // MSFT_PhysicalDisk is authoritative when Windows exposes it.
+        // MediaType: 3=HDD, 4=SSD, 5=SCM. BusType: 17=NVMe, 11=SATA.
+        if (busType == 17)
+            return "NVMe";
+        if (physicalMediaType is 4 or 5)
+            return busType == 11 ? "SATA SSD" : "SSD";
+        if (physicalMediaType == 3 && spindleSpeed > 0)
+            return "SATA HDD";
+        if (physicalMediaType > 0 && spindleSpeed == 0)
+            return "SSD";
+        
+        // USB drives
+        if (interfaceLower.Contains("usb") || modelLower.Contains("usb"))
+            return "USB";
+        
+        // SD Card / Memory Card
+        if (modelLower.Contains("sd card") || modelLower.Contains("sdcard") || 
+            modelLower.Contains("memory card") || modelLower.Contains("card reader"))
+            return "SD Card";
+        
+        // NVMe detection - check model name for common NVMe indicators
+        if (modelLower.Contains("nvme") || modelLower.Contains("pcie"))
+            return "NVMe";
+        
+        // Common NVMe SSD brands/models that don't have "nvme" in name
+        // Note: WDC models like "WDC PC SN530" need "wdc" and "sn" patterns
+        if (modelLower.Contains("samsung 9") || modelLower.Contains("samsung 8") || 
+            modelLower.Contains("samsung pm") || modelLower.Contains("samsung mz") ||
+            modelLower.Contains("wd sn") || modelLower.Contains("wdc") || 
+            modelLower.Contains("wd_black") || modelLower.Contains("wd pc") ||
+            modelLower.Contains("pc sn") || modelLower.Contains("sn5") || modelLower.Contains("sn7") || modelLower.Contains("sn8") ||
+            modelLower.Contains("sk hynix") || modelLower.Contains("hynix pc") || modelLower.Contains("hynix bc") ||
+            modelLower.Contains("intel ssdpe") || modelLower.Contains("intel ssdpf") ||
+            (modelLower.Contains("micron") && (modelLower.Contains("2200") || modelLower.Contains("2300") || modelLower.Contains("3400"))) ||
+            (modelLower.Contains("kingston") && (modelLower.Contains("nv") || modelLower.Contains("snv") || modelLower.Contains("kc"))) ||
+            modelLower.Contains("crucial p") || (modelLower.Contains("ct") && modelLower.Contains("ssd")) ||
+            modelLower.Contains("sabrent") || modelLower.Contains("rocket") ||
+            (modelLower.Contains("adata") && (modelLower.Contains("sx") || modelLower.Contains("xpg"))) ||
+            modelLower.Contains("phison") || modelLower.Contains("silicon motion") ||
+            (modelLower.Contains("toshiba") && modelLower.Contains("kxg")) ||
+            modelLower.Contains("kioxia") || modelLower.Contains("liteon"))
+            return "NVMe";
+        
+        // SATA SSD detection
+        if (modelLower.Contains("ssd") || modelLower.Contains("solid state"))
+        {
+            if (interfaceLower.Contains("sata") || interfaceLower.Contains("ide") || 
+                !interfaceLower.Contains("scsi"))
+                return "SATA SSD";
+            
+            // SCSI interface but SSD in name - likely NVMe reported as SCSI
+            if (interfaceLower.Contains("scsi"))
+                return "NVMe";
+        }
+        
+        // SCSI interface with no HDD indicators → likely NVMe (check BEFORE HDD mediaType)
+        // Windows reports NVMe drives as SCSI with mediaType "Fixed hard disk media"
+        if (interfaceLower.Contains("scsi") && !modelLower.Contains("virtual") &&
+            !modelLower.Contains("hdd") && !modelLower.Contains("seagate") && 
+            !modelLower.Contains("hitachi") && !modelLower.Contains("hgst"))
+            return "NVMe";
+        
+        // eMMC can also be reported as fixed hard disk media.
+        if (modelLower.Contains("emmc") || modelLower.Contains("mmc"))
+            return "eMMC";
+
+        // HDD detection - only for a model that positively identifies a spinning disk.
+        if (modelLower.Contains("hdd") ||
+            modelLower.Contains("seagate") || (modelLower.Contains("western digital") && !modelLower.Contains("sn")) ||
+            (modelLower.Contains("toshiba") && !modelLower.Contains("kxg")) ||
+            modelLower.Contains("hitachi") || modelLower.Contains("hgst"))
+        {
+            return "SATA HDD";
+        }
+        
+        // "Fixed hard disk media" alone is ambiguous and must not turn an SSD into an HDD.
+        // Preserve a neutral bus label until another source can identify the device.
+        if (mediaType.Contains("hard disk", StringComparison.OrdinalIgnoreCase) &&
+            (interfaceLower.Contains("sata") || interfaceLower.Contains("ide")))
+            return "SATA";
+        
+        // Return original if can't determine
+        return rawInterface;
+    }
+
+    public async Task<BatteryInfo?> GetBatteryInfoAsync()
+    {
+        // Parallel: basic + design + full + cycle (cycle was always 0 before — accuracy fix)
+        var batteryTask = _wmiService.QueryAsync(
+            "SELECT EstimatedChargeRemaining, Status, DesignCapacity, FullChargeCapacity FROM Win32_Battery");
+        var designTask = _wmiService.QueryAsync(
+            "SELECT DesignedCapacity FROM BatteryStaticData", @"root\WMI");
+        var fullTask = _wmiService.QueryAsync(
+            "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", @"root\WMI");
+        var cycleTask = _wmiService.QueryAsync(
+            "SELECT CycleCount FROM BatteryCycleCount", @"root\WMI");
+        await Task.WhenAll(batteryTask, designTask, fullTask, cycleTask);
+
+        var battery = (await batteryTask)?.FirstOrDefault();
+        if (battery == null) return null;
+
+        int currentCharge = Convert.ToInt32(battery.GetValueOrDefault("EstimatedChargeRemaining") ?? 0);
+        string status = GetValue(battery, "Status") ?? "Unknown";
+
+        int designCapacity = 0;
+        int fullCharge = 0;
+        int cycleCount = 0;
+
+        var designObj = (await designTask)?.FirstOrDefault();
+        if (designObj != null)
+            designCapacity = Convert.ToInt32(designObj.GetValueOrDefault("DesignedCapacity") ?? 0);
+
+        var fullObj = (await fullTask)?.FirstOrDefault();
+        if (fullObj != null)
+            fullCharge = Convert.ToInt32(fullObj.GetValueOrDefault("FullChargedCapacity") ?? 0);
+
+        var cycleObj = (await cycleTask)?.FirstOrDefault();
+        if (cycleObj != null)
+            cycleCount = Convert.ToInt32(cycleObj.GetValueOrDefault("CycleCount") ?? 0);
+
+        // Fallback to Win32_Battery values if root/WMI failed
+        if (designCapacity == 0)
+            designCapacity = Convert.ToInt32(battery.GetValueOrDefault("DesignCapacity") ?? 0);
+        if (fullCharge == 0)
+            fullCharge = Convert.ToInt32(battery.GetValueOrDefault("FullChargeCapacity") ?? 0);
+        // designCapacity == 0 or fullCharge == 0 → unknown health (never invent 100%)
+        double health = BatteryHealthMath.ComputePercent(designCapacity, fullCharge);
+
+        return new BatteryInfo(
+            DesignCapacity: designCapacity,
+            FullChargeCapacity: fullCharge,
+            CurrentCharge: currentCharge,
+            CycleCount: cycleCount,
+            HealthPercent: health,
+            Status: status
+        );
+    }
+
+    public async Task<HardwareReport> GetFullReportAsync()
+    {
+        lock (FullReportLock)
+        {
+            if (_fullReportCache != null && DateTime.UtcNow < _fullReportExpiresUtc)
+                return _fullReportCache;
+        }
+
+        var systemTask = GetSystemInfoAsync();
+        var cpuTask = GetCpuInfoAsync();
+        var ramTask = GetRamInfoAsync();
+        var gpuTask = GetGpuInfoAsync();
+        var storageTask = GetStorageInfoAsync();
+        var batteryTask = GetBatteryInfoAsync();
+
+        await Task.WhenAll(systemTask, cpuTask, ramTask, gpuTask, storageTask, batteryTask);
+
+        var report = new HardwareReport(
+            System: await systemTask,
+            Cpu: await cpuTask,
+            Ram: await ramTask,
+            Gpus: await gpuTask,
+            Storages: await storageTask,
+            Battery: await batteryTask,
+            ScanTime: DateTime.Now
+        );
+
+        lock (FullReportLock)
+        {
+            _fullReportCache = report;
+            _fullReportExpiresUtc = DateTime.UtcNow.Add(FullReportTtl);
+        }
+
+        return report;
+    }
+
+    private static string GetArchitecture(int arch) => arch switch
+    {
+        0 => "x86",
+        9 => "x64",
+        12 => "ARM64",
+        _ => "Unknown"
+    };
+    
+    // Helper to safely get string value from dictionary
+    private string? GetValue(Dictionary<string, object?>? dict, string key)
+    {
+        if (dict != null && dict.TryGetValue(key, out var val))
+        {
+            return val?.ToString();
+        }
+        return null;
+    }
+
+    private static int GetIntValue(Dictionary<string, object?> dict, string key) =>
+        dict.TryGetValue(key, out var value) && value is not null && int.TryParse(value.ToString(), out var result)
+            ? result
+            : 0;
+
+    private static uint GetUIntValue(Dictionary<string, object?> dict, string key) =>
+        dict.TryGetValue(key, out var value) && value is not null && uint.TryParse(value.ToString(), out var result)
+            ? result
+            : 0;
+
+    private static long GetLongValue(Dictionary<string, object?> dict, string key) =>
+        dict.TryGetValue(key, out var value) && value is not null && long.TryParse(value.ToString(), out var result)
+            ? result
+            : 0;
+
+    private static string MapSmbiosMemoryType(int value) => value switch
+    {
+        20 => "DDR",
+        21 => "DDR2",
+        22 => "DDR2 FB-DIMM",
+        24 => "DDR3",
+        26 => "DDR4",
+        27 => "LPDDR",
+        28 => "LPDDR2",
+        29 => "LPDDR3",
+        30 => "LPDDR4",
+        34 => "DDR5",
+        35 => "LPDDR5",
+        _ => "Unknown"
+    };
+}

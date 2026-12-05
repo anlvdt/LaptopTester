@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>LaptopTester Release Console — v3.8.19</title>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <link rel="stylesheet" href="https://www.laptoptester.io.vn/tailwind.css?v=3.8.19">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #050505;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .aurora-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background:
+                radial-gradient(circle at 10% 20%, rgba(34, 197, 94, 0.08), transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.05), transparent 40%);
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            pointer-events: none;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+        }
+
+        .input-glass {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            transition: all 0.2s;
+        }
+
+        .input-glass:focus {
+            outline: none;
+            border-color: #22c55e;
+            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .btn-gradient {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+            color: #050505;
+            font-weight: 600;
+            transition: all 0.2s;
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.2);
+        }
+
+        .btn-gradient:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 0 30px rgba(34, 197, 94, 0.4);
+        }
+
+        .btn-gradient:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .tab-btn, .version-btn {
+            padding: 0.45rem 0.9rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #9ca3af;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover, .version-btn:hover {
+            color: #fff;
+            background: rgba(34, 197, 94, 0.15);
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 12px 24px;
+            border-radius: 12px;
+            backdrop-filter: blur(12px);
+            z-index: 100;
+            font-weight: 500;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .toast-success { background: rgba(22, 163, 74, 0.2); color: #4ade80; border-color: rgba(34, 197, 94, 0.2); }
+        .toast-error { background: rgba(220, 38, 38, 0.2); color: #f87171; border-color: rgba(239, 68, 68, 0.2); }
+
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .poll-pulse {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #facc15;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.25rem 0.625rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .status-pill.success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.25); }
+        .status-pill.failure { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.25); }
+        .status-pill.pending { background: rgba(250, 204, 21, 0.12); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.25); }
+        .status-pill.neutral { background: rgba(255, 255, 255, 0.06); color: #9ca3af; border: 1px solid rgba(255, 255, 255, 0.1); }
+
+        .login-error {
+            background: rgba(220, 38, 38, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            color: #fca5a5;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            font-size: 0.875rem;
+        }
+
+        .empty-state { text-align: center; padding: 2rem 1rem; color: #6b7280; }
+        .btn-spinner {
+            width: 1rem; height: 1rem;
+            border: 2px solid rgba(5, 5, 5, 0.2);
+            border-top-color: #050505;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        .pw-toggle {
+            position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
+            background: transparent; border: 0; color: #9ca3af;
+            font-size: 0.75rem; font-weight: 600; cursor: pointer;
+        }
+        .pw-toggle:hover { color: #fff; }
+    </style>
+</head>
+
+<body>
+    <div class="aurora-bg"></div>
+    <div class="grid-overlay"></div>
+
+    <!-- Login Section -->
+    <div id="loginSection" class="min-h-screen flex items-center justify-center p-4">
+        <div class="glass p-8 w-full max-w-md relative overflow-hidden">
+            <div class="text-center mb-8">
+                <div class="w-12 h-12 bg-accent/20 rounded-xl flex items-center justify-center mx-auto mb-4 border border-accent/20">
+                    <svg class="w-6 h-6 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
+                    Release Console</h1>
+                <p class="text-sm text-gray-500 mt-1">Chỉ tài khoản maintainer được phép truy cập</p>
+            </div>
+
+            <div id="loginError" class="login-error hidden mb-4" role="alert" aria-live="polite"></div>
+
+            <form class="space-y-4" onsubmit="event.preventDefault(); login();">
+                <div>
+                    <label for="loginEmail" class="block text-xs font-medium text-gray-400 mb-1.5 uppercase">Email</label>
+                    <input type="email" id="loginEmail" name="email" autocomplete="username"
+                        class="w-full input-glass rounded-lg px-4 py-3" placeholder="admin@laptoptester.io.vn" required>
+                </div>
+                <div>
+                    <label for="loginPassword" class="block text-xs font-medium text-gray-400 mb-1.5 uppercase">Mật khẩu</label>
+                    <div class="relative">
+                        <input type="password" id="loginPassword" name="password" autocomplete="current-password"
+                            class="w-full input-glass rounded-lg px-4 py-3 pr-16" placeholder="••••••••" required>
+                        <button type="button" class="pw-toggle" onclick="toggleLoginPassword()">Hiện</button>
+                    </div>
+                </div>
+                <button type="submit" id="loginBtn"
+                    class="w-full btn-gradient py-3 rounded-lg mt-4 flex items-center justify-center gap-2 cursor-pointer">
+                    <span id="loginBtnText">Đăng nhập</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Release Console -->
+    <main id="adminPanel" class="container mx-auto px-4 py-8 hidden max-w-5xl">
+        <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div class="flex items-center gap-4">
+                <img src="https://laptoptester.io.vn/icon.svg" alt="LaptopTester"
+                    class="w-10 h-10 rounded-lg shadow-lg shadow-accent/20">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl font-bold">Release Pipeline</h1>
+                        <span class="px-2 py-0.5 text-xs font-bold bg-accent/20 text-accent rounded-full border border-accent/30"
+                            id="portalVersionBadge">v3.8.19</span>
+                    </div>
+                    <p class="text-sm text-gray-500">GitHub Actions &amp; Firebase Hosting Release Console</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <span id="adminEmail" class="text-sm text-gray-400 hidden md:block"></span>
+                <button onclick="logout()"
+                    class="px-4 py-2 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-colors text-sm font-medium cursor-pointer">
+                    Đăng Xuất
+                </button>
+            </div>
+        </header>
+
+        <div class="glass p-4 mb-8 flex flex-wrap gap-3 items-center">
+            <span class="text-xs text-gray-500 uppercase tracking-wider font-medium w-full sm:w-auto">Liên kết nhanh</span>
+            <a href="https://www.laptoptester.io.vn/" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-1.5 rounded-lg bg-white/5 text-gray-300 border border-white/10 hover:bg-white/10 text-sm transition-colors">🏠 Landing</a>
+            <a href="https://github.com/anlvdt/LaptopTester" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-1.5 rounded-lg bg-white/5 text-gray-300 border border-white/10 hover:bg-white/10 text-sm transition-colors">💻 GitHub Source</a>
+            <a href="https://github.com/anlvdt/LaptopTester/releases" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-1.5 rounded-lg bg-white/5 text-gray-300 border border-white/10 hover:bg-white/10 text-sm transition-colors">📦 GitHub Releases</a>
+            <a href="https://www.laptoptester.io.vn/version.json" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-1.5 rounded-lg bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20 text-sm transition-colors">📄 version.json</a>
+            <a href="https://github.com/anlvdt/LaptopTester/blob/main/firebase/README.md" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-1.5 rounded-lg bg-white/5 text-gray-300 border border-white/10 hover:bg-white/10 text-sm transition-colors">📖 Docs</a>
+        </div>
+
+        <div id="panelRelease">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="glass p-6">
+                    <h2 class="text-lg font-bold mb-2">Phiên Bản Hiện Tại</h2>
+                    <p class="text-3xl font-bold text-accent mb-1" id="currentWebVersion">—</p>
+                    <p class="text-sm text-gray-500 mb-6" id="currentWebMeta">Đang tải version.json...</p>
+                    <div id="releaseSecuritySummary" class="mb-6 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-gray-300">
+                        Đang tải trạng thái malware và SHA-256 từ laptoptester.io.vn...
+                    </div>
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <button type="button" onclick="suggestVersion('patch')" class="version-btn">+ Patch</button>
+                        <button type="button" onclick="suggestVersion('minor')" class="version-btn">+ Minor</button>
+                        <button type="button" onclick="suggestVersion('major')" class="version-btn">+ Major</button>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="releaseVersion" class="block text-xs font-medium text-gray-400 mb-1.5 uppercase">Phiên bản mới</label>
+                            <input type="text" id="releaseVersion" class="w-full input-glass rounded-lg px-3 py-2.5 text-sm" placeholder="3.8.19" autocomplete="off">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <label for="releaseChangelog" class="block text-xs font-medium text-gray-400 uppercase">Changelog (mỗi dòng một mục)</label>
+                                <button type="button" onclick="insertChangelogTemplate()" class="text-xs text-accent hover:underline cursor-pointer">Dùng mẫu</button>
+                            </div>
+                            <textarea id="releaseChangelog" rows="6" class="w-full input-glass rounded-lg px-3 py-2.5 text-sm font-mono" placeholder="- Tính năng mới&#10;- Sửa lỗi..."></textarea>
+                        </div>
+                        <button onclick="triggerRelease()" id="releaseBtn" class="w-full btn-gradient py-2.5 rounded-lg text-sm cursor-pointer">
+                            Phát Hành — Build, Quét &amp; Deploy
+                        </button>
+                    </div>
+                </div>
+                <div class="glass p-6">
+                    <div class="flex items-center justify-between gap-4 mb-4">
+                        <h2 class="text-lg font-bold">Trạng Thái Pipeline</h2>
+                        <span id="releasePollBadge" class="hidden text-xs text-yellow-400 flex items-center gap-2">
+                            <span class="poll-pulse"></span> Đang theo dõi…
+                        </span>
+                    </div>
+                    <div id="releaseStatusBox" class="text-sm text-gray-400 space-y-2">
+                        <p>Chưa có lần chạy nào.</p>
+                    </div>
+                    <button onclick="pollReleaseStatus()" id="releaseRefreshBtn" class="mt-4 tab-btn flex items-center gap-2">
+                        <svg id="releaseRefreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Làm mới trạng thái
+                    </button>
+                    <p class="text-xs text-gray-600 mt-6">Pipeline: bump version → test → build ZIP → quét malware + SHA-256 → GitHub Release → deploy laptoptester.io.vn</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB0J9S3FOaluoNUL9gMSGuTkwHM2HTQnB8",
+            authDomain: "laptoptester.firebaseapp.com",
+            projectId: "laptoptester",
+            storageBucket: "laptoptester.firebasestorage.app",
+            messagingSenderId: "435838807231",
+            appId: "1:435838807231:web:d35ce9dc31f740faaf6a0a"
+        };
+
+        const FUNCTIONS_BASE = "https://us-central1-laptoptester.cloudfunctions.net";
+        const OFFICIAL_SITE_BASE = "https://www.laptoptester.io.vn";
+        const OFFICIAL_RELEASE_BASE = "https://github.com/anlvdt/LaptopTester/releases";
+        const ADMIN_EMAILS = ['anlvdt@gmail.com'];
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        let currentVersionInfo = null;
+        let releasePollTimer = null;
+
+        auth.onAuthStateChanged(user => {
+            const loginSection = document.getElementById('loginSection');
+            const adminPanel = document.getElementById('adminPanel');
+
+            if (user) {
+                if (!ADMIN_EMAILS.includes(user.email)) {
+                    showToast('Tài khoản không có quyền admin. Đang đăng xuất...', 'error');
+                    auth.signOut();
+                    return;
+                }
+                loginSection.classList.add('hidden');
+                adminPanel.classList.remove('hidden');
+                document.getElementById('adminEmail').textContent = user.email;
+                loadCurrentVersion();
+                pollReleaseStatus();
+            } else {
+                loginSection.classList.remove('hidden');
+                adminPanel.classList.add('hidden');
+            }
+        });
+
+        function escapeHtml(value) {
+            const div = document.createElement('div');
+            div.textContent = String(value || '');
+            return div.innerHTML;
+        }
+
+        function escapeAttr(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function mapAuthError(code) {
+            const messages = {
+                'auth/invalid-email': 'Email không hợp lệ',
+                'auth/user-disabled': 'Tài khoản đã bị vô hiệu hóa',
+                'auth/user-not-found': 'Không tìm thấy tài khoản',
+                'auth/wrong-password': 'Mật khẩu không đúng',
+                'auth/invalid-credential': 'Email hoặc mật khẩu không đúng',
+                'auth/too-many-requests': 'Quá nhiều lần thử. Vui lòng đợi vài phút',
+                'auth/network-request-failed': 'Lỗi mạng. Kiểm tra kết nối internet'
+            };
+            return messages[code] || 'Đăng nhập thất bại. Kiểm tra email và mật khẩu';
+        }
+
+        function showLoginError(msg) {
+            const el = document.getElementById('loginError');
+            if (!msg) {
+                el.classList.add('hidden');
+                el.textContent = '';
+                return;
+            }
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        async function authHeader() {
+            const user = auth.currentUser;
+            if (!user) throw new Error('Chưa đăng nhập');
+            const token = await user.getIdToken();
+            return { Authorization: `Bearer ${token}` };
+        }
+
+        async function loadCurrentVersion() {
+            try {
+                const res = await fetch(`${OFFICIAL_SITE_BASE}/version.json?_=${Date.now()}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                currentVersionInfo = data;
+                document.getElementById('portalVersionBadge').textContent = 'v' + data.version;
+                document.getElementById('currentWebVersion').textContent = 'v' + data.version;
+                document.getElementById('currentWebMeta').textContent =
+                    `Code ${data.version_code} • ${data.release_date} • laptoptester.io.vn`;
+                const securityBox = document.getElementById('releaseSecuritySummary');
+                const scan = data.malware_scan || {};
+                const reportUrl = String(scan.report_url || '');
+                const checksumsUrl = String(scan.checksums_url || '');
+                const safeReportUrl = reportUrl.startsWith(`${OFFICIAL_RELEASE_BASE}/download/`) ? reportUrl : '';
+                const safeChecksumsUrl = checksumsUrl.startsWith(`${OFFICIAL_RELEASE_BASE}/download/`) ? checksumsUrl : '';
+                const statusText = scan.status === 'clean'
+                    ? 'CLEAN'
+                    : scan.status === 'reviewed_false_positive'
+                        ? 'Đã rà soát false positive'
+                        : 'Chưa có bằng chứng';
+                const statusClass = scan.status === 'clean' ? 'text-accent' : 'text-amber-300';
+                securityBox.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <strong class="${statusClass}">Malware: ${statusText}</strong>
+                        <span class="text-xs text-gray-500">${escapeHtml(scan.scanner || 'Chưa ghi scanner')}</span>
+                    </div>
+                    <p class="mt-2 text-xs text-gray-400">${escapeHtml(scan.defender_result || scan.review_basis || 'Mỗi bản phát hành phải quét lại theo đúng SHA-256.')}</p>
+                    <div class="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
+                        ${safeReportUrl ? `<a class="text-amber-300 hover:underline" href="${escapeAttr(safeReportUrl)}" target="_blank" rel="noopener">Báo cáo malware →</a>` : ''}
+                        ${safeChecksumsUrl ? `<a class="text-accent hover:underline" href="${escapeAttr(safeChecksumsUrl)}" target="_blank" rel="noopener">SHA256SUMS.txt →</a>` : ''}
+                    </div>`;
+                if (!document.getElementById('releaseVersion').value) {
+                    document.getElementById('releaseVersion').value = bumpSemver(data.version, 'patch');
+                }
+            } catch (e) {
+                document.getElementById('currentWebMeta').textContent = 'Không tải được version.json từ laptoptester.io.vn';
+                document.getElementById('releaseSecuritySummary').innerHTML =
+                    '<span class="text-red-400">Không xác minh được trạng thái malware/SHA-256. Không phát hành cho đến khi metadata hoạt động.</span>';
+            }
+        }
+
+        function bumpSemver(version, kind) {
+            const [major, minor, patch] = version.split('.').map(Number);
+            if (kind === 'major') return `${major + 1}.0.0`;
+            if (kind === 'minor') return `${major}.${minor + 1}.0`;
+            return `${major}.${minor}.${patch + 1}`;
+        }
+
+        function suggestVersion(kind) {
+            if (!currentVersionInfo) return;
+            document.getElementById('releaseVersion').value = bumpSemver(currentVersionInfo.version, kind);
+        }
+
+        async function triggerRelease() {
+            const btn = document.getElementById('releaseBtn');
+            const version = document.getElementById('releaseVersion').value.trim();
+            const changelog = document.getElementById('releaseChangelog').value.trim();
+            if (!/^\d+\.\d+\.\d+$/.test(version)) {
+                showToast('Version phải có dạng X.Y.Z', 'error');
+                return;
+            }
+            if (!changelog) {
+                showToast('Nhập changelog', 'error');
+                return;
+            }
+            if (!confirm(`Phát hành v${version}?\n\nSẽ test, build app, quét malware, tạo SHA-256, phát hành GitHub và deploy laptoptester.io.vn.`)) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Đang kích hoạt...';
+            try {
+                const headers = await authHeader();
+                const res = await fetch(`${FUNCTIONS_BASE}/adminTriggerRelease`, {
+                    method: 'POST',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ version, changelog })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Lỗi kích hoạt pipeline');
+                showToast(data.message, 'success');
+                pollReleaseStatus();
+                if (releasePollTimer) clearInterval(releasePollTimer);
+                releasePollTimer = setInterval(pollReleaseStatus, 15000);
+                setReleasePolling(true);
+            } catch (e) {
+                showToast(e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Phát Hành — Build, Quét & Deploy';
+            }
+        }
+
+        function insertChangelogTemplate() {
+            const version = document.getElementById('releaseVersion').value.trim() || 'X.Y.Z';
+            document.getElementById('releaseChangelog').value =
+`- Cải tiến hiệu năng và ổn định v${version}
+- Sửa lỗi báo cáo và chuẩn đoán phần cứng
+- Cập nhật giao diện và trải nghiệm người dùng
+- Xác minh malware, SHA-256 và nguồn tải laptoptester.io.vn
+- Cập nhật tài liệu và pipeline deploy`;
+        }
+
+        function releaseStatusPill(run) {
+            if (run.conclusion === 'success') return '<span class="status-pill success">● Thành công</span>';
+            if (run.conclusion === 'failure') return '<span class="status-pill failure">● Thất bại</span>';
+            if (run.status === 'in_progress') return '<span class="status-pill pending">● Đang chạy</span>';
+            if (run.status === 'queued') return '<span class="status-pill pending">● Chờ xử lý</span>';
+            return '<span class="status-pill neutral">● ' + escapeHtml(run.status || 'unknown') + '</span>';
+        }
+
+        function setReleasePolling(active) {
+            const badge = document.getElementById('releasePollBadge');
+            if (active) badge.classList.remove('hidden');
+            else badge.classList.add('hidden');
+        }
+
+        async function pollReleaseStatus() {
+            const box = document.getElementById('releaseStatusBox');
+            const refreshIcon = document.getElementById('releaseRefreshIcon');
+            refreshIcon.classList.add('animate-spin');
+            box.innerHTML = '<p class="text-gray-500 flex items-center gap-2"><span class="poll-pulse"></span> Đang tải trạng thái pipeline…</p>';
+            try {
+                const headers = await authHeader();
+                const res = await fetch(`${FUNCTIONS_BASE}/adminGetReleaseStatus`, { headers });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Không tải được trạng thái');
+                const run = data.run;
+                if (!run) {
+                    box.innerHTML = '<div class="empty-state"><p>Chưa có lần chạy pipeline nào.</p><p class="text-xs mt-2">Kích hoạt phát hành để bắt đầu build → GitHub Release → deploy web.</p></div>';
+                    return;
+                }
+                const updated = run.updated_at ? new Date(run.updated_at).toLocaleString('vi-VN') : '—';
+                box.innerHTML = `
+                    <div class="flex items-center gap-3 mb-4">${releaseStatusPill(run)}</div>
+                    <div class="space-y-2 text-sm">
+                        <p><span class="text-gray-500">Workflow:</span> release.yml</p>
+                        <p><span class="text-gray-500">Sự kiện:</span> ${escapeHtml(run.event || '—')}</p>
+                        <p><span class="text-gray-500">Nhánh:</span> ${escapeHtml(run.head_branch || '—')}</p>
+                        <p><span class="text-gray-500">Bắt đầu:</span> ${new Date(run.created_at).toLocaleString('vi-VN')}</p>
+                        <p><span class="text-gray-500">Cập nhật:</span> ${updated}</p>
+                    </div>
+                    <a href="${escapeAttr(run.html_url || '#')}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-4 text-accent hover:underline text-sm font-medium">Xem trên GitHub Actions →</a>
+                `;
+                if (run.conclusion && releasePollTimer) {
+                    clearInterval(releasePollTimer);
+                    releasePollTimer = null;
+                    setReleasePolling(false);
+                    if (run.conclusion === 'success') loadCurrentVersion();
+                } else if (run.status === 'in_progress' || run.status === 'queued') {
+                    setReleasePolling(true);
+                }
+            } catch (e) {
+                box.innerHTML = `<p class="text-red-400">${escapeHtml(e.message)}</p>`;
+            } finally {
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function toggleLoginPassword() {
+            const input = document.getElementById('loginPassword');
+            const btn = document.querySelector('.pw-toggle');
+            if (!input || !btn) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.textContent = show ? 'Ẩn' : 'Hiện';
+        }
+
+        async function login() {
+            const btn = document.getElementById('loginBtn');
+            const btnText = document.getElementById('loginBtnText');
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            showLoginError('');
+            if (!email || !password) {
+                showLoginError('Vui lòng nhập email và mật khẩu');
+                return;
+            }
+
+            btn.disabled = true;
+            btnText.innerHTML = '<span class="btn-spinner"></span> Đang đăng nhập...';
+
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                showToast('Đăng nhập thành công!', 'success');
+            } catch (e) {
+                showLoginError(mapAuthError(e.code));
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = 'Đăng nhập';
+            }
+        }
+
+        function logout() { auth.signOut(); }
+
+        function showToast(msg, type) {
+            const t = document.createElement('div');
+            t.className = `toast toast-${type}`;
+            t.setAttribute('role', 'status');
+            t.setAttribute('aria-live', 'polite');
+            t.textContent = msg;
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 3500);
+        }
+    </script>
+</body>
+
+</html>

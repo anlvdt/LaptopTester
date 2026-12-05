@@ -1,0 +1,253 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
+using System.Collections.ObjectModel;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class PhysicalInspectionViewModel : ObservableObject
+{
+    private readonly ILocalizationService? _localization;
+    private readonly IHardwareService? _hardwareService;
+    private readonly Func<bool> _isVirtualMachineProvider;
+
+    [ObservableProperty]
+    private bool _isThinkPad;
+
+    [ObservableProperty]
+    private string _overallStatus = "";
+
+    [ObservableProperty]
+    private string _statusColor = "TextMuted";
+
+    [ObservableProperty]
+    private int _passedCount;
+
+    [ObservableProperty]
+    private int _failedCount;
+
+    [ObservableProperty]
+    private int _totalItems;
+
+    [ObservableProperty]
+    private string _recommendation = "";
+
+    [ObservableProperty]
+    private bool _hasRecommendation;
+
+    [ObservableProperty]
+    private List<string> _warnings = new();
+
+    public ObservableCollection<InspectionItem> CaseItems { get; } = new();
+    public ObservableCollection<InspectionItem> PortItems { get; } = new();
+    public ObservableCollection<InspectionItem> ScrewItems { get; } = new();
+    public ObservableCollection<InspectionItem> InspectionItems { get; } = new();
+
+    private string L(string key) => _localization?.Get(key) ?? key;
+
+    public PhysicalInspectionViewModel() : this(null, null, null) { }
+
+    public PhysicalInspectionViewModel(
+        ILocalizationService? localization,
+        IHardwareService? hardwareService = null,
+        Func<bool>? isVirtualMachineProvider = null)
+    {
+        _localization = localization;
+        _hardwareService = hardwareService;
+        _isVirtualMachineProvider = isVirtualMachineProvider ?? (() => VmDetectionService.IsVirtualMachine);
+        OverallStatus = L("physical.notChecked");
+        InitializeInspectionItems();
+        _ = DetectDeviceFamilyAsync();
+    }
+
+    internal async Task DetectDeviceFamilyAsync()
+    {
+        IsThinkPad = false;
+        if (_hardwareService == null || _isVirtualMachineProvider())
+            return;
+
+        try
+        {
+            var system = await _hardwareService.GetSystemInfoAsync();
+            IsThinkPad = system.Manufacturer.Contains("Lenovo", StringComparison.OrdinalIgnoreCase)
+                         || system.Model.Contains("ThinkPad", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[PhysicalInspection] Device family detection failed");
+        }
+    }
+
+    private void InitializeInspectionItems()
+    {
+        // Case & Hinge
+        CaseItems.Add(new InspectionItem(L("physical.case"), L("physical.case.desc")));
+        CaseItems.Add(new InspectionItem(L("physical.hinge"), L("physical.hinge.desc")));
+        CaseItems.Add(new InspectionItem(L("physical.hingeHold"), L("physical.hingeHold.desc")));
+        CaseItems.Add(new InspectionItem(L("physical.crack"), L("physical.crack.desc")));
+        CaseItems.Add(new InspectionItem(L("physical.screen"), L("physical.screen.desc")));
+        CaseItems.Add(new InspectionItem(L("physical.keyboard"), L("physical.keyboard.desc")));
+        CaseItems.Add(new InspectionItem(L("physical.touchpad"), L("physical.touchpad.desc")));
+
+        // Ports
+        PortItems.Add(new InspectionItem(L("physical.chargingPort"), L("physical.chargingPort.desc")));
+        PortItems.Add(new InspectionItem(L("physical.usbPort"), L("physical.usbPort.desc")));
+        PortItems.Add(new InspectionItem(L("physical.hdmiPort"), L("physical.hdmiPort.desc")));
+        PortItems.Add(new InspectionItem(L("physical.audioJack"), L("physical.audioJack.desc")));
+        PortItems.Add(new InspectionItem(L("physical.sdCard"), L("physical.sdCard.desc")));
+        PortItems.Add(new InspectionItem(L("physical.ethernet"), L("physical.ethernet.desc")));
+
+        // Screws & Warranty
+        ScrewItems.Add(new InspectionItem(L("physical.screws"), L("physical.screws.desc")));
+        ScrewItems.Add(new InspectionItem(L("physical.warranty"), L("physical.warranty.desc")));
+        ScrewItems.Add(new InspectionItem(L("physical.serial"), L("physical.serial.desc")));
+        ScrewItems.Add(new InspectionItem(L("physical.vent"), L("physical.vent.desc")));
+        ScrewItems.Add(new InspectionItem(L("physical.speaker"), L("physical.speaker.desc")));
+        ScrewItems.Add(new InspectionItem(L("physical.led"), L("physical.led.desc")));
+
+        foreach (var item in CaseItems) InspectionItems.Add(item);
+        foreach (var item in PortItems) InspectionItems.Add(item);
+        foreach (var item in ScrewItems) InspectionItems.Add(item);
+
+        TotalItems = InspectionItems.Count;
+        UpdateStatus();
+    }
+
+    [RelayCommand]
+    private void MarkAsPassed(InspectionItem item)
+    {
+        item.Status = InspectionStatus.Passed;
+        UpdateStatus();
+    }
+
+    [RelayCommand]
+    private void MarkAsFailed(InspectionItem item)
+    {
+        item.Status = InspectionStatus.Failed;
+        UpdateStatus();
+    }
+
+    [RelayCommand]
+    private void MarkAsWarning(InspectionItem item)
+    {
+        item.Status = InspectionStatus.Warning;
+        UpdateStatus();
+    }
+
+    [RelayCommand]
+    private void ResetAll()
+    {
+        foreach (var item in InspectionItems)
+            item.Status = InspectionStatus.NotChecked;
+        UpdateStatus();
+    }
+
+    [RelayCommand]
+    private void MarkAllPassed()
+    {
+        foreach (var item in InspectionItems)
+            item.Status = InspectionStatus.Passed;
+        UpdateStatus();
+    }
+
+    private void UpdateStatus()
+    {
+        PassedCount = InspectionItems.Count(i => i.Status == InspectionStatus.Passed);
+        FailedCount = InspectionItems.Count(i => i.Status == InspectionStatus.Failed);
+        var warningCount = InspectionItems.Count(i => i.Status == InspectionStatus.Warning);
+
+        if (FailedCount > 0)
+        {
+            OverallStatus = string.Format(L("physical.status.failed"), FailedCount);
+            StatusColor = "Error";
+        }
+        else if (warningCount > 0)
+        {
+            OverallStatus = string.Format(L("physical.status.warning"), warningCount);
+            StatusColor = "Warning";
+        }
+        else if (PassedCount == TotalItems)
+        {
+            OverallStatus = L("physical.status.allGood");
+            StatusColor = "Success";
+        }
+        else
+        {
+            OverallStatus = string.Format(L("physical.status.checked"), PassedCount, TotalItems);
+            StatusColor = "TextMuted";
+        }
+
+        UpdateRecommendation();
+    }
+
+    private void UpdateRecommendation()
+    {
+        var warnings = new List<string>();
+        var checkedCount = InspectionItems.Count(i => i.Status != InspectionStatus.NotChecked);
+        
+        if (checkedCount == 0)
+        {
+            Recommendation = "";
+            HasRecommendation = false;
+            Warnings = warnings;
+            return;
+        }
+
+        var hingeIssue = CaseItems.Any(i => i.Name.Contains(L("physical.hinge")) && i.Status == InspectionStatus.Failed);
+        var crackIssue = CaseItems.Any(i => i.Name.Contains(L("physical.crack")) && i.Status == InspectionStatus.Failed);
+        var chargingPortIssue = PortItems.Any(i => i.Name.Contains(L("physical.chargingPort")) && i.Status == InspectionStatus.Failed);
+        var screwIssue = ScrewItems.Any(i => i.Name.Contains(L("physical.screws")) && i.Status == InspectionStatus.Failed);
+        var sealIssue = ScrewItems.Any(i => i.Name.Contains(L("physical.warranty")) && i.Status == InspectionStatus.Failed);
+
+        if (hingeIssue)
+            warnings.Add(L("physical.warn.hinge"));
+        if (crackIssue)
+            warnings.Add(L("physical.warn.crack"));
+        if (chargingPortIssue)
+            warnings.Add(L("physical.warn.chargingPort"));
+        if (screwIssue)
+            warnings.Add(L("physical.warn.screws"));
+        if (sealIssue)
+            warnings.Add(L("physical.warn.warranty"));
+
+        if (FailedCount >= 3)
+            Recommendation = L("physical.rec.severe");
+        else if (FailedCount >= 1 || hingeIssue || crackIssue || chargingPortIssue)
+            Recommendation = L("physical.rec.issues");
+        else if (InspectionItems.Count(i => i.Status == InspectionStatus.Warning) >= 2)
+            Recommendation = L("physical.rec.minor");
+        else if (PassedCount == TotalItems)
+            Recommendation = L("physical.rec.excellent");
+        else if (PassedCount > TotalItems / 2)
+            Recommendation = L("physical.rec.ok");
+        else
+            Recommendation = "";
+
+        HasRecommendation = !string.IsNullOrEmpty(Recommendation) || warnings.Count > 0;
+        Warnings = warnings;
+    }
+}
+
+public enum InspectionStatus
+{
+    NotChecked,
+    Passed,
+    Failed,
+    Warning
+}
+
+public partial class InspectionItem : ObservableObject
+{
+    public string Name { get; }
+    public string Description { get; }
+
+    [ObservableProperty]
+    private InspectionStatus _status = InspectionStatus.NotChecked;
+
+    public InspectionItem(string name, string description)
+    {
+        Name = name;
+        Description = description;
+    }
+}

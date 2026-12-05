@@ -1,0 +1,202 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace LaptopTesterPro.UI.Controls;
+
+public partial class DarkComboBox : UserControl
+{
+    public static readonly DependencyProperty SelectedValueProperty =
+        DependencyProperty.Register(nameof(SelectedValue), typeof(string), typeof(DarkComboBox),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedValueChanged));
+
+    public static readonly DependencyProperty ItemsProperty =
+        DependencyProperty.Register(nameof(Items), typeof(ObservableCollection<string>), typeof(DarkComboBox),
+            new PropertyMetadata(null, OnItemsChanged));
+
+    public static readonly DependencyProperty PlaceholderProperty =
+        DependencyProperty.Register(nameof(Placeholder), typeof(string), typeof(DarkComboBox),
+            new PropertyMetadata(string.Empty, OnPlaceholderChanged));
+
+    private ObservableCollection<string> _items = new();
+
+    public string? SelectedValue
+    {
+        get => (string?)GetValue(SelectedValueProperty);
+        set => SetValue(SelectedValueProperty, value);
+    }
+
+    public ObservableCollection<string> Items
+    {
+        get => (ObservableCollection<string>?)GetValue(ItemsProperty) ?? _items;
+        set => SetValue(ItemsProperty, value);
+    }
+
+    public string Placeholder
+    {
+        get => (string)GetValue(PlaceholderProperty);
+        set => SetValue(PlaceholderProperty, value);
+    }
+
+    public DarkComboBox()
+    {
+        InitializeComponent();
+        Loaded += DarkComboBox_Loaded;
+    }
+
+    private void DarkComboBox_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(Placeholder))
+        {
+            try { Placeholder = FindResource("Common.Select") as string ?? "Select..."; }
+            catch { Placeholder = "Select..."; }
+        }
+        UpdateSelectedText();
+        BuildOptions();
+    }
+
+    private static void OnSelectedValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is DarkComboBox combo)
+        {
+            combo.UpdateSelectedText();
+            combo.BuildOptions();
+        }
+    }
+
+    private static void OnItemsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is DarkComboBox combo)
+            combo.BuildOptions();
+    }
+
+    private static void OnPlaceholderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is DarkComboBox combo)
+            combo.UpdateSelectedText();
+    }
+
+    private void UpdateSelectedText()
+    {
+        if (string.IsNullOrEmpty(SelectedValue))
+        {
+            SelectedText.Text = Placeholder;
+            SelectedText.Foreground = (Brush)FindResource("TextSecondary");
+        }
+        else
+        {
+            SelectedText.Text = SelectedValue;
+            SelectedText.Foreground = (Brush)FindResource("TextPrimary");
+        }
+    }
+
+    private void MainBorder_Click(object sender, MouseButtonEventArgs e) => OpenDropdown();
+
+    private void MainBorder_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && OptionsPopup.IsOpen)
+        {
+            OptionsPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.Enter or Key.Space or Key.Down)
+        {
+            OpenDropdown();
+            e.Handled = true;
+        }
+    }
+
+    private void OpenDropdown()
+    {
+        BuildOptions();
+        OptionsPopup.IsOpen = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var selected = OptionsPanel.Children.OfType<Button>()
+                .FirstOrDefault(b => Equals(b.Tag, SelectedValue));
+            (selected ?? OptionsPanel.Children.OfType<Button>().FirstOrDefault())?.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void BuildOptions()
+    {
+        OptionsPanel.Children.Clear();
+
+        foreach (var item in Items)
+        {
+            var isSelected = item == SelectedValue;
+            var btn = new Button
+            {
+                Content = item,
+                Tag = item,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(12, 10, 12, 10),
+                MinHeight = 44,
+                FontSize = 14,
+                Cursor = Cursors.Hand,
+                BorderThickness = new Thickness(0),
+                Background = isSelected
+                    ? (Brush)FindResource("AccentSubtle")
+                    : Brushes.Transparent,
+                Foreground = isSelected
+                    ? (Brush)FindResource("AccentLight")
+                    : (Brush)FindResource("TextPrimary")
+            };
+            System.Windows.Automation.AutomationProperties.SetName(btn, item);
+
+            btn.MouseEnter += (_, _) =>
+            {
+                if (!isSelected)
+                    btn.Background = (Brush)FindResource("SurfaceHover");
+            };
+            btn.MouseLeave += (_, _) =>
+            {
+                if (!isSelected)
+                    btn.Background = Brushes.Transparent;
+            };
+
+            btn.Click += OptionButton_Click;
+            btn.PreviewKeyDown += OptionButton_PreviewKeyDown;
+            OptionsPanel.Children.Add(btn);
+        }
+    }
+
+    private void OptionButton_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not Button activeButton) return;
+
+        var buttons = OptionsPanel.Children.OfType<Button>().ToList();
+        var index = buttons.IndexOf(activeButton);
+        if (index < 0) return;
+
+        if (e.Key == Key.Down)
+        {
+            buttons[(index + 1) % buttons.Count].Focus();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up)
+        {
+            buttons[(index - 1 + buttons.Count) % buttons.Count].Focus();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            OptionsPopup.IsOpen = false;
+            MainBorder.Focus();
+            e.Handled = true;
+        }
+    }
+
+    private void OptionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string value)
+        {
+            SelectedValue = value;
+            OptionsPopup.IsOpen = false;
+        }
+    }
+}

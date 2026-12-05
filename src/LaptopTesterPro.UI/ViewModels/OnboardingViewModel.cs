@@ -1,0 +1,151 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Services;
+using System.Collections.ObjectModel;
+using System.Windows;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class OnboardingViewModel : ObservableObject
+{
+    private readonly ISettingsService _settingsService;
+    private readonly ILocalizationService _localization;
+
+    [ObservableProperty]
+    private int _currentStep = 0;
+
+    /// <summary>0 welcome · 1 persona · 2 workflows · 3 tips · 4 ready</summary>
+    [ObservableProperty]
+    private int _totalSteps = 5;
+
+    [ObservableProperty]
+    private bool _canGoBack;
+
+    [ObservableProperty]
+    private bool _isLastStep;
+
+    [ObservableProperty]
+    private string _nextButtonText = "";
+
+    /// <summary>shop | buyer — chosen on persona step.</summary>
+    [ObservableProperty]
+    private string _selectedPersona = "";
+
+    [ObservableProperty]
+    private bool _isShopPersona;
+
+    [ObservableProperty]
+    private bool _isBuyerPersona;
+
+    public OnboardingViewModel(ISettingsService settingsService, ILocalizationService localization)
+    {
+        _settingsService = settingsService;
+        _localization = localization;
+        _localization.LanguageChanged += UpdateLabels;
+        SelectedPersona = settingsService.Settings.OnboardingPersona ?? "";
+        IsShopPersona = SelectedPersona == "shop";
+        IsBuyerPersona = SelectedPersona == "buyer";
+        UpdateNavigation();
+    }
+
+    private void UpdateLabels()
+    {
+        UpdateNavigation();
+    }
+
+    private string GetLocalizedString(string key)
+    {
+        // Primary: LocalizationService
+        var locValue = _localization.Get(key.ToLower().Replace(".", "."));
+        if (!string.IsNullOrEmpty(locValue) && locValue != key.ToLower().Replace(".", "."))
+            return locValue;
+        // Fallback: XAML resources
+        if (Application.Current?.Resources[key] is string value)
+            return value;
+        return key;
+    }
+
+    private void UpdateNavigation()
+    {
+        CanGoBack = CurrentStep > 0;
+        IsLastStep = CurrentStep == TotalSteps - 1;
+        NextButtonText = IsLastStep ? GetLocalizedString("Onboarding.GetStarted") : GetLocalizedString("Onboarding.Next");
+    }
+
+    [RelayCommand]
+    private void Next()
+    {
+        if (IsLastStep)
+        {
+            Complete();
+        }
+        else
+        {
+            CurrentStep++;
+            UpdateNavigation();
+        }
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        if (CurrentStep > 0)
+        {
+            CurrentStep--;
+            UpdateNavigation();
+        }
+    }
+
+    [RelayCommand]
+    private void Skip()
+    {
+        Complete();
+    }
+
+    [RelayCommand]
+    private void SelectPersona(string? persona)
+    {
+        if (string.IsNullOrWhiteSpace(persona)) return;
+        SelectedPersona = persona;
+        IsShopPersona = persona == "shop";
+        IsBuyerPersona = persona == "buyer";
+        _settingsService.Settings.OnboardingPersona = persona;
+        _settingsService.Save();
+    }
+
+    private void Complete()
+    {
+        _settingsService.Settings.ShowOnboarding = false;
+        if (!string.IsNullOrWhiteSpace(SelectedPersona))
+            _settingsService.Settings.OnboardingPersona = SelectedPersona;
+        // Shop floor: hide tips by default to free vertical space on 1366×768
+        if (string.Equals(SelectedPersona, "shop", StringComparison.OrdinalIgnoreCase))
+            _settingsService.Settings.ShowPageUsageHints = false;
+        // Mark current version seen so first-run doesn't also show What's New immediately
+        _settingsService.Settings.LastSeenVersion = Services.UpdateService.CurrentVersion;
+        _settingsService.Save();
+
+        var mainWindow = Application.Current.MainWindow;
+        if (mainWindow?.DataContext is MainViewModel mainVm)
+        {
+            // Persona-based landing
+            var land = SelectedPersona switch
+            {
+                "shop" => "ShopCheckout",
+                "buyer" => "QuickTest",
+                _ => "Dashboard"
+            };
+            mainVm.NavigateToCommand.Execute(land);
+        }
+    }
+
+    [RelayCommand]
+    private void GoToStep(int step)
+    {
+        if (step >= 0 && step < TotalSteps)
+        {
+            CurrentStep = step;
+            UpdateNavigation();
+        }
+    }
+}

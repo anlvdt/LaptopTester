@@ -1,0 +1,105 @@
+name: Build WPF Application
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  landing:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: firebase/package-lock.json
+
+      - name: Build landing CSS
+        working-directory: firebase
+        run: |
+          npm ci
+          npm run build:css
+          git diff --exit-code -- public/tailwind.css
+
+      - name: Test Firebase Cloud Functions
+        working-directory: firebase/functions
+        run: |
+          npm ci
+          npm test
+          node -c index.js
+
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore dependencies
+        run: dotnet restore src/LaptopTesterPro.sln
+
+      - name: Check Vietnamese string length ratio
+        run: python scripts/check-vi-length.py
+
+      - name: Validate EN/VI localization key parity
+        shell: pwsh
+        run: ./scripts/validate-localization.ps1
+
+      - name: Build
+        run: dotnet build src/LaptopTesterPro.sln -c Release --no-restore
+
+      - name: Run audit tests
+        run: dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --verbosity normal --filter "FullyQualifiedName~Audit&FullyQualifiedName!~MainWindowAutomation"
+
+      - name: Run all non-UI-automation tests
+        run: dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --verbosity normal --filter "FullyQualifiedName!~MainWindowAutomation"
+
+      - name: Run UI Automation tests
+        timeout-minutes: 5
+        run: dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --verbosity normal --filter "FullyQualifiedName~MainWindowAutomation"
+
+      - name: Publish win-x64
+        run: dotnet publish src/LaptopTesterPro.UI/LaptopTesterPro.UI.csproj -c Release -o publish --self-contained true -r win-x64 /p:PublishSingleFile=true
+
+  cross-platform-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore Core
+        run: dotnet restore src/LaptopTesterPro.Core/LaptopTesterPro.Core.csproj
+
+      - name: Build Core with Windows targeting
+        run: dotnet build src/LaptopTesterPro.Core/LaptopTesterPro.Core.csproj -f net8.0-windows /p:EnableWindowsTargeting=true
+
+      - name: Validate EN/VI localization key parity
+        shell: pwsh
+        run: ./scripts/validate-localization.ps1

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" fill="none" role="img" aria-label="LaptopTester">
+  <g transform="translate(12,18)">
+    <rect width="184" height="184" rx="40" fill="#009846"/>
+    <path d="M54 55H130V111H54Z"
+          stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M49 118H135L151 138H33L49 118Z"
+          stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+  <text x="232" y="112"
+        font-family="Segoe UI Variable Display, Segoe UI, Inter, system-ui, sans-serif"
+        font-size="68" font-weight="700" fill="#F8FAFC" letter-spacing="-1.8">Laptop</text>
+  <text x="470" y="112"
+        font-family="Segoe UI Variable Display, Segoe UI, Inter, system-ui, sans-serif"
+        font-size="68" font-weight="700" fill="#22C55E" letter-spacing="-1.8">Tester</text>
+  <text x="232" y="158"
+        font-family="Segoe UI Variable Text, Segoe UI, Inter, system-ui, sans-serif"
+        font-size="18" font-weight="600" fill="#94A3B8" letter-spacing="3.2">HARDWARE DIAGNOSTICS</text>
+</svg>

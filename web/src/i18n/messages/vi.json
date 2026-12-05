@@ -1,0 +1,508 @@
+{
+  "meta": {
+    "siteName": "LaptopTester Web",
+    "siteTagline": "Công cụ sàng lọc laptop qua trình duyệt",
+    "siteDescription": "Sàng lọc màn hình, bàn phím, camera, micro, loa, pin và mạng ngay trên trình duyệt. Không cần cài đặt; mọi giới hạn dữ liệu đều được nêu rõ."
+  },
+  "nav": {
+    "screening": "Kiểm tra",
+    "startTest": "Bắt đầu kiểm tra",
+    "startTestShort": "Bắt đầu",
+    "language": "Ngôn ngữ",
+    "openMenu": "Mở menu",
+    "closeMenu": "Đóng menu",
+    "quickTest": "Kiểm tra nhanh",
+    "guide": "Hướng dẫn",
+    "report": "Báo cáo",
+    "theme": "Giao diện",
+    "darkMode": "Chế độ tối",
+    "lightMode": "Chế độ sáng",
+    "toggleTheme": "Chuyển chế độ sáng tối"
+  },
+  "hero": {
+    "kicker": "Kiểm tra laptop",
+    "titleFull": "Kiểm tra laptop trước khi xuống tiền",
+    "subtitleFull": "8 bài kiểm tra nhanh cho màn hình, bàn phím, touchpad, camera, micro, loa, pin và mạng.",
+    "ctaPrimary": "Kiểm tra nhanh 8 mục",
+    "ctaEach": "Chọn từng mục",
+    "ctaSecondary": "Checklist mua máy cũ",
+    "ctaSeller": "Checklist bán máy",
+    "opsTime": "Khoảng 2–3 phút",
+    "opsTests": "8 bài kiểm tra",
+    "opsEvidence": "Ghi rõ giới hạn trình duyệt",
+    "opsReport": "Có báo cáo sau phiên",
+    "badge": "Miễn phí • Không cài đặt • Chạy ngay trên web",
+    "title": "Kiểm tra laptop",
+    "titleHighlight": "trong vài phút",
+    "subtitle": "Kiểm tra các hạng mục trình duyệt có thể quan sát được và ghi rõ mục nào cần đối chiếu bằng hệ điều hành.",
+    "ctaStart": "Bắt đầu kiểm tra nhanh ngay",
+    "ctaLearn": "Xem các công cụ khác",
+    "statsTests": "lượt kiểm tra",
+    "statsTools": "công cụ miễn phí",
+    "statsFree": "Miễn phí sử dụng",
+    "howStep1": "Bắt đầu kiểm tra",
+    "howStep1Desc": "Không cài đặt, không đăng ký",
+    "howStep2": "Làm 8 mục lần lượt",
+    "howStep2Desc": "Mỗi bước có hướng dẫn cụ thể",
+    "howStep3": "Xem báo cáo",
+    "howStep3Desc": "Xem mục đạt, cảnh báo, hoặc chưa chạy"
+  },
+  "faq": {
+    "title": "Câu hỏi thường gặp",
+    "subtitle": "Trả lời ngắn cho các câu hỏi hay gặp nhất về LaptopTester Web.",
+    "items": [
+      {
+        "q": "LaptopTester Web có miễn phí không?",
+        "a": "Có — miễn phí, không cần thẻ hay gói premium. Tám mục kiểm tra và báo cáo chạy ngay trong trình duyệt."
+      },
+      {
+        "q": "Có cần cài đặt hay đăng ký tài khoản không?",
+        "a": "Không. Công cụ chạy trực tiếp trên web tại app.laptoptester.io.vn, không cần cài phần mềm, extension hay tạo tài khoản."
+      },
+      {
+        "q": "Kiểm tra được những hạng mục nào?",
+        "a": "8 mục: màn hình, bàn phím, touchpad, camera, micro, loa, pin và mạng. Kiểm tra nhanh mất khoảng 2–3 phút. Trình duyệt không đọc sức khỏe pin hay SMART ổ."
+      },
+      {
+        "q": "Dữ liệu của tôi có bị gửi lên máy chủ không?",
+        "a": "Phép đo camera, micro, bàn phím và touchpad xử lý ngay trên máy và chỉ lưu trong tab. Bài mạng chủ động gọi Cloudflare và gstatic để ước lượng độ trễ/tốc độ — không kèm dữ liệu cá nhân, không tải script quảng cáo. Đóng tab là xóa kết quả phiên."
+      },
+      {
+        "q": "Trình duyệt nào chạy được đầy đủ nhất?",
+        "a": "Chrome và Edge hỗ trợ nhiều chỉ số nhất (kể cả API pin). Safari và Firefox chạy được toàn bộ bài kiểm tra, riêng mức pin sẽ cần xác nhận thủ công từ hệ điều hành."
+      },
+      {
+        "q": "Công cụ này thay thế được phần mềm kiểm tra chuyên dụng không?",
+        "a": "Không. Đây là công cụ sàng lọc nhanh trước khi mua/bán máy cũ: phát hiện lỗi rõ ràng và tạo báo cáo minh bạch. Sức khỏe pin, SMART ổ cứng hay benchmark nặng vẫn cần công cụ chuyên dụng chạy trên máy."
+      }
+    ]
+  },
+  "tests": {
+    "title": "Chọn bài kiểm tra",
+    "subtitle": "Chạy nhanh cả 8 mục hoặc mở phần bạn muốn kiểm tra kỹ.",
+    "display": {
+      "name": "Màn hình",
+      "description": "Đổi các nền màu để tìm chấm lỗi, vùng sáng loang hoặc màu hiển thị bất thường",
+      "badge": "Phổ biến nhất",
+      "duration": "~2 phút"
+    },
+    "keyboard": {
+      "name": "Bàn phím",
+      "description": "Bấm từng phím để tìm phím không nhận, bị kẹt hoặc tự lặp",
+      "duration": "~1 phút"
+    },
+    "camera": {
+      "name": "Camera",
+      "description": "Camera web, độ phân giải và luồng hình ảnh",
+      "duration": "~30 giây"
+    },
+    "microphone": {
+      "name": "Micro",
+      "description": "Thử nói để kiểm tra micro có thu rõ, quá nhỏ hoặc bị vỡ tiếng",
+      "duration": "~30 giây"
+    },
+    "speaker": {
+      "name": "Loa",
+      "description": "Kênh trái/phải, tần số, âm lượng",
+      "duration": "~1 phút"
+    },
+    "touchpad": {
+      "name": "Touchpad",
+      "description": "Di chuyển con trỏ, nhấp, cuộn và vùng rê",
+      "duration": "~1 phút"
+    },
+    "quick": {
+      "name": "Kiểm tra nhanh",
+      "description": "Sàng lọc nhanh 8 mục trên laptop",
+      "badge": "Đề xuất",
+      "duration": "~2-3 phút"
+    },
+    "battery": {
+      "name": "Pin & sạc",
+      "description": "Đối chiếu mức pin và trạng thái sạc",
+      "duration": "~30 giây"
+    },
+    "network": {
+      "name": "Mạng",
+      "description": "Ước lượng kết nối web phản hồi và tải dữ liệu nhanh hay chậm",
+      "duration": "~30 giây"
+    },
+    "kicker": "TỪNG MỤC",
+    "runAll": "Kiểm tra nhanh cả 8 mục",
+    "estTime": "Thời gian",
+    "hubKicker": "KIỂM TRA",
+    "hubHeading": "Chọn cách kiểm tra",
+    "hubSubheading": "Chạy nhanh cả 8 mục hoặc mở ngay phần cần xem.",
+    "hubIndividual": "Từng mục",
+    "hubMeta": "Kiểm tra laptop — 8 mục trong trình duyệt",
+    "hubMetaDesc": "Kiểm tra nhanh khoảng 2–3 phút, hoặc từng mục: màn hình, bàn phím, touchpad, camera, micro, loa, pin, mạng.",
+    "hubQuickMode": "Kiểm tra nhanh",
+    "hubQuickModeDesc": "8 mục liên tiếp, khoảng 2–3 phút, có báo cáo cuối phiên.",
+    "hubQuickBadge": "Đề xuất",
+    "hubQuickPoints": [
+      "2–3 phút",
+      "8 mục lần lượt",
+      "Có báo cáo sau phiên"
+    ],
+    "hubDetailedMode": "Kiểm tra từng mục",
+    "hubDetailedModeDesc": "Chọn ngay phần bạn muốn xem kỹ.",
+    "hubDetailedBadge": "Khi cần",
+    "hubDetailedPoints": [
+      "15–60 giây mỗi mục",
+      "Một linh kiện một lần",
+      "Nhiều dữ liệu hơn"
+    ],
+    "hubQuickCta": "Bắt đầu kiểm tra",
+    "hubDetailedIntro": "Chọn mục",
+    "hubProgress": "{done}/{total} bài đã hoàn thành trong phiên này",
+    "hubViewReport": "Xem báo cáo phiên"
+  },
+  "testMeta": {
+    "display": {
+      "title": "Kiểm tra màn hình — Tìm lỗi hiển thị bằng mắt",
+      "description": "Mở các nền màu và chuyển động để tìm chấm lỗi, vùng sáng loang hoặc hình ảnh bất thường."
+    },
+    "keyboard": {
+      "title": "Kiểm tra bàn phím — Bấm thử từng phím",
+      "description": "Ghi nhận các phím bạn bấm để tìm phím không nhận, bị giữ hoặc tự lặp. Một lần không ghi nhận chưa đủ để kết luận phím hỏng."
+    },
+    "touchpad": {
+      "title": "Kiểm tra touchpad — Rê, nhấp và cuộn",
+      "description": "Thử rê tới các góc, nhấp trái/phải và cuộn. Hãy tháo chuột rời để kết quả đúng với touchpad tích hợp."
+    },
+    "camera": {
+      "title": "Kiểm tra camera — Hình ảnh và độ ổn định",
+      "description": "Mở hình camera để kiểm tra có rõ, đúng màu và chạy ổn định hay không."
+    },
+    "microphone": {
+      "title": "Kiểm tra micro — Nói thử và nghe lại",
+      "description": "Nói thử để kiểm tra micro có thu rõ, quá nhỏ hoặc bị vỡ tiếng hay không."
+    },
+    "speaker": {
+      "title": "Kiểm tra loa — Trái/phải và độ rõ",
+      "description": "Phát thử từng bên để xác nhận tiếng đúng vị trí, nghe rõ và không rè."
+    },
+    "battery": {
+      "title": "Kiểm tra Pin — Mức pin và trạng thái sạc",
+      "description": "Đối chiếu mức pin và trạng thái sạc mà trình duyệt có thể đọc được. Sức khỏe pin cần kiểm tra trong hệ điều hành."
+    },
+    "network": {
+      "title": "Kiểm tra mạng — Phản hồi và tốc độ tải",
+      "description": "Thử xem kết nối web phản hồi ổn định và tải dữ liệu nhanh hay chậm."
+    }
+  },
+  "testLayout": {
+    "title": "8 mục",
+    "subtitle": "Trong trình duyệt",
+    "resetTitle": "Đặt lại toàn bộ bài kiểm tra",
+    "progress": "Tiến trình",
+    "sessionOverview": "Tổng quan phiên",
+    "tested": "Đã kiểm tra",
+    "passed": "Đạt",
+    "failed": "Cần lưu ý",
+    "pending": "Chờ kiểm tra",
+    "stepOf": "Bước {current}/{total}",
+    "openTestList": "Mở danh sách bài kiểm tra",
+    "closeTestList": "Đóng danh sách",
+    "statusPassed": "Đạt",
+    "statusWarn": "Cần lưu ý",
+    "statusFailed": "Có lỗi",
+    "statusTesting": "Đang kiểm tra",
+    "statusCurrent": "Đang xem",
+    "statusUntested": "Chưa kiểm tra",
+    "expandSidebar": "Mở rộng thanh bên",
+    "collapseSidebar": "Thu gọn thanh bên",
+    "viewReport": "Xem báo cáo",
+    "nextSteps": "Bước tiếp theo",
+    "reportHint": "Xem kết quả phiên: đạt, cảnh báo, hoặc chưa chạy.",
+    "keyboardHint": "Mẹo: Esc đóng menu; Tab chuyển giữa các nút."
+  },
+  "quickTest": {
+    "title": "Kiểm tra nhanh — 2-3 phút",
+    "subtitle": "Sàng lọc nhanh 8 hạng mục qua trình duyệt",
+    "emptyTitle": "Chưa có dữ liệu kiểm tra",
+    "emptySubtitle": "Bấm Bắt đầu để chạy tuần tự 8 bài kiểm tra phần cứng. Mỗi bài chỉ mất vài giây.",
+    "startNow": "Bắt đầu kiểm tra ngay",
+    "or": "hoặc",
+    "pickIndividual": "Chọn một bài kiểm tra riêng lẻ",
+    "verdictPerfect": "Không ghi nhận vấn đề trong kiểm tra nhanh",
+    "verdictMinor": "Có điểm cần xem kỹ hoặc đối chiếu thêm",
+    "verdictMajor": "Có điểm cần xem lại",
+    "testedCount": "Đã kiểm tra {done}/{total} linh kiện",
+    "continueTesting": "Tiếp tục kiểm tra có hướng dẫn",
+    "printReport": "In báo cáo (PDF)",
+    "shareLink": "Chia sẻ link",
+    "componentStatus": "Trạng thái từng linh kiện",
+    "aiAdvice": "Lời khuyên",
+    "resetAll": "Đặt lại toàn bộ và kiểm tra lại từ đầu",
+    "passedBadge": "Đạt",
+    "failedBadge": "Cần xem lại",
+    "scoreSuffix": "điểm / 100",
+    "shareToast": "Đã sao chép kết quả vào clipboard",
+    "flow": {
+      "welcome": {
+        "title": "Kiểm tra nhanh 8 mục",
+        "subtitle": "Khoảng 2–3 phút. Làm lần lượt và nhận báo cáo ngay sau khi hoàn tất.",
+        "meta": "Màn hình · bàn phím · touchpad · camera · micro · loa · pin · mạng",
+        "start": "Bắt đầu",
+        "individual": "Chọn từng mục"
+      },
+      "ui": {
+        "exit": "Thoát",
+        "stepOf": "Bước {current}/{total}",
+        "skip": "Bỏ qua",
+        "failTitle": "Không, có vấn đề",
+        "failSubtitle": "Bài này có vấn đề",
+        "passTitle": "Có, hoạt động bình thường",
+        "passSubtitle": "Bài này đạt",
+        "back": "Quay lại"
+      },
+      "passBlockers": {
+        "interactFirst": "Hãy thao tác trong khu vực kiểm tra trước khi đánh dấu đạt. Bạn vẫn có thể chọn Bỏ qua.",
+        "interactHint": "Thao tác trong vùng kiểm tra trước, rồi mới đánh dấu đạt.",
+        "keyboard": "Hãy thử ít nhất 60% nhóm phím cốt lõi trước khi đánh dấu đạt.",
+        "display": "Hãy mở ít nhất 3 mẫu màn hình, gồm trắng/đen hoặc gradient, trước khi đánh dấu màn hình đạt.",
+        "touchpadSweep": "Rê qua ít nhất 3 góc, click trái, rồi click phải hoặc cuộn.",
+        "camera": "Hãy bật camera và chờ hình ảnh live ổn định trước khi đánh dấu đạt.",
+        "battery": "Đang đọc trạng thái pin và sạc.",
+        "microphone": "Giữ im lặng 2 giây, sau đó nói vài tiếng để hoàn tất phép đo.",
+        "speaker": "Hãy chạy hết chuỗi âm trái, giữa và phải trước khi đánh dấu đạt.",
+        "network": "Hãy chạy ít nhất một lượt đo phản hồi mạng trước khi đánh dấu đạt."
+      },
+      "steps": {
+        "display": {
+          "title": "Kiểm tra màn hình",
+          "question": "Khi đổi các nền màu, bạn có thấy chấm không đổi màu, vùng sáng loang hoặc màu chuyển thành từng dải không?",
+          "hint": ""
+        },
+        "keyboard": {
+          "title": "Kiểm tra bàn phím",
+          "question": "Các phím chữ, hàng số và phím cơ bản có phản hồi đúng, không kẹt hay nhân đôi không?",
+          "hint": ""
+        },
+        "touchpad": {
+          "title": "Kiểm tra touchpad",
+          "question": "Con trỏ di mượt tới mọi vùng, click trái/phải và cuộn đều nhạy chứ?",
+          "hint": ""
+        },
+        "camera": {
+          "title": "Kiểm tra camera",
+          "question": "Hình ảnh rõ nét, không nhiễu, không đứng hình chứ?",
+          "hint": ""
+        },
+        "microphone": {
+          "title": "Kiểm tra micro",
+          "question": "Hãy nói \"một hai ba\" — micro thu rõ, không rè, không quá nhỏ chứ?",
+          "hint": ""
+        },
+        "speaker": {
+          "title": "Kiểm tra loa",
+          "question": "Bạn nghe rõ âm trái, giữa và phải, đúng vị trí và không bị rè chứ?",
+          "hint": ""
+        },
+        "battery": {
+          "title": "Pin & sạc",
+          "question": "Mức pin và trạng thái sạc có khớp không?",
+          "hint": ""
+        },
+        "network": {
+          "title": "Kiểm tra mạng",
+          "question": "Kết nối có phản hồi ổn định và đủ nhanh để dùng hằng ngày không?",
+          "hint": ""
+        }
+      }
+    },
+    "steps": {
+      "display": "Màn hình",
+      "keyboard": "Bàn phím",
+      "camera": "Camera",
+      "audio": "Âm thanh",
+      "battery": "Pin & sạc",
+      "summary": "Kết quả"
+    },
+    "result": {
+      "passed": "Đạt",
+      "failed": "Lỗi",
+      "warning": "Cảnh báo",
+      "skipped": "Bỏ qua",
+      "shareReport": "Chia sẻ báo cáo",
+      "downloadPdf": "Tải PDF"
+    },
+    "visuals": {
+      "battery": {
+        "reading": "Đang đọc trạng thái pin...",
+        "confirmApi": "Tôi đã đối chiếu mức pin và trạng thái sạc hiển thị ở trên.",
+        "confirmOs": "Tôi đã kiểm tra trong hệ điều hành: máy nhận pin/sạc bình thường, không báo lỗi pin.",
+        "apiUnavailableTitle": "Trình duyệt này không đọc được mức pin",
+        "apiUnavailableBody": "Hãy nhìn mức pin trong hệ điều hành rồi chọn kết quả bên dưới.",
+        "charging": "Đang sạc",
+        "onBattery": "Dùng pin",
+        "level": "Mức",
+        "state": "Trạng thái",
+        "charge": "Sạc",
+        "battery": "Pin"
+      },
+      "display": {
+        "patterns": {
+          "red": "Đỏ",
+          "green": "Xanh lá",
+          "blue": "Xanh dương",
+          "white": "Trắng",
+          "black": "Đen",
+          "gray50": "Xám 50%"
+        },
+        "openFullscreenPrefix": "Mở toàn màn hình: ",
+        "openFullscreenCta": "Mở toàn màn hình để soi điểm chết",
+        "hint": "Bấm một màu để soi toàn màn hình. Nền đen lộ điểm sáng kẹt, nền trắng lộ điểm chết và bụi, nền màu lộ ám màu và hở sáng ở viền.",
+        "progress": "Đã mở {opened}/{total} mẫu. Cần ít nhất 3 mẫu, gồm trắng/đen hoặc gradient, để đánh dấu đạt.",
+        "close": "Đóng (Esc)",
+        "gradient": "Chuyển màu — tìm các dải bị tách rõ",
+        "tapToChange": "Chạm để đổi màu"
+      },
+      "keyboard": {
+        "layoutTitle": "Phím cốt lõi và phím tùy chọn",
+        "layoutHint": "Phím viền liền được tính độ phủ; phím viền nét đứt là tùy chọn.",
+        "numpadIncluded": "Ẩn cụm numpad",
+        "numpadExcluded": "Hiện cụm numpad tùy chọn",
+        "navigation": "Điều hướng",
+        "numpad": "Phím số",
+        "instruction": "Nhấn A–Z, hàng số, Tab, Shift trái, Enter, Space và Backspace. Các phím khác thử thêm nếu máy có.",
+        "keysDetected": "Phím vật lý đã ghi nhận",
+        "coreProgress": "Phím cốt lõi",
+        "optionalDetected": "Phím tùy chọn đã thử"
+      },
+      "touchpad": {
+        "hint": "Rê qua 4 góc · click trái/phải · cuộn",
+        "corners": "Góc",
+        "leftClick": "Click trái",
+        "rightClick": "Click phải",
+        "scroll": "Cuộn"
+      },
+      "speaker": {
+        "leftChannel": "Loa trái · âm trung",
+        "centerChannel": "Âm giữa · cả hai loa",
+        "rightChannel": "Loa phải",
+        "playing": "Đang phát...",
+        "tested": "Đã phát",
+        "waiting": "Chờ phát",
+        "startSequence": "Kiểm tra loa trái · giữa · phải",
+        "sequencePlaying": "Đang chạy chuỗi âm thanh...",
+        "replaySequence": "Phát lại chuỗi âm thanh"
+      },
+      "network": {
+        "measuring": "Đang đo...",
+        "connected": "Đã kết nối",
+        "offline": "Mất kết nối",
+        "quality": "Chất lượng: {score}",
+        "qualityGood": "Tốt",
+        "qualityFair": "Trung bình",
+        "qualityPoor": "Yếu",
+        "qualityPending": "Đang đo",
+        "httpLatency": "Phản hồi web",
+        "variation": "Độ ổn định",
+        "disclaimer": "Trang web gửi yêu cầu thử không kèm dữ liệu cá nhân để ước lượng kết nối."
+      },
+      "microphone": {
+        "gateTitle": "Bật micro để xem mức âm",
+        "gateBody": "Trình duyệt sẽ hỏi quyền micro. Âm thanh chỉ được phân tích trên thiết bị hiện tại.",
+        "gateAction": "Bật kiểm tra micro",
+        "denied": "Không có quyền micro — dùng bài kiểm tra riêng",
+        "speakHint": "Nói thử để xem thanh phản hồi"
+      },
+      "camera": {
+        "gateTitle": "Bật camera để xem hình ảnh thật",
+        "gateBody": "Trình duyệt sẽ hỏi quyền camera. Hình ảnh không được tải lên máy chủ.",
+        "gateAction": "Bật kiểm tra camera",
+        "waiting": "Đang chờ quyền camera",
+        "denied": "Không thể truy cập camera. Hãy cấp quyền hoặc kiểm tra ở bài kiểm tra riêng."
+      }
+    }
+  },
+  "footer": {
+    "tagline": "Công cụ kiểm tra laptop miễn phí, chạy ngay trên web.",
+    "tests": "Kiểm tra",
+    "tools": "Công cụ",
+    "about": "Giới thiệu",
+    "guide": "Hướng dẫn",
+    "contact": "Liên hệ",
+    "privacy": "Quyền riêng tư",
+    "terms": "Điều khoản",
+    "report": "Báo cáo",
+    "copyright": "Kiểm tra laptop, ghi rõ giới hạn.",
+    "rights": "LaptopTester Web. Miễn phí sử dụng."
+  },
+  "trust": {
+    "noInstallShort": {
+      "title": "Không cần cài đặt",
+      "desc": "Mọi bài kiểm tra chạy trực tiếp trong trình duyệt."
+    },
+    "privateShort": {
+      "title": "Riêng tư & an toàn",
+      "desc": "Xử lý trên máy, không gửi dữ liệu cá nhân."
+    },
+    "freeShort": {
+      "title": "Miễn phí sử dụng",
+      "desc": "Không cần gói premium hoặc thẻ thanh toán."
+    },
+    "security": {
+      "title": "Riêng tư & an toàn",
+      "desc": "Không yêu cầu tạo tài khoản; phần lớn thao tác diễn ra trong trình duyệt"
+    },
+    "noInstall": {
+      "title": "Không cài đặt",
+      "desc": "Chạy ngay trên web, không cần tải phần mềm hay extension"
+    },
+    "freeForever": {
+      "title": "Miễn phí sử dụng",
+      "desc": "Không cần gói premium hoặc thẻ thanh toán để dùng các tính năng hiện có"
+    },
+    "accurate": {
+      "title": "Kết quả minh bạch",
+      "desc": "Mục nào trình duyệt không đo được sẽ được ghi rõ là chưa xác định"
+    }
+  },
+  "report": {
+    "attentionFirst": "Hạng mục cần xem kỹ",
+    "allClear": "Các bài đã hoàn tất không có cảnh báo trong phiên này",
+    "seeDetail": "Xem chi tiết",
+    "sessionFallback": "Phiên sàng lọc trình duyệt",
+    "sessionDuration": "Thời gian phiên",
+    "honestyTitle": "Tính trung thực và giới hạn sàng lọc trên web",
+    "honestyLead": "Báo cáo chỉ hiển thị quan sát và xác nhận được ghi nhận trong phiên. Các số như độ trễ/tải xuống được gắn nhãn là ước lượng; dữ liệu trình duyệt không có sẽ không bị suy diễn.",
+    "objectiveScreening": "Dữ liệu và mức chứng cứ",
+    "objectiveScreeningBody": "Mỗi mục đều cho biết đó là dữ liệu trình duyệt quan sát được, người dùng xác nhận, ước lượng hoặc không khả dụng trong trình duyệt.",
+    "rerunFlagged": "Hãy thực hiện lại các bài kiểm tra bị bỏ qua hoặc có cảnh báo."
+  },
+  "staticPages": {
+    "about": {
+      "title": "Giới thiệu LaptopTester Web",
+      "p1": "LaptopTester Web là công cụ sàng lọc laptop miễn phí, chạy trong trình duyệt. Bạn không cần cài phần mềm hay tạo tài khoản.",
+      "p2": "Chúng tôi giúp bạn tự sàng lọc màn hình, bàn phím, camera, micro, loa, touchpad, pin và mạng — rồi nhận báo cáo sau phiên kiểm tra.",
+      "p3": "Dữ liệu camera và micro được xử lý cục bộ, không tải lên máy chủ. Bài kiểm tra mạng tạo request thử không kèm dữ liệu cá nhân để ước lượng độ trễ và tải xuống.",
+      "p4": "LaptopTester Web là công cụ sàng lọc, không phải phòng lab, chứng nhận kỹ thuật, bảo hành tình trạng máy hay báo giá live. Mọi kết quả cần được hiểu theo mức chứng cứ: người dùng xác nhận, trình duyệt quan sát được, ước tính, hoặc không khả dụng trong trình duyệt."
+    },
+    "contact": {
+      "title": "Liên hệ",
+      "p1": "Bạn có góp ý, báo lỗi hoặc đề xuất hợp tác? Vui lòng gửi email tới anlvdt@gmail.com.",
+      "p2": "LaptopTester Web sẽ phản hồi qua email này; không gửi mật khẩu, dữ liệu thanh toán hoặc thông tin nhạy cảm trong nội dung liên hệ."
+    },
+    "privacy": {
+      "title": "Quyền riêng tư",
+      "p1": "LaptopTester Web không yêu cầu bạn cung cấp dữ liệu định danh để dùng các bài kiểm tra. Phần lớn bài kiểm tra chạy cục bộ trên trình duyệt; bài mạng tạo request thử không kèm dữ liệu cá nhân để đo độ trễ và tải xuống.",
+      "p2": "Camera và micro chỉ bật khi bạn cho phép — dùng để hiển thị preview và đo âm thanh trong phiên kiểm tra.",
+      "p3": "Kết quả kiểm tra được lưu tạm trong sessionStorage trên máy bạn cho đến khi bạn đóng tab hoặc reset.",
+      "p4": "Chúng tôi không bán dữ liệu cho bên thứ ba. LaptopTester Web không có trợ lý tư vấn hay liên kết mua sắm trong luồng kiểm tra.",
+      "p5": "Báo cáo chỉ là thông tin sàng lọc tham khảo. Trình duyệt không đọc được sức khỏe pin, chu kỳ sạc, dung lượng thiết kế, lỗi pixel vật lý, SPL loa, hay chất lượng đường truyền chuẩn phòng lab.",
+      "p6": "LaptopTester Web hoàn toàn miễn phí cho nhu cầu cá nhân và cộng đồng (giấy phép PolyForm Noncommercial License 1.0.0) — không hiển thị quảng cáo, không tải script theo dõi hay liên kết affiliate."
+    },
+    "terms": {
+      "title": "Điều khoản sử dụng",
+      "p1": "Khi dùng LaptopTester Web, bạn đồng ý với các điều khoản này. LaptopTester Web là công cụ sàng lọc laptop miễn phí, chạy trên trình duyệt, hỗ trợ kiểm tra có hướng dẫn trước khi mua, bán hoặc bàn giao máy. Đây không phải phòng lab, chứng nhận kỹ thuật, tiệm sửa chữa hay bảo hành tình trạng máy.",
+      "p2": "Kết quả phản ánh những gì trình duyệt quan sát được hoặc những gì bạn xác nhận trong phiên. Hãy hiểu mỗi chỉ số theo mức chứng cứ: người dùng xác nhận, trình duyệt quan sát được, ước tính, hoặc không khả dụng trong trình duyệt. LaptopTester Web không suy diễn dữ liệu phần cứng mà trình duyệt không đo được.",
+      "p3": "LaptopTester Web được cung cấp \"nguyên trạng\" và \"khi có sẵn\", không kèm bảo đảm dưới bất kỳ hình thức nào — dù rõ ràng hay ngụ ý — bao gồm tính phù hợp cho mục đích cụ thể, khả dụng liên tục, hay độ chính xác của kết quả sàng lọc. Bạn tự chịu trách nhiệm về cách dùng kết quả, kể cả quyết định mua, bán, định giá hoặc nhận laptop cũ.",
+      "p4": "Bạn có trách nhiệm sử dụng dịch vụ đúng pháp luật, chỉ cấp quyền trình duyệt khi thực sự cần (camera, micro và các API tương tự), và không lạm dụng trang web hay công cụ. Không chỉ dựa vào LaptopTester Web cho quyết định kỹ thuật quan trọng; hãy kết hợp kiểm tra ngoại hình và đối chiếu bằng công cụ hệ điều hành khi cần.",
+      "p5": "LaptopTester Web không bán kết quả kiểm tra, không đưa ra bảo hành tình trạng máy, và không hiển thị liên kết mua sắm trong luồng kiểm tra.",
+      "p6": "Các điều khoản này được điều chỉnh bởi pháp luật Việt Nam. Mọi thắc mắc xin gửi email anlvdt@gmail.com. Chúng tôi có thể cập nhật điều khoản; bản đăng trên trang này có hiệu lực kể từ ngày công bố."
+    }
+  }
+}

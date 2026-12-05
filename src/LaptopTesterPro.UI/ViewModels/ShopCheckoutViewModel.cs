@@ -1,0 +1,751 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Views;
+using Microsoft.Win32;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+/// <summary>
+/// Shop Checkout wizard (v3.6 PR2–PR5): Context → Scan → Verdict → Export.
+/// Orchestrates <see cref="IShopCheckoutService"/> and buyer-safe export.
+/// </summary>
+public partial class ShopCheckoutViewModel : ObservableObject
+{
+    private readonly IShopCheckoutService _checkoutService;
+    private readonly IReportService? _reportService;
+    private readonly ITestHistoryService? _historyService;
+    private readonly ILocalizationService? _localization;
+    private readonly Dispatcher _dispatcher;
+
+    private CancellationTokenSource? _cts;
+    private ShopCheckoutSession? _session;
+    private string? _lastExportPath;
+
+    private string L(string key) => _localization?.Get(key) ?? key;
+
+    /// <summary>Wizard step 1–4 (Context, Scan, Verdict, Export).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StepIndicator))]
+    [NotifyPropertyChangedFor(nameof(IsContextStep))]
+    [NotifyPropertyChangedFor(nameof(IsScanStep))]
+    [NotifyPropertyChangedFor(nameof(IsVerdictStep))]
+    [NotifyPropertyChangedFor(nameof(IsExportStep))]
+    [NotifyPropertyChangedFor(nameof(CanGoBackStep))]
+    private int _currentStep = 1;
+
+    [ObservableProperty] private bool _isRunning;
+    [ObservableProperty] private bool _isExporting;
+    [ObservableProperty] private string _statusText = "";
+    [ObservableProperty] private int _progressPercent;
+
+    // Step 1 — Context
+    [ObservableProperty] private bool _isSellMode = true;
+    [ObservableProperty] private bool _isBuyMode;
+    [ObservableProperty] private string _note = "";
+
+    // Step 3 — Verdict
+    [ObservableProperty] private int _overallScore;
+    [ObservableProperty] private string _verdictBand = "";
+    /// <summary>Theme brush resource key (Success / WarningLight / Warning / Error) — no hex.</summary>
+    [ObservableProperty] private string _verdictBrushKey = "TextPrimary";
+    [ObservableProperty] private bool _hasSession;
+    [ObservableProperty] private string _detailHardware = "";
+    [ObservableProperty] private string _detailDrivers = "";
+    [ObservableProperty] private string _detailStartup = "";
+    [ObservableProperty] private string _detailAntiFake = "";
+    [ObservableProperty] private string _detailBattery = "";
+    [ObservableProperty] private string _moduleErrorsText = "";
+
+    // Step 4 — Export
+    /// <summary>Shop Checkout default: mask serial/MAC ON (spec §9).</summary>
+    [ObservableProperty] private bool _maskSensitiveData = true;
+    [ObservableProperty] private string _exportMessage = "";
+    [ObservableProperty] private bool _hasExportPath;
+
+    public string StepIndicator => $"{CurrentStep}/4";
+    public bool IsContextStep => CurrentStep == 1;
+    public bool IsScanStep => CurrentStep == 2;
+    public bool IsVerdictStep => CurrentStep == 3;
+    public bool IsExportStep => CurrentStep == 4;
+    public bool CanGoBackStep => CurrentStep is 3 or 4;
+
+    public ObservableCollection<ShopCheckoutModuleItem> Modules { get; } = new();
+    public ObservableCollection<string> RiskBullets { get; } = new();
+
+    public ShopCheckoutViewModel(
+        IShopCheckoutService checkoutService,
+        IReportService? reportService = null,
+        ITestHistoryService? historyService = null,
+        ILocalizationService? localization = null)
+    {
+        _checkoutService = checkoutService ?? throw new ArgumentNullException(nameof(checkoutService));
+        _reportService = reportService;
+        _historyService = historyService;
+        _localization = localization;
+        _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
+
+        StatusText = L("shopCheckout.ready");
+        InitializeModules();
+
+        if (_localization != null)
+        {
+            _localization.LanguageChanged += () =>
+            {
+                _dispatcher.Invoke(() =>
+                {
+                    if (!IsRunning)
+                        StatusText = L("shopCheckout.ready");
+                    RefreshModuleTitles();
+                });
+            };
+        }
+    }
+
+    private void InitializeModules()
+    {
+        Modules.Clear();
+        Modules.Add(new ShopCheckoutModuleItem("hardware", L("shopCheckout.module.hardware")));
+        Modules.Add(new ShopCheckoutModuleItem("antifake", L("shopCheckout.module.antifake")));
+        Modules.Add(new ShopCheckoutModuleItem("drivers", L("shopCheckout.module.drivers")));
+        Modules.Add(new ShopCheckoutModuleItem("startup", L("shopCheckout.module.startup")));
+        Modules.Add(new ShopCheckoutModuleItem("battery", L("shopCheckout.module.battery")));
+        Modules.Add(new ShopCheckoutModuleItem("score", L("shopCheckout.module.score")));
+    }
+
+    private void RefreshModuleTitles()
+    {
+        foreach (var m in Modules)
+        {
+            m.Title = m.Key switch
+            {
+                "hardware" => L("shopCheckout.module.hardware"),
+                "antifake" => L("shopCheckout.module.antifake"),
+                "drivers" => L("shopCheckout.module.drivers"),
+                "startup" => L("shopCheckout.module.startup"),
+                "battery" => L("shopCheckout.module.battery"),
+                "score" => L("shopCheckout.module.score"),
+                _ => m.Title
+            };
+            m.NotifyStatusText(L);
+        }
+    }
+
+    private void ResetModules()
+    {
+        foreach (var m in Modules)
+        {
+            m.Status = "Pending";
+            m.Message = "";
+            m.NotifyStatusText(L);
+        }
+        ProgressPercent = 0;
+    }
+
+    partial void OnIsSellModeChanged(bool value)
+    {
+        if (value) IsBuyMode = false;
+    }
+
+    partial void OnIsBuyModeChanged(bool value)
+    {
+        if (value) IsSellMode = false;
+    }
+
+    [RelayCommand]
+    private async Task StartSuiteAsync()
+    {
+        if (IsRunning) return;
+
+        CurrentStep = 2;
+        IsRunning = true;
+        HasSession = false;
+        _session = null;
+        _lastExportPath = null;
+        HasExportPath = false;
+        ExportMessage = "";
+        RiskBullets.Clear();
+        ResetModules();
+        StatusText = L("shopCheckout.scanning");
+
+        _cts = new CancellationTokenSource();
+        var request = new ShopCheckoutRequest(
+            Mode: IsBuyMode ? ShopCheckoutMode.Buy : ShopCheckoutMode.Sell,
+            Note: string.IsNullOrWhiteSpace(Note) ? null : Note.Trim());
+
+        var progress = new Progress<ShopCheckoutProgress>(OnProgress);
+
+        try
+        {
+            // Service runs fail-soft modules; progress is marshalled to UI via OnProgress.
+            var session = await _checkoutService.RunAsync(request, progress, _cts.Token)
+                .ConfigureAwait(true);
+
+            ApplySession(session);
+            CurrentStep = 3;
+            StatusText = L("shopCheckout.verdictReady");
+        }
+        catch (OperationCanceledException)
+        {
+            // Service returns partial session when ≥1 module done; pure cancel (0 modules) throws.
+            StatusText = L("shopCheckout.cancelled");
+            if (!HasSession)
+                CurrentStep = 1;
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"{L("shopCheckout.error")}: {ex.Message}";
+            CustomDialog.Show(
+                L("shopCheckout.errorTitle"),
+                StatusText,
+                DialogType.Error);
+            CurrentStep = 1;
+        }
+        finally
+        {
+            IsRunning = false;
+            _cts?.Dispose();
+            _cts = null;
+        }
+    }
+
+    private void OnProgress(ShopCheckoutProgress p)
+    {
+        void Apply()
+        {
+            ProgressPercent = Math.Clamp(p.PercentComplete, 0, 100);
+            StatusText = MapProgressMessage(p.ModuleKey, p.Message);
+
+            // Mark previous modules done when a new one starts
+            var keys = new[] { "hardware", "antifake", "drivers", "startup", "battery", "score", "done" };
+            var idx = Array.IndexOf(keys, p.ModuleKey);
+            for (var i = 0; i < Modules.Count; i++)
+            {
+                var m = Modules[i];
+                var mIdx = Array.IndexOf(keys, m.Key);
+                if (mIdx < 0) continue;
+
+                if (p.ModuleKey == "done" || (idx >= 0 && mIdx < idx))
+                {
+                    if (m.Status != "Error")
+                        m.Status = "Done";
+                }
+                else if (m.Key == p.ModuleKey)
+                {
+                    m.Status = "Running";
+                    m.Message = p.Message;
+                }
+
+                m.NotifyStatusText(L);
+            }
+        }
+
+        if (_dispatcher.CheckAccess()) Apply();
+        else _dispatcher.Invoke(Apply);
+    }
+
+    private string MapProgressMessage(string moduleKey, string fallback) => moduleKey switch
+    {
+        "hardware" => L("shopCheckout.progress.hardware"),
+        "antifake" => L("shopCheckout.progress.antifake"),
+        "drivers" => L("shopCheckout.progress.drivers"),
+        "startup" => L("shopCheckout.progress.startup"),
+        "battery" => L("shopCheckout.progress.battery"),
+        "score" => L("shopCheckout.progress.score"),
+        "done" => L("shopCheckout.progress.done"),
+        _ => fallback
+    };
+
+    private void ApplySession(ShopCheckoutSession session)
+    {
+        _session = session;
+        HasSession = true;
+        OverallScore = session.OverallScore;
+        VerdictBand = LocalizeBand(session.VerdictBand);
+        VerdictBrushKey = session.VerdictBrushKey;
+        ProgressPercent = 100;
+
+        foreach (var m in Modules)
+        {
+            if (m.Status == "Running" || m.Status == "Pending")
+                m.Status = "Done";
+            m.NotifyStatusText(L);
+        }
+
+        RiskBullets.Clear();
+        foreach (var b in session.RiskBullets)
+            RiskBullets.Add(b);
+
+        DetailHardware = FormatHardwareDetail(session);
+        DetailDrivers = session.Drivers == null
+            ? L("shopCheckout.detail.unavailable")
+            : string.Format(L("shopCheckout.detail.drivers"), session.Drivers.HealthScore, session.Drivers.ProblemDeviceCount, session.Drivers.TotalDevicesScanned);
+        DetailStartup = session.Startup == null
+            ? L("shopCheckout.detail.unavailable")
+            : string.Format(L("shopCheckout.detail.startup"), session.Startup.HealthScore, session.Startup.MediumRiskCount);
+        DetailAntiFake = session.AntiFake == null
+            ? L("shopCheckout.detail.unavailable")
+            : string.Format(L("shopCheckout.detail.antifake"), session.AntiFake.OverallRisk);
+        DetailBattery = session.Battery == null
+            ? L("shopCheckout.detail.noBattery")
+            : string.Format(L("shopCheckout.detail.battery"), session.Battery.HealthPercent, session.Battery.CycleCount);
+        ModuleErrorsText = session.ModuleErrors.Count == 0
+            ? ""
+            : string.Join(Environment.NewLine, session.ModuleErrors);
+    }
+
+    private string LocalizeBand(string band) => band switch
+    {
+        "Healthy" or "Good" => L("shopCheckout.band.healthy"),
+        "Fair" => L("shopCheckout.band.fair"),
+        "Poor" => L("shopCheckout.band.poor"),
+        "Critical" => L("shopCheckout.band.critical"),
+        _ => band
+    };
+
+    private string FormatHardwareDetail(ShopCheckoutSession session)
+    {
+        var hw = session.Hardware;
+        if (hw == null) return L("shopCheckout.detail.unavailable");
+        var cpu = hw.Cpu?.Name ?? "—";
+        var ramGb = hw.Ram != null ? hw.Ram.TotalCapacity / (1024.0 * 1024 * 1024) : 0;
+        var gpu = hw.Gpus?.FirstOrDefault()?.Name ?? "—";
+        return string.Format(L("shopCheckout.detail.hardware"),
+            hw.System.Manufacturer, hw.System.Model, cpu, ramGb, gpu);
+    }
+
+    [RelayCommand]
+    private void CancelSuite()
+    {
+        if (!IsRunning)
+        {
+            CurrentStep = 1;
+            return;
+        }
+
+        var confirmed = ConfirmDialog.ShowConfirm(
+            L("shopCheckout.cancelTitle"),
+            L("shopCheckout.cancelMessage"),
+            L("shopCheckout.cancelYes"),
+            L("shopCheckout.cancelNo"),
+            Application.Current?.MainWindow);
+
+        if (!confirmed) return;
+        _cts?.Cancel();
+        StatusText = L("shopCheckout.cancelling");
+    }
+
+    [RelayCommand]
+    private void GoToExport()
+    {
+        if (!HasSession) return;
+        CurrentStep = 4;
+        ExportMessage = L("shopCheckout.export.hint");
+    }
+
+    [RelayCommand]
+    private void BackFromVerdict()
+    {
+        // Spec: back from Verdict → re-run suite (not silent stale)
+        CurrentStep = 1;
+        StatusText = L("shopCheckout.ready");
+    }
+
+    [RelayCommand]
+    private void BackFromExport()
+    {
+        CurrentStep = 3;
+    }
+
+    [RelayCommand]
+    private async Task ExportPdfAsync()
+    {
+        await ExportAsync(pdf: true);
+    }
+
+    [RelayCommand]
+    private async Task ExportHtmlAsync()
+    {
+        await ExportAsync(pdf: false);
+    }
+
+    private async Task ExportAsync(bool pdf)
+    {
+        if (_session == null || _reportService == null)
+        {
+            ExportMessage = L("shopCheckout.export.unavailable");
+            return;
+        }
+
+        if (IsExporting) return;
+        IsExporting = true;
+        ExportMessage = L("shopCheckout.export.working");
+
+        try
+        {
+            var report = BuildBuyerReport(_session);
+            var model = SanitizeFileName(report.System.Model);
+            if (string.IsNullOrWhiteSpace(model)) model = "Laptop";
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmm");
+            var defaultName = pdf
+                ? $"LaptopTester-Buyer-{model}-{stamp}.pdf"
+                : $"LaptopTester-Buyer-{model}-{stamp}.html";
+
+            var dialog = new SaveFileDialog
+            {
+                Filter = pdf ? "PDF (*.pdf)|*.pdf" : "HTML (*.html)|*.html",
+                FileName = defaultName,
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
+            };
+
+            if (dialog.ShowDialog() != true)
+            {
+                ExportMessage = L("shopCheckout.export.cancelled");
+                return;
+            }
+
+            // Shop Checkout: mask ON by default; still honor toggle (buyer HTML always masks serial internally)
+            var mask = MaskSensitiveData;
+
+            string path;
+            if (pdf)
+            {
+                path = await _reportService.ExportToPdfAsync(report, dialog.FileName, false, mask);
+            }
+            else
+            {
+                // Prefer buyer one-page summary (always masks serial)
+                var html = _reportService.GenerateBuyerSummaryHtml(report);
+                await File.WriteAllTextAsync(dialog.FileName, html);
+                path = dialog.FileName;
+            }
+
+            _lastExportPath = path;
+            HasExportPath = true;
+            ExportMessage = string.Format(L("shopCheckout.export.success"), path);
+
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+            }
+            catch
+            {
+                // Fail soft — file still saved
+            }
+
+            SaveHistory(path);
+        }
+        catch (Exception ex)
+        {
+            ExportMessage = string.Format(L("shopCheckout.export.failed"), ex.Message);
+        }
+        finally
+        {
+            IsExporting = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenExportFolder()
+    {
+        if (string.IsNullOrEmpty(_lastExportPath) || !File.Exists(_lastExportPath))
+        {
+            ExportMessage = L("shopCheckout.export.noFile");
+            return;
+        }
+
+        try
+        {
+            var folder = Path.GetDirectoryName(_lastExportPath);
+            if (string.IsNullOrEmpty(folder)) return;
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{_lastExportPath}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ExportMessage = string.Format(L("shopCheckout.export.failed"), ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void SaveHistoryOnly()
+    {
+        if (_session == null)
+        {
+            ExportMessage = L("shopCheckout.export.unavailable");
+            return;
+        }
+
+        try
+        {
+            SaveHistory(_lastExportPath);
+            ExportMessage = L("shopCheckout.history.saved");
+        }
+        catch (Exception ex)
+        {
+            ExportMessage = string.Format(L("shopCheckout.export.failed"), ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void CheckoutAnother()
+    {
+        _session = null;
+        HasSession = false;
+        _lastExportPath = null;
+        HasExportPath = false;
+        Note = "";
+        IsSellMode = true;
+        IsBuyMode = false;
+        MaskSensitiveData = true;
+        OverallScore = 0;
+        VerdictBand = "";
+        VerdictBrushKey = "TextPrimary";
+        RiskBullets.Clear();
+        ExportMessage = "";
+        DetailHardware = DetailDrivers = DetailStartup = DetailAntiFake = DetailBattery = "";
+        ModuleErrorsText = "";
+        ResetModules();
+        CurrentStep = 1;
+        StatusText = L("shopCheckout.ready");
+    }
+
+    private void SaveHistory(string? exportPath)
+    {
+        if (_historyService == null || _session == null) return;
+
+        var session = _session;
+        var hw = session.Hardware;
+        var results = new List<TestResultItem>
+        {
+            new()
+            {
+                TestName = L("shopCheckout.module.hardware"),
+                Status = hw != null ? "Passed" : "Warning",
+                Details = DetailHardware
+            },
+            new()
+            {
+                TestName = L("shopCheckout.module.antifake"),
+                Status = session.AntiFake == null ? "Warning" :
+                    session.AntiFake.OverallRisk >= SpoofingRisk.Medium ? "Failed" : "Passed",
+                Details = DetailAntiFake
+            },
+            new()
+            {
+                TestName = L("shopCheckout.module.drivers"),
+                Status = session.Drivers == null ? "Warning" :
+                    session.Drivers.ProblemDeviceCount > 0 ? "Warning" : "Passed",
+                Details = DetailDrivers
+            },
+            new()
+            {
+                TestName = L("shopCheckout.module.startup"),
+                Status = session.Startup == null ? "Warning" :
+                    session.Startup.MediumRiskCount > 0 ? "Warning" : "Passed",
+                Details = DetailStartup
+            },
+            new()
+            {
+                TestName = L("shopCheckout.module.battery"),
+                Status = session.Battery == null ? "Skipped" :
+                    session.Battery.HealthPercent < 70 ? "Warning" : "Passed",
+                Details = DetailBattery
+            }
+        };
+
+        var history = new TestSession
+        {
+            Id = session.SessionId,
+            Date = session.CompletedAt.ToLocalTime(),
+            MachineName = Environment.MachineName,
+            MachineModel = hw?.System.Model ?? "",
+            WorkflowType = "Shop Checkout",
+            SourceType = "ShopCheckout",
+            TotalTests = results.Count,
+            PassedTests = results.Count(r => r.Status == "Passed"),
+            WarningTests = results.Count(r => r.Status == "Warning"),
+            FailedTests = results.Count(r => r.Status == "Failed"),
+            Results = results,
+            Hardware = new HardwareSummary
+            {
+                Manufacturer = hw?.System.Manufacturer ?? "",
+                Model = hw?.System.Model ?? "",
+                SerialNumber = MaskSensitiveData
+                    ? ReportPrivacyHelper.MaskSerial(hw?.System.SerialNumber ?? "")
+                    : hw?.System.SerialNumber ?? "",
+                CPU = hw?.Cpu?.Name ?? "",
+                GPU = hw?.Gpus?.FirstOrDefault()?.Name ?? "",
+                RAM = hw?.Ram != null ? $"{hw.Ram.TotalCapacity / (1024.0 * 1024 * 1024):F0} GB" : "",
+                Storage = hw?.Storages?.FirstOrDefault()?.Model ?? "",
+                Battery = session.Battery != null
+                    ? $"{session.Battery.HealthPercent:F0}% / {session.Battery.CycleCount} cycles"
+                    : "",
+                OS = hw?.System.OsVersion ?? ""
+            }
+        };
+
+        // Stash export path + score in first result metrics for History without schema change
+        if (results.Count > 0)
+        {
+            results[0].Metrics["OverallScore"] = session.OverallScore.ToString();
+            results[0].Metrics["VerdictBand"] = session.VerdictBand;
+            results[0].Metrics["Masked"] = MaskSensitiveData.ToString();
+            if (!string.IsNullOrEmpty(exportPath))
+                results[0].Metrics["ExportPath"] = exportPath;
+            if (!string.IsNullOrEmpty(session.Note))
+                results[0].Metrics["Note"] = session.Note;
+            results[0].Metrics["Mode"] = session.Mode.ToString();
+        }
+
+        _historyService.SaveSession(history);
+    }
+
+    /// <summary>
+    /// Build a <see cref="FullTestReport"/> from suite modules for buyer PDF/HTML export.
+    /// </summary>
+    internal static FullTestReport BuildBuyerReport(ShopCheckoutSession session)
+    {
+        var system = session.Hardware?.System
+                     ?? new SystemInfo("Unknown", "Unknown", "", "", Environment.OSVersion.ToString());
+
+        var results = new List<TestResult>();
+        var now = DateTime.Now;
+
+        void Add(string name, TestStatus status, string? message)
+        {
+            results.Add(new TestResult(name, status, message, null, now, now));
+        }
+
+        if (session.Hardware != null)
+            Add("Hardware", TestStatus.Passed,
+                $"{system.Manufacturer} {system.Model} · {session.Hardware.Cpu?.Name}");
+        else
+            Add("Hardware", TestStatus.Warning, "No hardware report");
+
+        if (session.AntiFake != null)
+        {
+            var st = session.AntiFake.OverallRisk switch
+            {
+                SpoofingRisk.None or SpoofingRisk.Low => TestStatus.Passed,
+                SpoofingRisk.Medium => TestStatus.Warning,
+                _ => TestStatus.Failed
+            };
+            Add("Anti-Fake", st, $"Risk: {session.AntiFake.OverallRisk}");
+        }
+        else
+            Add("Anti-Fake", TestStatus.Skipped, "Not available");
+
+        if (session.Drivers != null)
+        {
+            var st = session.Drivers.ProblemDeviceCount == 0 ? TestStatus.Passed
+                : session.Drivers.ProblemDeviceCount <= 2 ? TestStatus.Warning : TestStatus.Failed;
+            Add("Driver Health", st,
+                $"Score {session.Drivers.HealthScore}, problems: {session.Drivers.ProblemDeviceCount}");
+        }
+        else
+            Add("Driver Health", TestStatus.Skipped, "Not available");
+
+        if (session.Startup != null)
+        {
+            var st = session.Startup.MediumRiskCount == 0 ? TestStatus.Passed : TestStatus.Warning;
+            Add("Startup Audit", st,
+                $"Score {session.Startup.HealthScore}, medium risk: {session.Startup.MediumRiskCount}");
+        }
+        else
+            Add("Startup Audit", TestStatus.Skipped, "Not available");
+
+        if (session.Battery != null)
+        {
+            if (session.Battery.HealthPercent < 0)
+            {
+                Add("Battery", TestStatus.Warning, "Health unknown (capacity not readable)");
+            }
+            else
+            {
+                var st = session.Battery.HealthPercent >= 80 ? TestStatus.Passed
+                    : session.Battery.HealthPercent >= 60 ? TestStatus.Warning : TestStatus.Failed;
+                Add("Battery", st,
+                    $"{session.Battery.HealthPercent:F0}% health, {session.Battery.CycleCount} cycles");
+            }
+        }
+        else
+            Add("Battery", TestStatus.Skipped, "No battery");
+
+        var scoreStatus = session.VerdictBand switch
+        {
+            "Healthy" => TestStatus.Passed,
+            "Fair" or "Poor" => TestStatus.Warning,
+            _ => TestStatus.Failed
+        };
+        var riskSummary = string.Join(" | ", session.RiskBullets
+            .Where(b => !b.StartsWith("No major risks", StringComparison.OrdinalIgnoreCase))
+            .Take(5));
+        var scoreDetails = $"{session.OverallScore}/100 · {session.VerdictBand}";
+        if (!string.IsNullOrWhiteSpace(riskSummary))
+            scoreDetails += $" · {riskSummary}";
+        Add("Shop Checkout Score", scoreStatus, scoreDetails);
+
+        var passed = results.Count(r => r.Status == TestStatus.Passed);
+        var failed = results.Count(r => r.Status == TestStatus.Failed);
+        var warning = results.Count(r => r.Status == TestStatus.Warning);
+
+        return new FullTestReport(
+            GeneratedAt: now,
+            System: system,
+            TestResults: results,
+            TotalTests: results.Count,
+            PassedTests: passed,
+            FailedTests: failed,
+            WarningTests: warning);
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Laptop";
+        foreach (var c in Path.GetInvalidFileNameChars())
+            name = name.Replace(c, '_');
+        return name.Trim();
+    }
+}
+
+/// <summary>One suite module row on the Scan step.</summary>
+public partial class ShopCheckoutModuleItem : ObservableObject
+{
+    public string Key { get; }
+
+    [ObservableProperty] private string _title = "";
+    [ObservableProperty] private string _status = "Pending"; // Pending, Running, Done, Error
+    [ObservableProperty] private string _message = "";
+    [ObservableProperty] private string _statusText = "Pending";
+
+    public ShopCheckoutModuleItem(string key, string title)
+    {
+        Key = key;
+        Title = title;
+        StatusText = "Pending";
+    }
+
+    public void NotifyStatusText(Func<string, string> L)
+    {
+        StatusText = Status switch
+        {
+            "Pending" => L("shopCheckout.moduleStatus.pending"),
+            "Running" => L("shopCheckout.moduleStatus.running"),
+            "Done" => L("shopCheckout.moduleStatus.done"),
+            "Error" => L("shopCheckout.moduleStatus.error"),
+            _ => Status
+        };
+    }
+}

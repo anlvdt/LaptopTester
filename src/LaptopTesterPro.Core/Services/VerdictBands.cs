@@ -1,0 +1,102 @@
+namespace LaptopTesterPro.Core.Services;
+
+/// <summary>
+/// Single verdict table for Quick Test, Evaluation, Shop Checkout, and reports.
+/// Callers exclude skipped/missing tests from the score denominator.
+/// </summary>
+public static class VerdictBands
+{
+    public const int ExcellentScore = 100;
+    public const int GoodMin = 80;
+    public const int FairMin = 60;
+    public const int PoorMin = 40;
+    public const double InsufficientCompletionPercent = 50;
+
+    public const string ColorGood = "#16A34A";
+    public const string ColorFair = "#C9862A";
+    public const string ColorBad = "#DC5A5A";
+    public const string ColorInsufficient = "#6B7280";
+
+    public static readonly HashSet<string> CriticalTestIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Hardware", "Storage", "Battery", "Keyboard", "AntiFake", "Anti-Fake"
+    };
+
+    private static readonly string[] CriticalNameTokens =
+    {
+        "Hardware", "Storage", "Battery", "Keyboard",
+        "Pin", "Ổ Cứng", "O Cung", "Bàn Phím", "Ban Phim",
+        "Phần Cứng", "Phan Cung", "Anti-Fake", "AntiFake", "Chống Giả"
+    };
+
+    public static bool IsCriticalTestId(string? testId) =>
+        !string.IsNullOrEmpty(testId) && CriticalTestIds.Contains(testId);
+
+    public static bool IsCriticalTestName(string? testName)
+    {
+        if (string.IsNullOrWhiteSpace(testName)) return false;
+        if (IsCriticalTestId(testName)) return true;
+        return CriticalNameTokens.Any(t => testName.Contains(t, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool HasFailedCritical(IEnumerable<KeyValuePair<string, string>> statuses) =>
+        statuses.Any(kv =>
+            kv.Value.Equals("Failed", StringComparison.OrdinalIgnoreCase)
+            && IsCriticalTestId(kv.Key));
+
+    public static string GetVerdictKey(
+        int score,
+        bool hasFailedCritical,
+        bool hasWarningTests,
+        double completionRate = 100)
+    {
+        if (completionRate < InsufficientCompletionPercent)
+            return "evaluation.verdictInsufficientData";
+        if (hasFailedCritical)
+            return "evaluation.verdictDoNotBuy";
+        return score switch
+        {
+            ExcellentScore => "evaluation.verdictExcellent",
+            >= GoodMin when hasWarningTests => "evaluation.verdictGoodWarning",
+            >= GoodMin => "evaluation.verdictGood",
+            >= FairMin => "evaluation.verdictFair",
+            >= PoorMin => "evaluation.verdictConsider",
+            _ => "evaluation.verdictDoNotBuy"
+        };
+    }
+
+    public static string GetColorHex(int score, bool hasFailedCritical, double completionRate = 100)
+    {
+        if (completionRate < InsufficientCompletionPercent) return ColorInsufficient;
+        if (hasFailedCritical) return ColorBad;
+        return score switch
+        {
+            >= GoodMin => ColorGood,
+            >= PoorMin => ColorFair,
+            _ => ColorBad
+        };
+    }
+
+    public static string GetBand(int score) => score switch
+    {
+        >= GoodMin => "Healthy",
+        >= FairMin => "Fair",
+        >= PoorMin => "Poor",
+        _ => "Critical"
+    };
+
+    public static string GetBrushKey(string band) => band switch
+    {
+        "Healthy" or "Good" => "Success",
+        "Fair" => "WarningLight",
+        "Poor" => "Warning",
+        "Critical" or "Error" => "Error",
+        _ => "TextPrimary"
+    };
+
+    public static int WeightedScore(int earnedPoints, int testedMaxPoints)
+    {
+        if (testedMaxPoints <= 0) return 0;
+        return Math.Clamp((int)Math.Round(earnedPoints * 100.0 / testedMaxPoints), 0, 100);
+    }
+}

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms> <!-- Use Windows Forms to access Cursor/Keyboard easier if needed, though we use PInvoke mostly -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\LaptopTesterPro.Core\LaptopTesterPro.Core.csproj" />
+  </ItemGroup>
+</Project>

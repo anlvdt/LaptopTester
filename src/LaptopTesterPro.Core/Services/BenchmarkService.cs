@@ -1,0 +1,395 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Security.Cryptography;
+using LibreHardwareMonitor.Hardware;
+
+namespace LaptopTesterPro.Core.Services;
+
+public class BenchmarkService : IBenchmarkService
+{
+    private readonly Computer _computer;
+    private bool _isInitialized;
+    
+    public BenchmarkService()
+    {
+        _computer = new Computer
+        {
+            IsCpuEnabled = true,
+            IsGpuEnabled = true
+        };
+    }
+    
+    private void EnsureInitialized()
+    {
+        if (!HardwareSensorPolicy.LegacyKernelSensorsEnabled)
+            return;
+
+        if (!_isInitialized)
+        {
+            _computer.Open();
+            _isInitialized = true;
+        }
+    }
+    
+    private (double maxTemp, double avgClock) GetCpuMetrics()
+    {
+        try
+        {
+            EnsureInitialized();
+            double maxTemp = 0;
+            double totalClock = 0;
+            int clockCount = 0;
+            
+            foreach (var hardware in _computer.Hardware)
+            {
+                if (hardware.HardwareType == HardwareType.Cpu)
+                {
+                    hardware.Update();
+                    foreach (var sensor in hardware.Sensors)
+                    {
+                        if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
+                        {
+                            if (sensor.Value.Value > maxTemp)
+                                maxTemp = sensor.Value.Value;
+                        }
+                        if (sensor.SensorType == SensorType.Clock && sensor.Value.HasValue && sensor.Name.Contains("Core"))
+                        {
+                            totalClock += sensor.Value.Value;
+                            clockCount++;
+                        }
+                    }
+                }
+            }
+            
+            double avgClock = clockCount > 0 ? totalClock / clockCount : 0;
+            return (maxTemp, avgClock);
+        }
+        catch
+        {
+            return (0, 0);
+        }
+    }
+    
+    private double GetGpuMaxTemp()
+    {
+        try
+        {
+            EnsureInitialized();
+            double maxTemp = 0;
+            
+            foreach (var hardware in _computer.Hardware)
+            {
+                if (hardware.HardwareType == HardwareType.GpuNvidia || 
+                    hardware.HardwareType == HardwareType.GpuAmd ||
+                    hardware.HardwareType == HardwareType.GpuIntel)
+                {
+                    hardware.Update();
+                    foreach (var sensor in hardware.Sensors)
+                    {
+                        if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
+                        {
+                            if (sensor.Value.Value > maxTemp)
+                                maxTemp = sensor.Value.Value;
+                        }
+                    }
+                }
+            }
+            
+            return maxTemp;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    public async Task<CpuBenchmarkResult> RunCpuBenchmarkAsync(IProgress<int>? progress = null, CancellationToken ct = default)
+    {
+        int singleScore = 0;
+        int multiScore = 0;
+        double maxTemp = 0;
+        double avgClock = 0;
+
+        await Task.Run(() =>
+        {
+            progress?.Report(5);
+            
+            // Warmup phase - let CPU boost and JIT compile
+            RunCpuWorkload(1, ct, iterations: 10000);
+            
+            progress?.Report(10);
+            
+            // Single-core benchmark - run 3 times and take median
+            var singleScores = new List<int>();
+            for (int pass = 0; pass < 3 && !ct.IsCancellationRequested; pass++)
+            {
+                var singleSw = Stopwatch.StartNew();
+                long singleOps = RunCpuWorkload(1, ct);
+                singleSw.Stop();
+                singleScores.Add((int)(singleOps / singleSw.Elapsed.TotalSeconds / 1000));
+                progress?.Report(15 + pass * 10);
+            }
+            singleScores.Sort();
+            singleScore = singleScores.Count > 0 ? singleScores[singleScores.Count / 2] : 0;
+
+            progress?.Report(50);
+
+            // Multi-core benchmark - run 2 times and take median
+            int coreCount = Environment.ProcessorCount;
+            var multiScores = new List<int>();
+            for (int pass = 0; pass < 2 && !ct.IsCancellationRequested; pass++)
+            {
+                var multiSw = Stopwatch.StartNew();
+                long multiOps = RunCpuWorkload(coreCount, ct);
+                multiSw.Stop();
+                multiScores.Add((int)(multiOps / multiSw.Elapsed.TotalSeconds / 1000));
+                progress?.Report(60 + pass * 15);
+            }
+            multiScores.Sort();
+            multiScore = multiScores.Count > 0 ? multiScores[multiScores.Count / 2] : 0;
+
+            progress?.Report(90);
+
+            // Get real CPU metrics from LibreHardwareMonitor
+            var metrics = GetCpuMetrics();
+            maxTemp = metrics.maxTemp;
+            avgClock = metrics.avgClock;
+            
+            progress?.Report(100);
+        }, ct);
+
+        string rating = multiScore > 15000 ? "Excellent" : multiScore > 10000 ? "Good" : multiScore > 5000 ? "Average" : "Poor";
+        return new CpuBenchmarkResult(singleScore, multiScore, maxTemp, avgClock, rating);
+    }
+
+    public async Task<GpuBenchmarkResult> RunGpuBenchmarkAsync(IProgress<int>? progress = null, CancellationToken ct = default)
+    {
+        progress?.Report(5);
+
+        // Prefer real DX12 compute shaders (ComputeSharp) over CPU Vector3 SIMD
+        try
+        {
+            var dxService = new GpuBenchmarkService();
+            var dx = await dxService.RunBenchmarkAsync(ct).ConfigureAwait(false);
+            progress?.Report(90);
+
+            var maxTemp = GetGpuMaxTemp();
+            progress?.Report(100);
+
+            if (dx.OverallScore > 0)
+            {
+                var disclaimer = dx.IsWarpDevice
+                    ? "WARP software device — not discrete GPU performance. Prefer hardware GPU for real scores."
+                    : $"DX12 compute · {dx.MatrixMultiplyGflops:F1} GFLOPS · {dx.MemoryBandwidthGBps:F1} GB/s · {dx.GpuName}";
+
+                return new GpuBenchmarkResult(
+                    Score: dx.OverallScore,
+                    MaxTempC: maxTemp,
+                    Rating: dx.Rating,
+                    Disclaimer: disclaimer,
+                    GpuName: dx.GpuName,
+                    MatrixGflops: dx.MatrixMultiplyGflops,
+                    BandwidthGBps: dx.MemoryBandwidthGBps,
+                    IsWarpDevice: dx.IsWarpDevice);
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[BenchmarkService] DX12 GPU bench failed, SIMD fallback: {ex.Message}");
+        }
+
+        // Fallback: CPU SIMD Vector3 — honest label (not GPU)
+        int score = 0;
+        double maxTempFallback = 0;
+
+        await Task.Run(() =>
+        {
+            int iterations = 1000000;
+            var sw = Stopwatch.StartNew();
+
+            for (int p = 0; p < 10 && !ct.IsCancellationRequested; p++)
+            {
+                progress?.Report(p * 10);
+                Parallel.For(0, iterations / 10, i =>
+                {
+                    var v = new Vector3(i, i + 1, i + 2);
+                    var result = Vector3.Normalize(v);
+                    _ = Vector3.Dot(result, v);
+                });
+            }
+
+            sw.Stop();
+            score = (int)(iterations / sw.Elapsed.TotalSeconds / 100000);
+            maxTempFallback = GetGpuMaxTemp();
+            progress?.Report(100);
+        }, ct);
+
+        string rating = score > 100 ? "Excellent" : score > 70 ? "Good" : score > 40 ? "Average" : "Poor";
+        return new GpuBenchmarkResult(
+            score,
+            maxTempFallback,
+            rating,
+            Disclaimer: "SIMD/Vector CPU fallback — not real GPU performance. DX12 compute unavailable.");
+    }
+
+    public async Task<MemoryBenchmarkResult> RunMemoryBenchmarkAsync(IProgress<int>? progress = null, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        double readSpeed = 0, writeSpeed = 0, copySpeed = 0, latency = 0;
+
+        await Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            int size = 256 * 1024 * 1024; // 256 MB
+            byte[] buffer1 = new byte[size];
+            ct.ThrowIfCancellationRequested();
+            byte[] buffer2 = new byte[size];
+            ct.ThrowIfCancellationRequested();
+            var random = new Random();
+            
+            // Pre-generate random data to avoid measuring random generation time
+            byte[] sourcePattern = new byte[1024 * 1024]; // 1MB pattern
+            random.NextBytes(sourcePattern);
+            ct.ThrowIfCancellationRequested();
+
+            progress?.Report(5);
+            
+            // Warmup - avoid JIT compilation affecting results
+            for (int i = 0; i < Math.Min(size, 1024 * 1024); i += 64)
+            {
+                if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+                buffer1[i] = sourcePattern[i % sourcePattern.Length];
+            }
+            
+            progress?.Report(10);
+
+            // Write Test - measure actual memory write bandwidth
+            var sw = Stopwatch.StartNew();
+            for (int offset = 0; offset < size; offset += sourcePattern.Length)
+            {
+                ct.ThrowIfCancellationRequested();
+                int copyLen = Math.Min(sourcePattern.Length, size - offset);
+                Buffer.BlockCopy(sourcePattern, 0, buffer1, offset, copyLen);
+            }
+            sw.Stop();
+            writeSpeed = (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+
+            progress?.Report(30);
+
+            // Read Test - sequential read with cache line optimization (64 bytes)
+            sw.Restart();
+            long sum = 0;
+            // Use unsafe for more accurate memory read measurement
+            for (int i = 0; i < buffer1.Length; i += 64)
+            {
+                if ((i & 0xFFFFF) == 0) ct.ThrowIfCancellationRequested();
+                sum += buffer1[i];
+                sum += buffer1[i + 8];
+                sum += buffer1[i + 16];
+                sum += buffer1[i + 24];
+                sum += buffer1[i + 32];
+                sum += buffer1[i + 40];
+                sum += buffer1[i + 48];
+                sum += buffer1[i + 56];
+            }
+            sw.Stop();
+            readSpeed = (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+            
+            // Prevent compiler optimization
+            if (sum == long.MinValue) Console.WriteLine(sum);
+
+            progress?.Report(60);
+
+            // Copy Test - memory to memory bandwidth
+            ct.ThrowIfCancellationRequested();
+            sw.Restart();
+            Buffer.BlockCopy(buffer1, 0, buffer2, 0, size);
+            ct.ThrowIfCancellationRequested();
+            sw.Stop();
+            copySpeed = (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds;
+
+            progress?.Report(80);
+
+            // Latency Test - random access latency using high-precision timer
+            int iterations = 2000000; // More iterations for accuracy
+            int[] randomIndices = new int[iterations];
+            for (int i = 0; i < iterations; i++)
+            {
+                if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+                randomIndices[i] = random.Next(0, size);
+            }
+            
+            // Warmup
+            for (int i = 0; i < 1000; i++)
+            {
+                if ((i & 0xFF) == 0) ct.ThrowIfCancellationRequested();
+                byte b = buffer1[randomIndices[i]];
+            }
+            
+            // Use Stopwatch.GetTimestamp for higher precision
+            long startTicks = Stopwatch.GetTimestamp();
+            byte dummy = 0;
+            for (int i = 0; i < iterations; i++)
+            {
+                if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+                dummy ^= buffer1[randomIndices[i]];
+            }
+            long endTicks = Stopwatch.GetTimestamp();
+            
+            // Prevent optimization
+            if (dummy == 255) Console.WriteLine(dummy);
+            
+            double elapsedNs = (endTicks - startTicks) * 1_000_000_000.0 / Stopwatch.Frequency;
+            latency = elapsedNs / iterations; // nanoseconds per access
+
+            progress?.Report(100);
+        }, ct);
+
+        ct.ThrowIfCancellationRequested();
+        string rating = readSpeed > 30000 ? "Excellent" : readSpeed > 20000 ? "Good" : readSpeed > 10000 ? "Average" : "Poor";
+        return new MemoryBenchmarkResult(Math.Round(readSpeed, 0), Math.Round(writeSpeed, 0), Math.Round(copySpeed, 0), Math.Round(latency, 1), rating);
+    }
+
+    private static long RunCpuWorkload(int threads, CancellationToken ct, int iterations = 100000)
+    {
+        long totalOps = 0;
+
+        Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = ct }, threadIndex =>
+        {
+            long ops = 0;
+            using var sha = SHA256.Create();
+
+            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            {
+                byte[] data = BitConverter.GetBytes(i);
+                sha.ComputeHash(data);
+                
+                double x = Math.Sin(i) * Math.Cos(i);
+                double y = Math.Sqrt(Math.Abs(x) + 1);
+                double z = Math.Log(y + 1);
+
+                IsPrime(i % 10000 + 2);
+                ops++;
+            }
+
+            Interlocked.Add(ref totalOps, ops);
+        });
+
+        return totalOps;
+    }
+
+    private static bool IsPrime(int n)
+    {
+        if (n < 2) return false;
+        if (n == 2) return true;
+        if (n % 2 == 0) return false;
+        
+        int sqrt = (int)Math.Sqrt(n);
+        for (int i = 3; i <= sqrt; i += 2)
+        {
+            if (n % i == 0) return false;
+        }
+        return true;
+    }
+}

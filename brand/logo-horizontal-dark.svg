@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" fill="none" role="img" aria-label="LaptopTester">
+  <defs>
+    <linearGradient id="tile" x1="40" y1="30" x2="190" y2="190" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="0.5" stop-color="#22C55E"/>
+      <stop offset="1" stop-color="#15803D"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="120" y1="62" x2="120" y2="128" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111827"/>
+      <stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="220" rx="28" fill="#050505"/>
+
+  <g transform="translate(28,26)">
+    <rect width="168" height="168" rx="38" fill="url(#tile)"/>
+    <rect x="16" y="16" width="136" height="136" rx="28" fill="#050505"/>
+    <g transform="translate(0,-2)">
+      <rect x="38" y="42" width="92" height="62" rx="9" fill="url(#screen)" stroke="#4ADE80" stroke-width="5"/>
+      <path d="M62 76 L76 90 L110 56" stroke="#4ADE80" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M32 112 H136 L143 130C144.2 133.2 141.8 136 138.4 136 H29.6C26.2 136 23.8 133.2 25 130 L32 112Z" fill="#1F2937"/>
+    </g>
+  </g>
+
+  <text x="230" y="108"
+        font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+        font-size="64" font-weight="700" fill="#F8FAFC" letter-spacing="-1.5">Laptop</text>
+  <text x="454" y="108"
+        font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+        font-size="64" font-weight="700" fill="#22C55E" letter-spacing="-1.5">Tester</text>
+  <text x="230" y="152"
+        font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+        font-size="17" font-weight="600" fill="#64748B" letter-spacing="3">HARDWARE DIAGNOSTICS</text>
+</svg>

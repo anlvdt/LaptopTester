@@ -1,0 +1,196 @@
+using System.Collections.Concurrent;
+using System.Management;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+
+namespace LaptopTesterPro.Core.Services;
+
+/// <summary>
+/// Manages system settings backup/restore for battery stress tests.
+/// Extracted from BatteryTestService to follow Single Responsibility Principle.
+/// </summary>
+public class SystemSettingsManager : ISystemSettingsManager
+{
+    // Volume control P/Invoke
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDesktopWindow();
+
+    private const int APPCOMMAND_VOLUME_MUTE = 0x80000;
+    private const int WM_APPCOMMAND = 0x319;
+
+    // Settings backup state
+    private bool _settingsSaved = false;
+    private byte _originalBrightness = 100;
+    private string _originalPowerPlanGuid = "";
+    private int _originalStandbyTimeoutDc = 30;
+    private int _originalMonitorTimeoutDc = 15;
+    private bool _wasVolumeMuted = false;
+
+    /// <summary>
+    /// Messages log for status reporting.
+    /// </summary>
+    public ConcurrentQueue<string> Messages { get; } = new();
+
+    public bool SettingsSaved => _settingsSaved;
+
+    /// <summary>
+    /// Save current system settings before modifying them for battery test.
+    /// </summary>
+    public void SaveSystemSettings()
+    {
+        if (_settingsSaved) return;
+
+        try
+        {
+            // Save original power plan
+            try
+            {
+                var output = RunPowercfgQuery("/getactivescheme");
+                var match = Regex.Match(output, @"([0-9a-fA-F\-]{36})");
+                if (match.Success) _originalPowerPlanGuid = match.Value;
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Save power plan failed: {ex.Message}"); }
+
+            // Save original sleep timeout (DC)
+            _originalStandbyTimeoutDc = ParseDcTimeoutMinutes(
+                RunPowercfgQuery("/query SCHEME_CURRENT 238c9fa8-0aad-41ed-83f4-97be242c8f20 29f6c1db-86da-48c5-9fdb-f2b67b1f44da"),
+                30);
+
+            // Save original display timeout (DC)
+            _originalMonitorTimeoutDc = ParseDcTimeoutMinutes(
+                RunPowercfgQuery("/query SCHEME_CURRENT 7516b95f-f776-4464-8c53-06167f40cc99 3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e"),
+                15);
+
+            // Save original brightness
+            try
+            {
+                using var getBrightness = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness");
+                foreach (ManagementObject obj in getBrightness.Get())
+                {
+                    _originalBrightness = Convert.ToByte(obj["CurrentBrightness"] ?? 100);
+                    break;
+                }
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Save brightness failed: {ex.Message}"); }
+
+            _settingsSaved = true;
+            Messages.Enqueue($"[Settings] Saved: Plan={_originalPowerPlanGuid}, Sleep={_originalStandbyTimeoutDc}min, Display={_originalMonitorTimeoutDc}min, Bright={_originalBrightness}%");
+        }
+        catch (Exception ex)
+        {
+            Messages.Enqueue($"[Settings] Error saving: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Restore previously saved system settings.
+    /// </summary>
+    public void RestoreSystemSettings()
+    {
+        if (!_settingsSaved) return;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(_originalPowerPlanGuid))
+            {
+                RunPowercfgQuery($"/setactive {_originalPowerPlanGuid}");
+            }
+
+            RunPowercfgQuery($"/change standby-timeout-dc {_originalStandbyTimeoutDc}");
+            RunPowercfgQuery($"/change monitor-timeout-dc {_originalMonitorTimeoutDc}");
+
+            try
+            {
+                using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
+                foreach (ManagementObject queryObj in searcher.Get())
+                {
+                    queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, _originalBrightness });
+                    break;
+                }
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Restore brightness failed: {ex.Message}"); }
+
+            UnmuteSystemVolume();
+
+            _settingsSaved = false;
+            Messages.Enqueue("[Settings] Original system settings restored.");
+        }
+        catch (Exception ex)
+        {
+            Messages.Enqueue($"[Settings] Error restoring: {ex.Message}");
+        }
+    }
+
+    public void MuteSystemVolume()
+    {
+        try
+        {
+            var hwnd = GetDesktopWindow();
+            SendMessage(hwnd, WM_APPCOMMAND, hwnd, (IntPtr)APPCOMMAND_VOLUME_MUTE);
+            _wasVolumeMuted = true;
+            Messages.Enqueue("[Settings] Volume muted for test.");
+        }
+        catch (Exception ex)
+        {
+            Messages.Enqueue($"[Settings] Could not mute volume: {ex.Message}");
+        }
+    }
+
+    public void UnmuteSystemVolume()
+    {
+        if (!_wasVolumeMuted) return;
+        try
+        {
+            var hwnd = GetDesktopWindow();
+            SendMessage(hwnd, WM_APPCOMMAND, hwnd, (IntPtr)APPCOMMAND_VOLUME_MUTE);
+            _wasVolumeMuted = false;
+            Messages.Enqueue("[Settings] Volume unmuted.");
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Unmute volume failed: {ex.Message}"); }
+    }
+
+    public string RunPowercfgQuery(string arguments)
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "powercfg",
+                Arguments = arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true
+            };
+            var proc = System.Diagnostics.Process.Start(psi);
+            if (proc != null)
+            {
+                var output = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit(3000);
+                return output;
+            }
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] powercfg query failed: {ex.Message}"); }
+        return "";
+    }
+
+    public int ParseDcTimeoutMinutes(string powercfgOutput, int fallback)
+    {
+        try
+        {
+            var match = Regex.Match(
+                powercfgOutput,
+                @"Current DC Power Setting Index:\s*0x([0-9a-fA-F]+)",
+                RegexOptions.IgnoreCase);
+            if (match.Success)
+            {
+                var seconds = Convert.ToInt32(match.Groups[1].Value, 16);
+                return seconds / 60;
+            }
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Parse DC timeout failed: {ex.Message}"); }
+        return fallback;
+    }
+}

@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="LaptopTesterPro.UI.Views.CustomDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LaptopTester" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        MinWidth="360" MaxWidth="480"
+        AutomationProperties.AutomationId="CustomDialog">
+    <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="20">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="20" ShadowDepth="0" Opacity="0.5" Color="Black"/>
+        </Border.Effect>
+        <Grid Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16">
+                <Border x:Name="IconBorder" Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0">
+                    <TextBlock x:Name="IconText" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="TitleText" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock x:Name="MessageText" Grid.Row="1" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,16" MaxWidth="400"/>
+            <StackPanel x:Name="ButtonPanel" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button  AutomationProperties.Name="{DynamicResource Export.Cancel}" AutomationProperties.AutomationId="CustomDialogNoButton" x:Name="SecondaryButton" Content="{DynamicResource Export.Cancel}" Visibility="Collapsed" Style="{DynamicResource SecondaryButton}" MinHeight="44" IsCancel="True" Margin="0,0,8,0" Click="SecondaryButton_Click"/>
+                <Button  AutomationProperties.Name="{DynamicResource Common.Ok}" AutomationProperties.AutomationId="CustomDialogOkButton" x:Name="PrimaryButton" Content="{DynamicResource Common.Ok}" Style="{DynamicResource PrimaryButton}" MinHeight="44" IsDefault="True" Click="PrimaryButton_Click"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

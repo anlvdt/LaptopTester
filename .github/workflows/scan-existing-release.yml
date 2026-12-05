@@ -1,0 +1,73 @@
+name: Scan Existing Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing public release version (for example 3.8.17)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PUBLIC_RELEASE_REPO: anlvdt/LaptopTester
+
+jobs:
+  scan:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout release policy and scanner
+        uses: actions/checkout@v4
+
+      - name: Download exact public release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          $version = "${{ inputs.version }}"
+          New-Item "release-assets" -ItemType Directory -Force | Out-Null
+          gh release download "v$version" `
+            --repo $env:PUBLIC_RELEASE_REPO `
+            --pattern "LaptopTester-v$version-win-x64.zip" `
+            --pattern "LaptopTester-v$version-win-arm64.zip" `
+            --dir "release-assets"
+
+      - name: Scan public assets and generate evidence
+        id: malware_scan
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & ./scripts/scan-release-malware.ps1 `
+            -ScanPath @("release-assets") `
+            -ReportPath "MALWARE_SCAN_REPORT.txt" `
+            -ChecksumsPath "SHA256SUMS.txt"
+
+      - name: Upload evidence to public release
+        if: always() && hashFiles('MALWARE_SCAN_REPORT.txt', 'SHA256SUMS.txt') != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          gh release upload "v${{ inputs.version }}" `
+            "MALWARE_SCAN_REPORT.txt" "SHA256SUMS.txt" `
+            --repo $env:PUBLIC_RELEASE_REPO `
+            --clobber
+
+      - name: Preserve workflow evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: malware-scan-v${{ inputs.version }}
+          path: |
+            MALWARE_SCAN_REPORT.txt
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Enforce scan result
+        if: always() && steps.malware_scan.outcome != 'success'
+        shell: pwsh
+        run: |
+          throw "Malware scan did not pass. Evidence was preserved and the release requires review."

@@ -1,0 +1,248 @@
+<UserControl x:Class="LaptopTesterPro.UI.Views.HardwareHubView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
+             Background="{DynamicResource AppBackground}"
+             AutomationProperties.AutomationId="HardwareHubView">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="{DynamicResource SectionGap}">
+            <TextBlock Text="{DynamicResource HardwareHub.Title}" Style="{DynamicResource PageTitle}"/>
+            <TextBlock Text="{DynamicResource HardwareHub.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
+            <TextBlock Margin="0,8,0,0" Style="{DynamicResource StatusBarText}" Opacity="0.9"
+                       Text="{DynamicResource MainWindow.CommandPaletteHint}"
+                       ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Section 1: System Info -->
+                <TextBlock Text="{DynamicResource HardwareHub.SystemInfo}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,12"/>
+                <UniformGrid x:Name="HubGrid1" Columns="3" Margin="0,0,0,24">
+                    <!-- Hardware -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Hardware" AutomationProperties.Name="{DynamicResource HardwareHub.Hardware}" Click="OnHubTileClick">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE950;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Hardware}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.HardwareDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Anti-Fake -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="4,0,4,0" Tag="AntiFake" AutomationProperties.Name="{DynamicResource HardwareHub.AntiFake}" Click="OnHubTileClick">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE83D;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.AntiFake}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.AntiFakeDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- BIOS -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="8,0,0,0" Tag="BIOS" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.BIOS}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE964;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.BIOS}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.BIOSDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Driver Health -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,8,8,0" Tag="DriverHealth" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.DriverHealth}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE950;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.DriverHealth}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.DriverHealthDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Startup Audit -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="4,8,4,0" Tag="StartupAudit" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.StartupAudit}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE7B5;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.StartupAudit}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.StartupAuditDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+                </UniformGrid>
+
+                <!-- Section 2: Performance & Temperature -->
+                <TextBlock Text="{DynamicResource HardwareHub.PerfAndTemp}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,12"/>
+                <UniformGrid x:Name="HubGrid2" Columns="3" Margin="0,0,0,24">
+                    <!-- Benchmark -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Benchmark" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Benchmark}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE9D9;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Benchmark}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.BenchmarkDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Temperature -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="4,0,4,0" Tag="Temperature" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Temperature}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE9CA;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Temp}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.TempDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Game Compatibility -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="8,0,0,0" Tag="GameCompatibility" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.GameCompat}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE7FC;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Gaming}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.GamingDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+                </UniformGrid>
+
+                <!-- Section 3: Storage & Power -->
+                <TextBlock Text="{DynamicResource HardwareHub.StorageAndPower}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,12"/>
+                <UniformGrid x:Name="HubGrid3" Columns="3">
+                    <!-- Storage -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Storage" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Storage}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xEDA2;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Storage}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.StorageDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Battery -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="4,0,4,0" Tag="Battery" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Battery}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xE83F;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Battery}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.BatteryDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <!-- Charger -->
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="8,0,0,0" Tag="ChargerTest" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Charger}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,14,0">
+                                <TextBlock Text="&#xEBB1;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource HardwareHub.Charger}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource HardwareHub.ChargerDesc}" Style="{DynamicResource CardDescription}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+                </UniformGrid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

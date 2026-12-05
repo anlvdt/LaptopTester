@@ -1,0 +1,124 @@
+{
+  "documentType": "codex-security.hardening-analysis",
+  "schemaVersion": "1.0",
+  "analysisId": "hardening_20260824_usb_license",
+  "sourceEvidence": {
+    "kind": "source_and_primary_documentation_collection",
+    "label": "LaptopTesterPro license source and official platform documentation",
+    "collectionSha256": "f10c32d3f2e8017a7c576990c86196e28f83919fa58f8beef68e574ac5e26304",
+    "artifactCount": 8,
+    "targetRevision": "849d129f4e9720f70950d97dad559f168a6414aa",
+    "sourceDrift": "present"
+  },
+  "assessment": {
+    "outcome": "opportunities_identified",
+    "summary": "Replace machine authorization with server-owned USB slots and signed USB leases; retain machine identity only as short-lived risk telemetry."
+  },
+  "constraints": {
+    "profile": "balanced",
+    "changeHorizons": ["incremental", "medium_term", "foundational"],
+    "nonNegotiables": [
+      "All tiers may test unlimited laptops.",
+      "Trial and Pro authorize one USB; Shop authorizes five USBs.",
+      "Trial time is server-authoritative and cannot reset locally.",
+      "Commodity USB compatibility remains available."
+    ],
+    "assumptions": [
+      "No measured USB identifier compatibility, latency or offline-availability budget was supplied.",
+      "A commodity USB private key is exportable and therefore only a layered control."
+    ]
+  },
+  "opportunities": [
+    {
+      "opportunityId": "usb-seat-entitlements",
+      "title": "Server-authoritative USB seat entitlements",
+      "summary": "Make USB devices, not tested laptops, the licensed units for Trial, Pro and Shop.",
+      "diagnosis": "Trial and Shop authorization currently uses laptop machine identity, while Pro portable state is not bound to the one purchased USB.",
+      "evidence": [
+        {"claimType":"observed","sourceKind":"source","evidenceId":"E01","path":"src/LaptopTesterPro.Core/Services/LicenseService.cs","claim":"Trial state and local recovery are machine/Registry bound while license.dat is portable."},
+        {"claimType":"observed","sourceKind":"source","evidenceId":"E02","path":"firebase/functions/machineBinding.js","claim":"Shop capacity is enforced through maxMachines and boundMachines."},
+        {"claimType":"observed","sourceKind":"source","evidenceId":"E03","path":"src/LaptopTesterPro.Core/Services/LicenseSignatureService.cs","claim":"The client already verifies ECDSA-signed entitlement and Shop lease schemas."},
+        {"claimType":"observed","sourceKind":"source","evidenceId":"E04","path":"firebase/functions/index.js","claim":"Trial activation grants entitlement after email syntax/domain checks but without email ownership verification."},
+        {"claimType":"inferred","sourceKind":"source","evidenceId":"E05","path":"firebase/admin-tools/admin.html","claim":"The admin schema and signed claim must migrate atomically with client and backend protocols."}
+      ],
+      "desiredInvariants": [
+        "Only USB enrollment consumes a license seat; laptop changes never consume a seat.",
+        "Trial and Pro have at most one active USB and Shop at most five.",
+        "Signed leases bind USB identity, slot, tier, generation and expiry.",
+        "Trial duration comes from server time and survives reinstall, clock rollback and laptop changes.",
+        "No authorized USB downgrades safely to Free without erasing entitlement."
+      ],
+      "proposalPath": "proposals/usb-seat-entitlements.md",
+      "options": [
+        {
+          "optionId": "minimal-usb-rebinding",
+          "title": "Minimal USB rebinding",
+          "kind": "baseline",
+          "summary": "Replace machine hashes with client USB hashes while preserving the current endpoint and lease shape.",
+          "diagramPaths": {"before":"diagrams/usb-seat-entitlements-before.mmd","after":"diagrams/usb-seat-entitlements-local-usb-after.mmd"},
+          "evidenceCoverage": [{"evidenceId":"E02","effect":"addresses","tacticalFixRequired":true,"rationale":"Renames and rebinds the Shop seat, but does not establish strong USB identity or owner verification."}],
+          "tradeoffs": [
+            {"dimension":"security","direction":"improves","confidence":"medium","basis":"source-derived","assessment":"Aligns capacity with USBs but clone and Trial-email risks remain.","validationPlan":"Clone enrollment state across USB devices and exercise Trial resets."},
+            {"dimension":"performance","direction":"neutral","confidence":"medium","basis":"hypothetical","assessment":"Only startup USB identity work is added.","validationPlan":"Measure startup identity duration."},
+            {"dimension":"memory","direction":"neutral","confidence":"high","basis":"source-derived","assessment":"Only bounded identity values are retained.","validationPlan":"Compare process working set at startup."},
+            {"dimension":"reliability","direction":"neutral","confidence":"low","basis":"hypothetical","assessment":"Weak or missing USB identifiers may cause support cases.","validationPlan":"Test a representative USB matrix."},
+            {"dimension":"operability","direction":"neutral","confidence":"medium","basis":"source-derived","assessment":"Existing admin/backend shape mostly remains.","validationPlan":"Run admin creation and seat audit workflows."},
+            {"dimension":"migration","direction":"improves","confidence":"high","basis":"source-derived","assessment":"Smallest protocol delta and easiest rollback.","validationPlan":"Dual-read legacy and USB fields in emulator tests."}
+          ],
+          "residualRisks": ["Client-controlled or cloneable USB identity", "Unverified Trial email", "No concurrent clone signal"],
+          "implementationReadiness": {"affectedComponents":["LicenseService","LicenseSignatureService","Firebase verifyLicense","machineBinding","admin.html"],"workPackages":["Add USB identity and rename seat schema."],"acceptanceCriteria":["Laptop changes do not change seat count."],"migrationNotes":["Use only as a versioned bridge."],"rollback":"Return unmigrated licenses to legacy machine binding."}
+        },
+        {
+          "optionId": "server-usb-slots",
+          "title": "Server USB slots, signed leases and session control",
+          "kind": "structural",
+          "summary": "Centralize USB enrollment, owner verification, tiered leases, generation and concurrent-session policy in a versioned backend protocol.",
+          "diagramPaths": {"before":"diagrams/usb-seat-entitlements-before.mmd","after":"diagrams/usb-seat-entitlements-server-slots-after.mmd"},
+          "evidenceCoverage": [
+            {"evidenceId":"E01","effect":"addresses","tacticalFixRequired":true,"rationale":"Removes machine/Registry entitlement ownership after migration."},
+            {"evidenceId":"E02","effect":"addresses","tacticalFixRequired":true,"rationale":"Replaces machine seats with transactional USB slots."},
+            {"evidenceId":"E03","effect":"mitigates","tacticalFixRequired":true,"rationale":"Extends the existing signed lease primitive to versioned USB claims."},
+            {"evidenceId":"E04","effect":"addresses","tacticalFixRequired":true,"rationale":"Requires verified email and server-authoritative Trial time."},
+            {"evidenceId":"E05","effect":"addresses","tacticalFixRequired":true,"rationale":"Migrates admin creation and signed schema to maxUsbDevices."}
+          ],
+          "tradeoffs": [
+            {"dimension":"security","direction":"improves","confidence":"high","basis":"source-derived","assessment":"Layered USB identity, signed generation leases, verified owner actions and sessions narrow cloning and Trial reset paths.","validationPlan":"Run clone, rollback, concurrent session and owner-recovery abuse suites."},
+            {"dimension":"performance","direction":"regresses","confidence":"medium","basis":"hypothetical","assessment":"Adds startup identity work and one network round trip plus periodic heartbeats.","validationPlan":"Measure startup p50/p95 and Firestore request volume."},
+            {"dimension":"memory","direction":"neutral","confidence":"high","basis":"source-derived","assessment":"Lease, key and session state are bounded.","validationPlan":"Compare process working set and serialized cache size."},
+            {"dimension":"reliability","direction":"improves","confidence":"medium","basis":"source-derived","assessment":"Signed offline leases contain backend outages, but identity and email verification add failure modes.","validationPlan":"Test offline, timeout, stale-session and signing-key outage scenarios."},
+            {"dimension":"operability","direction":"regresses","confidence":"medium","basis":"source-derived","assessment":"Requires slot/session dashboards, audit retention, email verification and migration controls.","validationPlan":"Exercise support and rollback runbooks in staging."},
+            {"dimension":"migration","direction":"regresses","confidence":"high","basis":"source-derived","assessment":"Requires coordinated backend, client, admin, schema and legacy-client cutoff.","validationPlan":"Run dual-protocol emulator and staged production migration."}
+          ],
+          "residualRisks": ["Commodity USB firmware/identifier spoofing", "Complete device-state clone", "Offline revocation lag", "Patched clients and stolen owner email"],
+          "implementationReadiness": {"affectedComponents":["USB identity service","LicenseService","LicenseSignatureService","Firebase entitlement functions","Firestore schema/rules","admin.html","license UI/localization"],"workPackages":["Version protocol and schemas","Implement USB identity and lease state machine","Add owner verification/session control","Migrate and validate"],"acceptanceCriteria":["Trial/Pro use one USB, Shop five, all tiers unlimited laptops","Trial cannot reset through local state changes","Wrong USB or expired generation fails closed"],"migrationNotes":["Old clients must receive CLIENT_UPDATE_REQUIRED for usb_v2 licenses."],"rollback":"Stop new enrollment and issue admin-controlled compatibility leases without silently reopening machine seats."}
+        },
+        {
+          "optionId": "secure-hardware-token",
+          "title": "Secure hardware token",
+          "kind": "foundational",
+          "summary": "Bind USB slots to non-exportable keys in approved secure tokens.",
+          "diagramPaths": {"before":"diagrams/usb-seat-entitlements-before.mmd","after":"diagrams/usb-seat-entitlements-secure-token-after.mmd"},
+          "evidenceCoverage": [{"evidenceId":"E01","effect":"addresses","tacticalFixRequired":true,"rationale":"Moves entitlement identity to a cryptographic token independent of laptops and local Registry."}],
+          "tradeoffs": [
+            {"dimension":"security","direction":"improves","confidence":"high","basis":"analogous","assessment":"Non-exportable keys provide the strongest client credential clone resistance.","validationPlan":"Run challenge replay, token duplication and lost-token tests."},
+            {"dimension":"performance","direction":"regresses","confidence":"medium","basis":"hypothetical","assessment":"Adds token discovery and challenge signing.","validationPlan":"Measure token enumeration/signing p95 across approved devices."},
+            {"dimension":"memory","direction":"neutral","confidence":"high","basis":"analogous","assessment":"Only bounded token/session state is retained.","validationPlan":"Compare working set with Option 2."},
+            {"dimension":"reliability","direction":"regresses","confidence":"medium","basis":"hypothetical","assessment":"Token loss, driver issues and pass-through failures become entitlement outages.","validationPlan":"Test supported Windows/VM hardware matrix and recovery."},
+            {"dimension":"operability","direction":"regresses","confidence":"high","basis":"analogous","assessment":"Requires procurement, inventory, replacement and customer support.","validationPlan":"Pilot fulfillment and replacement workflows."},
+            {"dimension":"migration","direction":"regresses","confidence":"high","basis":"source-derived","assessment":"Every customer must receive and enroll approved hardware.","validationPlan":"Pilot with a small Shop cohort before broad rollout."}
+          ],
+          "residualRisks": ["Token theft", "Owner-account takeover", "Offline revocation lag", "Supply-chain and driver risk"],
+          "implementationReadiness": {"affectedComponents":["Token integration","Server challenge API","Slot schema","Fulfillment/support"],"workPackages":["Select hardware and protocol","Integrate challenge signing","Build issuance/recovery operations"],"acceptanceCriteria":["Exported application state cannot impersonate the token."],"migrationNotes":["Best suited to a future Enterprise or branded Shop kit."],"rollback":"Owner-authorized conversion to commodity USB slots."}
+        }
+      ],
+      "recommendedOptionId": "server-usb-slots",
+      "recommendation": "Use server-owned USB slots with layered physical identity, signed generation leases, verified email/owner actions and concurrent-session signals; reserve secure hardware for a higher-assurance tier."
+    }
+  ],
+  "openQuestions": [
+    "Allow low-confidence USBs in online-only mode or reject them?",
+    "Keep Pro offline validity at 30 days or shorten it?",
+    "Use Firebase Auth email links or one-time email codes for owner verification?",
+    "Make Shop slot-rotation limits configurable?"
+  ]
+}

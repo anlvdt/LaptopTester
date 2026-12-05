@@ -1,0 +1,12 @@
+{
+  "name": "license-admin-tools",
+  "version": "1.0.0",
+  "description": "Admin tools for LaptopTester license management",
+  "main": "generate-license.js",
+  "scripts": {
+    "generate": "node generate-license.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^11.11.0"
+  }
+}

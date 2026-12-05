@@ -1,0 +1,8 @@
+flowchart LR
+  H[Secure USB token] -->|non-exportable key signs challenge| C[Desktop entitlement client]
+  C --> V[Versioned entitlement API]
+  V --> P[Registered token public key]
+  V --> D[(USB slot state)]
+  V --> K[Server signing key]
+  K --> L[Signed token-bound lease]
+  L --> C

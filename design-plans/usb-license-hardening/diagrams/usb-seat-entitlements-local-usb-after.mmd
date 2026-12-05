@@ -1,0 +1,7 @@
+flowchart LR
+  U[USB app and license.dat] --> I[Local USB fingerprint]
+  I --> C[Desktop LicenseService]
+  C --> V[Existing verifyLicense]
+  V --> D[(Firestore boundUsbDevices)]
+  V --> L[Signed USB lease]
+  L --> C

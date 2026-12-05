@@ -1,0 +1,153 @@
+namespace LaptopTesterPro.Core.Services;
+
+/// <summary>
+/// Unified evaluation service implementing consistent scoring logic.
+/// Combines the best of QuickTestScoreEngine and ReportService evaluation.
+/// </summary>
+public class EvaluationService : IEvaluationService
+{
+    /// <summary>
+    /// Point values for each test category.
+    /// Total: 100 points.
+    /// </summary>
+    public static readonly Dictionary<string, int> TestPoints = new()
+    {
+        ["Hardware"] = 15,    // CPU, RAM, GPU detection
+        ["Storage"] = 15,     // Storage health (SMART)
+        ["Battery"] = 15,     // Battery health
+        ["Display"] = 10,     // Display quality
+        ["Keyboard"] = 10,    // Keyboard functionality
+        ["Touchpad"] = 10,    // Touchpad functionality
+        ["Speaker"] = 10,     // Speaker quality
+        ["Microphone"] = 8,   // Microphone functionality
+        ["Camera"] = 7        // Camera functionality
+    };
+
+    public EvaluationResult Evaluate(Dictionary<string, string> testStatuses)
+    {
+        var result = new EvaluationResult { TotalScore = 100 };
+        int testedCount = 0;
+        int totalKnown = 0;
+        int earnedPoints = 0;
+        int testedMaxPoints = 0;
+        
+        foreach (var (testName, status) in testStatuses)
+        {
+            if (!TestPoints.TryGetValue(testName, out var maxPoints)) continue;
+            totalKnown++;
+            
+            switch (status)
+            {
+                case "Failed":
+                    testedCount++;
+                    testedMaxPoints += maxPoints;
+                    // Earned 0 for this test
+                    result.HasFailedTests = true;
+                    result.Deductions.Add(new EvaluationDeduction
+                    {
+                        TestName = testName,
+                        Status = status,
+                        Points = -maxPoints,
+                        Reason = "evaluation.failed"
+                    });
+                    break;
+                    
+                case "Warning":
+                    testedCount++;
+                    testedMaxPoints += maxPoints;
+                    var earned = maxPoints / 2;
+                    earnedPoints += earned;
+                    result.HasWarningTests = true;
+                    result.Deductions.Add(new EvaluationDeduction
+                    {
+                        TestName = testName,
+                        Status = status,
+                        Points = -(maxPoints - earned),
+                        Reason = "evaluation.warning"
+                    });
+                    break;
+                
+                case "Passed":
+                    testedCount++;
+                    testedMaxPoints += maxPoints;
+                    earnedPoints += maxPoints;
+                    break;
+                    
+                case "Skipped":
+                    // Skipped tests are excluded from scoring denominator
+                    result.Deductions.Add(new EvaluationDeduction
+                    {
+                        TestName = testName,
+                        Status = status,
+                        Points = 0,
+                        Reason = "evaluation.skipped"
+                    });
+                    break;
+            }
+        }
+        
+        // Track completion metrics
+        result.TestedCount = testedCount;
+        result.CompletionRate = totalKnown > 0 ? (double)testedCount / totalKnown * 100 : 0;
+        
+        // Proportional scoring: score = (earned / tested) × 100
+        // If no tests were run, score is 0
+        result.TotalScore = VerdictBands.WeightedScore(earnedPoints, testedMaxPoints);
+        var hasFailedCritical = VerdictBands.HasFailedCritical(testStatuses);
+        result.Verdict = GetVerdict(result.TotalScore, hasFailedCritical, result.HasWarningTests, result.CompletionRate);
+        result.VerdictColor = GetVerdictColor(result.TotalScore, hasFailedCritical, result.CompletionRate);
+        
+        return result;
+    }
+
+    public int CalculateRunningScore(Dictionary<string, string> testStatuses)
+    {
+        int earnedPoints = 0;
+        int testedMaxPoints = 0;
+        
+        foreach (var (testName, status) in testStatuses)
+        {
+            if (status is "Pending" or "Skipped"
+                || !TestPoints.TryGetValue(testName, out var maxPoints))
+                continue;
+            
+            testedMaxPoints += maxPoints;
+            switch (status)
+            {
+                case "Passed":
+                    earnedPoints += maxPoints;
+                    break;
+                case "Warning":
+                    earnedPoints += maxPoints / 2;
+                    break;
+                // Failed: earned 0
+            }
+        }
+        
+        // Proportional scoring — consistent with Evaluate()
+        return testedMaxPoints > 0
+            ? VerdictBands.WeightedScore(earnedPoints, testedMaxPoints)
+            : 100; // No tests completed yet → show 100
+    }
+
+    /// <summary>
+    /// Unified verdict — delegates to <see cref="VerdictBands"/>.
+    /// <paramref name="hasFailedTests"/> is treated as a failed *critical* test
+    /// (battery / storage / keyboard / hardware / anti-fake).
+    /// </summary>
+    public string GetVerdict(int score, bool hasFailedTests, bool hasWarningTests, double completionRate = 100) =>
+        GetVerdictCore(score, hasFailedTests, hasWarningTests, completionRate);
+
+    public static string GetVerdictCore(
+        int score,
+        bool hasFailedCritical,
+        bool hasWarningTests,
+        double completionRate = 100) =>
+        VerdictBands.GetVerdictKey(score, hasFailedCritical, hasWarningTests, completionRate);
+
+    public string GetVerdictColor(int score, bool hasFailedTests, double completionRate = 100) =>
+        GetVerdictColorCore(score, hasFailedTests, completionRate);
+
+    public static string GetVerdictColorCore(int score, bool hasFailedCritical, double completionRate = 100) =>
+        VerdictBands.GetColorHex(score, hasFailedCritical, completionRate);
+}

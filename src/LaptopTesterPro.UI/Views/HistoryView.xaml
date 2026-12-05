@@ -1,0 +1,573 @@
+<UserControl x:Class="LaptopTesterPro.UI.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
+             Background="{DynamicResource AppBackground}"
+             AutomationProperties.AutomationId="HistoryView">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <TextBlock Text="{DynamicResource History.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock Text="{DynamicResource History.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="{DynamicResource History.Compare}" Command="{Binding ToggleCompareModeCommand}" Margin="0,0,8,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompareMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="{DynamicResource History.ClearAll}" Command="{Binding ClearAllHistoryCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
+                        Foreground="{DynamicResource Error}"/>
+                <Button Content="{DynamicResource History.Refresh}" Command="{Binding RefreshCommand}" Style="{DynamicResource SecondaryButton}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Search and Filter Bar -->
+        <Border Grid.Row="1" Style="{DynamicResource Card}" Padding="12" Margin="0,0,0,12" Visibility="{Binding HasHistory, Converter={StaticResource BoolToVisibilityConverter}}">
+            <StackPanel>
+                <!-- Quick Filters Row -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <Button Content="{DynamicResource History.Today}" Command="{Binding QuickFilterCommand}" CommandParameter="Today" Margin="0,0,8,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Padding" Value="12,6"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActiveQuickFilter}" Value="Today">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{DynamicResource History.ThisWeek}" Command="{Binding QuickFilterCommand}" CommandParameter="Week" Margin="0,0,8,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Padding" Value="12,6"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActiveQuickFilter}" Value="Week">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{DynamicResource History.ThisMonth}" Command="{Binding QuickFilterCommand}" CommandParameter="Month" Margin="0,0,16,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Padding" Value="12,6"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActiveQuickFilter}" Value="Month">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Sort Dropdown -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource History.SortBy}"
+                                   Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <ComboBox SelectedValue="{Binding CurrentSort}" Width="150" VerticalAlignment="Center">
+                            <ComboBoxItem Content="{DynamicResource History.SortDateDesc}" Tag="DateDesc" IsSelected="True"/>
+                            <ComboBoxItem Content="{DynamicResource History.SortDateAsc}" Tag="DateAsc"/>
+                            <ComboBoxItem Content="{DynamicResource History.SortStatus}" Tag="StatusDesc"/>
+                            <ComboBoxItem Content="{DynamicResource History.SortMachineName}" Tag="MachineName"/>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Search and Filters Row -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Search Box -->
+                    <TextBox Grid.Column="0" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Background="{DynamicResource Surface}" Foreground="{DynamicResource TextPrimary}"
+                             BorderBrush="{DynamicResource BorderBrush}" Padding="10,8" FontSize="{DynamicResource BodyFontSize}"
+                             VerticalAlignment="Center" Margin="0,0,12,0"
+                             CaretBrush="{DynamicResource TextPrimary}">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TextBox">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                <Grid>
+                                                    <TextBlock x:Name="Placeholder" Text="{DynamicResource History.SearchPlaceholder}"
+                                                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
+                                                               Visibility="Collapsed"/>
+                                                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="Text" Value="">
+                                                    <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsFocused" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+
+                    <!-- Status Filter -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="{DynamicResource History.StatusLabel}"
+                                   Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <controls:DarkComboBox x:Name="StatusComboBox"
+                                               SelectedValue="{Binding FilterStatus}"
+                                               Width="140"
+                                               Placeholder="{DynamicResource Common.All}"
+                                               Loaded="StatusComboBox_Loaded"/>
+                    </StackPanel>
+
+                    <!-- Date Filter -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <controls:DarkDatePicker SelectedDate="{Binding FilterDateFrom}" Width="140" Margin="0,0,8,0"/>
+                        <TextBlock Text="{DynamicResource History.DateTo}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   Style="{DynamicResource SmallText}"/>
+                        <controls:DarkDatePicker SelectedDate="{Binding FilterDateTo}" Width="140"/>
+                    </StackPanel>
+
+                    <!-- Clear Filters -->
+                    <Button Grid.Column="3" Content="&#xE894;" FontFamily="Segoe MDL2 Assets" Command="{Binding ClearFiltersCommand}"
+                            Style="{DynamicResource DarkIconButton}" Width="32" Height="32" ToolTip="{DynamicResource History.ClearFilters}" AutomationProperties.Name="{DynamicResource History.ClearFilters}"/>
+                </Grid>
+
+                <!-- Active Filters Tags -->
+                <ItemsControl ItemsSource="{Binding ActiveFilters}" Margin="0,8,0,0"
+                              Visibility="{Binding ActiveFilters.Count, Converter={StaticResource IntToVisibilityConverter}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="8,4" Margin="0,0,6,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource Accent}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
+                                    <Button Padding="0" Margin="6,0,0,0"
+                                            Command="{Binding DataContext.RemoveFilterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{DynamicResource DarkIconButton}" Width="18" Height="18"
+                                            ToolTip="{DynamicResource Common.Close}"
+                                            AutomationProperties.Name="{DynamicResource Common.Close}">
+                                        <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Content -->
+        <Grid Grid.Row="2">
+            <!-- No History (UX-03: empty state + CTAs) -->
+            <Border Style="{DynamicResource EmptyStatePanel}"
+                    Visibility="{Binding HasHistory, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                    VerticalAlignment="Center" HorizontalAlignment="Center" Grid.ColumnSpan="2">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE81C;" Style="{DynamicResource EmptyStateIcon}"/>
+                    <TextBlock Text="{DynamicResource History.NoHistory}" Style="{DynamicResource EmptyStateTitle}"/>
+                    <TextBlock Text="{DynamicResource History.NoHistoryDesc}" Style="{DynamicResource EmptyStateDescription}"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="0,0,10,0"
+                                Command="{Binding StartShopCheckoutCommand}"
+                                AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource History.EmptyStartCheckout}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10"
+                                Command="{Binding StartQuickTestCommand}"
+                                AutomationProperties.Name="{DynamicResource History.EmptyStartQuick}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource History.EmptyStartQuick}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- History List -->
+            <Grid Visibility="{Binding HasHistory, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Filter matched nothing -->
+                <Border Style="{DynamicResource EmptyStatePanel}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="{Binding HasNoFilteredResults, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE721;" Style="{DynamicResource EmptyStateIcon}"/>
+                        <TextBlock Text="{DynamicResource History.NoFilterResults}" Style="{DynamicResource EmptyStateTitle}"/>
+                        <TextBlock Text="{DynamicResource History.NoFilterResultsDesc}" Style="{DynamicResource EmptyStateDescription}"/>
+                        <Button Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="16,8"
+                                Command="{Binding ClearFiltersCommand}"
+                                Content="{DynamicResource History.ClearFilters}"
+                                AutomationProperties.Name="{DynamicResource History.ClearFilters}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Sessions List -->
+                <ListBox ItemsSource="{Binding Sessions}"
+                         SelectedItem="{Binding SelectedSession, Mode=OneWay}"
+                         SelectionChanged="OnSessionSelectionChanged"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         Visibility="{Binding HasNoFilteredResults, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusVisual}"/>
+                            <Setter Property="AutomationProperties.Name" Value="{Binding MachineName}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter/>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,8"
+                                        ToolTip="{Binding MachineName}">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource ClickableCard}">
+                                            <Setter Property="BorderThickness" Value="2"/>
+                                            <Setter Property="BorderBrush" Value="Transparent"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding FailedTests, Converter={StaticResource GreaterThanZeroConverter}}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorSubtle}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Date Badge -->
+                                        <Border Width="56" Height="56" CornerRadius="8" Margin="0,0,16,0">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding FailedTests, Converter={StaticResource GreaterThanZeroConverter}}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding Date, StringFormat='{}{0:dd}'}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding FailedTests, Converter={StaticResource GreaterThanZeroConverter}}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Date, StringFormat='{}{0:MMM}'}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Info Section with Hardware Summary -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding MachineName}" Style="{DynamicResource CardTitle}" VerticalAlignment="Center"/>
+                                                <!-- Source Type Badge -->
+                                                <Border CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource InfoSubtle}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SourceType}" Value="Quick Test">
+                                                                    <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding SourceType}" Value="Workflow">
+                                                                    <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding SourceType}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Info}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SourceType}" Value="Quick Test">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding SourceType}" Value="Workflow">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding MachineModel}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis" MaxWidth="250"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                <TextBlock Style="{DynamicResource TinyText}" Foreground="{DynamicResource TextMuted}" MaxWidth="180" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Hardware.CPU, Mode=OneWay}"/>
+                                                </TextBlock>
+                                                <TextBlock Text=" • " Style="{DynamicResource TinyText}" Foreground="{DynamicResource TextMuted}"/>
+                                                <TextBlock Text="{Binding Hardware.RAM}" Style="{DynamicResource TinyText}" Foreground="{DynamicResource TextMuted}"/>
+                                            </StackPanel>
+                                            <TextBlock Style="{DynamicResource TinyText}" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0">
+                                                <Run Text="{Binding WorkflowType, Mode=OneWay}"/>
+                                                <Run Text=" • "/>
+                                                <Run Text="{Binding Date, StringFormat='{}{0:HH:mm}', Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+
+                                        <!-- Stats Badges -->
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <!-- Success Badge - Hidden when all counts are 0 -->
+                                            <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="4" Padding="10,6" Margin="0,0,4,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding PassedTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding WarningTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding FailedTests}" Value="0"/>
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="✓" Foreground="{DynamicResource Success}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <TextBlock Text="{Binding PassedTests}" Foreground="{DynamicResource Success}" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <!-- Warning Badge - Hidden when all counts are 0 -->
+                                            <Border Background="{DynamicResource WarningSubtle}" CornerRadius="4" Padding="10,6" Margin="0,0,4,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding PassedTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding WarningTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding FailedTests}" Value="0"/>
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="⚠" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <TextBlock Text="{Binding WarningTests}" Foreground="{DynamicResource Warning}" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <!-- Error Badge - Hidden when all counts are 0 -->
+                                            <Border Background="{DynamicResource ErrorSubtle}" CornerRadius="4" Padding="10,6" Margin="0,0,4,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding PassedTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding WarningTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding FailedTests}" Value="0"/>
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="✗" Foreground="{DynamicResource Error}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <TextBlock Text="{Binding FailedTests}" Foreground="{DynamicResource Error}" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <!-- Empty State Badge - Shown when all counts are 0 -->
+                                            <Border Background="{DynamicResource InfoSubtle}" CornerRadius="4" Padding="10,6">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding PassedTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding WarningTests}" Value="0"/>
+                                                                    <Condition Binding="{Binding FailedTests}" Value="0"/>
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="—" Foreground="{DynamicResource Info}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <TextBlock Text="{DynamicResource History.NoTests}" Foreground="{DynamicResource Info}" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <!-- Actions -->
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{DynamicResource DarkIconButton}" Width="32" Height="32" AutomationProperties.Name="{DynamicResource History.Delete}" ToolTip="{DynamicResource History.Delete}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Compare Button (when in compare mode) -->
+                <Border Grid.Column="0" Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="16" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,16"
+                        Visibility="{Binding IsCompareMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding SelectedForCompare.Count, StringFormat='{}{0}/3'}" Style="{DynamicResource CardDescription}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                        <Button Content="{DynamicResource History.Compare}" Command="{Binding CompareSelectedCommand}" Style="{DynamicResource PrimaryButton}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Details Panel -->
+                <Border Grid.Column="1" MinWidth="240" MaxWidth="380" HorizontalAlignment="Stretch" Style="{DynamicResource Card}" Margin="16,0,0,0"
+                        Visibility="{Binding SelectedSession, Converter={StaticResource NullToVisibilityConverter}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,16">
+                                <TextBlock Text="{DynamicResource History.Details}" Style="{DynamicResource CardTitle}"/>
+                                <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Command="{Binding CloseDetailsCommand}" Style="{DynamicResource DarkIconButton}" HorizontalAlignment="Right" Width="28" Height="28" AutomationProperties.Name="{DynamicResource Common.Close}" ToolTip="{DynamicResource Common.Close}"/>
+                            </Grid>
+
+                            <TextBlock Text="{Binding SelectedSession.MachineName}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding SelectedSession.MachineModel}" Style="{DynamicResource SmallText}" Margin="0,4,0,16"/>
+
+                            <TextBlock Text="{DynamicResource HardwareHub.Hardware}" Style="{DynamicResource SectionHeader}"/>
+                            <TextBlock Text="{Binding SelectedSession.Hardware.CPU, StringFormat='CPU: {0}'}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding SelectedSession.Hardware.GPU, StringFormat='GPU: {0}'}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding SelectedSession.Hardware.RAM, StringFormat='RAM: {0}'}" Style="{DynamicResource SmallText}"/>
+                            <TextBlock Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis" Margin="0,0,0,16">
+                                <Run Text="{DynamicResource HardwareHub.Storage}"/>: <Run Text="{Binding SelectedSession.Hardware.Storage}"/>
+                            </TextBlock>
+
+                            <TextBlock Text="{DynamicResource Report.Summary}" Style="{DynamicResource SectionHeader}"/>
+                            <ItemsControl ItemsSource="{Binding SelectedSession.Results}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="10" Margin="0,0,0,12">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding TestName}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextPrimary}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Status}" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Passed">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Warning">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

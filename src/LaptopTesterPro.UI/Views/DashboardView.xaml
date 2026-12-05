@@ -1,0 +1,387 @@
+<UserControl x:Class="LaptopTesterPro.UI.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
+             Background="{DynamicResource AppBackground}"
+             AutomationProperties.AutomationId="DashboardView">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  Padding="0,0,2,0">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Header với CTA -->
+        <Grid x:Name="HeaderGrid" Grid.Row="0" Margin="{DynamicResource SectionGap}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel x:Name="HeaderText">
+                <TextBlock Text="{DynamicResource Dashboard.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock Text="{DynamicResource Dashboard.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
+                <!-- Compact scan state: restrained radius, balanced icon and label. -->
+                <Border Margin="0,10,0,0" HorizontalAlignment="Left"
+                        MaxWidth="280" ClipToBounds="True"
+                        CornerRadius="7" Padding="9,5" BorderThickness="1"
+                        ToolTip="{Binding ScanStatusText}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                        <Condition Binding="{Binding HasHardwareScan}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="20" Height="20" CornerRadius="5" Margin="0,0,7,0">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Success}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextOnAccent}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE895;"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
+                                                <Setter Property="Text" Value="&#xE73E;"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                        <TextBlock Text="{Binding ScanStatusText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <WrapPanel x:Name="HeaderActions" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <Button Style="{DynamicResource TestPrimaryAction}"
+                        Command="{Binding NavigateToShopCheckoutCommand}"
+                        Margin="0,0,8,6"
+                        AutomationProperties.Name="{DynamicResource Dashboard.ShopCheckout}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource Dashboard.ShopCheckout}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{DynamicResource SecondaryButton}"
+                        Command="{Binding NavigateToQuickTestCommand}"
+                        MinHeight="44" Padding="18,10" Margin="0,0,0,6"
+                        AutomationProperties.Name="{DynamicResource Dashboard.QuickTest}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource Dashboard.QuickTest}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </Grid>
+
+        <!-- Row 1: Recommended next steps (job-first, UX-02) -->
+        <Border Grid.Row="1" Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Dashboard.RecommendedPath}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextMuted}" Margin="0,0,0,12"/>
+                <UniformGrid x:Name="RecommendedGrid" Columns="3">
+                    <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
+                            Command="{Binding NavigateToShopCheckoutCommand}"
+                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendCheckoutTitle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
+                                <TextBlock Text="&#xE7BF;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Dashboard.RecommendCheckoutTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock Text="{DynamicResource Dashboard.RecommendCheckoutDesc}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
+                            Command="{Binding NavigateToQuickTestCommand}"
+                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendQuickTitle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
+                                <TextBlock Text="&#xE768;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Dashboard.RecommendQuickTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock Text="{DynamicResource Dashboard.RecommendQuickDesc}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button Style="{DynamicResource RecommendCard}"
+                            Command="{Binding NavigateToWorkflowCommand}"
+                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendWorkflowTitle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
+                                <TextBlock Text="&#xE9D5;" Style="{DynamicResource BrandIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Dashboard.RecommendWorkflowTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock Text="{DynamicResource Dashboard.RecommendWorkflowDesc}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 2: System information + concise app introduction -->
+        <Grid x:Name="SystemIntroGrid" Grid.Row="2" Margin="{DynamicResource SectionGap}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition x:Name="IntroStackRow" Height="0"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SystemInfoColumn" Width="0.95*"/>
+                <ColumnDefinition x:Name="IntroColumn" Width="1.05*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="SystemInfoCard" Grid.Column="0" Style="{DynamicResource Card}" Padding="14" Margin="0,0,8,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,10,0">
+                            <TextBlock Text="&#xE7F4;" Style="{DynamicResource BrandIconGlyph}"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Dashboard.SystemInfo}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Skeleton while first strip loads -->
+                    <StackPanel Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36" Margin="0,0,0,4"/>
+                        <Border Style="{DynamicResource SkeletonTextWide}" Height="36"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                        <Border Style="{DynamicResource SpecRowAlt}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Model}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding SystemModel}" Style="{DynamicResource MetricValue}" ToolTip="{Binding SystemModel}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Os}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding OsInfo}" Style="{DynamicResource MetricValue}" ToolTip="{Binding OsInfo}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRowAlt}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Cpu}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding CpuName}" Style="{DynamicResource MetricValue}" ToolTip="{Binding CpuName}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Ram}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding RamInfo}" Style="{DynamicResource MetricValue}" ToolTip="{Binding RamInfo}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRowAlt}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Gpu}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding GpuName}" Style="{DynamicResource MetricValue}" ToolTip="{Binding GpuName}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Storage}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding StorageInfo}" Style="{DynamicResource MetricValue}" ToolTip="{Binding StorageInfo}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRowAlt}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Display}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding DisplayInfo}" Style="{DynamicResource MetricValue}" ToolTip="{Binding DisplayInfo}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{DynamicResource SpecRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Dashboard.Battery}" Style="{DynamicResource MetricLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding BatteryInfo}" Style="{DynamicResource MetricValue}" ToolTip="{Binding BatteryInfo}"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="AppIntroCard" Grid.Column="1" Style="{DynamicResource Card}" Padding="18" Margin="8,0,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <Border Background="{DynamicResource Accent}" Width="44" Height="44" CornerRadius="8" Margin="0,0,12,0">
+                            <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="{DynamicResource IconFontSizeLarge}"
+                                       Foreground="{DynamicResource TextOnAccent}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AppVersion}" FontSize="{DynamicResource IconFontSize}"
+                                       FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="{DynamicResource Dashboard.AppTagline}"
+                                       FontSize="{DynamicResource SmallFontSize}"
+                                       Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="{DynamicResource Dashboard.AppDesc}"
+                               FontSize="{DynamicResource SmallFontSize}"
+                               Foreground="{DynamicResource TextSecondary}"
+                               TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,14"/>
+
+                    <UniformGrid Columns="2">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="{DynamicResource Dashboard.ForWho}" FontSize="{DynamicResource SmallFontSize}"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Dashboard.ForBuyers}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Dashboard.ForShops}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Dashboard.ForTechs}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Margin="8,0,0,0">
+                            <TextBlock Text="{DynamicResource Dashboard.Advantages}" FontSize="{DynamicResource SmallFontSize}"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Dashboard.SmartSuggestions}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Dashboard.FakeDetection}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Dashboard.DetailedReport}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <Border Style="{DynamicResource AlertInfo}" Margin="0,14,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets"
+                                       Foreground="{DynamicResource InfoLight}" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                            <TextBlock Text="{DynamicResource Dashboard.Tip}" Style="{DynamicResource AlertInfoBody}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <UniformGrid Columns="3" Margin="0,14,0,0">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="30+" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
+                                <TextBlock Text="{DynamicResource Dashboard.IntroCoverage}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="3,0">
+                            <StackPanel>
+                                <TextBlock Text="PDF · HTML" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
+                                <TextBlock Text="{DynamicResource Dashboard.IntroReports}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="6,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="USB" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
+                                <TextBlock Text="{DynamicResource Dashboard.IntroPortable}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+    </ScrollViewer>
+</UserControl>

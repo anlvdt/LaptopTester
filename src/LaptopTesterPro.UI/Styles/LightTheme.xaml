@@ -1,0 +1,152 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+      LIGHT THEME — same brand family as Dark (green accent), inverted surfaces.
+      Primary CTA / Success / links stay green; blue is reserved for Info only.
+    -->
+
+    <!-- BACKGROUNDS -->
+    <Color x:Key="AppBackgroundColor">#F4F6F5</Color>
+    <Color x:Key="CardBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="CardHoverColor">#EEF2F0</Color>
+    <Color x:Key="SurfaceColor">#EEF2F0</Color>
+    <Color x:Key="SurfaceHoverColor">#E2E8E5</Color>
+    <Color x:Key="SidebarColor">#FFFFFF</Color>
+    <Color x:Key="TitleBarColor">#EEF2F0</Color>
+    <Color x:Key="InputBackgroundColor">#FFFFFF</Color>
+
+    <!-- BORDERS -->
+    <Color x:Key="BorderColor">#D5DDD8</Color>
+    <Color x:Key="BorderHoverColor">#B8C4BD</Color>
+    <Color x:Key="BorderActiveColor">#8FA396</Color>
+    <Color x:Key="BorderSubtleColor">#E8EEEA</Color>
+
+    <!-- TEXT -->
+    <Color x:Key="TextPrimaryColor">#0F1A14</Color>
+    <Color x:Key="TextSecondaryColor">#3D4F45</Color>
+    <Color x:Key="TextMutedColor">#5F7368</Color>
+    <Color x:Key="TextDisabledColor">#94A3B8</Color>
+    <Color x:Key="LabelColor">#64748B</Color>
+    <Color x:Key="TextLinkColor">#15803D</Color>
+    <!-- Text on solid green buttons / selected pills -->
+    <Color x:Key="TextOnAccentColor">#FFFFFF</Color>
+
+    <!-- ACCENT (action — brand emerald, same as dark) -->
+    <Color x:Key="AccentColor">#15803D</Color>
+    <Color x:Key="AccentHoverColor">#166534</Color>
+    <Color x:Key="AccentLightColor">#166534</Color>
+    <Color x:Key="AccentDarkColor">#166534</Color>
+    <Color x:Key="AccentSubtleColor">#DCFCE7</Color>
+
+    <!-- STATUS — Success quieter than Accent so pass ≠ CTA -->
+    <Color x:Key="SuccessColor">#237A4B</Color>
+    <Color x:Key="SuccessSubtleColor">#E8F5EE</Color>
+    <Color x:Key="SuccessActionColor">#237A4B</Color>
+    <Color x:Key="WarningColor">#92400E</Color>
+    <Color x:Key="WarningSubtleColor">#FEF3C7</Color>
+    <Color x:Key="WarningLightColor">#92400E</Color>
+    <Color x:Key="ErrorColor">#B91C1C</Color>
+    <Color x:Key="ErrorSubtleColor">#FEE2E2</Color>
+    <Color x:Key="ErrorActionColor">#B91C1C</Color>
+    <Color x:Key="ErrorLightColor">#B91C1C</Color>
+    <Color x:Key="ErrorOnSubtleColor">#991B1B</Color>
+    <Color x:Key="InfoColor">#1D4ED8</Color>
+    <Color x:Key="InfoSubtleColor">#DBEAFE</Color>
+    <Color x:Key="InfoLightColor">#1D4ED8</Color>
+
+    <!-- OVERLAY -->
+    <Color x:Key="OverlayColor">#26000000</Color>
+    <Color x:Key="OverlayDarkColor">#40000000</Color>
+
+    <!-- ICON BACKGROUNDS (slightly softer on light) -->
+    <Color x:Key="IconBlueBg">#2563EB</Color>
+    <Color x:Key="IconGreenBg">#16A34A</Color>
+    <Color x:Key="IconOrangeBg">#D97706</Color>
+    <Color x:Key="IconRedBg">#DC2626</Color>
+    <Color x:Key="IconPurpleBg">#7C3AED</Color>
+    <Color x:Key="IconCyanBg">#0891B2</Color>
+    <Color x:Key="IconPinkBg">#DB2777</Color>
+    <Color x:Key="IconTealBg">#0D9488</Color>
+
+    <!-- BRUSHES - BACKGROUNDS -->
+    <SolidColorBrush x:Key="AppBackground" Color="{StaticResource AppBackgroundColor}"/>
+    <SolidColorBrush x:Key="CardBackground" Color="{StaticResource CardBackgroundColor}"/>
+    <SolidColorBrush x:Key="CardHover" Color="{StaticResource CardHoverColor}"/>
+    <SolidColorBrush x:Key="Surface" Color="{StaticResource SurfaceColor}"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="{StaticResource SurfaceHoverColor}"/>
+    <SolidColorBrush x:Key="Sidebar" Color="{StaticResource SidebarColor}"/>
+    <SolidColorBrush x:Key="TitleBar" Color="{StaticResource TitleBarColor}"/>
+    <SolidColorBrush x:Key="InputBackground" Color="{StaticResource InputBackgroundColor}"/>
+
+    <!-- BRUSHES - BORDERS -->
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="BorderHoverBrush" Color="{StaticResource BorderHoverColor}"/>
+    <SolidColorBrush x:Key="BorderActiveBrush" Color="{StaticResource BorderActiveColor}"/>
+    <SolidColorBrush x:Key="BorderSubtle" Color="{StaticResource BorderSubtleColor}"/>
+
+    <!-- BRUSHES - TEXT -->
+    <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource TextPrimaryColor}"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource TextSecondaryColor}"/>
+    <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextMutedColor}"/>
+    <SolidColorBrush x:Key="TextDisabled" Color="{StaticResource TextDisabledColor}"/>
+    <SolidColorBrush x:Key="LabelBrush" Color="{StaticResource LabelColor}"/>
+    <SolidColorBrush x:Key="TextLink" Color="{StaticResource TextLinkColor}"/>
+    <SolidColorBrush x:Key="TextOnAccent" Color="{StaticResource TextOnAccentColor}"/>
+
+    <!-- BRUSHES - ACCENT -->
+    <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}"/>
+    <SolidColorBrush x:Key="AccentHover" Color="{StaticResource AccentHoverColor}"/>
+    <SolidColorBrush x:Key="AccentLight" Color="{StaticResource AccentLightColor}"/>
+    <SolidColorBrush x:Key="AccentDark" Color="{StaticResource AccentDarkColor}"/>
+    <SolidColorBrush x:Key="AccentSubtle" Color="{StaticResource AccentSubtleColor}"/>
+
+    <!-- BRUSHES - STATUS -->
+    <SolidColorBrush x:Key="Success" Color="{StaticResource SuccessColor}"/>
+    <SolidColorBrush x:Key="SuccessSubtle" Color="{StaticResource SuccessSubtleColor}"/>
+    <SolidColorBrush x:Key="SuccessAction" Color="{StaticResource SuccessActionColor}"/>
+    <SolidColorBrush x:Key="Warning" Color="{StaticResource WarningColor}"/>
+    <SolidColorBrush x:Key="WarningSubtle" Color="{StaticResource WarningSubtleColor}"/>
+    <SolidColorBrush x:Key="WarningLight" Color="{StaticResource WarningLightColor}"/>
+    <SolidColorBrush x:Key="Error" Color="{StaticResource ErrorColor}"/>
+    <SolidColorBrush x:Key="ErrorSubtle" Color="{StaticResource ErrorSubtleColor}"/>
+    <SolidColorBrush x:Key="ErrorAction" Color="{StaticResource ErrorActionColor}"/>
+    <SolidColorBrush x:Key="ErrorLight" Color="{StaticResource ErrorLightColor}"/>
+    <SolidColorBrush x:Key="ErrorOnSubtle" Color="{StaticResource ErrorOnSubtleColor}"/>
+    <SolidColorBrush x:Key="Info" Color="{StaticResource InfoColor}"/>
+    <SolidColorBrush x:Key="InfoSubtle" Color="{StaticResource InfoSubtleColor}"/>
+    <SolidColorBrush x:Key="InfoLight" Color="{StaticResource InfoLightColor}"/>
+
+    <!-- BRUSHES - OVERLAY -->
+    <SolidColorBrush x:Key="Overlay" Color="{StaticResource OverlayColor}"/>
+    <SolidColorBrush x:Key="OverlayDark" Color="{StaticResource OverlayDarkColor}"/>
+
+    <!-- BRUSHES - ICON -->
+    <SolidColorBrush x:Key="IconBlue" Color="{StaticResource IconBlueBg}"/>
+    <SolidColorBrush x:Key="IconGreen" Color="{StaticResource IconGreenBg}"/>
+    <SolidColorBrush x:Key="IconOrange" Color="{StaticResource IconOrangeBg}"/>
+    <SolidColorBrush x:Key="IconRed" Color="{StaticResource IconRedBg}"/>
+    <SolidColorBrush x:Key="IconPurple" Color="{StaticResource IconPurpleBg}"/>
+    <SolidColorBrush x:Key="IconCyan" Color="{StaticResource IconCyanBg}"/>
+    <SolidColorBrush x:Key="IconPink" Color="{StaticResource IconPinkBg}"/>
+    <SolidColorBrush x:Key="IconTeal" Color="{StaticResource IconTealBg}"/>
+
+    <!-- Skeleton (light) -->
+    <Color x:Key="SkeletonBaseColor">#E2E8E5</Color>
+    <Color x:Key="SkeletonHighlightColor">#F1F5F3</Color>
+    <SolidColorBrush x:Key="SkeletonBase" Color="{StaticResource SkeletonBaseColor}"/>
+    <SolidColorBrush x:Key="SkeletonHighlight" Color="{StaticResource SkeletonHighlightColor}"/>
+
+    <!-- Brands (unchanged) -->
+    <Color x:Key="BrandFacebookColor">#1877F2</Color>
+    <Color x:Key="CloseHoverColor">#C50F1F</Color>
+    <SolidColorBrush x:Key="BrandFacebook" Color="{StaticResource BrandFacebookColor}"/>
+    <SolidColorBrush x:Key="CloseHover" Color="{StaticResource CloseHoverColor}"/>
+
+    <!-- Aliases -->
+    <SolidColorBrush x:Key="Background" Color="{StaticResource AppBackgroundColor}"/>
+    <SolidColorBrush x:Key="Border" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="BorderLight" Color="#C5D0C9"/>
+    <SolidColorBrush x:Key="ControlDark" Color="#E2E8E5"/>
+
+</ResourceDictionary>

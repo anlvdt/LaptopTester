@@ -1,0 +1,603 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
+using System.Collections.ObjectModel;
+using System.Windows.Media;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class DisplayTestViewModel : ObservableObject
+{
+    private readonly IDisplayTestService? _displayService;
+    private readonly ILocalizationService? _localization;
+    private readonly IQuickTestNavigationService? _quickTestNav;
+    private readonly Func<DisplaySessionContext> _displaySessionProvider;
+
+    private string L(string key) => _localization?.Get(key) ?? key;
+
+    [ObservableProperty]
+    private bool _isFullScreenTest;
+
+    [ObservableProperty]
+    private Brush _testColor = Brushes.Red;
+
+    [ObservableProperty]
+    private int _currentColorIndex;
+
+    [ObservableProperty]
+    private string _currentColorName = "";
+
+    [ObservableProperty]
+    private bool _isDeadPixelTest;
+
+    [ObservableProperty]
+    private int _gridSize = 10;
+
+    [ObservableProperty]
+    private string _resolution = "";
+
+    [ObservableProperty]
+    private string _resolutionLabel = "";
+
+    [ObservableProperty]
+    private string _refreshRate = "";
+
+    [ObservableProperty]
+    private string _aspectRatio = "";
+
+    [ObservableProperty]
+    private string _brightness = "";
+
+    [ObservableProperty]
+    private string _displayName = "";
+
+    [ObservableProperty]
+    private int _bitsPerPixel;
+
+    [ObservableProperty]
+    private bool _deadPixelFound;
+
+    [ObservableProperty]
+    private int _deadPixelCount;
+
+    [ObservableProperty]
+    private string _statusMessage = "";
+
+    // Panel type detection
+    [ObservableProperty]
+    private string _panelType = "";
+
+    [ObservableProperty]
+    private string _panelManufacturer = "";
+
+    [ObservableProperty]
+    private string _panelWarning = "";
+
+    [ObservableProperty]
+    private bool _hasPanelInfo;
+
+    [ObservableProperty]
+    private string _qualitySummary = "";
+
+    [ObservableProperty]
+    private bool _hasQuality;
+
+    [ObservableProperty]
+    private string _provenanceSummary = "";
+
+    [ObservableProperty]
+    private bool _hasProvenance;
+
+    // Dead pixel test info from service
+    [ObservableProperty]
+    private string _deadPixelTestHint = "";
+
+    public ObservableCollection<DisplayInfoDisplay> Displays { get; } = new();
+
+    // Quick Test Mode
+    public bool IsInQuickTestMode => _quickTestNav?.IsInQuickTestMode == true && _quickTestNav?.CurrentTestType == QuickTestType.Display;
+
+    private (Brush Color, string Key)[] _testColorKeys = null!;
+
+    public DisplayTestViewModel() : this(null, null, null, null) { }
+
+    public DisplayTestViewModel(
+        IDisplayTestService? displayService,
+        ILocalizationService? localization = null,
+        IQuickTestNavigationService? quickTestNav = null,
+        Func<DisplaySessionContext>? displaySessionProvider = null)
+    {
+        _displayService = displayService;
+        _localization = localization;
+        _quickTestNav = quickTestNav;
+        _displaySessionProvider = displaySessionProvider ?? (() => VmDetectionService.CurrentDisplaySession);
+
+        // Initialize with localized strings
+        Resolution = L("display.loading");
+        RefreshRate = L("display.loading");
+        Brightness = L("display.loading");
+        DisplayName = L("display.loading");
+        StatusMessage = L("display.selectTest");
+        CurrentColorName = L("display.colorRed");
+
+        // Initialize color keys
+        _testColorKeys = new (Brush, string)[]
+        {
+            (Brushes.Red, "display.colorRed"),
+            (Brushes.Green, "display.colorGreen"),
+            (Brushes.Blue, "display.colorBlue"),
+            (Brushes.White, "display.colorWhite"),
+            (Brushes.Black, "display.colorBlack"),
+            (Brushes.Yellow, "display.colorYellow"),
+            (Brushes.Cyan, "display.colorCyan"),
+            (Brushes.Magenta, "display.colorMagenta"),
+            (Brushes.Gray, "display.colorGray"),
+            (new SolidColorBrush(Color.FromRgb(128, 128, 128)), "display.colorGray")
+        };
+
+        _ = LoadDisplayInfoAsync();
+    }
+
+    private async Task LoadDisplayInfoAsync()
+    {
+        try
+        {
+            if (_displayService == null)
+            {
+                StatusMessage = string.Format(L("common.serviceUnavailable"), "Display");
+                return;
+            }
+
+            HasPanelInfo = false;
+            PanelManufacturer = "";
+            PanelType = "";
+            PanelWarning = "";
+            HasQuality = false;
+            QualitySummary = "";
+            HasProvenance = false;
+            ProvenanceSummary = "";
+            DisplayName = L("display.loading");
+            Resolution = L("display.loading");
+            ResolutionLabel = "";
+            AspectRatio = "";
+            RefreshRate = L("display.loading");
+            BitsPerPixel = 0;
+            Brightness = L("display.loading");
+
+            var displays = await _displayService.GetAllDisplaysAsync();
+            foreach (var display in displays)
+            {
+                Displays.Add(new DisplayInfoDisplay(
+                    display.Name,
+                    display.Width,
+                    display.Height,
+                    display.RefreshRate,
+                    display.BitsPerPixel,
+                    display.IsPrimary
+                ));
+            }
+
+            var primary = displays.FirstOrDefault(d => d.IsPrimary) ?? displays.FirstOrDefault();
+            if (primary != null)
+            {
+                var session = _displaySessionProvider();
+                DisplayName = primary.Name;
+                Resolution = $"{primary.Width} x {primary.Height}";
+                AspectRatio = GetAspectRatio(primary.Width, primary.Height);
+                RefreshRate = $"{primary.RefreshRate} Hz";
+                BitsPerPixel = primary.BitsPerPixel;
+                Brightness = "N/A";
+
+                var provenance = PanelProvenanceEvaluator.Evaluate(
+                    primary,
+                    session.IsVirtualMachine,
+                    session.IsRemoteSession);
+                ProvenanceSummary = BuildProvenanceSummary(provenance, session);
+                HasProvenance = true;
+
+                var hasPanelIdentity = PanelProvenanceEvaluator.HasIdentity(primary.Panel);
+                var canEvaluatePhysicalPanel = !session.IsVirtualMachine &&
+                                               !session.IsRemoteSession &&
+                                               hasPanelIdentity &&
+                                               provenance.Status == PanelProvenanceStatus.IdentityDetected;
+                ResolutionLabel = session.IsVirtualMachine
+                    ? L("display.resolution.virtual")
+                    : session.IsRemoteSession
+                        ? L("display.resolution.remote")
+                        : hasPanelIdentity
+                            ? GetResolutionLabel(primary.Panel!.NativeWidth > 0 ? primary.Panel.NativeWidth : primary.Width,
+                                primary.Panel.NativeHeight > 0 ? primary.Panel.NativeHeight : primary.Height)
+                            : L("display.resolution.outputMode");
+
+                if (canEvaluatePhysicalPanel)
+                {
+                    var quality = DisplayQualityEvaluator.Evaluate(primary);
+                    QualitySummary = BuildQualitySummary(quality);
+                    HasQuality = true;
+                }
+
+                // Panel info from EDID
+                if (primary.Panel != null && hasPanelIdentity && !session.IsVirtualMachine && !session.IsRemoteSession)
+                {
+                    HasPanelInfo = true;
+                    PanelManufacturer = BuildPanelSummary(primary.Panel);
+                    PanelType = primary.Panel.PanelType;
+                    PanelWarning = primary.PanelWarning ?? "";
+                }
+            }
+
+            // Load dead pixel test colors info
+            var dpColors = DisplayTestService.GetDeadPixelTestColors();
+            DeadPixelTestHint = string.Join("\n", dpColors.Select(c => $"● {c.ColorName}: {c.Instruction}"));
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private string BuildPanelSummary(PanelInfo panel)
+    {
+        var model = string.IsNullOrWhiteSpace(panel.ModelName) ? $"Panel {panel.ProductCode}" : panel.ModelName;
+        var summary = string.IsNullOrWhiteSpace(panel.ManufacturerName)
+            ? model
+            : $"{panel.ManufacturerName} {model}";
+
+        var details = new List<string>();
+        if (panel.DiagonalInches > 0)
+        {
+            details.Add($"{panel.DiagonalInches.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}\"");
+        }
+
+        if (panel.NativeWidth > 0 && panel.NativeHeight > 0)
+        {
+            details.Add($"{panel.NativeWidth} x {panel.NativeHeight}");
+        }
+
+        if (panel.Capability != null)
+        {
+            if (panel.Capability.BitsPerColor > 0)
+            {
+                details.Add($"{panel.Capability.BitsPerColor}-bit");
+            }
+
+            if (panel.Capability.MaxFullFrameLuminance > 0)
+            {
+                details.Add($"{Math.Round(panel.Capability.MaxFullFrameLuminance)} nits ({L("display.reported")})");
+            }
+
+            if (panel.Capability.Hdr)
+            {
+                details.Add("HDR");
+            }
+        }
+
+        return details.Count == 0 ? summary : $"{summary} | {string.Join(" | ", details)}";
+    }
+
+    private string BuildProvenanceSummary(PanelProvenanceResult provenance, DisplaySessionContext session)
+    {
+        return provenance.Status switch
+        {
+            PanelProvenanceStatus.UnverifiableEnvironment when session.IsVirtualMachine =>
+                string.Format(L("display.provenance.vm"), string.IsNullOrWhiteSpace(session.VirtualMachineType) ? "VM" : session.VirtualMachineType),
+            PanelProvenanceStatus.UnverifiableEnvironment => L("display.provenance.remote"),
+            PanelProvenanceStatus.MetadataModified => L("display.provenance.override"),
+            PanelProvenanceStatus.IdentityDetected => L("display.provenance.identity"),
+            _ => L("display.provenance.insufficient"),
+        };
+    }
+
+    private string BuildQualitySummary(DisplayQualityResult quality)
+    {
+        var verdictKey = quality.Verdict switch
+        {
+            DisplayQualityVerdict.Excellent => "display.quality.excellent",
+            DisplayQualityVerdict.Good => "display.quality.good",
+            DisplayQualityVerdict.Average => "display.quality.average",
+            DisplayQualityVerdict.Basic => "display.quality.basic",
+            DisplayQualityVerdict.Limited => "display.quality.limited",
+            _ => "display.quality.insufficient",
+        };
+
+        var confidenceKey = quality.Confidence switch
+        {
+            DisplayQualityConfidence.High => "display.confidence.high",
+            DisplayQualityConfidence.Medium => "display.confidence.medium",
+            _ => "display.confidence.low",
+        };
+
+        return $"{L(verdictKey)} | {quality.Score}/100 | {L(confidenceKey)}";
+    }
+
+    [RelayCommand]
+    private void StartColorTest()
+    {
+        IsFullScreenTest = true;
+        IsDeadPixelTest = false;
+        CurrentColorIndex = 0;
+        UpdateColor();
+        StatusMessage = L("display.colorTestInstructions");
+    }
+
+    [RelayCommand]
+    private void StartDeadPixelTest()
+    {
+        IsFullScreenTest = true;
+        IsDeadPixelTest = true;
+        CurrentColorIndex = 0;
+        UpdateColor();
+        StatusMessage = L("display.deadPixelInstructions");
+    }
+
+    [RelayCommand]
+    private void StartGradientTest()
+    {
+        IsFullScreenTest = true;
+        IsDeadPixelTest = false;
+        // Would show gradient pattern
+        StatusMessage = L("display.gradientInstructions");
+    }
+
+    [RelayCommand]
+    private void NextColor()
+    {
+        CurrentColorIndex = (CurrentColorIndex + 1) % _testColorKeys.Length;
+        UpdateColor();
+    }
+
+    [RelayCommand]
+    private void PreviousColor()
+    {
+        CurrentColorIndex = (CurrentColorIndex - 1 + _testColorKeys.Length) % _testColorKeys.Length;
+        UpdateColor();
+    }
+
+    [RelayCommand]
+    private void ExitFullScreen()
+    {
+        IsFullScreenTest = false;
+        IsDeadPixelTest = false;
+
+        if (DeadPixelCount > 0)
+        {
+            StatusMessage = "⚠ " + string.Format(L("display.deadPixelFound"), DeadPixelCount);
+            TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Failed,
+                $"{DeadPixelCount} dead pixels");
+        }
+        else
+        {
+            StatusMessage = L("display.testComplete");
+            TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Passed,
+                L("display.noDeadPixels"));
+        }
+    }
+
+    [RelayCommand]
+    private void MarkDeadPixel()
+    {
+        DeadPixelFound = true;
+        DeadPixelCount++;
+        StatusMessage = string.Format(L("display.markedDeadPixel"), DeadPixelCount);
+    }
+
+    [RelayCommand]
+    private void ResetDeadPixelCount()
+    {
+        DeadPixelFound = false;
+        DeadPixelCount = 0;
+        StatusMessage = L("display.resetDeadPixels");
+    }
+
+    [RelayCommand]
+    private void ConfirmPassed()
+    {
+        _quickTestNav?.ReportTestResult(new QuickTestResult
+        {
+            TestType = QuickTestType.Display,
+            Passed = true,
+            Message = L("quickTest.displayGood")
+        });
+    }
+
+    [RelayCommand]
+    private void ConfirmFailed()
+    {
+        _quickTestNav?.ReportTestResult(new QuickTestResult
+        {
+            TestType = QuickTestType.Display,
+            Passed = false,
+            Message = DeadPixelCount > 0 ? string.Format(L("quickTest.deadPixels"), DeadPixelCount) : L("quickTest.hasIssue")
+        });
+    }
+
+    [RelayCommand]
+    private void SkipTest()
+    {
+        _quickTestNav?.ReportTestResult(new QuickTestResult
+        {
+            TestType = QuickTestType.Display,
+            Skipped = true,
+            Message = L("quickTest.skip")
+        });
+    }
+
+    [RelayCommand]
+    private void SetGridSize(int size)
+    {
+        GridSize = size;
+    }
+
+    [RelayCommand]
+    private async Task RefreshDisplayInfoAsync()
+    {
+        Displays.Clear();
+        await LoadDisplayInfoAsync();
+        StatusMessage = string.Format(L("display.refreshed"), Displays.Count);
+    }
+
+    private void UpdateColor()
+    {
+        TestColor = _testColorKeys[CurrentColorIndex].Color;
+        CurrentColorName = L(_testColorKeys[CurrentColorIndex].Key);
+    }
+
+    private static string GetResolutionLabel(int width, int height)
+    {
+        // Common resolution labels based on pixel count
+        var pixels = width * height;
+
+        return (width, height) switch
+        {
+            // 4K / UHD
+            (3840, 2160) => "4K UHD",
+            (4096, 2160) => "4K DCI",
+            (>= 3840, >= 2160) => "4K+",
+
+            // 2K / QHD
+            (2560, 1440) => "2K QHD",
+            (2560, 1600) => "2K QHD+",
+            (2880, 1800) => "2.8K Retina",
+            (3024, 1964) => "3K Retina",
+            (3456, 2234) => "3.5K Retina",
+            (>= 2560, >= 1440) => "2K+",
+
+            // Full HD
+            (1920, 1080) => "Full HD",
+            (1920, 1200) => "FHD+ (WUXGA)",
+            (2160, 1440) => "FHD+ (3:2)",
+            (>= 1920, >= 1080) => "FHD+",
+
+            // HD+
+            (1600, 900) => "HD+ (900p)",
+            (1680, 1050) => "HD+ (WSXGA+)",
+            (>= 1600, >= 900) => "HD+",
+
+            // HD
+            (1366, 768) => "HD (768p)",
+            (1280, 720) => "HD (720p)",
+            (1280, 800) => "HD (WXGA)",
+            (>= 1280, >= 720) => "HD",
+
+            // Below HD
+            _ when pixels >= 921600 => "HD",
+            _ => "SD"
+        };
+    }
+
+    private static string GetAspectRatio(int width, int height)
+    {
+        var gcd = GCD(width, height);
+        var w = width / gcd;
+        var h = height / gcd;
+
+        // Normalize common ratios
+        return (w, h) switch
+        {
+            (16, 9) => "16:9",
+            (16, 10) => "16:10",
+            (4, 3) => "4:3",
+            (3, 2) => "3:2",
+            (21, 9) => "21:9",
+            (32, 9) => "32:9",
+            // Handle non-standard ratios
+            _ when Math.Abs((double)w / h - 16.0 / 9) < 0.05 => "~16:9",
+            _ when Math.Abs((double)w / h - 16.0 / 10) < 0.05 => "~16:10",
+            _ when Math.Abs((double)w / h - 3.0 / 2) < 0.05 => "~3:2",
+            _ => $"{w}:{h}"
+        };
+    }
+
+    private static int GCD(int a, int b)
+    {
+        while (b != 0)
+        {
+            var temp = b;
+            b = a % b;
+            a = temp;
+        }
+        return a;
+    }
+}
+
+public class DisplayInfoDisplay
+{
+    public string Name { get; }
+    public int Width { get; }
+    public int Height { get; }
+    public int RefreshRate { get; }
+    public int BitsPerPixel { get; }
+    public bool IsPrimary { get; }
+
+    public string Resolution => $"{Width} x {Height}";
+    public string ResolutionLabel => GetResolutionLabel(Width, Height);
+    public string AspectRatio => GetAspectRatio(Width, Height);
+    public string DisplayInfo => $"{Name} - {Resolution} ({ResolutionLabel}) @ {RefreshRate}Hz";
+
+    public DisplayInfoDisplay(string name, int width, int height, int refreshRate, int bitsPerPixel, bool isPrimary)
+    {
+        Name = name;
+        Width = width;
+        Height = height;
+        RefreshRate = refreshRate;
+        BitsPerPixel = bitsPerPixel;
+        IsPrimary = isPrimary;
+    }
+
+    private static string GetResolutionLabel(int width, int height)
+    {
+        return (width, height) switch
+        {
+            (3840, 2160) => "4K UHD",
+            (4096, 2160) => "4K DCI",
+            (>= 3840, >= 2160) => "4K+",
+            (2560, 1440) => "2K QHD",
+            (2560, 1600) => "2K QHD+",
+            (2880, 1800) => "2.8K Retina",
+            (3024, 1964) => "3K Retina",
+            (3456, 2234) => "3.5K Retina",
+            (>= 2560, >= 1440) => "2K+",
+            (1920, 1080) => "Full HD",
+            (1920, 1200) => "FHD+ (WUXGA)",
+            (2160, 1440) => "FHD+ (3:2)",
+            (>= 1920, >= 1080) => "FHD+",
+            (1600, 900) => "HD+ (900p)",
+            (1680, 1050) => "HD+ (WSXGA+)",
+            (>= 1600, >= 900) => "HD+",
+            (1366, 768) => "HD (768p)",
+            (1280, 720) => "HD (720p)",
+            (1280, 800) => "HD (WXGA)",
+            (>= 1280, >= 720) => "HD",
+            _ => "SD"
+        };
+    }
+
+    private static string GetAspectRatio(int width, int height)
+    {
+        var gcd = GCD(width, height);
+        var w = width / gcd;
+        var h = height / gcd;
+
+        return (w, h) switch
+        {
+            (16, 9) => "16:9",
+            (16, 10) => "16:10",
+            (4, 3) => "4:3",
+            (3, 2) => "3:2",
+            (21, 9) => "21:9",
+            (32, 9) => "32:9",
+            _ when Math.Abs((double)w / h - 16.0 / 9) < 0.05 => "~16:9",
+            _ when Math.Abs((double)w / h - 16.0 / 10) < 0.05 => "~16:10",
+            _ when Math.Abs((double)w / h - 3.0 / 2) < 0.05 => "~3:2",
+            _ => $"{w}:{h}"
+        };
+    }
+
+    private static int GCD(int a, int b)
+    {
+        while (b != 0) { var temp = b; b = a % b; a = temp; }
+        return a;
+    }
+}

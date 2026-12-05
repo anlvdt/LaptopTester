@@ -1,0 +1,273 @@
+using ComputeSharp;
+using System.Diagnostics;
+
+namespace LaptopTesterPro.Core.Services;
+
+/// <summary>
+/// GPU benchmark using ComputeSharp (MIT) — real DX12 compute shader execution.
+/// Tests: Matrix multiplication (GFLOPS), Memory bandwidth (GB/s), Compute throughput.
+/// Automatically falls back to WARP (CPU emulation) if no GPU available.
+/// </summary>
+public class GpuBenchmarkService
+{
+    /// <summary>
+    /// Run comprehensive GPU benchmark using real DX12 compute shaders.
+    /// </summary>
+    public async Task<DX12GpuBenchmarkResult> RunBenchmarkAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            string gpuName = "Unknown";
+            double matrixGflops = 0;
+            double bandwidthGBps = 0;
+            double computeScore = 0;
+            bool isWarp = false;
+
+            try
+            {
+                using var device = GraphicsDevice.GetDefault();
+                gpuName = device.Name;
+                isWarp = gpuName.Contains("WARP", StringComparison.OrdinalIgnoreCase)
+                    || gpuName.Contains("Software", StringComparison.OrdinalIgnoreCase);
+
+                // === Test 1: Matrix Multiplication (GFLOPS) ===
+                matrixGflops = BenchmarkMatrixMultiply(device, ct);
+
+                if (ct.IsCancellationRequested) return CreateResult(gpuName, isWarp, matrixGflops, bandwidthGBps, computeScore);
+
+                // === Test 2: Memory Bandwidth (GB/s) ===
+                bandwidthGBps = BenchmarkMemoryBandwidth(device, ct);
+
+                if (ct.IsCancellationRequested) return CreateResult(gpuName, isWarp, matrixGflops, bandwidthGBps, computeScore);
+
+                // === Test 3: Compute Throughput Score ===
+                computeScore = BenchmarkComputeThroughput(device, ct);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[GpuBenchmarkService] Error: {ex.Message}");
+            }
+
+            return CreateResult(gpuName, isWarp, matrixGflops, bandwidthGBps, computeScore);
+        }, ct);
+    }
+
+    /// <summary>
+    /// Quick GPU test — just matrix multiply for a fast score.
+    /// </summary>
+    public async Task<(string GpuName, double Gflops)> QuickBenchmarkAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            try
+            {
+                using var device = GraphicsDevice.GetDefault();
+                var gflops = BenchmarkMatrixMultiply(device, ct);
+                return (device.Name, gflops);
+            }
+            catch
+            {
+                return ("No GPU", 0.0);
+            }
+        }, ct);
+    }
+
+    private static double BenchmarkMatrixMultiply(GraphicsDevice device, CancellationToken ct)
+    {
+        const int size = 512; // 512x512 matrix
+        const int iterations = 5;
+
+        try
+        {
+            using var bufferA = device.AllocateReadOnlyBuffer<float>(size * size);
+            using var bufferB = device.AllocateReadOnlyBuffer<float>(size * size);
+            using var bufferC = device.AllocateReadWriteBuffer<float>(size * size);
+
+            // Initialize with random data
+            var dataA = new float[size * size];
+            var dataB = new float[size * size];
+            var rng = new Random(42);
+            for (int i = 0; i < dataA.Length; i++)
+            {
+                dataA[i] = (float)rng.NextDouble();
+                dataB[i] = (float)rng.NextDouble();
+            }
+            bufferA.CopyFrom(dataA);
+            bufferB.CopyFrom(dataB);
+
+            // Warmup
+            device.For(size * size, new MatMulShader(bufferA, bufferB, bufferC, size));
+
+            // Benchmark
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            {
+                device.For(size * size, new MatMulShader(bufferA, bufferB, bufferC, size));
+            }
+            sw.Stop();
+
+            // FLOPS = 2 * N^3 * iterations / time
+            double flops = 2.0 * size * size * size * iterations / sw.Elapsed.TotalSeconds;
+            return flops / 1e9; // GFLOPS
+        }
+        catch { return 0; }
+    }
+
+    private static double BenchmarkMemoryBandwidth(GraphicsDevice device, CancellationToken ct)
+    {
+        const int elements = 4 * 1024 * 1024; // 16MB (4M * 4 bytes)
+        const int iterations = 10;
+
+        try
+        {
+            using var source = device.AllocateReadOnlyBuffer<float>(elements);
+            using var dest = device.AllocateReadWriteBuffer<float>(elements);
+
+            var data = new float[elements];
+            Array.Fill(data, 1.0f);
+            source.CopyFrom(data);
+
+            // Warmup
+            device.For(elements, new CopyShader(source, dest));
+
+            // Benchmark
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            {
+                device.For(elements, new CopyShader(source, dest));
+            }
+            sw.Stop();
+
+            // Bandwidth: read + write = 2 * size * iterations / time
+            double bytes = 2.0 * elements * sizeof(float) * iterations;
+            return bytes / sw.Elapsed.TotalSeconds / 1e9; // GB/s
+        }
+        catch { return 0; }
+    }
+
+    private static double BenchmarkComputeThroughput(GraphicsDevice device, CancellationToken ct)
+    {
+        const int elements = 2 * 1024 * 1024; // 2M elements
+        const int iterations = 5;
+
+        try
+        {
+            using var buffer = device.AllocateReadWriteBuffer<float>(elements);
+
+            var data = new float[elements];
+            var rng = new Random(42);
+            for (int i = 0; i < data.Length; i++) data[i] = (float)rng.NextDouble() * 100f;
+            buffer.CopyFrom(data);
+
+            // Warmup
+            device.For(elements, new ComputeIntensiveShader(buffer));
+
+            // Benchmark
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
+            {
+                device.For(elements, new ComputeIntensiveShader(buffer));
+            }
+            sw.Stop();
+
+            // Score: operations per second (each thread does ~10 FP ops)
+            double ops = 10.0 * elements * iterations / sw.Elapsed.TotalSeconds;
+            return ops / 1e9; // GigaOps/s
+        }
+        catch { return 0; }
+    }
+
+    private static DX12GpuBenchmarkResult CreateResult(string gpuName, bool isWarp,
+        double matrixGflops, double bandwidthGBps, double computeScore)
+    {
+        // Overall score weighted: Matrix 50%, Bandwidth 30%, Compute 20%
+        var overall = (int)(matrixGflops * 50 + bandwidthGBps * 10 + computeScore * 20);
+
+        var rating = overall switch
+        {
+            >= 5000 => "Excellent",
+            >= 2000 => "Good",
+            >= 500 => "Average",
+            >= 100 => "Low",
+            _ => "Minimal"
+        };
+
+        return new DX12GpuBenchmarkResult(
+            GpuName: gpuName,
+            IsWarpDevice: isWarp,
+            MatrixMultiplyGflops: Math.Round(matrixGflops, 2),
+            MemoryBandwidthGBps: Math.Round(bandwidthGBps, 2),
+            ComputeThroughputGops: Math.Round(computeScore, 2),
+            OverallScore: overall,
+            Rating: rating
+        );
+    }
+}
+
+// ==================== COMPUTE SHADERS ====================
+
+/// <summary>Matrix multiply: C[i] = sum(A[row,k] * B[k,col]) for k=0..size</summary>
+[ThreadGroupSize(DefaultThreadGroupSizes.X)]
+[GeneratedComputeShaderDescriptor]
+internal readonly partial struct MatMulShader(
+    ReadOnlyBuffer<float> a,
+    ReadOnlyBuffer<float> b,
+    ReadWriteBuffer<float> c,
+    int size) : IComputeShader
+{
+    public void Execute()
+    {
+        int idx = ThreadIds.X;
+        int row = idx / size;
+        int col = idx % size;
+        float sum = 0;
+        for (int k = 0; k < size; k++)
+        {
+            sum += a[row * size + k] * b[k * size + col];
+        }
+        c[idx] = sum;
+    }
+}
+
+/// <summary>Simple memory copy shader for bandwidth test.</summary>
+[ThreadGroupSize(DefaultThreadGroupSizes.X)]
+[GeneratedComputeShaderDescriptor]
+internal readonly partial struct CopyShader(
+    ReadOnlyBuffer<float> source,
+    ReadWriteBuffer<float> dest) : IComputeShader
+{
+    public void Execute()
+    {
+        dest[ThreadIds.X] = source[ThreadIds.X];
+    }
+}
+
+/// <summary>Compute-intensive shader: sin, cos, sqrt, fma operations.</summary>
+[ThreadGroupSize(DefaultThreadGroupSizes.X)]
+[GeneratedComputeShaderDescriptor]
+internal readonly partial struct ComputeIntensiveShader(
+    ReadWriteBuffer<float> buffer) : IComputeShader
+{
+    public void Execute()
+    {
+        int i = ThreadIds.X;
+        float v = buffer[i];
+        v = Hlsl.Sin(v) * Hlsl.Cos(v * 0.5f);
+        v = Hlsl.Sqrt(Hlsl.Abs(v)) + 0.001f;
+        v = Hlsl.Mad(v, v, Hlsl.Sin(v * 3.14159f));
+        v = Hlsl.Rsqrt(Hlsl.Abs(v) + 0.001f);
+        buffer[i] = v;
+    }
+}
+
+// ==================== RESULT RECORD ====================
+
+public record DX12GpuBenchmarkResult(
+    string GpuName,
+    bool IsWarpDevice,
+    double MatrixMultiplyGflops,
+    double MemoryBandwidthGBps,
+    double ComputeThroughputGops,
+    int OverallScore,
+    string Rating
+);

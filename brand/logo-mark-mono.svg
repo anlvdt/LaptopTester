@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="LaptopTester">
+  <!-- Monochrome mark — invert/recolor as needed (print, watermark, dark/light UI) -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="currentColor"/>
+  <g fill="#fff" stroke="#fff">
+    <rect x="118" y="138" width="276" height="186" rx="26" fill="none" stroke-width="22"/>
+    <path d="M188 234.5 L232 277 L332 174"
+          fill="none"
+          stroke-width="30"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+    <path d="M98 338 H414 L436 392.5C439.2 400.8 432.4 410 423.2 410 H88.8C79.6 410 72.8 400.8 76 392.5 L98 338Z"
+          stroke="none"/>
+    <rect x="214" y="354" width="84" height="18" rx="5" fill="currentColor" stroke="none"/>
+  </g>
+</svg>

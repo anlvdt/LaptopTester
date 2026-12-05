@@ -1,0 +1,61 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms Condition="'$(TargetFramework)' == 'net8.0-windows'">true</UseWindowsForms>
+    <NoWarn>$(NoWarn);NU1603;IL3000</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <!-- Required for cross-platform build from macOS/Linux (DX12 assemblies only needed at runtime) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ComputeSharp" Version="3.2.0" />
+
+    <PackageReference Include="Hardware.Info" Version="101.1.1" />
+    <PackageReference Include="Krugertech.IO.Smart" Version="1.0.3" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="OpenCvSharp4" Version="4.9.0.20240103" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.9.0.20240103" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- 2026.7+ includes win-arm64 native (QuestPdfSkia); 2024.x only win-x64/x86 -->
+    <PackageReference Include="QuestPDF" Version="2026.7.2" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+    <PackageReference Include="System.Management" Version="9.0.0" />
+    <PackageReference Include="System.Text.Json" Version="9.0.11" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\pci.ids" LogicalName="pci.ids" />
+    <EmbeddedResource Include="Resources\usb.ids" LogicalName="usb.ids" />
+    <EmbeddedResource Include="Resources\logo-mark-64.png" LogicalName="logo-mark-64.png" />
+    <EmbeddedResource Include="Resources\logo-mark-256.png" LogicalName="logo-mark-256.png" />
+  </ItemGroup>
+  <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
+    <!-- ComputeSharp source generator requires Windows SDK to emit IComputeShaderDescriptor implementations.
+         Exclude GpuBenchmarkService on macOS/Linux builds (runtime-only on Windows anyway). -->
+    <Compile Remove="Services\GpuBenchmarkService.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <!-- Unix build stub: excluded on Windows where the real ComputeSharp
+         GpuBenchmarkService is compiled -->
+    <Compile Remove="Services\GpuBenchmarkService.Unix.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The target framework is Windows even when publishing from macOS/Linux.
+         Always bundle the real NAudio implementation into customer builds. -->
+    <Compile Remove="Services\MicrophoneTestService.Unix.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LaptopTesterPro.Tests" />
+  </ItemGroup>
+
+</Project>

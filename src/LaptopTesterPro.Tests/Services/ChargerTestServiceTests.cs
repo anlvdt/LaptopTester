@@ -1,0 +1,15 @@
+using FluentAssertions;
+using LaptopTesterPro.Core.Services;
+using Xunit;
+
+namespace LaptopTesterPro.Tests.Services;
+
+public class ChargerTestServiceTests
+{
+    [Fact]
+    public void ShouldInstantiate()
+    {
+        var sut = new ChargerTestService();
+        sut.Should().NotBeNull();
+    }
+}

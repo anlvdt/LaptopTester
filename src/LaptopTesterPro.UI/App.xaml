@@ -1,0 +1,97 @@
+<Application x:Class="LaptopTesterPro.UI.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:LaptopTesterPro.UI"
+             xmlns:converters="clr-namespace:LaptopTesterPro.UI.Converters">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/Theme.xaml"/>
+                <ResourceDictionary Source="Styles/CalendarStyles.xaml"/>
+                <ResourceDictionary Source="Resources/Strings.vi.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Keep resources used by deferred templates at the application
+                 root. Single-file builds cannot always resolve a StaticResource
+                 hidden in a sibling merged dictionary when focus is created. -->
+            <CornerRadius x:Key="AppCornerRadius">8</CornerRadius>
+
+            <Style x:Key="FocusVisual">
+                <Setter Property="Control.Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <Border BorderBrush="{DynamicResource Accent}"
+                                    BorderThickness="2" CornerRadius="4" Margin="-2"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="FocusVisualRounded">
+                <Setter Property="Control.Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <Border BorderBrush="{DynamicResource Accent}"
+                                    BorderThickness="2" CornerRadius="8" Margin="-2"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Crisp, readable defaults for every top-level window and any
+                 unstyled text inside deferred dialogs/popups. -->
+            <Style TargetType="{x:Type Window}">
+                <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, Arial"/>
+                <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
+                <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+                <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+                <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
+            </Style>
+
+            <Style TargetType="{x:Type TextBlock}">
+                <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, Arial"/>
+                <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
+                <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+                <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+                <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
+            </Style>
+
+            <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+            <converters:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
+            <converters:InverseBoolConverter x:Key="InverseBoolConverter"/>
+            <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
+            <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility"/>
+            <converters:NullToVisibilityConverter x:Key="NullToVisibilityConverter"/>
+            <converters:NullToBoolConverter x:Key="NullToBoolConverter"/>
+            <converters:NullToCollapsedConverter x:Key="NullToCollapsedConverter"/>
+            <converters:CountToVisibilityConverter x:Key="CountToVisibilityConverter"/>
+            <converters:BytesToStringConverter x:Key="BytesToStringConverter"/>
+            <converters:BytesToGBConverter x:Key="BytesToGBConverter"/>
+            <converters:StatusToColorConverter x:Key="StatusToColorConverter"/>
+            <converters:StatusToBackgroundConverter x:Key="StatusToBackgroundConverter"/>
+            <converters:StatusToVietnameseConverter x:Key="StatusToVietnameseConverter"/>
+            <converters:BoolToTextConverter x:Key="BoolToTextConverter"/>
+            <converters:BoolToColorConverter x:Key="BoolToColorConverter"/>
+            <converters:HealthToColorConverter x:Key="HealthToColorConverter"/>
+            <converters:HealthToBackgroundConverter x:Key="HealthToBackgroundConverter"/>
+            <converters:PercentToHeightConverter x:Key="PercentToHeightConverter"/>
+            <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+            <converters:StringToVisibilityConverter x:Key="StringToVisibility"/>
+            <converters:BoolToErrorBackgroundConverter x:Key="BoolToErrorBackground"/>
+            <converters:BoolToErrorForegroundConverter x:Key="BoolToErrorForeground"/>
+            <converters:InverseBoolConverter x:Key="InverseBool"/>
+            <converters:StepToVisibilityConverter x:Key="StepToVisibilityConverter"/>
+            <converters:GreaterThanConverter x:Key="GreaterThanConverter"/>
+            <converters:GreaterThanZeroConverter x:Key="GreaterThanZeroConverter"/>
+            <converters:IntToVisibilityConverter x:Key="IntToVisibilityConverter"/>
+            <converters:DoubleToVisibilityConverter x:Key="DoubleToVisibilityConverter"/>
+            <converters:TempToWidthConverter x:Key="TempToWidthConverter"/>
+            <converters:PercentToWidthConverter x:Key="PercentToWidthConverter"/>
+            <converters:TempToWarningConverter x:Key="TempToWarningConverter"/>
+            <converters:TempToColorConverter x:Key="TempToColorConverter"/>
+            <converters:LevelToPercentConverter x:Key="LevelToPercentConverter"/>
+            <converters:ResourceKeyToBrushConverter x:Key="ResourceKeyToBrush"/>
+            <converters:PercentToArcConverter x:Key="PercentToArcConverter"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

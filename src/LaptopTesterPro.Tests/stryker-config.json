@@ -1,0 +1,35 @@
+{
+  "stryker-config": {
+    "solution": "../LaptopTesterPro.sln",
+    "project": "LaptopTesterPro.Core/LaptopTesterPro.Core.csproj",
+    "reporters": [
+      "html",
+      "markdown",
+      "progress"
+    ],
+    "mutation-level": "Standard",
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    },
+    "since": {
+      "enabled": true,
+      "target": "main"
+    },
+    "ignore-mutations": [
+      "string",
+      "equality"
+    ],
+    "ignore-methods": [
+      "*ToString",
+      "*Equals",
+      "*.Dispose"
+    ],
+    "mutate": [
+      "**/Services/*.cs",
+      "**/Models/*.cs",
+      "**/Logic/*.cs"
+    ]
+  }
+}

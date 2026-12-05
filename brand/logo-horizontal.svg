@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" fill="none" role="img" aria-label="LaptopTester">
+  <defs>
+    <linearGradient id="tile" x1="20" y1="20" x2="180" y2="200" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="0.5" stop-color="#22C55E"/>
+      <stop offset="1" stop-color="#15803D"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="110" y1="58" x2="110" y2="128" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111827"/>
+      <stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Mark -->
+  <g transform="translate(12,18)">
+    <rect width="184" height="184" rx="42" fill="url(#tile)"/>
+    <rect x="18" y="18" width="148" height="148" rx="30" fill="#050505"/>
+    <g transform="translate(0,-2)">
+      <rect x="42" y="46" width="100" height="68" rx="10" fill="url(#screen)" stroke="#4ADE80" stroke-width="5.5"/>
+      <path d="M68 82 L84 98 L120 60" stroke="#4ADE80" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M36 122 H148 L156 142C157.4 145.5 154.8 149 151 149 H33C29.2 149 26.6 145.5 28 142 L36 122Z" fill="#1F2937"/>
+      <rect x="78" y="128" width="28" height="8" rx="2" fill="#334155"/>
+    </g>
+  </g>
+
+  <!-- Wordmark: one visual unit, Tester in brand green -->
+  <text x="232" y="112"
+        font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+        font-size="68" font-weight="700" fill="#F8FAFC" letter-spacing="-1.8">Laptop</text>
+  <text x="470" y="112"
+        font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+        font-size="68" font-weight="700" fill="#22C55E" letter-spacing="-1.8">Tester</text>
+
+  <!-- Tagline — quieter, more tracking -->
+  <text x="232" y="158"
+        font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+        font-size="18" font-weight="600" fill="#94A3B8" letter-spacing="3.2">HARDWARE DIAGNOSTICS</text>
+</svg>

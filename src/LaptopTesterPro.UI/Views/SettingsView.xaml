@@ -1,0 +1,388 @@
+<UserControl x:Class="LaptopTesterPro.UI.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource AppBackground}"
+             AutomationProperties.AutomationId="SettingsView">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="{DynamicResource Settings.Title}" Style="{DynamicResource PageTitle}"/>
+            <TextBlock Text="{DynamicResource Settings.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
+        </StackPanel>
+        <ScrollViewer x:Name="SettingsScrollViewer" Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <WrapPanel x:Name="SettingsGrid"
+                   Width="{Binding ViewportWidth, ElementName=SettingsScrollViewer}"
+                   MaxWidth="1440" HorizontalAlignment="Center">
+            <!-- Column 1: Interface + Shortcuts -->
+            <StackPanel x:Name="SettingsGeneralColumn" MinWidth="260" Margin="0,0,16,16">
+                <TextBlock Text="{DynamicResource Settings.General}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.Theme}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.ThemeStyle}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <RadioButton Content="{DynamicResource Settings.ThemeDarkShort}" IsChecked="{Binding IsThemeDark}" GroupName="ThemeMode"
+                                             Style="{DynamicResource TabNav}" Margin="0,0,4,0"
+                                             AutomationProperties.Name="{DynamicResource Settings.ThemeDarkShort}"/>
+                                <RadioButton Content="{DynamicResource Settings.ThemeLightShort}" IsChecked="{Binding IsThemeLight}" GroupName="ThemeMode"
+                                             Style="{DynamicResource TabNav}" Margin="0,0,4,0"
+                                             AutomationProperties.Name="{DynamicResource Settings.ThemeLightShort}"/>
+                                <RadioButton Content="{DynamicResource Settings.ThemeSystemShort}" IsChecked="{Binding IsThemeSystem}" GroupName="ThemeMode"
+                                             Style="{DynamicResource TabNav}"
+                                             AutomationProperties.Name="{DynamicResource Settings.ThemeSystemShort}"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{DynamicResource Settings.Language}" Style="{DynamicResource CardTitle}"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <RadioButton Content="VI" IsChecked="{Binding IsVietnamese}" GroupName="Language" Style="{DynamicResource TabNav}" Margin="0,0,4,0"/>
+                                <RadioButton Content="EN" IsChecked="{Binding IsEnglish}" GroupName="Language" Style="{DynamicResource TabNav}"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.Onboarding}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.OnboardingDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="{DynamicResource Settings.ViewOnboarding}" Command="{Binding OpenOnboardingCommand}" Style="{DynamicResource SecondaryButton}" Padding="10,6" VerticalAlignment="Center"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{DynamicResource Settings.Shortcuts}" Style="{DynamicResource SectionHeader}" Margin="0,16,0,8"/>
+                <Border Style="{DynamicResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{DynamicResource Settings.EnableShortcuts}" Style="{DynamicResource CardTitle}"/>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding EnableKeyboardShortcuts}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <UniformGrid Columns="2">
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F1" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutHome}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F5" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutReport}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F2" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutWorkflow}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F6" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutSettings}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F3" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutHardware}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F7" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutHistory}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F4" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutDevices}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="Esc" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.Back}"/></TextBlock>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <!-- Column 2: Support + Buy License -->
+            <StackPanel x:Name="SettingsAiColumn" MinWidth="260" Margin="0,0,16,16">
+                <TextBlock Text="{DynamicResource Settings.Feedback}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Settings.FeedbackDesc}"
+                                   Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="0.8*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="1.2*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.FeedbackCategory}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                                <ComboBox ItemsSource="{Binding FeedbackCategories}"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Id"
+                                          SelectedValue="{Binding FeedbackCategory, Mode=TwoWay}"
+                                          Style="{DynamicResource DarkComboBox}" MinHeight="34"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource Settings.FeedbackReplyTo}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding FeedbackReplyToEmail, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="254"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{DynamicResource Settings.FeedbackSubject}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                        <TextBox Text="{Binding FeedbackSubject, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="120" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Settings.FeedbackMessage}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                        <TextBox Text="{Binding FeedbackMessage, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="5000"
+                                 AcceptsReturn="True" TextWrapping="Wrap" Height="92"
+                                 VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding FeedbackStatus}" Style="{DynamicResource SmallText}"
+                                       Foreground="{DynamicResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Visibility="{Binding FeedbackStatus, Converter={StaticResource StringToVisibilityConverter}}" Margin="0,0,12,0"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Settings.FeedbackSend}"
+                                    Command="{Binding SendFeedbackCommand}"
+                                    Style="{DynamicResource PrimaryButton}" Padding="14,8"
+                                    IsEnabled="{Binding IsSendingFeedback, Converter={StaticResource InverseBoolConverter}}"/>
+                        </Grid>
+                        <TextBlock Text="{DynamicResource Settings.FeedbackPrivacy}" Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+                <!-- AI Settings — compact: essentials first, free presets collapsed -->
+                <TextBlock Text="{DynamicResource Settings.AiSettings}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                <Border Style="{DynamicResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.AiEnable}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.AiDescShort}" Style="{DynamicResource SmallText}"
+                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding EnableAiAdvice}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{DynamicResource Settings.AiEnable}"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10"/>
+
+                        <!-- Provider + model (main path) -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.AiProvider}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                                <ComboBox ItemsSource="{Binding AiProviders}"
+                                          SelectedValuePath="Id"
+                                          SelectedValue="{Binding AiProvider, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Style="{DynamicResource DarkComboBox}"
+                                          MinHeight="34"
+                                          AutomationProperties.Name="{DynamicResource Settings.AiProvider}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource Settings.AiModel}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding AiModel, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource KiroTextBox}"
+                                         Padding="10,8"
+                                         AutomationProperties.Name="{DynamicResource Settings.AiModel}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Margin="0,0,0,6"
+                                    Visibility="{Binding ShowAiAccountId, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{DynamicResource Settings.AiAccountId}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding CloudflareAccountId, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource KiroTextBox}" Padding="10,8"
+                                     AutomationProperties.Name="{DynamicResource Settings.AiAccountId}"/>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock Text="{DynamicResource Settings.AiApiToken}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                            <PasswordBox x:Name="ApiTokenBox" Style="{DynamicResource KiroPasswordBox}" PasswordChanged="ApiTokenBox_PasswordChanged"
+                                         Padding="10,8"
+                                         AutomationProperties.Name="{DynamicResource Settings.AiApiToken}"/>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,0,0,6"
+                                    Visibility="{Binding ShowAiBaseUrl, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{DynamicResource Settings.AiBaseUrl}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding AiBaseUrl, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource KiroTextBox}" Padding="10,8"
+                                     AutomationProperties.Name="{DynamicResource Settings.AiBaseUrl}"/>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding AiConfigStatus}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Button Content="{DynamicResource Settings.AiGetKey}" Style="{DynamicResource SecondaryButton}" Padding="10,5"
+                                    Command="{Binding OpenAiProviderDocsCommand}" Margin="0,0,8,0"
+                                    AutomationProperties.Name="{DynamicResource Settings.AiGetKey}"/>
+                        </StackPanel>
+
+                        <!-- Free presets + security collapsed to keep Settings short -->
+                        <Expander Margin="0,4,0,0" IsExpanded="False"
+                                  Foreground="{DynamicResource TextSecondary}">
+                            <Expander.Header>
+                                <TextBlock Text="{DynamicResource Settings.AiAdvanced}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
+                            </Expander.Header>
+                            <StackPanel Margin="0,8,0,0">
+                                <TextBlock Text="{DynamicResource Settings.AiFreeTitle}" Style="{DynamicResource SmallText}"
+                                           Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding FreeAiPresets}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Margin="0,0,6,6" Padding="8,4"
+                                                    Style="{DynamicResource SecondaryButton}"
+                                                    Command="{Binding DataContext.ApplyAiPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}"
+                                                    ToolTip="{Binding FreeTierNote}"
+                                                    AutomationProperties.Name="{Binding DisplayName}">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource SmallFontSize}"/>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{DynamicResource Settings.AiSecurity}" Style="{DynamicResource SmallText}"
+                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <!-- Supporting groups are redistributed into the two balanced columns at initialization. -->
+            <StackPanel x:Name="SettingsAboutColumn" MinWidth="260" Margin="0,0,0,16">
+              <WrapPanel x:Name="SettingsAboutGrid">
+               <StackPanel x:Name="SettingsProductGroup">
+                <TextBlock Text="{DynamicResource Settings.About}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource Accent}" Width="48" Height="48" CornerRadius="10" Margin="0,0,12,0">
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AppDisplayName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="{Binding VersionDisplay}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
+                            <!-- Single TextBlock: trailing space in Settings.By is trimmed by XAML parser -->
+                            <TextBlock Style="{DynamicResource SmallText}" Margin="0,6,0,0">
+                                <Run Text="{DynamicResource Settings.By}" Foreground="{DynamicResource TextMuted}"/><Run Text=" "/><Run Text="Laptop Lê Ẩn" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                            </TextBlock>
+                            <TextBlock Margin="0,4,0,0" Style="{DynamicResource SmallText}">
+                                <Hyperlink Click="OpenOfficialWebsite" Foreground="{DynamicResource Accent}"
+                                           AutomationProperties.Name="laptoptester.io.vn">laptoptester.io.vn</Hyperlink>
+                            </TextBlock>
+                            <TextBlock Margin="0,2,0,0" Style="{DynamicResource SmallText}">
+                                <Hyperlink Click="OpenFacebook" Foreground="{DynamicResource Accent}"
+                                           AutomationProperties.Name="Facebook fb.com/anlvdt">fb.com/anlvdt</Hyperlink>
+                            </TextBlock>
+                            <TextBlock Margin="0,2,0,0" Style="{DynamicResource SmallText}">
+                                <Hyperlink Click="OpenGitHub" Foreground="{DynamicResource Accent}"
+                                           AutomationProperties.Name="GitHub github.com/anlvdt/LaptopTester">github.com/anlvdt/LaptopTester</Hyperlink>
+                            </TextBlock>
+                            <TextBlock Text="{DynamicResource Settings.OpenSourceLicense}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" Style="{DynamicResource SmallText}" Margin="0,6,0,0" LineHeight="16"/>
+                            <Button Content="{DynamicResource Settings.CheckForUpdate}"
+                                    Command="{Binding CheckForUpdateCommand}"
+                                    Style="{DynamicResource SecondaryButton}"
+                                    Padding="10,5" Margin="0,10,0,0" HorizontalAlignment="Left"
+                                    IsEnabled="{Binding IsCheckingUpdate, Converter={StaticResource InverseBoolConverter}}"
+                                    AutomationProperties.Name="{DynamicResource Settings.CheckForUpdate}"/>
+                            <TextBlock Text="{Binding UpdateCheckStatus}" Style="{DynamicResource SmallText}"
+                                       Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Visibility="{Binding UpdateCheckStatus, Converter={StaticResource StringToVisibilityConverter}}"/>
+                            <TextBlock Text="{DynamicResource Official.SourceWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Warning}" Style="{DynamicResource SmallText}" Margin="0,8,0,0" LineHeight="16"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+               </StackPanel>
+
+               <StackPanel x:Name="SettingsCreditsGroup">
+                <!-- Credits: battery test reference + libraries -->
+                <TextBlock Text="{DynamicResource Settings.Credits}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Settings.CreditsBatteryTitle}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Settings.CreditsBatteryDesc}" Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                        <TextBlock Style="{DynamicResource SmallText}" TextWrapping="Wrap"
+                                   ToolTip="https://github.com/duyluandethuong/laptop_battery_test">
+                            <Hyperlink Click="OpenBatteryTestCredit" Foreground="{DynamicResource Accent}"
+                                       AutomationProperties.Name="github.com/duyluandethuong/laptop_battery_test">github.com/duyluandethuong/laptop_battery_test</Hyperlink>
+                        </TextBlock>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12,0,10"/>
+                        <TextBlock Text="{DynamicResource Settings.CreditsLibraries}" Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+               </StackPanel>
+               <StackPanel x:Name="SettingsDataGroup">
+                <TextBlock Text="{DynamicResource Settings.Data}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                <Border Style="{DynamicResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.TotalTests}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{Binding TotalTestsDisplay}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding LastTestDisplay}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.MaskSensitiveData}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.MaskSensitiveDataDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding MaskSensitiveData}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.ShowPageUsageHints}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.ShowPageUsageHintsDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding ShowPageUsageHints}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{DynamicResource Settings.ShowPageUsageHints}"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{DynamicResource Settings.OpenFolder}" Command="{Binding OpenDataFolderCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6"/>
+                            <Button Content="{DynamicResource Settings.ClearHistory}" Command="{Binding ClearHistoryCommand}" Style="{DynamicResource DangerButton}" Padding="10,6"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+               </StackPanel>
+              </WrapPanel>
+            </StackPanel>
+        </WrapPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

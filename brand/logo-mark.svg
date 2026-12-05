@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="LaptopTester">
+  <!--
+    LaptopTester mark v2 — production source of truth
+    Concept: verified laptop diagnostics (laptop + pass check)
+    Optimized for 64–512px app tiles. No drop-shadow filters (export clean).
+  -->
+  <defs>
+    <linearGradient id="tile" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="0.45" stop-color="#22C55E"/>
+      <stop offset="1" stop-color="#15803D"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="256" y1="132" x2="256" y2="300" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111827"/>
+      <stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="base" x1="256" y1="318" x2="256" y2="392" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1F2937"/>
+      <stop offset="1" stop-color="#0F172A"/>
+    </linearGradient>
+    <!-- Soft top highlight — keeps depth without muddy filters at small sizes -->
+    <linearGradient id="sheen" x1="80" y1="48" x2="360" y2="280" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App tile -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#tile)"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#sheen)"/>
+
+  <!-- Inner dark well — thinner bezel than v1 for more glyph area -->
+  <rect x="56" y="56" width="400" height="400" rx="84" fill="#050505"/>
+
+  <!-- Laptop group (optically centered slightly above geometric center) -->
+  <g transform="translate(0,-6)">
+    <!-- Lid / screen -->
+    <rect x="118" y="132" width="276" height="186" rx="26" fill="url(#screen)" stroke="#4ADE80" stroke-width="14"/>
+
+    <!-- Pass check — primary focal point, optical center of screen -->
+    <path d="M188 228.5 L232 271 L332 168"
+          stroke="#4ADE80"
+          stroke-width="28"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <!-- Base -->
+    <path d="M98 332 H414 L436 386.5C439.2 394.8 432.4 404 423.2 404 H88.8C79.6 404 72.8 394.8 76 386.5 L98 332Z"
+          fill="url(#base)"/>
+    <!-- Trackpad hint -->
+    <rect x="214" y="348" width="84" height="18" rx="5" fill="#334155"/>
+    <!-- Tiny hinge line for definition -->
+    <rect x="150" y="324" width="212" height="8" rx="4" fill="#0B1220"/>
+  </g>
+</svg>

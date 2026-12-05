@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "laptoptester"
+  },
+  "targets": {
+    "laptoptester": {
+      "hosting": {
+        "landing": [
+          "laptoptester"
+        ],
+        "admin": [
+          "laptoptester-admin"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

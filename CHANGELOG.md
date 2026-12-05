@@ -1,0 +1,262 @@
+# Changelog
+
+## v3.8.19 (2026-09-12)
+
+- Fix false i9 detection and improve hardware verification accuracy
+- Fix DiskSpd parsing, benchmark volume selection, and honest skipped-test scoring
+- Harden updater, release workflow, RAM cancellation, and release packaging
+- Add Windows ARM64 and x64 release verification coverage
+
+## v3.8.18 (2026-08-25)
+
+- Đồng bộ Trial 7 ngày trên client, Firebase Functions và website
+- Làm rõ Free, Trial, Pro và Shop: quyền tính năng, quảng cáo, watermark và branding báo cáo
+- Đóng đường vòng cho phép Free chạy Anti-Fake nâng cao qua Shop Checkout
+- Giữ license theo USB: Trial/Pro 1 USB, Shop 5 USB, không giới hạn máy test
+- Giá niêm yết Pro 199.000đ và Shop Early Adopter 499.000đ
+
+## v3.8.17 (2026-08-25)
+
+- License chuyển hoàn toàn sang USB slots: Trial/Pro 1 USB, Shop 5 USB, không giới hạn máy test
+- Lease USB và session grant ký ECDSA P-256; một phiên hoạt động đồng thời cho mỗi USB
+- Heartbeat 120 giây, TTL 10 phút, chặn hồi sinh session hết hạn và chống lùi đồng hồ bằng monotonic deadline
+- Trial chống reset theo USB + email + giới hạn IP; paid USB slot có cooldown nhả 24 giờ
+- Admin, màn License và landing page đồng bộ quota USB/session; giữ protocol máy cũ chỉ để tương thích
+- Banner hỗ trợ tối đa 3 ảnh tĩnh được kiểm duyệt và xác minh SHA-256
+- Carousel native crossfade 320 ms mỗi 10–30 giây; tự dừng khi hover, mất focus hoặc giảm chuyển động
+- Admin upload ảnh bất biến theo revision vào Firebase Storage với mô tả VI/EN
+- Khóa media về host first-party, PNG/JPEG ≤512 KB, tối đa 2.5 MP và không theo redirect
+- Nhận diện panel theo EDID/provenance, bổ sung tư vấn RAM/SSD/HDD và khả năng nâng cấp
+- Sửa vòng đời bài test bàn phím, trạng thái dừng giữa chừng và khôi phục phím tắt điều hướng
+- Tối ưu Report/Settings về một vùng cuộn ngoài; cân lại header, mô tả và nhịp dọc toàn ứng dụng
+- Shop được tùy biến logo và thông tin cửa hàng trên báo cáo; nội dung tư vấn game hiển thị đầy đủ
+- Feedback gửi qua backend bảo vệ tới Gmail; SMTP credential chỉ lưu trong Firebase Secret Manager
+- Đã build x64/ARM64 và smoke test bản ARM64 trên Windows 11 ARM qua VMware Fusion
+- Bản portable chưa ký Authenticode; Windows SmartScreen có thể hiển thị “Unknown publisher”
+
+## v3.8.16 (2026-08-21)
+
+- Đại tu UI/UX toàn ứng dụng, tối ưu từ 720p đến 4K và scale 100–175%
+- Sửa lỗi tab Quy trình, tương phản giao diện tối và icon Maximize/Restore
+- Chuẩn hóa khu vực quảng cáo, spacing và bố cục các màn hình chính
+- Khóa chặt xác minh license bằng ECDSA P-256, khôi phục validation Firebase và retry HTTP
+- Đã kiểm thử 1.363/1.363 test và xác minh trực tiếp gói x64 trên Windows 11 ARM64
+- Phát hành gói Windows x64 và ARM64 portable
+
+## v3.8.15 (2026-08-04)
+
+- Whats New dialog respects Vietnamese language (was English-only fallbacks).
+
+
+## v3.8.14 (2026-08-04)
+
+- UI layout: zoom-to-fit (cap font scale 1.08, denser defaults) — all screens, less scroll.
+
+
+## v3.8.13 (2026-08-04)
+
+- Fix startup crash: duplicate UiFontScale key in Theme.xaml (XamlParseException).
+- Ship extracted arm64/x64 folders under dist/.
+
+
+## v3.8.12 (2026-08-04)
+
+- Update dialog: changelog/status text no longer clipped (Grid wrap layout).
+- Includes 3.8.11 mutex startup recovery.
+
+
+## v3.8.11 (2026-08-04)
+
+- Fix startup blocked by sticky single-instance mutex / zombies after update; never refuse to start; --force-start recovery.
+
+
+## v3.8.10 (2026-08-04)
+
+- Auto-update restart: detached PowerShell apply (EncodedCommand), Environment.Exit after unlock, dual logs.
+
+
+## v3.8.9 (2026-08-04)
+
+- Update dialog: true rounded corners (clip children to CornerRadius).
+- Includes 3.8.8 auto-update restart fix.
+
+
+## v3.8.8 (2026-08-04)
+
+- Fix auto-update restart: detach apply script, release mutex, hardened apply-update.cmd + logs/update-apply.log.
+
+
+## v3.8.7 (2026-08-04)
+
+- Algorithm accuracy: battery no invent-100%, SMART AFR, VRAM registry QWORD, anti-fake CPUID/SMBIOS/kernel.
+- DX12 GPU bench + honest disclaimer; Shop Checkout parallel modules; WMI TTL cache.
+- Anti-fake verdict disclaimer (not 100%); stress tests skip when charge unknown (desktops/VMs).
+
+## v3.8.6 (2026-08-04)
+
+- Auto-update: download, install, and restart without user clicks.
+- Larger fonts on high-resolution / low-DPI-scaling displays.
+- Safer official download host allowlist for updates.
+## v3.8.5 (2026-08-04)
+
+- Layout density cho laptop 720p–1080p shop (ít scroll thừa).
+- Legends Driver/Startup + tip test camera/micro/touchpad/loa.
+- Hướng dẫn bản quyền Windows cho mọi user + link Shopee chính hãng.
+- Cảnh báo nguồn tải chính thức: laptoptester.io.vn và fb.com/anlvdt.
+- CPU throttle song ngữ EN/VI đầy đủ.
+- Publish win-x64 và win-arm64.
+## v3.8.4 (2026-08-03) — UX research, saturation & P2
+
+### P0–P1
+- Deep UX research: `docs/design/UX_RESEARCH_AND_IMPROVEMENTS_2026-08.md`.
+- Design system: EmptyState, StatusChip, MetricLabel, RecommendCard, StatusBar, CommandPalette*, ClickableCardButton.
+- **Ctrl+K / Ctrl+P command palette** — search & jump; recent destinations first.
+- **Breadcrumb** status bar; responsive icon-only nav under 1180px.
+- Dashboard: scan status, recommended path, skeleton loading, localized metrics.
+- History/Report empty CTAs; filter-empty History; hub a11y.
+
+### P2
+- **Theme**: Dark / Light / System (Windows AppsUseLightTheme) + high-contrast brush boost.
+- **What's New** dialog after version bump (skips first-run onboarding).
+- **Onboarding persona** shop vs buyer → lands on Checkout or Quick Test.
+- Settings theme radio group; LightTheme brush parity (skeleton, brands, aliases).
+
+### P3 (test-screen kit)
+- Shared `TestStateBanner` control + `TestPrimaryAction` styles (`docs/design/P3_TEST_SCREEN_KIT.md`).
+- Applied Loading/Success banners: Driver Health, Startup Audit, Battery.
+- Shop Checkout / Quick Test: LiveSetting status, AutomationId / labeled primary actions.
+- Update dialog chrome uses theme tokens (Light-safe).
+
+### Quality deep dive
+- WMI: 12s timeout, fail-soft, projected columns (no `SELECT *` on hot paths).
+- Parallel RAM / storage / battery WMI; battery **cycle count** from `root\WMI` (was always 0 on hardware scan).
+- Battery detail path: 5 parallel WMI via `IWmiService` (was sequential `SELECT *`).
+- SMART: LHM storage-only sensors, sticky fail, 8s temp cache.
+- PDF export: unified thread-pool path; QuestPDF license init fail-soft on unsupported runtimes.
+- Docs: `docs/design/QUALITY_DEEP_DIVE.md`.
+- Battery drain/stress: throttle WMI wattage (5s) + capacity cache (30s).
+- WiFi speed: stable HttpClient headers; longer samples; larger upload; best-of samples.
+- Storage: prefer Diskspd on target volume when `diskspd.exe` is present.
+- Saturation pass: PDF message truncate + static name map; HTML/JSON off UI thread; USB/temp WMI projected; `QUALITY_SATURATION.md`.
+
+## v3.8.3 (2026-08-03)
+
+- Khắc phục lỗi Shop Checkout bị thoát do binding StepIndicator hai chiều vào thuộc tính chỉ đọc.
+- Thêm kiểm tra hồi quy cho binding Shop Checkout và ổn định kiểm tra Startup Audit trên CI.
+
+## v3.8.2 (2026-08-03)
+
+- Khắc phục lỗi XAML thiếu resource AnimatedFadeIn làm các màn chẩn đoán báo lỗi liên tục.
+- Thêm kiểm tra hồi quy cho resource animation dùng chung.
+
+## v3.8.1 (2026-08-03)
+
+- Khôi phục phần giới thiệu và tính năng trên Dashboard.
+- Cải thiện nhận diện SSD/HDD bằng Windows Storage metadata.
+- Lọc trạng thái Driver tạm thời, thêm timeout quét và không đóng app vì lỗi UI cục bộ.
+
+## v3.8.0 (2026-08-03)
+
+- UI optimization + landing page update
+- Dashboard quick actions + CPU reference scores
+- Licensing, startup speed, detection accuracy, shop Home UX
+
+## v3.6.0 (2026-07-17)
+
+### Shop Checkout wizard
+- Dashboard **Checkout máy** + Workflow card → 4-step wizard (Context → Scan → Verdict → Export)
+- Suite via `IShopCheckoutService`: Hardware, Anti-Fake, Driver Health, Startup Audit, Battery snapshot
+- Verdict: overall score 0–100, band (Healthy/Fair/Poor/Critical), risk bullets
+- Export buyer PDF/HTML with **mask serial/MAC ON by default**; History `SourceType=ShopCheckout`
+- i18n VI/EN (`shopCheckout.*`)
+
+### Includes (from 3.5.x)
+- Report logo branding (PDF/HTML Full/Quick/Stress/Buyer)
+- Multi-provider AI + free presets (Groq, Cloudflare, OpenRouter, Gemini)
+- Release pipeline rebase-before-push; web UX polish
+
+## v3.5.4 (2026-07-17)
+
+### Brand & reports
+- **Logo trên PDF/HTML reports** — header logo cho Full, Quick, Stress, Buyer reports (`ReportBranding` + embedded PNG)
+- Landing nav/footer + favicon/apple-touch dùng brand mark mới
+
+### AI (ship binary)
+- Free/public LLM presets one-tap: **Groq**, Cloudflare Workers AI, **OpenRouter** free, **Google Gemini**
+
+## v3.5.3 (2026-07-17)
+
+### AI multi-provider
+- Bring your own LLM key: **Cloudflare**, **OpenAI**, **Grok (xAI)**, **NVIDIA NIM**, **Custom** OpenAI-compatible
+- **Free / public presets** (one-tap in Settings): **Groq**, Cloudflare Workers AI, **OpenRouter** free router, **Google Gemini** (AI Studio)
+- API key still DPAPI-encrypted on disk; Account ID only for Cloudflare; Base URL for Custom/Ollama
+- Env: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` (Cloudflare also `CF_ACCOUNT_ID` / `CF_API_TOKEN`)
+
+### Web
+- Landing: free API suggestions section + copy no longer Cloudflare-only
+- Changelog page: full v3.5.3 notes + free API links
+
+## v3.5.2 (2026-07-17)
+
+### UX (P0)
+- Title-bar version badge binds to UpdateService (no more stale v3.3)
+- Main nav tooltips localized (EN/VI) + AutomationProperties
+- Dashboard shortcuts: Driver Health, Startup Audit, Buyer Report
+- Driver Health / Startup Audit verdict & score colors use theme tokens
+
+### Shop Checkout foundation (PR1)
+- `IShopCheckoutService` / `ShopCheckoutService`: suite orchestration + weighted score + risk bullets
+- Unit tests for scoring bands, fail-soft, cancellation
+- DI registration (wizard UI = v3.6 PR2+)
+
+## v3.5.1 (2026-07-16)
+
+### Features
+- **Driver Health** — PnP/Device Manager scan, health score, Hardware Hub UI
+- **Startup Audit** — Run/RunOnce, Startup folders, logon Scheduled Tasks & third-party auto services (read-only)
+- **Buyer Summary** — one-page buyer-facing report + Report view export button
+- **Report privacy** — optional mask serial/MAC on export (Settings / Export dialog)
+
+### Security
+- DPAPI encryption for Cloudflare AI token on disk
+- Firebase Functions: `GITHUB_TOKEN` via Secret Manager (`defineSecret`); removed `functions.config()`
+- Functions runtime Node.js 22
+
+### Quality / Ops
+- Log previously empty catch blocks
+- Stop tracking `release/` build artifacts in git
+- Landing page version badges + changelog page (`/changelog.html`)
+- Release pipeline: GitHub Release (`anlvdt/LaptopTester`) + Firebase Hosting
+
+## v3.5.0 (2026-06-19)
+
+- Freemium licensing: 14-day trial, export watermark, Shop tier
+- Admin portal: automated release from Command Center
+- CI pipeline: build, GitHub Release, Firebase Hosting deploy
+- Marketing hub: free Laptopia web + Windows Pro positioning
+
+## v3.4.0 (2026-03-19)
+
+### 🔧 Code Quality & Error Handling
+- **Replace ~30+ empty catch blocks** across all device ViewModels with Serilog structured logging
+  - SpeakerTestViewModel (7), ConnectivityViewModel (7), CameraTestViewModel (3)
+  - TemperatureViewModel (3), USBTestViewModel (1), TouchpadTestViewModel (1)
+  - ChargerTestViewModel (1), MicrophoneTestViewModel (1)
+  - QuickTestWizardViewModel (3), LicenseViewModel (2), UpdateService (1)
+- **Remove 54 redundant `OnPropertyChanged` calls** in Hub ViewModels
+  - HardwareHubViewModel (-22), DeviceHubViewModel (-32)
+- **QuickTest Wizard localization cleanup**
+  - Replace 7 hardcoded Vietnamese strings in code-behind with `ILocalizationService`
+  - Localize modal buttons (Đạt/Tốt, Có Vấn Đề, Bỏ Qua)
+  - Localize modal titles (Kiểm Tra Bàn Phím / Touchpad / Loa / Camera)
+  - Localize "Fn Lock OFF" and "Health" labels
+
+### 🐛 Bug Fixes
+- **Fix Duy Luân credit link** on Dashboard — changed to correct repository URL
+
+### 🌐 Localization
+- Add 10 new localization keys (vi + en) for QuickTest and Storage health
+
+## v3.3.3
+
+- Initial versioned release

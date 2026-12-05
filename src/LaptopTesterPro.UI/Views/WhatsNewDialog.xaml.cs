@@ -1,0 +1,322 @@
+using System.Collections.Generic;
+using System.Windows;
+using LaptopTesterPro.Core.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LaptopTesterPro.UI.Views;
+
+public partial class WhatsNewDialog : Window
+{
+    public WhatsNewDialog(string version, IReadOnlyList<string> highlights)
+    {
+        InitializeComponent();
+        VersionText.Text = $"v{version}";
+        ItemsList.ItemsSource = highlights;
+        // Window title follows language (XAML DynamicResource may not re-bind Title after load)
+        try
+        {
+            var t = TryFindResource("WhatsNew.Title") as string;
+            if (!string.IsNullOrWhiteSpace(t))
+                Title = t;
+        }
+        catch { /* ignore */ }
+
+        if (Owner == null && Application.Current?.MainWindow is { IsLoaded: true } mw)
+            Owner = mw;
+    }
+
+    private void Ok_Click(object sender, RoutedEventArgs e)
+    {
+        DialogResult = true;
+        Close();
+    }
+
+    public static void ShowIfNeeded(string currentVersion, string lastSeenVersion, Action onDismissed)
+    {
+        if (string.IsNullOrWhiteSpace(currentVersion)) return;
+        // First install / onboarding covers intro — skip What's New until user has a prior version
+        if (string.IsNullOrWhiteSpace(lastSeenVersion))
+        {
+            onDismissed();
+            return;
+        }
+        if (string.Equals(currentVersion, lastSeenVersion, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var highlights = GetHighlightsForVersion(currentVersion);
+        var dlg = new WhatsNewDialog(currentVersion, highlights);
+        try
+        {
+            dlg.ShowDialog();
+        }
+        finally
+        {
+            onDismissed();
+        }
+    }
+
+    public static IReadOnlyList<string> GetHighlightsForVersion(string version)
+    {
+        var loc = TryGetLocalization();
+        var isEn = string.Equals(loc?.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
+        // Resolve: LocalizationService key → language-appropriate fallback (never force EN on VI)
+        string L(string key, string vi, string en)
+        {
+            if (loc != null)
+            {
+                var s = loc.Get(key);
+                if (!string.IsNullOrWhiteSpace(s) && !string.Equals(s, key, StringComparison.Ordinal))
+                    return s;
+            }
+            return isEn ? en : vi;
+        }
+
+        return version switch
+        {
+            "3.8.19" => new[]
+            {
+                L("whatsnew.v3819.1",
+                    "Mở nguồn theo giấy phép phi thương mại PolyForm Noncommercial 1.0.0 — mở khóa 100%, không quảng cáo, không key, không donate",
+                    "Open-sourced under PolyForm Noncommercial 1.0.0 — 100% unlocked, zero ads, no license keys, no donations"),
+                L("whatsnew.v3819.2",
+                    "Sửa nhận diện CPU/phần cứng giả, DiskSpd parser, chọn ổ benchmark và điểm số trung thực khi bỏ qua bài test",
+                    "Fixed false hardware detection, DiskSpd parsing, benchmark volume selection, and skipped-test scoring"),
+                L("whatsnew.v3819.3",
+                    "Cải thiện hủy RAM benchmark, xác nhận rõ khi cập nhật ứng dụng và hỗ trợ đầy đủ Windows x64 + ARM64",
+                    "Improved RAM cancellation, explicit update confirmation, and Windows x64 + ARM64 builds"),
+            },
+            "3.8.18" => new[]
+            {
+                L("whatsnew.v3818.1",
+                    "Mở nguồn cho cộng đồng theo giấy phép phi thương mại PolyForm Noncommercial 1.0.0",
+                    "Open-sourced for the community under the PolyForm Noncommercial License 1.0.0"),
+                L("whatsnew.v3818.2",
+                    "Mở khóa toàn bộ tính năng — không key bản quyền, không giới hạn dùng thử",
+                    "All diagnostic features unlocked — no license key and no trial limits"),
+                L("whatsnew.v3818.3",
+                    "Loại bỏ hoàn toàn quảng cáo, liên kết mua sắm, donate và watermark báo cáo",
+                    "Removed all advertising, shopping links, donation prompts, and report watermarks"),
+                L("whatsnew.v3818.4",
+                    "Hoạt động hoàn toàn cục bộ, hỗ trợ BYOK AI Advisor (Groq, Cloudflare, OpenRouter, Gemini, Ollama)",
+                    "Runs locally offline with optional bring-your-own-key AI Advisor (Groq, Cloudflare, OpenRouter, Gemini, Ollama)"),
+                L("whatsnew.v3818.5",
+                    "Hoàn toàn miễn phí cho nhu cầu cá nhân, học tập và đóng góp cộng đồng",
+                    "Free for personal use, study, and community contributions (non-commercial only)"),
+            },
+            "3.8.17" => new[]
+            {
+                L("whatsnew.v3817.1",
+                    "Đánh giá nguồn gốc panel từ EDID/Registry với mức độ tin cậy rõ ràng",
+                    "Panel provenance assessment from EDID/Registry with explicit confidence"),
+                L("whatsnew.v3817.2",
+                    "Nhận diện dữ liệu màn hình máy ảo và tránh kết luận panel vật lý khi chưa đủ bằng chứng",
+                    "Recognizes virtual-display data and avoids physical-panel claims without enough evidence"),
+                L("whatsnew.v3817.3",
+                    "Banner ảnh tĩnh có chuyển động native nhẹ và carousel chậm, tự dừng khi rê chuột",
+                    "Still-image banners now use subtle native motion and a slow carousel that pauses on hover"),
+                L("whatsnew.v3817.4",
+                    "Tăng cường an toàn tải ảnh và vận hành chiến dịch từ máy chủ",
+                    "Stronger image-delivery safety and server-managed campaign workflow"),
+                L("whatsnew.v3817.5",
+                    "License theo USB: Trial/Pro 1 USB, Shop 5 USB, không giới hạn máy test và có session chống dùng đồng thời",
+                    "USB licensing: Trial/Pro 1 USB, Shop 5 USBs, unlimited tested machines, with concurrent-use session control"),
+            },
+            "3.8.16" => new[]
+            {
+                L("whatsnew.v3816.1",
+                    "Xác minh license bằng chữ ký ECDSA P-256 chặt chẽ hơn",
+                    "Stronger license verification with ECDSA P-256 signatures"),
+                L("whatsnew.v3816.2",
+                    "Ổn định kết nối license, Firebase validation và retry HTTP",
+                    "More reliable licensing, Firebase validation, and HTTP retries"),
+                L("whatsnew.v3816.3",
+                    "Cải thiện accessibility và độ ổn định của giao diện",
+                    "Improved accessibility and UI reliability"),
+            },
+            "3.8.15" => new[]
+            {
+                L("whatsnew.v3815.1",
+                    "What's New hiển thị đúng tiếng Việt khi chọn VI",
+                    "What's New shows Vietnamese when UI language is VI"),
+                L("whatsnew.v3815.2",
+                    "Bổ sung bản dịch đầy đủ cho các phiên bản gần đây",
+                    "Full VI/EN strings for recent release notes"),
+                L("whatsnew.v3815.3",
+                    "Zoom-to-fit UI + fix crash khởi động (các bản trước)",
+                    "Zoom-to-fit UI + startup crash fix (prior releases)"),
+            },
+            "3.8.14" => new[]
+            {
+                L("whatsnew.v3814.1",
+                    "Giao diện zoom-to-fit: không phóng to quá mức, ít phải cuộn hơn",
+                    "UI zoom-to-fit: no oversized scale / less scrolling"),
+                L("whatsnew.v3814.2",
+                    "Trang chủ và mọi màn denser theo mặc định",
+                    "Home + all pages denser by default"),
+                L("whatsnew.v3814.3",
+                    "Kèm sửa crash khởi động (UiFontScale)",
+                    "Startup crash fix (UiFontScale) included"),
+            },
+            "3.8.13" => new[]
+            {
+                L("whatsnew.v3813.1",
+                    "Sửa crash khi mở app: trùng key UiFontScale",
+                    "Fix crash on start: duplicate UiFontScale resource"),
+                L("whatsnew.v3813.2",
+                    "Bundle arm64/x64: thư mục extract đầy đủ trong dist",
+                    "Proper arm64/x64 extract folders in dist"),
+                L("whatsnew.v3813.3",
+                    "Popup cập nhật không cắt chữ; khôi phục mutex sau update",
+                    "Update dialog text wrap + mutex recovery"),
+            },
+            "3.8.12" => new[]
+            {
+                L("whatsnew.v3812.1",
+                    "Popup cập nhật: chữ changelog không còn bị cắt",
+                    "Update popup: text no longer clipped"),
+                L("whatsnew.v3812.2",
+                    "Khởi động sau update luôn được (mutex recovery)",
+                    "Startup after update always works (mutex recovery)"),
+                L("whatsnew.v3812.3",
+                    "Auto-update tự mở lại app tin cậy hơn",
+                    "Reliable auto-update restart"),
+            },
+            "3.8.11" => new[]
+            {
+                L("whatsnew.v3811.1",
+                    "Sửa không mở được app: xóa mutex zombie sau update",
+                    "Fix: app always starts (clear zombie mutex after update)"),
+                L("whatsnew.v3811.2",
+                    "Khôi phục: chạy với --force-start nếu vẫn bị chặn",
+                    "Recovery: --force-start if launch still blocked"),
+                L("whatsnew.v3811.3",
+                    "Auto-update restart tin cậy (PowerShell)",
+                    "Reliable auto-update restart (PowerShell)"),
+            },
+            "3.8.10" => new[]
+            {
+                L("whatsnew.v3810.1",
+                    "Auto-update: cài xong tự mở lại bằng PowerShell tách process",
+                    "Auto-update: restart via detached PowerShell (reliable)"),
+                L("whatsnew.v3810.2",
+                    "Log cập nhật: %TEMP%\\LaptopTester-update-apply.log",
+                    "Update log: %TEMP%\\LaptopTester-update-apply.log"),
+                L("whatsnew.v3810.3",
+                    "Popup cập nhật bo góc + các sửa thuật toán trước đó",
+                    "Rounded update dialog + prior accuracy fixes"),
+            },
+            "3.8.9" => new[]
+            {
+                L("whatsnew.v389.1",
+                    "Popup cập nhật: bo góc 4 góc thật",
+                    "Update dialog: true rounded corners"),
+                L("whatsnew.v389.2",
+                    "Sửa auto-update tự khởi động lại (từ 3.8.8)",
+                    "Auto-update restart fix (from 3.8.8)"),
+                L("whatsnew.v389.3",
+                    "Cải thiện độ chính xác thuật toán",
+                    "Algorithm accuracy improvements"),
+            },
+            "3.8.8" => new[]
+            {
+                L("whatsnew.v388.1",
+                    "Sửa lỗi cập nhật: app tự mở lại sau khi cài",
+                    "Fix update: app restarts after install"),
+                L("whatsnew.v388.2",
+                    "Log update tại logs/update-apply.log",
+                    "Update log at logs/update-apply.log"),
+                L("whatsnew.v388.3",
+                    "Giữ các cải tiến thuật toán từ 3.8.7",
+                    "Keeps algorithm improvements from 3.8.7"),
+            },
+            "3.8.7" => new[]
+            {
+                L("whatsnew.v387.1",
+                    "Pin/SMART/VRAM/anti-fake chính xác hơn — không bịa health 100%",
+                    "More accurate battery/SMART/VRAM/anti-fake — no invent 100% health"),
+                L("whatsnew.v387.2",
+                    "GPU DX12 thật + disclaimer; Shop Checkout nhanh hơn (song song)",
+                    "Real DX12 GPU bench + disclaimer; faster parallel Shop Checkout"),
+                L("whatsnew.v387.3",
+                    "Anti-fake: ghi rõ không chứng minh 100% — vẫn cần kiểm tra vật lý",
+                    "Anti-fake: not 100% proof — still verify physically"),
+            },
+            "3.8.6" => new[]
+            {
+                L("whatsnew.v386.1",
+                    "Tự cập nhật: tải, cài và khởi động lại không cần bấm nút",
+                    "Auto-update: download, install, and restart without clicking"),
+                L("whatsnew.v386.2",
+                    "Chữ lớn hơn trên màn hình độ phân giải cao / scale Windows thấp",
+                    "Larger text on high-resolution / low-DPI-scaling displays"),
+                L("whatsnew.v386.3",
+                    "Popup cập nhật đồng bộ dark theme; tên app kèm version",
+                    "Update dialog matches dark theme; app name includes version"),
+            },
+            "3.8.5" => new[]
+            {
+                L("whatsnew.v385.1",
+                    "Bố cục gọn hơn trên laptop cửa hàng 720p–1080p (ít cuộn thừa)",
+                    "Tighter layout on 720p–1080p shop laptops (less needless scroll)"),
+                L("whatsnew.v385.2",
+                    "Driver & Khởi động: chú thích mã lỗi / mức rủi ro (đã Việt hóa)",
+                    "Driver & Startup: legends for error codes / risk levels"),
+                L("whatsnew.v385.3",
+                    "Hướng dẫn bản quyền Windows + link mua license chính hãng",
+                    "Windows license guidance + genuine purchase links"),
+                L("whatsnew.v385.4",
+                    "Cảnh báo chỉ tải app từ laptoptester.io.vn hoặc fb.com/anlvdt",
+                    "Download only from laptoptester.io.vn or fb.com/anlvdt"),
+                L("whatsnew.v385.5",
+                    "Gợi ý trạng thái trống / đang tải thống nhất trên các màn test",
+                    "Consistent empty/loading tips across test screens"),
+                L("whatsnew.v385.6",
+                    "Tách rõ: kích hoạt Windows vs license app LaptopTester Pro",
+                    "Clear split: Windows activation vs LaptopTester Pro license"),
+            },
+            "3.8.4" or "3.8.3" => new[]
+            {
+                L("whatsnew.v384.1",
+                    "Ctrl+K: bảng lệnh nhanh tới mọi test / hub",
+                    "Ctrl+K command palette — jump to any test or hub"),
+                L("whatsnew.v384.2",
+                    "Dashboard: lộ trình gợi ý + trạng thái quét + skeleton loading",
+                    "Dashboard recommended path + scan status + skeleton loading"),
+                L("whatsnew.v384.3",
+                    "Lịch sử & Báo cáo: empty state với bước tiếp theo rõ ràng",
+                    "History & Report empty states with clear next actions"),
+                L("whatsnew.v384.4",
+                    "Thanh breadcrumb + nav icon khi màn hẹp",
+                    "Breadcrumb status bar, responsive icon-only nav"),
+                L("whatsnew.v384.5",
+                    "Theme: Tối / Sáng / Theo hệ thống + hỗ trợ high-contrast",
+                    "Theme: Dark / Light / System + high-contrast boost"),
+            },
+            _ => new[]
+            {
+                L("whatsnew.generic.1",
+                    $"Đã cập nhật lên v{version}",
+                    $"Updated to v{version}"),
+                L("whatsnew.generic.2",
+                    "Sửa lỗi và cải thiện hiệu năng",
+                    "Bug fixes and performance improvements"),
+                L("whatsnew.generic.3",
+                    "Xem CHANGELOG để biết chi tiết đầy đủ",
+                    "See CHANGELOG for full details"),
+            }
+        };
+    }
+
+    private static ILocalizationService? TryGetLocalization()
+    {
+        try
+        {
+            return App.Services?.GetService<ILocalizationService>();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}

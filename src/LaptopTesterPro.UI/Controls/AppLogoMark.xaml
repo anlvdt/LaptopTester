@@ -1,0 +1,23 @@
+<UserControl x:Class="LaptopTesterPro.UI.Controls.AppLogoMark"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="36" Height="36"
+             SnapsToDevicePixels="True" UseLayoutRounding="True"
+             ToolTip="LaptopTester">
+    <!-- Flat vector mark: simple green tile + white laptop outline. -->
+    <Border CornerRadius="9" ClipToBounds="True" Background="{DynamicResource Accent}"
+            Padding="7" SnapsToDevicePixels="True" UseLayoutRounding="True">
+        <Viewbox Stretch="Uniform" StretchDirection="Both">
+            <Canvas Width="24" Height="24">
+                <Path Data="M6,5.5 H18 V14.5 H6 Z"
+                      Stroke="{DynamicResource TextOnAccent}" StrokeThickness="1.8"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round" Fill="Transparent"/>
+                <Path Data="M5.5,15.5 H18.5 L21,18.5 H3 Z"
+                      Stroke="{DynamicResource TextOnAccent}" StrokeThickness="1.8"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round" Fill="Transparent"/>
+            </Canvas>
+        </Viewbox>
+    </Border>
+</UserControl>

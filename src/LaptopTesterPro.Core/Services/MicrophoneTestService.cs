@@ -1,0 +1,349 @@
+using System.Management;
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
+
+namespace LaptopTesterPro.Core.Services;
+
+public class MicrophoneTestService : IMicrophoneTestService
+{
+    private WaveInEvent? _waveIn;
+    private WaveFileWriter? _writer;
+    private WaveOutEvent? _waveOut;
+    private CancellationTokenSource? _cts;
+    private string? _recordingPath;
+    private readonly List<byte> _recordingBuffer = new();
+    private bool _isRecording;
+    private byte[]? _recordedData;
+    public byte[]? LastRecordedData => _recordedData;
+
+    public event EventHandler<double>? InputLevelChanged;
+
+    public async Task<MicrophoneInfo> GetMicrophoneInfoAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await Task.Run(() =>
+        {
+            try
+            {
+                // === Layer 1: Core Audio MMDeviceEnumerator (modern Windows audio API) ===
+                try
+                {
+                    using var enumerator = new MMDeviceEnumerator();
+                    var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                    if (device != null)
+                    {
+                        var name = device.FriendlyName ?? "Default Microphone";
+                        var channels = device.AudioClient?.MixFormat?.Channels ?? 1;
+                        var sampleRate = device.AudioClient?.MixFormat?.SampleRate ?? 44100;
+                        return new MicrophoneInfo(name, sampleRate, channels, true);
+                    }
+                }
+                catch { /* Core Audio not available, try next layer */ }
+
+                // === Layer 2: NAudio WaveIn (brand-agnostic audio API) ===
+                var deviceCount = WaveIn.DeviceCount;
+                if (deviceCount > 0)
+                {
+                    var caps = WaveIn.GetCapabilities(0);
+                    
+                    // NAudio ProductName is limited to 32 chars, get full name from WMI
+                    string fullName = caps.ProductName;
+                    try
+                    {
+                        // Broad query: any PnP audio input device (covers Realtek, Intel, Conexant, etc.)
+                        using var searcher = new ManagementObjectSearcher(
+                            "SELECT Name FROM Win32_PnPEntity WHERE PNPClass = 'AudioEndpoint' OR PNPClass = 'MEDIA' " +
+                            "OR Name LIKE '%Microphone%' OR Name LIKE '%Audio%Input%' " +
+                            "OR Name LIKE '%Mic Array%' OR Name LIKE '%Recording%'");
+                        
+                        var shortName = caps.ProductName.TrimEnd();
+                        foreach (var device in searcher.Get().Cast<ManagementObject>())
+                        {
+                            var name = device["Name"]?.ToString() ?? "";
+                            // Check if WMI name starts with NAudio's truncated name
+                            if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
+                            {
+                                fullName = name;
+                                break;
+                            }
+                        }
+                        
+                        // If not found, try Win32_SoundDevice
+                        if (fullName == caps.ProductName)
+                        {
+                            using var searcher2 = new ManagementObjectSearcher(
+                                "SELECT * FROM Win32_SoundDevice");
+                            foreach (var device in searcher2.Get().Cast<ManagementObject>())
+                            {
+                                var name = device["Name"]?.ToString() ?? "";
+                                if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
+                                {
+                                    fullName = name;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    catch { /* Keep NAudio name if WMI fails */ }
+                    
+                    return new MicrophoneInfo(
+                        fullName,
+                        44100,
+                        caps.Channels,
+                        true
+                    );
+                }
+
+                // Fallback: WMI with broader matching for all brands
+                using var searcher3 = new ManagementObjectSearcher(
+                    "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
+
+                foreach (var device in searcher3.Get().Cast<ManagementObject>())
+                {
+                    var name = device["Name"]?.ToString() ?? "Unknown";
+                    var nameUpper = name.ToUpperInvariant();
+                    
+                    // Match any audio device that could be a microphone
+                    if (nameUpper.Contains("MICROPHONE") ||
+                        nameUpper.Contains("RECORDING") ||
+                        nameUpper.Contains("MIC ARRAY") ||
+                        nameUpper.Contains("AUDIO INPUT") ||
+                        nameUpper.Contains("CAPTURE"))
+                    {
+                        return new MicrophoneInfo(name, 44100, 1, true);
+                    }
+                }
+
+                // If no explicit mic found but sound devices exist, the first one likely has mic capability
+                // (integrated audio codecs like Realtek/Intel combine speaker+mic)
+                return new MicrophoneInfo("Default Microphone", 44100, 1, deviceCount > 0);
+            }
+            catch
+            {
+                return new MicrophoneInfo("Unknown", 44100, 1, false);
+            }
+        });
+    }
+
+    public async Task StartRecordingAsync(CancellationToken ct = default)
+    {
+        if (_isRecording) return;
+
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _recordingBuffer.Clear();
+
+        try
+        {
+            _recordingPath = Path.Combine(Path.GetTempPath(), $"mic_test_{DateTime.Now:yyyyMMddHHmmss}.wav");
+
+            _waveIn = new WaveInEvent
+            {
+                WaveFormat = new WaveFormat(44100, 16, 1),
+                BufferMilliseconds = 100
+            };
+
+            _writer = new WaveFileWriter(_recordingPath, _waveIn.WaveFormat);
+
+            _waveIn.DataAvailable += (s, e) =>
+            {
+                if (_writer != null && _isRecording)
+                {
+                    _writer.Write(e.Buffer, 0, e.BytesRecorded);
+                    _recordingBuffer.AddRange(e.Buffer.Take(e.BytesRecorded));
+
+                    // Calculate input level
+                    var level = CalculateLevel(e.Buffer, e.BytesRecorded);
+                    InputLevelChanged?.Invoke(this, level);
+                }
+            };
+
+            _waveIn.StartRecording();
+            _isRecording = true;
+
+            // Wait for cancellation or max duration
+            var maxDuration = TimeSpan.FromSeconds(30);
+            var startTime = DateTime.Now;
+
+            while (!_cts.Token.IsCancellationRequested && 
+                   DateTime.Now - startTime < maxDuration)
+            {
+                await Task.Delay(100, _cts.Token);
+            }
+        }
+        catch (OperationCanceledException) {
+                    // Intentionally empty - exception swallowed
+                }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Recording error: {ex.Message}");
+        }
+        finally
+        {
+            StopRecording();
+        }
+    }
+
+    public void StopRecording()
+    {
+        _isRecording = false;
+        _cts?.Cancel();
+
+        _waveIn?.StopRecording();
+        _waveIn?.Dispose();
+        _waveIn = null;
+
+        _writer?.Dispose();
+        _writer = null;
+
+        // Save recorded data
+        _recordedData = _recordingBuffer.Count > 0 ? _recordingBuffer.ToArray() : null;
+
+        InputLevelChanged?.Invoke(this, 0);
+    }
+
+    public async Task PlayRecordingAsync(CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(_recordingPath) || !File.Exists(_recordingPath))
+        {
+            return;
+        }
+
+        try
+        {
+            using var audioFile = new AudioFileReader(_recordingPath);
+            _waveOut = new WaveOutEvent();
+            _waveOut.Init(audioFile);
+            _waveOut.Play();
+
+            while (_waveOut.PlaybackState == PlaybackState.Playing && !ct.IsCancellationRequested)
+            {
+                await Task.Delay(100, ct);
+            }
+        }
+        catch (OperationCanceledException) {
+                    // Intentionally empty - exception swallowed
+                }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Playback error: {ex.Message}");
+        }
+        finally
+        {
+            _waveOut?.Stop();
+            _waveOut?.Dispose();
+            _waveOut = null;
+        }
+    }
+
+    public byte[]? GetRecordedData()
+    {
+        return _recordedData;
+    }
+
+    public void StopPlayback()
+    {
+        _waveOut?.Stop();
+        _waveOut?.Dispose();
+        _waveOut = null;
+    }
+
+    private double CalculateLevel(byte[] buffer, int bytesRecorded)
+    {
+        // Calculate RMS level from 16-bit samples
+        double sum = 0;
+        int sampleCount = bytesRecorded / 2;
+
+        for (int i = 0; i < bytesRecorded; i += 2)
+        {
+            short sample = (short)(buffer[i] | (buffer[i + 1] << 8));
+            sum += sample * sample;
+        }
+
+        double rms = Math.Sqrt(sum / sampleCount);
+        return Math.Min(1.0, rms / 32768.0 * 3); // Normalize and amplify
+    }
+
+    /// <summary>
+    /// Measures ambient noise floor by recording 2 seconds of silence.
+    /// Returns RMS noise level (0.0-1.0) and noise floor in dB.
+    /// </summary>
+    public async Task<(double NoiseRms, double NoiseFloorDb)> MeasureNoiseFloorAsync(CancellationToken ct = default)
+    {
+        var noiseBuffer = new List<byte>();
+        try
+        {
+            using var waveIn = new WaveInEvent
+            {
+                WaveFormat = new WaveFormat(44100, 16, 1),
+                BufferMilliseconds = 100
+            };
+
+            waveIn.DataAvailable += (s, e) =>
+            {
+                noiseBuffer.AddRange(e.Buffer.Take(e.BytesRecorded));
+            };
+
+            waveIn.StartRecording();
+            await Task.Delay(2000, ct); // Record 2 seconds of ambient noise
+            waveIn.StopRecording();
+
+            if (noiseBuffer.Count < 4) return (0, -60);
+
+            // Calculate noise RMS
+            double sum = 0;
+            int sampleCount = noiseBuffer.Count / 2;
+            for (int i = 0; i < noiseBuffer.Count - 1; i += 2)
+            {
+                short sample = (short)(noiseBuffer[i] | (noiseBuffer[i + 1] << 8));
+                sum += sample * sample;
+            }
+            double noiseRms = Math.Sqrt(sum / sampleCount);
+            double noiseDb = noiseRms > 0 ? 20 * Math.Log10(noiseRms / 32768.0) : -96;
+
+            return (noiseRms / 32768.0, Math.Round(noiseDb, 1));
+        }
+        catch
+        {
+            return (0, -60);
+        }
+    }
+
+    /// <summary>
+    /// Calculates SNR (Signal-to-Noise Ratio) from recorded audio data and a noise floor measurement.
+    /// Returns SNR in dB. Higher is better (>40dB is good, >60dB is excellent).
+    /// </summary>
+    public double CalculateSNR(byte[]? recordedData, double noiseRms)
+    {
+        if (recordedData == null || recordedData.Length < 4 || noiseRms <= 0) return 0;
+
+        // Calculate signal RMS from recorded data
+        double sum = 0;
+        int sampleCount = recordedData.Length / 2;
+        for (int i = 0; i < recordedData.Length - 1; i += 2)
+        {
+            short sample = (short)(recordedData[i] | (recordedData[i + 1] << 8));
+            sum += sample * sample;
+        }
+        double signalRms = Math.Sqrt(sum / sampleCount) / 32768.0;
+
+        if (signalRms <= noiseRms) return 0;
+        return Math.Round(20 * Math.Log10(signalRms / noiseRms), 1);
+    }
+
+    public void Dispose()
+    {
+        StopRecording();
+        StopPlayback();
+        _cts?.Dispose();
+
+        // Clean up temp file
+        if (!string.IsNullOrEmpty(_recordingPath) && File.Exists(_recordingPath))
+        {
+            try { File.Delete(_recordingPath); } catch {
+                    // Intentionally empty - exception swallowed
+                }
+        }
+
+        GC.SuppressFinalize(this);
+    }
+}

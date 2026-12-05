@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="LaptopTester">
+  <!--
+    Flat / favicon / tray mark — 16–64px friendly
+    Solid fills only, thicker strokes, no gradients or micro-detail
+  -->
+  <rect width="512" height="512" rx="112" fill="#16A34A"/>
+  <rect x="48" y="48" width="416" height="416" rx="88" fill="#0A0A0A"/>
+
+  <!-- Screen -->
+  <rect x="116" y="128" width="280" height="188" rx="24" fill="#111827" stroke="#22C55E" stroke-width="18"/>
+
+  <!-- Check -->
+  <path d="M186 226 L234 272 L336 164"
+        stroke="#22C55E"
+        stroke-width="32"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <!-- Base — simplified wedge -->
+  <path d="M96 332 H416 L438 388C441 396 434 404 425 404 H87C78 404 71 396 74 388 L96 332Z" fill="#1F2937"/>
+  <rect x="214" y="350" width="84" height="18" rx="5" fill="#374151"/>
+</svg>

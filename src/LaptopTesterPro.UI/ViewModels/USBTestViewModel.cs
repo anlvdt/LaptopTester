@@ -1,0 +1,256 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
+using System.Collections.ObjectModel;
+
+namespace LaptopTesterPro.UI.ViewModels;
+
+public partial class USBTestViewModel : ObservableObject, IDisposable
+{
+    private readonly IUSBTestService? _usbService;
+    private readonly ILocalizationService? _localization;
+
+    private string L(string key) => _localization?.Get(key) ?? key;
+
+    [ObservableProperty]
+    private bool _isScanning;
+
+    [ObservableProperty]
+    private string _statusMessage = "";
+
+    [ObservableProperty]
+    private int _totalPorts;
+
+    [ObservableProperty]
+    private int _workingPorts;
+
+    public bool IsVirtualMachine => VmDetectionService.IsVirtualMachine;
+    public string VmWarningTitle => L("connectivity.vmTitle");
+    public string VmWarningMessage => IsVirtualMachine
+        ? string.Format(L("usb.vmPhysicalUnavailable"), VmDetectionService.VmType)
+        : string.Empty;
+    public string EmptyPortsMessage => L("usb.noObservedConnections");
+    public string PortListTitle => L("usb.observedConnections");
+    public string TotalPortsLabel => L("usb.observedTotal");
+    public string WorkingPortsLabel => L("usb.detectedWorking");
+
+    public ObservableCollection<USBPortDisplay> UsbPorts { get; } = new();
+    public ObservableCollection<USBDeviceDisplay> ConnectedDevices { get; } = new();
+    public ObservableCollection<USBControllerDisplay> Controllers { get; } = new();
+
+    public USBTestViewModel() : this(null, null) { }
+
+    public USBTestViewModel(IUSBTestService? usbService, ILocalizationService? localization = null)
+    {
+        _usbService = usbService;
+        _localization = localization;
+        StatusMessage = L("usb.clickScan");
+
+        if (_usbService != null)
+        {
+            _usbService.DeviceConnected += OnDeviceConnected;
+            _usbService.DeviceDisconnected += OnDeviceDisconnected;
+        }
+
+        // Initialize ports synchronously (no WMI)
+        InitializePorts();
+        // Don't auto-load controllers - let user click button
+    }
+
+    private void InitializePorts()
+    {
+        UsbPorts.Clear();
+        TotalPorts = 0;
+        WorkingPorts = 0;
+    }
+
+    private async Task LoadControllersAsync()
+    {
+        if (_usbService == null) return;
+
+        try
+        {
+            var controllers = await _usbService.GetControllersAsync();
+            foreach (var controller in controllers)
+            {
+                Controllers.Add(new USBControllerDisplay(controller.Name, controller.Type, controller.PortCount));
+            }
+        }
+        catch (Exception ex) { Serilog.Log.Warning(ex, "[USB] Controller loading failed"); }
+    }
+
+    [RelayCommand]
+    private async Task ScanPortsAsync()
+    {
+        if (_usbService == null)
+        {
+            StatusMessage = L("usb.serviceError");
+            return;
+        }
+
+        IsScanning = true;
+        StatusMessage = L("usb.scanning");
+        ConnectedDevices.Clear();
+        UsbPorts.Clear();
+
+        try
+        {
+            var devices = await _usbService.GetConnectedDevicesAsync();
+            var index = 0;
+            foreach (var device in devices)
+            {
+                index++;
+                ConnectedDevices.Add(new USBDeviceDisplay(
+                    device.Name,
+                    device.PortName,
+                    device.Speed,
+                    device.Manufacturer
+                ));
+                UsbPorts.Add(new USBPortDisplay(
+                    string.Format(L("usb.observedDevice"), index),
+                    L("usb.observedConnection"),
+                    string.IsNullOrWhiteSpace(device.PortName) ? L("usb.portUnknown") : device.PortName,
+                    string.IsNullOrWhiteSpace(device.Speed) ? L("usb.speedUnknown") : device.Speed)
+                {
+                    IsWorking = true,
+                    DeviceName = device.Name
+                });
+            }
+
+            TotalPorts = UsbPorts.Count;
+            WorkingPorts = TotalPorts;
+            StatusMessage = string.Format(L("usb.detected"), ConnectedDevices.Count, WorkingPorts);
+
+            // Update TestResultsStore
+            var status = IsVirtualMachine
+                ? TestStatus.Skipped
+                : WorkingPorts > 0 ? TestStatus.Passed : TestStatus.Warning;
+            var details = IsVirtualMachine
+                ? string.Format(L("usb.vmResult"), ConnectedDevices.Count)
+                : string.Format(L("usb.resultObserved"), ConnectedDevices.Count);
+            TestResultsStore.Instance.UpdateResult(TestNames.USB, status, details);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+
+    [RelayCommand]
+    private void MarkPortWorking(USBPortDisplay port)
+    {
+        port.IsWorking = true;
+        port.DeviceName = L("usb.confirmedWorking");
+        WorkingPorts = UsbPorts.Count(p => p.IsWorking);
+        StatusMessage = string.Format(L("usb.portsWorking"), WorkingPorts, TotalPorts);
+    }
+
+    [RelayCommand]
+    private void ResetTest()
+    {
+        UsbPorts.Clear();
+        ConnectedDevices.Clear();
+        TotalPorts = 0;
+        WorkingPorts = 0;
+        StatusMessage = L("usb.clickScan");
+    }
+
+    private void OnDeviceConnected(object? sender, USBDeviceInfo device)
+    {
+        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        {
+            ConnectedDevices.Add(new USBDeviceDisplay(device.Name, device.PortName, device.Speed, device.Manufacturer));
+            StatusMessage = string.Format(L("usb.newDevice"), device.Name);
+        });
+    }
+
+    private void OnDeviceDisconnected(object? sender, USBDeviceInfo device)
+    {
+        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        {
+            var existing = ConnectedDevices.FirstOrDefault(d => d.Name == device.Name);
+            if (existing != null)
+            {
+                ConnectedDevices.Remove(existing);
+            }
+            StatusMessage = string.Format(L("usb.disconnected"), device.Name);
+        });
+    }
+
+    public void Dispose()
+    {
+        if (_usbService != null)
+        {
+            _usbService.DeviceConnected -= OnDeviceConnected;
+            _usbService.DeviceDisconnected -= OnDeviceDisconnected;
+        }
+        if (_usbService is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
+        GC.SuppressFinalize(this);
+    }
+}
+
+public partial class USBPortDisplay : ObservableObject
+{
+    public string Name { get; }
+    public string Type { get; }
+    public string Position { get; }
+    public string SpeedLabel { get; }
+    public string PowerDelivery { get; }
+
+    [ObservableProperty]
+    private bool _isWorking;
+
+    [ObservableProperty]
+    private string _deviceName = "";
+
+    public string StatusColor => IsWorking ? "Success" : "TextMuted";
+    public string StatusIcon => IsWorking ? "✓" : "○";
+
+    public USBPortDisplay(string name, string type, string position, string? speedLabel = null)
+    {
+        Name = name;
+        Type = type;
+        Position = position;
+        SpeedLabel = speedLabel ?? "---";
+        PowerDelivery = "";
+    }
+}
+
+public class USBDeviceDisplay
+{
+    public string Name { get; }
+    public string Port { get; }
+    public string Speed { get; }
+    public string Manufacturer { get; }
+
+    public USBDeviceDisplay(string name, string port, string speed, string manufacturer)
+    {
+        Name = name;
+        Port = port;
+        Speed = speed;
+        Manufacturer = manufacturer;
+    }
+}
+
+public class USBControllerDisplay
+{
+    public string Name { get; }
+    public string Type { get; }
+    public int PortCount { get; }
+
+    public USBControllerDisplay(string name, string type, int portCount)
+    {
+        Name = name;
+        Type = type;
+        PortCount = portCount;
+    }
+}

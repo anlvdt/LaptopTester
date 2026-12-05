@@ -1,0 +1,24 @@
+{
+  "stryker-config": {
+    "project": "LaptopTesterPro.Core/LaptopTesterPro.Core.csproj",
+    "test-projects": ["LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj"],
+    "reporters": ["html", "progress", "dashboard"],
+    "threshold-high": 80,
+    "threshold-low": 60,
+    "threshold-break": 40,
+    "mutate": [
+      "LaptopTesterPro.Core/Services/QuickTestScoreEngine.cs",
+      "LaptopTesterPro.Core/Services/EvaluationService.cs",
+      "LaptopTesterPro.Core/Services/ValuationService.cs",
+      "LaptopTesterPro.Core/Services/BatteryLifePredictionService.cs",
+      "LaptopTesterPro.Core/Services/BenchmarkReferenceService.cs",
+      "LaptopTesterPro.Core/Models/**/*.cs"
+    ],
+    "ignore-mutations": [
+      "string",
+      "linq"
+    ],
+    "concurrency": 4,
+    "language-version": "latest"
+  }
+}
