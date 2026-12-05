@@ -77,8 +77,8 @@ public partial class WhatsNewDialog : Window
             "3.8.21" => new[]
             {
                 L("whatsnew.v3821.1",
-                    "Sửa cảm biến phần cứng user-mode, ngưỡng SMART NVMe/HDD và phát hiện máy ảo/anti-fake chính xác hơn",
-                    "Fixed user-mode hardware sensors, NVMe/HDD SMART thresholds, and more accurate VM/anti-fake detection"),
+                    "Phiên bản mã nguồn mở GNU GPL v3.0 (mở khóa 100%) — sửa cảm biến user-mode, SMART NVMe, Anti-Fake/Surface và updater kiểm tra SHA-256",
+                    "GNU GPL v3.0 open-source release (100% unlocked) — hardened sensors, NVMe SMART, Anti-Fake/Surface accuracy, and fail-closed SHA-256 updater"),
                 L("whatsnew.v3821.2",
                     "Cải thiện chấm điểm Quick Test, kiểm tra sạc/pin/Wi-Fi/camera/loa và độ tin cậy báo cáo",
                     "Improved Quick Test scoring, charger/battery/Wi-Fi/camera/speaker diagnostics, and report accuracy"),
