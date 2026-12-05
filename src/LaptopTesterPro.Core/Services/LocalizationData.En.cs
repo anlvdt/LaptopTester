@@ -78,7 +78,7 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Hardware not scanned",
             ["dashboard.scanStatusReady"] = "Hardware scanned",
             // WhatsNew bullets (localized; versioned keys)
-            ["whatsnew.v3821.1"] = "Hardened Quick Test, Shop Checkout, Camera, Speaker, and thermal/charger lifecycle cleanup across navigation",
+            ["whatsnew.v3821.1"] = "GNU GPL v3.0 open-source release (100% unlocked) — hardened sensors, NVMe SMART, Anti-Fake/Surface accuracy, and fail-closed SHA-256 updater",
             ["whatsnew.v3821.2"] = "Live History sync, canonical Report keys & source filtering, unified battery thresholds, and SMART health alerts",
             ["whatsnew.v3821.3"] = "Theme-aware Benchmark badges, stress test confirmation guard, and smoother async hardware polling",
             ["whatsnew.v3820.1"] = "Open-source GNU GPL v3.0 — 100% unlocked, direct GitHub Releases auto-updater with SHA-256 verification",
