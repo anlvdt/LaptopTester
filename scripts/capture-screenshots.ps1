@@ -284,7 +284,7 @@ public static class ScreenCaptureHelper
                 method = "CopyFromScreen";
                 using (var g = Graphics.FromImage(bmp))
                 {
-                    g.CopyFromScreen(rect.Left, rect.Top, 0, 0, new Size(w, h), CopyPixelOperation.SourceCopy);
+                    g.CopyFromScreen(rect.Left, rect.Top, 0, 0, new System.Drawing.Size(w, h), CopyPixelOperation.SourceCopy);
                 }
                 uniqueColors = CountUniqueSampleColors(bmp);
             }
