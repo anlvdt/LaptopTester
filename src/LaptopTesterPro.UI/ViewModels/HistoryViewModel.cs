@@ -94,12 +94,11 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
-        var app = Application.Current;
-        var dispatcher = app?.Dispatcher;
+        var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher != null &&
             !dispatcher.HasShutdownStarted &&
-            !dispatcher.CheckAccess() &&
-            app?.MainWindow is { IsLoaded: true })
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
         {
             dispatcher.BeginInvoke(LoadHistory);
         }

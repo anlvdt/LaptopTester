@@ -134,12 +134,11 @@ public partial class SettingsViewModel : ObservableObject
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
-        var app = System.Windows.Application.Current;
-        var dispatcher = app?.Dispatcher;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher != null &&
             !dispatcher.HasShutdownStarted &&
-            !dispatcher.CheckAccess() &&
-            app?.MainWindow is { IsLoaded: true })
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
         {
             dispatcher.BeginInvoke(RefreshHistory);
         }
