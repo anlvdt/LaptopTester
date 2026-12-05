@@ -601,7 +601,7 @@
     <system:String x:Key="Settings.AutoSave">Auto-save reports</system:String>
 
     <system:String x:Key="Settings.About">About</system:String>
-    <system:String x:Key="Settings.OpenSourceLicense">Open-source (PolyForm Noncommercial 1.0.0) — free for personal and educational use; commercial/corporate use prohibited.</system:String>
+    <system:String x:Key="Settings.OpenSourceLicense">Open-source (GNU GPL v3.0) — free to use, study, and share; derivative works must remain open-source under GPL v3.0.</system:String>
     <system:String x:Key="Settings.Version">Version</system:String>
     <system:String x:Key="Settings.Developer">Developed by</system:String>
     <system:String x:Key="Settings.Contact">Contact</system:String>

@@ -42,12 +42,12 @@ public class ThemeManagerTests
     }
 
     [Fact]
-    public void WhatsNew_CurrentRelease_MentionsOpenSourceNonCommercial()
+    public void WhatsNew_CurrentRelease_MentionsGplOpenSource()
     {
         var items = WhatsNewDialog.GetHighlightsForVersion(UpdateService.CurrentVersion);
 
         items.Should().Contain(item =>
-            item.Contains("PolyForm", StringComparison.OrdinalIgnoreCase));
+            item.Contains("GPL", StringComparison.OrdinalIgnoreCase));
         items.Should().Contain(item =>
             item.Contains("100%", StringComparison.OrdinalIgnoreCase));
     }

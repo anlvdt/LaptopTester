@@ -601,7 +601,7 @@
     <system:String x:Key="Settings.AutoSave">Tự động lưu báo cáo</system:String>
 
     <system:String x:Key="Settings.About">Thông Tin</system:String>
-    <system:String x:Key="Settings.OpenSourceLicense">Mã nguồn mở (PolyForm Noncommercial 1.0.0) — miễn phí cho cá nhân và học tập; cấm sử dụng thương mại.</system:String>
+    <system:String x:Key="Settings.OpenSourceLicense">Mã nguồn mở (GNU GPL v3.0) — miễn phí sử dụng và chia sẻ; mọi bản sửa đổi/phân phối lại phải mở nguồn theo GPL v3.0.</system:String>
     <system:String x:Key="Settings.Version">Phiên bản</system:String>
     <system:String x:Key="Settings.Developer">Phát triển bởi</system:String>
     <system:String x:Key="Settings.Contact">Liên hệ</system:String>

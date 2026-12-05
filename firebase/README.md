@@ -2,7 +2,7 @@
 
 ## Overview
 
-Optional Firebase Cloud Functions supporting the Windows WPF desktop application under **PolyForm Noncommercial License 1.0.0** (`/LICENSE`). Firebase Hosting and landing pages have been retired; all releases are published directly via GitHub Releases (`https://github.com/anlvdt/LaptopTester/releases`).
+Optional Firebase Cloud Functions supporting the Windows WPF desktop application under **GNU General Public License v3.0 (`GPL-3.0`)** (`/LICENSE`). Firebase Hosting and landing pages have been retired; all releases are published directly via GitHub Releases (`https://github.com/anlvdt/LaptopTester/releases`).
 
 ## Cloud Functions (`firebase/functions/`)
 

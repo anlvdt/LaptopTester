@@ -1,6 +1,6 @@
 # LaptopTester
 
-Phần mềm kiểm tra và chẩn đoán phần cứng laptop trên Windows — **mã nguồn mở cho cộng đồng, hoàn toàn miễn phí cho nhu cầu cá nhân, phi thương mại**.
+Phần mềm kiểm tra và chẩn đoán phần cứng laptop trên Windows — **phần mềm mã nguồn mở (GNU GPL v3.0) miễn phí cho cộng đồng**.
 
 > Required Notice: Copyright 2025-2026 Le Van An and LaptopTester Contributors (https://github.com/anlvdt/LaptopTester)
 
@@ -8,16 +8,15 @@ Phần mềm kiểm tra và chẩn đoán phần cứng laptop trên Windows —
 
 ## Giấy phép & Quyền sử dụng / License & Terms
 
-Dự án được phát hành theo **[PolyForm Noncommercial License 1.0.0](LICENSE)**:
+Dự án được phát hành theo **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** (giấy phép mã nguồn mở đạt chuẩn OSI):
 
-- **Được phép (Miễn phí):**
-  - Bất kỳ ai đều có thể tải về, sử dụng cho nhu cầu **cá nhân**, **học tập**, **nghiên cứu** hoặc trong các tổ chức phi lợi nhuận/giáo dục.
-  - Xem mã nguồn, fork, chỉnh sửa và đóng góp cải tiến cho cộng đồng thông qua Pull Request & Issue.
+- **Được phép (Miễn phí & Tự do):**
+  - Bất kỳ ai đều có thể tải về, sử dụng, nghiên cứu mã nguồn, chỉnh sửa, fork và chia sẻ/phân phối lại.
   - Toàn bộ tính năng trong ứng dụng đều được **mở khóa 100%** — **không key bản quyền, không dùng thử, không quảng cáo, không affiliate, không donate, không watermark**.
-- **Không được phép (Nghiêm cấm):**
-  - Sử dụng cho mục đích **thương mại**, cửa hàng mua bán/sửa chữa laptop, công ty, doanh nghiệp, tập đoàn hoặc dịch vụ thu phí nếu chưa có giấy phép thương mại bằng văn bản từ tác giả.
+- **Điều kiện Copyleft bắt buộc (GPL-3.0):**
+  - Mọi phiên bản chỉnh sửa hoặc phân phối lại (bao gồm bản dựng biên dịch/đóng gói lại) **bắt buộc phải công khai đầy đủ mã nguồn tương ứng theo đúng giấy phép GNU GPL v3.0** và giữ nguyên thông báo bản quyền/giấy phép gốc.
 
-> **English:** LaptopTester is source-available for **non-commercial and personal use only** under the [PolyForm Noncommercial License 1.0.0](LICENSE). Anyone is welcome to use it for personal needs, inspect the code, fork, and contribute. Commercial use, including use by shops, companies, corporations, or paid services, is strictly prohibited without separate written permission.
+> **English:** LaptopTester is free and open-source software licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. Anyone is free to use, study, modify, and redistribute it. Under GPL-3.0 copyleft terms, any modified or redistributed derivative work **must** disclose its complete corresponding source code under GNU GPL v3.0 and preserve copyright and license notices. All features are 100% unlocked with zero ads, affiliate links, paywalls, or watermarks.
 
 ---
 
@@ -74,10 +73,17 @@ dotnet build src/LaptopTesterPro.sln -c Release -p:EnableWindowsTargeting=true
 
 ---
 
+## Chính Sách Ký Số / Code Signing Policy
+
+- Xem chi tiết tại [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) (đã chuẩn bị theo tiêu chuẩn SignPath Foundation cho dự án GNU GPL v3.0; mọi bản phát hành đều đi kèm `SHA256SUMS.txt` và `MALWARE_SCAN_REPORT.txt`).
+
+---
+
 ## Đóng góp / Contributing
 
 Rất hoan nghênh mọi đóng góp từ cộng đồng! Vui lòng xem:
 - [Hướng dẫn đóng góp (`CONTRIBUTING.md`)](CONTRIBUTING.md)
 - [Quy tắc ứng xử (`CODE_OF_CONDUCT.md`)](CODE_OF_CONDUCT.md)
+- [Chính sách ký số (`CODE_SIGNING_POLICY.md`)](CODE_SIGNING_POLICY.md)
 - [Giấy phép (`LICENSE`)](LICENSE)
 - [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases)

@@ -7,13 +7,14 @@ public class OpenSourcePolicyTests
     private static readonly string RepoRoot = FindRepoRoot();
 
     [Fact]
-    public void LicenseFile_ShouldUsePolyFormNoncommercial100()
+    public void LicenseFile_ShouldUseGnuGplV3()
     {
         var licensePath = Path.Combine(RepoRoot, "LICENSE");
         File.Exists(licensePath).Should().BeTrue("root LICENSE file must exist for open-source release");
 
         var content = File.ReadAllText(licensePath);
-        content.Should().Contain("PolyForm Noncommercial License 1.0.0");
+        content.Should().Contain("GNU GENERAL PUBLIC LICENSE");
+        content.Should().Contain("Version 3, 29 June 2007");
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public class OpenSourcePolicyTests
             }
         }
 
-        violations.Should().BeEmpty("open-source non-commercial release must not ship ads, affiliate links, or license gates");
+        violations.Should().BeEmpty("open-source GPL-3.0 release must not ship ads, affiliate links, or license gates");
     }
 
     private static string FindRepoRoot()

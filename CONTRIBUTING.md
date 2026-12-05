@@ -1,19 +1,19 @@
 # Đóng góp cho LaptopTester / Contributing to LaptopTester
 
-Cảm ơn bạn đã quan tâm và đóng góp cho **LaptopTester**! Dự án được mở nguồn cho cộng đồng với mục tiêu phi thương mại, giúp mọi người kiểm tra và đánh giá laptop minh bạch hơn.
+Cảm ơn bạn đã quan tâm và đóng góp cho **LaptopTester**! Dự án được mở nguồn cho cộng đồng theo giấy phép **GNU GPL v3.0**, giúp mọi người kiểm tra và đánh giá laptop minh bạch hơn.
 
-Thank you for your interest in contributing to **LaptopTester**! This project is open to the community for non-commercial purposes to help people inspect and evaluate laptops transparently.
+Thank you for your interest in contributing to **LaptopTester**! This project is free and open-source software under **GNU GPL v3.0** to help people inspect and evaluate laptops transparently.
 
 ---
 
 ## Giấy phép đóng góp / Contribution Licensing
 
-Tất cả các đóng góp (Pull Request, Issue, patch, tài liệu) gửi vào kho mã nguồn này đều được cấp phép theo **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
+Tất cả các đóng góp (Pull Request, Issue, patch, tài liệu) gửi vào kho mã nguồn này đều được cấp phép theo **[GNU General Public License v3.0 (`GPL-3.0`)](LICENSE)**.
 
-- **Được phép:** Sử dụng cá nhân, học tập, nghiên cứu, thử nghiệm, fork, sửa lỗi và phát triển tính năng mới cho mục đích phi thương mại.
-- **Không được phép:** Sử dụng cho mục đích thương mại, cửa hàng kinh doanh/sửa chữa laptop, công ty, doanh nghiệp, tập đoàn hoặc tích hợp vào dịch vụ thu phí khi chưa có thỏa thuận văn bản riêng từ tác giả.
+- **Được phép:** Sử dụng, học tập, nghiên cứu, sửa đổi, fork và phân phối lại hoàn toàn tự do theo điều khoản GPL-3.0.
+- **Điều kiện Copyleft:** Mọi bản sửa đổi hoặc phân phối lại đều phải mở đầy đủ mã nguồn tương ứng theo đúng **GNU GPL v3.0** và giữ nguyên thông báo bản quyền gốc.
 
-All contributions submitted to this repository are licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
+All contributions submitted to this repository are licensed under the **[GNU General Public License v3.0 (`GPL-3.0`)](LICENSE)**; any modified or redistributed derivative work must remain open-source under GPL-3.0.
 
 ---
 

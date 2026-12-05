@@ -14,7 +14,8 @@
     <AssemblyName>LaptopTester-v$(Version)</AssemblyName>
     <Product>LaptopTester v$(Version)</Product>
     <AssemblyTitle>LaptopTester v$(Version)</AssemblyTitle>
-    <Description>Portable non-commercial open-source laptop hardware diagnostic tool (CPU, battery, storage, sensors).</Description>
+    <Description>Portable open-source (GPL-3.0) laptop hardware diagnostic tool (CPU, battery, storage, sensors).</Description>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Company>anlvdt</Company>
     <Authors>anlvdt</Authors>
     <Copyright>Copyright © anlvdt</Copyright>

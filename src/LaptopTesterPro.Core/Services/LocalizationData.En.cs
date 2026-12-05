@@ -78,7 +78,7 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Hardware not scanned",
             ["dashboard.scanStatusReady"] = "Hardware scanned",
             // WhatsNew bullets (localized; versioned keys)
-            ["whatsnew.v3820.1"] = "Open-source PolyForm Noncommercial 1.0.0 — 100% unlocked, direct GitHub Releases auto-updater with SHA-256 verification",
+            ["whatsnew.v3820.1"] = "Open-source GNU GPL v3.0 — 100% unlocked, direct GitHub Releases auto-updater with SHA-256 verification",
             ["whatsnew.v3820.2"] = "Hardened HTTP(S) URL handling, Authenticode-verified DiskSpd execution, atomic DPAPI Settings, and Windows 11 24H2+ WMI licensing check",
             ["whatsnew.v3820.3"] = "Unified hardware sensor provider, full IDisposable/async cleanup, and anonymous usage telemetry opt-out toggle in Settings",
             ["whatsnew.v3819.1"] = "Open-sourced under PolyForm Noncommercial 1.0.0 — 100% unlocked, zero ads, no license keys, no donations",
