@@ -167,14 +167,16 @@ internal static class ServiceCollectionExtensions
             sp.GetService<IReportService>(),
             sp.GetService<IHardwareService>(),
             sp.GetService<IWorkflowService>(),
-            sp.GetService<ISettingsService>()
+            sp.GetService<ISettingsService>(),
+            sp.GetService<ILocalizationService>()
         ));
         services.AddSingleton<LicenseCheckViewModel>(sp => new LicenseCheckViewModel(
             sp.GetService<ILicenseCheckService>(),
             sp.GetService<ILocalizationService>()
         ));
         services.AddSingleton<PhysicalInspectionViewModel>(sp => new PhysicalInspectionViewModel(
-            sp.GetRequiredService<ILocalizationService>()
+            sp.GetRequiredService<ILocalizationService>(),
+            sp.GetService<IHardwareService>()
         ));
         services.AddSingleton<BIOSCheckViewModel>(sp => new BIOSCheckViewModel(
             sp.GetService<ILocalizationService>()
@@ -283,7 +285,7 @@ internal static class ServiceCollectionExtensions
             sp.GetService<IReportService>(),
             sp.GetService<ISettingsService>()
         ));
-        services.AddSingleton<CompareViewModel>();
+        services.AddTransient<CompareViewModel>();
         services.AddSingleton<OnboardingViewModel>(sp => new OnboardingViewModel(
             sp.GetRequiredService<ISettingsService>(),
             sp.GetRequiredService<ILocalizationService>()

@@ -151,7 +151,7 @@ public partial class MainViewModel : ObservableObject
         }
         
         // Navigate to test screen (don't push to history to avoid incorrect back navigation)
-        CleanupCurrentView();
+        CleanupCurrentView(isQuickTestSubNavigation: true);
         CurrentPage = e.PageName;
         CurrentView = GetViewModelForPage(e.PageName);
     }
@@ -512,31 +512,34 @@ public partial class MainViewModel : ObservableObject
     private void GoHome()
     {
         CleanupCurrentView();
-        
+
+        _activeQuickTestWizard?.StopTestCommand.Execute(null);
+        _quickTestNav?.EndQuickTestMode();
+        _activeQuickTestWizard = null;
+
         _navigationHistory.Clear();
         CurrentPage = NavigationPages.Dashboard;
         CurrentView = _serviceProvider.GetService<DashboardViewModel>();
         CanGoBack = false;
-        _activeQuickTestWizard = null;
     }
 
     /// <summary>
     /// Stops hardware preview/playback for the leaving view.
     /// ViewModel.Dispose must NOT dispose DI Singleton services.
     /// </summary>
-    private void CleanupCurrentView()
+    private void CleanupCurrentView(bool isQuickTestSubNavigation = false)
     {
         if (CurrentView is CameraTestViewModel cameraVm)
         {
-            cameraVm.Dispose();
+            _ = cameraVm.DeactivateAsync();
         }
         else if (CurrentView is SpeakerTestViewModel speakerVm)
         {
-            speakerVm.Dispose();
+            _ = speakerVm.StopAsync();
         }
         else if (CurrentView is MicrophoneTestViewModel micVm)
         {
-            micVm.Dispose();
+            micVm.Deactivate();
         }
         else if (CurrentView is KeyboardTestViewModel keyboardVm)
         {
@@ -544,6 +547,53 @@ public partial class MainViewModel : ObservableObject
             // Unloaded immediately. End the capture session explicitly so the
             // shared report can never remain in the Running state.
             keyboardVm.StopTestCommand.Execute(null);
+        }
+        else if (CurrentView is TemperatureViewModel tempVm)
+        {
+            tempVm.Deactivate();
+        }
+        else if (CurrentView is ChargerTestViewModel chargerVm)
+        {
+            chargerVm.Deactivate();
+        }
+        else if (CurrentView is BenchmarkViewModel benchVm)
+        {
+            benchVm.Deactivate();
+        }
+        else if (CurrentView is BatteryTestViewModel batteryVm)
+        {
+            batteryVm.Deactivate();
+        }
+        else if (CurrentView is StorageTestViewModel storageVm)
+        {
+            storageVm.StopTestCommand.Execute(null);
+        }
+        else if (CurrentView is ConnectivityViewModel connVm)
+        {
+            connVm.Deactivate();
+        }
+        else if (CurrentView is ShopCheckoutViewModel checkoutVm)
+        {
+            checkoutVm.Deactivate();
+        }
+
+        if (!isQuickTestSubNavigation)
+        {
+            if (CurrentView is QuickTestWizardViewModel wizardVm)
+            {
+                wizardVm.StopTestCommand.Execute(null);
+                _quickTestNav?.EndQuickTestMode();
+                _activeQuickTestWizard = null;
+            }
+            else if (_activeQuickTestWizard != null)
+            {
+                _activeQuickTestWizard.StopTestCommand.Execute(null);
+                _quickTestNav?.EndQuickTestMode();
+                _activeQuickTestWizard = null;
+            }
+
+            if (CurrentView is KeyboardTestViewModel kbVm)
+                kbVm.NotifyQuickTestModeChanged();
         }
     }
 
@@ -563,8 +613,8 @@ public partial class MainViewModel : ObservableObject
             "License" => _serviceProvider.GetService<LicenseCheckViewModel>(),
             "Physical" => _serviceProvider.GetService<PhysicalInspectionViewModel>(),
             "BIOS" => _serviceProvider.GetService<BIOSCheckViewModel>(),
-            "Keyboard" => _serviceProvider.GetService<KeyboardTestViewModel>(),
-            "Temperature" => _serviceProvider.GetService<TemperatureViewModel>(),
+            "Keyboard" => ActivateKeyboard(_serviceProvider.GetService<KeyboardTestViewModel>()),
+            "Temperature" => ActivateTemperature(_serviceProvider.GetService<TemperatureViewModel>()),
             "Display" => _serviceProvider.GetService<DisplayTestViewModel>(),
             "Speaker" => _serviceProvider.GetService<SpeakerTestViewModel>(),
             "Microphone" => _serviceProvider.GetService<MicrophoneTestViewModel>(),
@@ -573,7 +623,7 @@ public partial class MainViewModel : ObservableObject
             "USB" => _serviceProvider.GetService<USBTestViewModel>(),
             "Storage" => _serviceProvider.GetService<StorageTestViewModel>(),
             "Battery" => _serviceProvider.GetService<BatteryTestViewModel>(),
-            "ChargerTest" => _serviceProvider.GetService<ChargerTestViewModel>(),
+            "ChargerTest" => ActivateCharger(_serviceProvider.GetService<ChargerTestViewModel>()),
             "Benchmark" => _serviceProvider.GetService<BenchmarkViewModel>(),
             "Report" => _serviceProvider.GetService<ReportViewModel>(),
             "Connectivity" => _serviceProvider.GetService<ConnectivityViewModel>(),
@@ -592,5 +642,23 @@ public partial class MainViewModel : ObservableObject
             "ShopCheckout" => _serviceProvider.GetService<ShopCheckoutViewModel>(),
             _ => _serviceProvider.GetService<DashboardViewModel>()
         };
+    }
+
+    private static KeyboardTestViewModel? ActivateKeyboard(KeyboardTestViewModel? vm)
+    {
+        vm?.NotifyQuickTestModeChanged();
+        return vm;
+    }
+
+    private static TemperatureViewModel? ActivateTemperature(TemperatureViewModel? vm)
+    {
+        vm?.Activate();
+        return vm;
+    }
+
+    private static ChargerTestViewModel? ActivateCharger(ChargerTestViewModel? vm)
+    {
+        vm?.Activate();
+        return vm;
     }
 }

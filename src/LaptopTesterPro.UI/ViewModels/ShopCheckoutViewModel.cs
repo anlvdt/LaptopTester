@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.Views;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
@@ -16,7 +17,7 @@ namespace LaptopTesterPro.UI.ViewModels;
 /// Shop Checkout wizard (v3.6 PR2–PR5): Context → Scan → Verdict → Export.
 /// Orchestrates <see cref="IShopCheckoutService"/> and buyer-safe export.
 /// </summary>
-public partial class ShopCheckoutViewModel : ObservableObject
+public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 {
     private readonly IShopCheckoutService _checkoutService;
     private readonly IReportService? _reportService;
@@ -27,6 +28,8 @@ public partial class ShopCheckoutViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private ShopCheckoutSession? _session;
     private string? _lastExportPath;
+    private volatile bool _isDeactivated;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -96,15 +99,28 @@ public partial class ShopCheckoutViewModel : ObservableObject
 
         if (_localization != null)
         {
-            _localization.LanguageChanged += () =>
+            _localization.LanguageChanged += OnLanguageChanged;
+        }
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        if (_dispatcher.CheckAccess())
+        {
+            if (!IsRunning)
+                StatusText = L("shopCheckout.ready");
+            RefreshModuleTitles();
+        }
+        else
+        {
+            _dispatcher.BeginInvoke(() =>
             {
-                _dispatcher.Invoke(() =>
-                {
-                    if (!IsRunning)
-                        StatusText = L("shopCheckout.ready");
-                    RefreshModuleTitles();
-                });
-            };
+                if (_disposed) return;
+                if (!IsRunning)
+                    StatusText = L("shopCheckout.ready");
+                RefreshModuleTitles();
+            });
         }
     }
 
@@ -163,6 +179,7 @@ public partial class ShopCheckoutViewModel : ObservableObject
     {
         if (IsRunning) return;
 
+        _isDeactivated = false;
         CurrentStep = 2;
         IsRunning = true;
         HasSession = false;
@@ -174,7 +191,11 @@ public partial class ShopCheckoutViewModel : ObservableObject
         ResetModules();
         StatusText = L("shopCheckout.scanning");
 
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+
         var request = new ShopCheckoutRequest(
             Mode: IsBuyMode ? ShopCheckoutMode.Buy : ShopCheckoutMode.Sell,
             Note: string.IsNullOrWhiteSpace(Note) ? null : Note.Trim());
@@ -184,7 +205,7 @@ public partial class ShopCheckoutViewModel : ObservableObject
         try
         {
             // Service runs fail-soft modules; progress is marshalled to UI via OnProgress.
-            var session = await _checkoutService.RunAsync(request, progress, _cts.Token)
+            var session = await _checkoutService.RunAsync(request, progress, cts.Token)
                 .ConfigureAwait(true);
 
             ApplySession(session);
@@ -201,17 +222,21 @@ public partial class ShopCheckoutViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"{L("shopCheckout.error")}: {ex.Message}";
-            CustomDialog.Show(
-                L("shopCheckout.errorTitle"),
-                StatusText,
-                DialogType.Error);
+            if (!_isDeactivated && !_disposed && !cts.IsCancellationRequested)
+            {
+                CustomDialog.Show(
+                    L("shopCheckout.errorTitle"),
+                    StatusText,
+                    DialogType.Error);
+            }
             CurrentStep = 1;
         }
         finally
         {
             IsRunning = false;
-            _cts?.Dispose();
-            _cts = null;
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
@@ -298,6 +323,47 @@ public partial class ShopCheckoutViewModel : ObservableObject
         ModuleErrorsText = session.ModuleErrors.Count == 0
             ? ""
             : string.Join(Environment.NewLine, session.ModuleErrors);
+
+        PublishModuleResultsToStore(session);
+    }
+
+    private void PublishModuleResultsToStore(ShopCheckoutSession session)
+    {
+        var store = TestResultsStore.Instance;
+        store.UpdateResult(
+            TestNames.Hardware,
+            session.Hardware != null ? TestStatus.Passed : TestStatus.Warning,
+            DetailHardware,
+            TestSource.Workflow);
+
+        if (session.AntiFake != null)
+        {
+            var afStatus = session.AntiFake.OverallRisk switch
+            {
+                SpoofingRisk.None or SpoofingRisk.Low => TestStatus.Passed,
+                SpoofingRisk.Medium => TestStatus.Warning,
+                _ => TestStatus.Failed
+            };
+            store.UpdateResult(TestNames.AntiFake, afStatus, DetailAntiFake, TestSource.Workflow);
+        }
+
+        if (session.Battery != null)
+        {
+            var batStatus = GetBatteryHealthStatus(session.Battery.HealthPercent);
+            store.UpdateResult(TestNames.Battery, batStatus, DetailBattery, TestSource.Workflow);
+        }
+        else
+        {
+            store.UpdateResult(TestNames.Battery, TestStatus.Skipped, DetailBattery, TestSource.Workflow);
+        }
+    }
+
+    private static TestStatus GetBatteryHealthStatus(double healthPercent)
+    {
+        if (healthPercent < 0) return TestStatus.Warning;
+        return healthPercent >= 80 ? TestStatus.Passed
+            : healthPercent >= 60 ? TestStatus.Warning
+            : TestStatus.Failed;
     }
 
     private string LocalizeBand(string band) => band switch
@@ -559,8 +625,7 @@ public partial class ShopCheckoutViewModel : ObservableObject
             new()
             {
                 TestName = L("shopCheckout.module.battery"),
-                Status = session.Battery == null ? "Skipped" :
-                    session.Battery.HealthPercent < 70 ? "Warning" : "Passed",
+                Status = session.Battery == null ? "Skipped" : GetBatteryHealthStatus(session.Battery.HealthPercent).ToString(),
                 Details = DetailBattery
             }
         };
@@ -674,8 +739,7 @@ public partial class ShopCheckoutViewModel : ObservableObject
             }
             else
             {
-                var st = session.Battery.HealthPercent >= 80 ? TestStatus.Passed
-                    : session.Battery.HealthPercent >= 60 ? TestStatus.Warning : TestStatus.Failed;
+                var st = GetBatteryHealthStatus(session.Battery.HealthPercent);
                 Add("Battery", st,
                     $"{session.Battery.HealthPercent:F0}% health, {session.Battery.CycleCount} cycles");
             }
@@ -717,6 +781,23 @@ public partial class ShopCheckoutViewModel : ObservableObject
         foreach (var c in Path.GetInvalidFileNameChars())
             name = name.Replace(c, '_');
         return name.Trim();
+    }
+
+    public void Deactivate()
+    {
+        _isDeactivated = true;
+        _cts?.Cancel();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _isDeactivated = true;
+        _cts?.Cancel();
+        if (_localization != null)
+            _localization.LanguageChanged -= OnLanguageChanged;
+        GC.SuppressFinalize(this);
     }
 }
 

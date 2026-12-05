@@ -12,6 +12,8 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private CancellationTokenSource? _cts;
+    private long _playbackGeneration;
+    private string? _activeChannelKey;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -124,14 +126,22 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         
         if (_speakerService != null)
         {
-            _speakerService.LeftLevelChanged += (_, level) => 
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() => LeftLevel = level);
-            _speakerService.RightLevelChanged += (_, level) => 
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() => RightLevel = level);
+            _speakerService.LeftLevelChanged += OnLeftLevelChanged;
+            _speakerService.RightLevelChanged += OnRightLevelChanged;
         }
 
         _ = LoadSpeakerInfoAsync();
         OnPropertyChanged(nameof(IsInQuickTestMode));
+    }
+
+    private void OnLeftLevelChanged(object? sender, double level)
+    {
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() => LeftLevel = level);
+    }
+
+    private void OnRightLevelChanged(object? sender, double level)
+    {
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() => RightLevel = level);
     }
 
     private void ResetButtonLabels()
@@ -235,157 +245,158 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         return "16-bit";
     }
 
-    [RelayCommand]
-    private async Task PlayLeftChannelAsync()
+    private async Task StartChannelPlaybackAsync(
+        string channelKey,
+        Action setButtonActive,
+        string currentTestText,
+        string statusText,
+        Func<CancellationToken, Task>? playAction)
     {
-        if (IsPlaying && CurrentTest.Contains(L("speaker.playingLeft"))) { await StopAsync(); return; }
+        if (IsPlaying && string.Equals(_activeChannelKey, channelKey, StringComparison.Ordinal))
+        {
+            await StopAsync();
+            return;
+        }
+
         await StopAsync();
-        
-        _cts = new CancellationTokenSource();
+
+        var gen = Interlocked.Increment(ref _playbackGeneration);
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+        var token = cts.Token;
+
+        _activeChannelKey = channelKey;
         IsPlaying = true;
-        LeftButtonIcon = "\xE71A"; // Stop
-        LeftButtonText = L("btn.stop");
-        CurrentTest = $"{L("speaker.playingLeft")} (Click to Stop)";
-        StatusMessage = L("speaker.testingLeft");
+        setButtonActive();
+        CurrentTest = currentTestText;
+        StatusMessage = statusText;
 
         TaskHelpers.SafeFireAndForget(Task.Run(async () =>
         {
-            try { if (_speakerService != null) await _speakerService.PlayTestToneAsync(AudioChannel.Left, -1, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { 
-                 if (!_cts.Token.IsCancellationRequested) await StopAsync(); 
+            try
+            {
+                if (playAction != null)
+                    await playAction(token);
             }
-        }), "Speaker.PlayLeft");
+            catch (OperationCanceledException)
+            {
+                // Expected on channel switch or stop
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "[Speaker] Audio playback failed");
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested && Interlocked.Read(ref _playbackGeneration) == gen)
+                {
+                    await StopForGenerationAsync(gen);
+                }
+            }
+        }), $"Speaker.{channelKey}");
     }
 
     [RelayCommand]
-    private async Task PlayRightChannelAsync()
-    {
-        if (IsPlaying && CurrentTest.Contains(L("speaker.playingRight"))) { await StopAsync(); return; }
-        await StopAsync();
-        
-        _cts = new CancellationTokenSource();
-        IsPlaying = true;
-        RightButtonIcon = "\xE71A"; // Stop
-        RightButtonText = L("btn.stop");
-        CurrentTest = $"{L("speaker.playingRight")} (Click to Stop)";
-        StatusMessage = L("speaker.testingRight");
+    private Task PlayLeftChannelAsync() => StartChannelPlaybackAsync(
+        "left",
+        () =>
+        {
+            LeftButtonIcon = "\xE71A";
+            LeftButtonText = L("btn.stop");
+        },
+        $"{L("speaker.playingLeft")} (Click to Stop)",
+        L("speaker.testingLeft"),
+        _speakerService == null ? null : ct => _speakerService.PlayTestToneAsync(AudioChannel.Left, -1, ct));
 
-        TaskHelpers.SafeFireAndForget(Task.Run(async () => {
-            try { if (_speakerService != null) await _speakerService.PlayTestToneAsync(AudioChannel.Right, -1, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { if (!_cts.Token.IsCancellationRequested) await StopAsync(); }
-        }), "Speaker.Playback");
+    [RelayCommand]
+    private Task PlayRightChannelAsync() => StartChannelPlaybackAsync(
+        "right",
+        () =>
+        {
+            RightButtonIcon = "\xE71A";
+            RightButtonText = L("btn.stop");
+        },
+        $"{L("speaker.playingRight")} (Click to Stop)",
+        L("speaker.testingRight"),
+        _speakerService == null ? null : ct => _speakerService.PlayTestToneAsync(AudioChannel.Right, -1, ct));
+
+    [RelayCommand]
+    private Task PlayBothChannelsAsync() => StartChannelPlaybackAsync(
+        "both",
+        () =>
+        {
+            BothButtonIcon = "\xE71A";
+            BothButtonText = L("btn.stop");
+        },
+        $"{L("speaker.playingBoth")} (Click to Stop)",
+        L("speaker.testingBoth"),
+        _speakerService == null ? null : ct => _speakerService.PlayTestToneAsync(AudioChannel.Both, -1, ct));
+
+    [RelayCommand]
+    private Task PlayStereoTestAsync() => StartChannelPlaybackAsync(
+        "stereo",
+        () =>
+        {
+            StereoButtonIcon = "\xE71A";
+            StereoButtonText = L("btn.stop");
+        },
+        $"{L("speaker.testingStereoLR")} (Click to Stop)",
+        L("speaker.stereoLRHint"),
+        _speakerService == null ? null : ct => _speakerService.PlayStereoTestAsync(-1, ct));
+
+    [RelayCommand]
+    private Task PlayFrequencySweepAsync() => StartChannelPlaybackAsync(
+        "sweep",
+        () =>
+        {
+            SweepButtonIcon = "\xE71A";
+            SweepButtonText = L("btn.stop");
+        },
+        L("speaker.testingSweep"),
+        L("speaker.sweepHint"),
+        _speakerService == null ? null : ct => _speakerService.PlayFrequencySweepAsync(20, 20000, 10000, ct));
+
+    [RelayCommand]
+    private Task PlayPinkNoiseAsync() => StartChannelPlaybackAsync(
+        "pink",
+        () =>
+        {
+            PinkNoiseButtonIcon = "\xE71A";
+            PinkNoiseButtonText = L("btn.stop");
+        },
+        L("speaker.testingPinkNoise"),
+        L("speaker.pinkNoiseHint"),
+        _speakerService == null ? null : ct => _speakerService.PlayPinkNoiseAsync(10000, ct));
+
+    [RelayCommand]
+    private Task PlayDemoMusicAsync() => StartChannelPlaybackAsync(
+        "demo",
+        () =>
+        {
+            DemoButtonIcon = "\xE71A";
+            DemoButtonText = L("btn.stop");
+        },
+        L("speaker.testingMusic"),
+        L("speaker.musicHint"),
+        _speakerService == null ? null : ct => _speakerService.PlayDemoMusicAsync(30000, ct));
+
+    private Task StopForGenerationAsync(long expectedGeneration)
+    {
+        if (Interlocked.Read(ref _playbackGeneration) != expectedGeneration)
+            return Task.CompletedTask;
+        return StopAsync();
     }
 
     [RelayCommand]
-    private async Task PlayBothChannelsAsync()
+    public Task StopAsync()
     {
-        if (IsPlaying && CurrentTest.Contains(L("speaker.playingBoth"))) { await StopAsync(); return; }
-        await StopAsync();
-        
-        _cts = new CancellationTokenSource();
-        IsPlaying = true;
-        BothButtonIcon = "\xE71A"; // Stop
-        BothButtonText = L("btn.stop");
-        CurrentTest = $"{L("speaker.playingBoth")} (Click to Stop)";
-        StatusMessage = L("speaker.testingBoth");
-
-        TaskHelpers.SafeFireAndForget(Task.Run(async () => {
-            try { if (_speakerService != null) await _speakerService.PlayTestToneAsync(AudioChannel.Both, -1, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { if (!_cts.Token.IsCancellationRequested) await StopAsync(); }
-        }), "Speaker.Playback");
-    }
-    
-    // ... skipping sweeps ...
-
-    [RelayCommand]
-    private async Task PlayStereoTestAsync()
-    {
-        if (IsPlaying && CurrentTest.Contains(L("speaker.testingStereoLR"))) { await StopAsync(); return; }
-        await StopAsync();
-        
-        _cts = new CancellationTokenSource();
-        IsPlaying = true;
-        StereoButtonIcon = "\xE71A"; // Stop
-        StereoButtonText = L("btn.stop");
-        CurrentTest = $"{L("speaker.testingStereoLR")} (Click to Stop)";
-        StatusMessage = L("speaker.stereoLRHint");
-
-        TaskHelpers.SafeFireAndForget(Task.Run(async () => {
-            try { if (_speakerService != null) await _speakerService.PlayStereoTestAsync(-1, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { if (!_cts.Token.IsCancellationRequested) await StopAsync(); }
-        }), "Speaker.Playback");
-    }
-
-    [RelayCommand]
-    private async Task PlayFrequencySweepAsync()
-    {
-        if (IsPlaying) { await StopAsync(); return; }
-        await StopAsync();
-        
-        IsPlaying = true;
-        SweepButtonIcon = "\xE71A"; // Stop
-        SweepButtonText = L("btn.stop");
-        CurrentTest = L("speaker.testingSweep"); 
-        StatusMessage = L("speaker.sweepHint");
-
-        _cts = new CancellationTokenSource();
-        TaskHelpers.SafeFireAndForget(Task.Run(async () => {
-            try { if (_speakerService != null) await _speakerService.PlayFrequencySweepAsync(20, 20000, 10000, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { if (!_cts.Token.IsCancellationRequested) await StopAsync(); }
-        }), "Speaker.Playback");
-    }
-
-    [RelayCommand]
-    private async Task PlayPinkNoiseAsync()
-    {
-        if (IsPlaying) { await StopAsync(); return; }
-        await StopAsync();
-
-        IsPlaying = true;
-        PinkNoiseButtonIcon = "\xE71A"; // Stop
-        PinkNoiseButtonText = L("btn.stop");
-        CurrentTest = L("speaker.testingPinkNoise");
-        StatusMessage = L("speaker.pinkNoiseHint");
-
-        _cts = new CancellationTokenSource();
-        TaskHelpers.SafeFireAndForget(Task.Run(async () => {
-            try { if (_speakerService != null) await _speakerService.PlayPinkNoiseAsync(10000, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { if (!_cts.Token.IsCancellationRequested) await StopAsync(); }
-        }), "Speaker.Playback");
-    }
-
-    [RelayCommand]
-    private async Task PlayDemoMusicAsync()
-    {
-        if (IsPlaying) { await StopAsync(); return; }
-        await StopAsync();
-        
-        IsPlaying = true;
-        DemoButtonIcon = "\xE71A"; // Stop
-        DemoButtonText = L("btn.stop");
-        CurrentTest = L("speaker.testingMusic");
-        StatusMessage = L("speaker.musicHint");
-
-        _cts = new CancellationTokenSource();
-        TaskHelpers.SafeFireAndForget(Task.Run(async () => {
-            try { if (_speakerService != null) await _speakerService.PlayDemoMusicAsync(30000, _cts.Token); }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Speaker] Audio playback failed"); }
-            finally { if (!_cts.Token.IsCancellationRequested) await StopAsync(); }
-        }), "Speaker.Playback");
-    }
-
-    // ...
-
-    [RelayCommand]
-    private Task StopAsync()
-    {
-        _cts?.Cancel();
+        Interlocked.Increment(ref _playbackGeneration);
+        _activeChannelKey = null;
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
         _speakerService?.Stop();
         return RunOnUiAsync(ResetPlaybackUi);
     }
@@ -395,6 +406,7 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         IsPlaying = false;
         LeftLevel = 0;
         RightLevel = 0;
+        CurrentTest = L("speaker.notTested");
         ResetButtonLabels();
     }
 
@@ -491,11 +503,18 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
-        // Stop playback only — DI owns the Singleton ISpeakerTestService lifetime
-        _speakerService?.Stop();
+        Interlocked.Increment(ref _playbackGeneration);
+        _activeChannelKey = null;
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+        if (_speakerService != null)
+        {
+            _speakerService.LeftLevelChanged -= OnLeftLevelChanged;
+            _speakerService.RightLevelChanged -= OnRightLevelChanged;
+            // Stop playback only — DI owns the Singleton ISpeakerTestService lifetime
+            _speakerService.Stop();
+        }
         GC.SuppressFinalize(this);
     }
 }

@@ -20,6 +20,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ITestHistoryService? _historyService;
     private readonly IFeedbackService? _feedbackService;
 
+    private bool _isLoadingSettings;
+
     /// <summary>Brand + version for About card.</summary>
     public string AppDisplayName => $"LaptopTester v{UpdateService.CurrentVersion}";
 
@@ -124,8 +126,19 @@ public partial class SettingsViewModel : ObservableObject
         _historyService = historyService;
         _feedbackService = feedbackService;
         _localization.LanguageChanged += UpdateLabels;
+        if (_historyService != null)
+            _historyService.HistoryChanged += OnHistoryChanged;
         LoadSettings();
         UpdateLabels();
+    }
+
+    private void OnHistoryChanged(object? sender, EventArgs e)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(RefreshHistory);
+        else
+            RefreshHistory();
     }
 
     [RelayCommand]
@@ -183,33 +196,41 @@ public partial class SettingsViewModel : ObservableObject
 
     private void LoadSettings()
     {
-        var settings = _settingsService.Settings;
-        IsVietnamese = settings.Language == "vi";
-        IsEnglish = settings.Language == "en";
-        var theme = settings.Theme ?? ThemeManager.Dark;
-        IsThemeDark = string.Equals(theme, ThemeManager.Dark, StringComparison.OrdinalIgnoreCase);
-        IsThemeLight = string.Equals(theme, ThemeManager.Light, StringComparison.OrdinalIgnoreCase);
-        IsThemeSystem = string.Equals(theme, ThemeManager.System, StringComparison.OrdinalIgnoreCase);
-        if (!IsThemeDark && !IsThemeLight && !IsThemeSystem)
-            IsThemeDark = true;
-        EnableKeyboardShortcuts = settings.EnableKeyboardShortcuts;
-        RefreshHistory();
-        
-        // AI Settings - Default OFF
-        CloudflareAccountId = settings.CloudflareAccountId ?? "";
-        CloudflareApiToken = settings.CloudflareApiToken ?? "";
-        AiProvider = string.IsNullOrWhiteSpace(settings.AiProvider) ? LlmProviderCatalog.Cloudflare : settings.AiProvider;
-        AiModel = settings.AiModel ?? "";
-        AiBaseUrl = settings.AiBaseUrl ?? "";
-        ApplyProviderUi();
-        var def = LlmProviderCatalog.Get(AiProvider);
-        EnableAiAdvice = LlmProviderCatalog.IsConfigured(
-            def, settings.EnableAiAdvice, CloudflareApiToken, CloudflareAccountId, AiBaseUrl, AiModel)
-            && settings.EnableAiAdvice;
-        MaskSensitiveData = settings.MaskSensitiveData;
-        ShowPageUsageHints = settings.ShowPageUsageHints;
-        EnableAnonymousUsageMetrics = settings.EnableAnonymousUsageMetrics;
-        UpdateAiConfigStatus();
+        _isLoadingSettings = true;
+        try
+        {
+            var settings = _settingsService.Settings;
+            IsVietnamese = settings.Language == "vi";
+            IsEnglish = settings.Language == "en";
+            var theme = settings.Theme ?? ThemeManager.Dark;
+            IsThemeDark = string.Equals(theme, ThemeManager.Dark, StringComparison.OrdinalIgnoreCase);
+            IsThemeLight = string.Equals(theme, ThemeManager.Light, StringComparison.OrdinalIgnoreCase);
+            IsThemeSystem = string.Equals(theme, ThemeManager.System, StringComparison.OrdinalIgnoreCase);
+            if (!IsThemeDark && !IsThemeLight && !IsThemeSystem)
+                IsThemeDark = true;
+            EnableKeyboardShortcuts = settings.EnableKeyboardShortcuts;
+            RefreshHistory();
+
+            // AI Settings - Default OFF
+            CloudflareAccountId = settings.CloudflareAccountId ?? "";
+            CloudflareApiToken = settings.CloudflareApiToken ?? "";
+            AiProvider = string.IsNullOrWhiteSpace(settings.AiProvider) ? LlmProviderCatalog.Cloudflare : settings.AiProvider;
+            AiModel = settings.AiModel ?? "";
+            AiBaseUrl = settings.AiBaseUrl ?? "";
+            ApplyProviderUi();
+            var def = LlmProviderCatalog.Get(AiProvider);
+            EnableAiAdvice = LlmProviderCatalog.IsConfigured(
+                def, settings.EnableAiAdvice, CloudflareApiToken, CloudflareAccountId, AiBaseUrl, AiModel)
+                && settings.EnableAiAdvice;
+            MaskSensitiveData = settings.MaskSensitiveData;
+            ShowPageUsageHints = settings.ShowPageUsageHints;
+            EnableAnonymousUsageMetrics = settings.EnableAnonymousUsageMetrics;
+            UpdateAiConfigStatus();
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
     }
 
     private void UpdateLabels()
@@ -303,6 +324,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnIsVietnameseChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         if (value)
         {
             IsEnglish = false;
@@ -314,6 +336,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnIsEnglishChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         if (value)
         {
             IsVietnamese = false;
@@ -325,13 +348,14 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnEnableKeyboardShortcutsChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.EnableKeyboardShortcuts = value;
         _settingsService.Save();
     }
 
     partial void OnIsThemeDarkChanged(bool value)
     {
-        if (!value) return;
+        if (_isLoadingSettings || !value) return;
         IsThemeLight = false;
         IsThemeSystem = false;
         ApplyThemeMode(ThemeManager.Dark);
@@ -339,7 +363,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnIsThemeLightChanged(bool value)
     {
-        if (!value) return;
+        if (_isLoadingSettings || !value) return;
         IsThemeDark = false;
         IsThemeSystem = false;
         ApplyThemeMode(ThemeManager.Light);
@@ -347,7 +371,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnIsThemeSystemChanged(bool value)
     {
-        if (!value) return;
+        if (_isLoadingSettings || !value) return;
         IsThemeDark = false;
         IsThemeLight = false;
         ApplyThemeMode(ThemeManager.System);
@@ -362,6 +386,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnCloudflareAccountIdChanged(string value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.CloudflareAccountId = value;
         _settingsService.Save();
         UpdateAiConfigStatus();
@@ -369,6 +394,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnCloudflareApiTokenChanged(string value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.CloudflareApiToken = value;
         _settingsService.Save();
         UpdateAiConfigStatus();
@@ -376,7 +402,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnAiProviderChanged(string value)
     {
-        if (string.IsNullOrWhiteSpace(value)) return;
+        if (_isLoadingSettings || string.IsNullOrWhiteSpace(value)) return;
         _settingsService.Settings.AiProvider = value;
         // Prefill defaults when switching provider (don't wipe custom model if already set for same provider)
         var def = LlmProviderCatalog.Get(value);
@@ -395,6 +421,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnAiModelChanged(string value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.AiModel = value ?? "";
         _settingsService.Save();
         UpdateAiConfigStatus();
@@ -402,6 +429,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnAiBaseUrlChanged(string value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.AiBaseUrl = value ?? "";
         _settingsService.Save();
         UpdateAiConfigStatus();
@@ -409,6 +437,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnEnableAiAdviceChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.EnableAiAdvice = value;
         _settingsService.Save();
         UpdateAiConfigStatus();
@@ -416,12 +445,14 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnMaskSensitiveDataChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.MaskSensitiveData = value;
         _settingsService.Save();
     }
 
     partial void OnShowPageUsageHintsChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.ShowPageUsageHints = value;
         _settingsService.Save();
         try
@@ -434,6 +465,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnEnableAnonymousUsageMetricsChanged(bool value)
     {
+        if (_isLoadingSettings) return;
         _settingsService.Settings.EnableAnonymousUsageMetrics = value;
         _settingsService.Save();
     }
@@ -595,12 +627,19 @@ public partial class SettingsViewModel : ObservableObject
         {
             try
             {
-                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                var historyFolder = System.IO.Path.Combine(appData, "LaptopTesterPro", "History");
-                if (System.IO.Directory.Exists(historyFolder))
+                if (_historyService != null)
                 {
-                    System.IO.Directory.Delete(historyFolder, true);
-                    System.IO.Directory.CreateDirectory(historyFolder);
+                    _historyService.ClearAllSessions();
+                }
+                else
+                {
+                    var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    var historyFolder = System.IO.Path.Combine(appData, "LaptopTesterPro", "History");
+                    if (System.IO.Directory.Exists(historyFolder))
+                    {
+                        System.IO.Directory.Delete(historyFolder, true);
+                        System.IO.Directory.CreateDirectory(historyFolder);
+                    }
                 }
                 TotalTestsRun = 0;
                 LastTestDate = "";

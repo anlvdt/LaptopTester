@@ -394,33 +394,39 @@ public partial class DisplayTestViewModel : ObservableObject
     [RelayCommand]
     private void ConfirmPassed()
     {
+        var msg = L("quickTest.displayGood");
+        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Passed, msg);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Display,
             Passed = true,
-            Message = L("quickTest.displayGood")
+            Message = msg
         });
     }
 
     [RelayCommand]
     private void ConfirmFailed()
     {
+        var msg = DeadPixelCount > 0 ? string.Format(L("quickTest.deadPixels"), DeadPixelCount) : L("quickTest.hasIssue");
+        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Failed, msg);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Display,
             Passed = false,
-            Message = DeadPixelCount > 0 ? string.Format(L("quickTest.deadPixels"), DeadPixelCount) : L("quickTest.hasIssue")
+            Message = msg
         });
     }
 
     [RelayCommand]
     private void SkipTest()
     {
+        var msg = L("quickTest.skip");
+        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Skipped, msg);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Display,
             Skipped = true,
-            Message = L("quickTest.skip")
+            Message = msg
         });
     }
 
@@ -430,12 +436,23 @@ public partial class DisplayTestViewModel : ObservableObject
         GridSize = size;
     }
 
+    private bool _isRefreshing;
+
     [RelayCommand]
     private async Task RefreshDisplayInfoAsync()
     {
-        Displays.Clear();
-        await LoadDisplayInfoAsync();
-        StatusMessage = string.Format(L("display.refreshed"), Displays.Count);
+        if (_isRefreshing) return;
+        _isRefreshing = true;
+        try
+        {
+            Displays.Clear();
+            await LoadDisplayInfoAsync();
+            StatusMessage = string.Format(L("display.refreshed"), Displays.Count);
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
     }
 
     private void UpdateColor()
@@ -489,7 +506,9 @@ public partial class DisplayTestViewModel : ObservableObject
 
     private static string GetAspectRatio(int width, int height)
     {
+        if (width <= 0 || height <= 0) return "N/A";
         var gcd = GCD(width, height);
+        if (gcd <= 0) return "N/A";
         var w = width / gcd;
         var h = height / gcd;
 
@@ -576,7 +595,9 @@ public class DisplayInfoDisplay
 
     private static string GetAspectRatio(int width, int height)
     {
+        if (width <= 0 || height <= 0) return "N/A";
         var gcd = GCD(width, height);
+        if (gcd <= 0) return "N/A";
         var w = width / gcd;
         var h = height / gcd;
 

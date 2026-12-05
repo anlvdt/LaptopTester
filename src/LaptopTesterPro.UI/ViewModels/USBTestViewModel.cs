@@ -11,6 +11,7 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
 {
     private readonly IUSBTestService? _usbService;
     private readonly ILocalizationService? _localization;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -84,6 +85,8 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ScanPortsAsync()
     {
+        if (IsScanning) return;
+
         if (_usbService == null)
         {
             StatusMessage = L("usb.serviceError");
@@ -163,8 +166,10 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
 
     private void OnDeviceConnected(object? sender, USBDeviceInfo device)
     {
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        if (_disposed) return;
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
         {
+            if (_disposed) return;
             ConnectedDevices.Add(new USBDeviceDisplay(device.Name, device.PortName, device.Speed, device.Manufacturer));
             StatusMessage = string.Format(L("usb.newDevice"), device.Name);
         });
@@ -172,8 +177,10 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
 
     private void OnDeviceDisconnected(object? sender, USBDeviceInfo device)
     {
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        if (_disposed) return;
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
         {
+            if (_disposed) return;
             var existing = ConnectedDevices.FirstOrDefault(d => d.Name == device.Name);
             if (existing != null)
             {
@@ -185,15 +192,14 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         if (_usbService != null)
         {
             _usbService.DeviceConnected -= OnDeviceConnected;
             _usbService.DeviceDisconnected -= OnDeviceDisconnected;
         }
-        if (_usbService is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
+        // Do NOT dispose DI-owned Singleton _usbService
         GC.SuppressFinalize(this);
     }
 }
@@ -207,6 +213,8 @@ public partial class USBPortDisplay : ObservableObject
     public string PowerDelivery { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusColor))]
+    [NotifyPropertyChangedFor(nameof(StatusIcon))]
     private bool _isWorking;
 
     [ObservableProperty]

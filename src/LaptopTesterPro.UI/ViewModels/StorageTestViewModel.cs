@@ -15,6 +15,9 @@ public partial class StorageTestViewModel : ObservableObject
     private readonly IExpertAdvisorService? _expertAdvisor;
     private readonly ILocalizationService? _localization;
     private readonly IAIAdvisorService? _aiAdvisor;
+    private bool _lastSpeedTestSucceeded;
+    private bool _lastSpeedTestSlow;
+
     private CancellationTokenSource? _cts;
 
     private string L(string key) => _localization?.Get(key) ?? key;
@@ -270,19 +273,27 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RunFullTestAsync()
     {
+        if (IsTesting || IsLoading) return;
+
         // Run speed test first
         await RunSpeedTestAsync();
-        
-        // Then run health check (always, unless drive was deselected)
-        if (SelectedDrive != null)
-        {
-            await CheckHealthAsync();
-        }
+
+        // Abort if speed test was cancelled/failed or drive deselected
+        if (!_lastSpeedTestSucceeded || SelectedDrive == null)
+            return;
+
+        // Then run health check
+        await CheckHealthAsync();
     }
 
     [RelayCommand]
     private async Task RunSpeedTestAsync()
     {
+        if (IsTesting || IsLoading) return;
+
+        _lastSpeedTestSucceeded = false;
+        _lastSpeedTestSlow = false;
+
         if (SelectedDrive == null)
         {
             StatusMessage = L("storage.selectDrive");
@@ -295,7 +306,10 @@ public partial class StorageTestViewModel : ObservableObject
             return;
         }
 
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsTesting = true;
         TestProgress = 0;
         ReadSpeed = 0;
@@ -307,9 +321,9 @@ public partial class StorageTestViewModel : ObservableObject
         try
         {
             // Progress indicator while actual test runs
-            _ = UpdateProgressAsync(_cts.Token);
-            var result = await _storageService.RunSpeedTestAsync(SelectedDrive.Letter, _cts.Token);
-            _cts.Cancel(); // Stop progress indicator
+            _ = UpdateProgressAsync(cts.Token);
+            var result = await _storageService.RunSpeedTestAsync(SelectedDrive.Letter, cts.Token);
+            cts.Cancel(); // Stop progress indicator
 
             ReadSpeed = result.ReadMBps;
             WriteSpeed = result.WriteMBps;
@@ -318,11 +332,13 @@ public partial class StorageTestViewModel : ObservableObject
             TestProgress = 100;
 
             StatusMessage = string.Format(L("storage.testComplete"), ReadSpeed, WriteSpeed);
-            
+
             // Update TestResultsStore
+            _lastSpeedTestSlow = ReadSpeed <= 100;
             var status = ReadSpeed > 100 ? TestStatus.Passed : TestStatus.Warning;
             var details = $"R:{ReadSpeed:F0} W:{WriteSpeed:F0} MB/s";
             TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, details);
+            _lastSpeedTestSucceeded = true;
         }
         catch (UnauthorizedAccessException)
         {
@@ -343,6 +359,9 @@ public partial class StorageTestViewModel : ObservableObject
         finally
         {
             IsTesting = false;
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
@@ -364,7 +383,7 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private async Task CheckHealthAsync()
     {
-        if (SelectedDrive == null) return;
+        if (SelectedDrive == null || IsTesting || IsLoading) return;
 
         IsTesting = true;
         StatusMessage = L("storage.readingSmart");
@@ -397,7 +416,9 @@ public partial class StorageTestViewModel : ObservableObject
             {
                 StatusMessage = string.Format(L("storage.driveHealth"), HealthPercent, HealthStatus);
             }
-            
+
+            UpdateStoreFromSmartHealth();
+
             // Get AI Advice asynchronously
             _ = GetAiAdviceAsync();
         }
@@ -409,6 +430,46 @@ public partial class StorageTestViewModel : ObservableObject
         {
             IsTesting = false;
         }
+    }
+
+    private void UpdateStoreFromSmartHealth()
+    {
+        var isCritical = UncorrectableSectors > 0
+                         || PendingSectors > 0
+                         || ReallocatedSectors > 10
+                         || (HealthPercent > 0 && HealthPercent < 50)
+                         || string.Equals(FailureRiskLevel, "Critical", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(FailureRiskLevel, "High", StringComparison.OrdinalIgnoreCase);
+
+        var isWarning = (HealthPercent > 0 && HealthPercent < 80)
+                        || ReallocatedSectors > 0
+                        || (IsNVMe && (NvmePercentageUsed >= 80 || NvmeAvailableSpare <= 20))
+                        || string.Equals(FailureRiskLevel, "Medium", StringComparison.OrdinalIgnoreCase);
+
+        var smartUnavailable = string.Equals(HealthStatus, L("storage.smartUnavailable"), StringComparison.Ordinal);
+
+        TestStatus status;
+        if (isCritical)
+        {
+            status = TestStatus.Failed;
+        }
+        else if (isWarning || _lastSpeedTestSlow)
+        {
+            status = TestStatus.Warning;
+        }
+        else if (smartUnavailable)
+        {
+            var existing = TestResultsStore.Instance.GetResult(TestNames.Storage);
+            status = existing?.Status ?? TestStatus.Warning;
+        }
+        else
+        {
+            status = TestStatus.Passed;
+        }
+
+        var speedPart = ReadSpeed > 0 ? $"R:{ReadSpeed:F0} W:{WriteSpeed:F0} MB/s | " : "";
+        var healthPart = smartUnavailable ? HealthStatus : $"SMART {HealthPercent}% ({FailureRiskLevel})";
+        TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, $"{speedPart}{healthPart}");
     }
 
     private async Task ReadRealSMARTDataAsync()

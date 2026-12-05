@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Hardware not scanned",
             ["dashboard.scanStatusReady"] = "Hardware scanned",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v3821.1"] = "Hardened Quick Test, Shop Checkout, Camera, Speaker, and thermal/charger lifecycle cleanup across navigation",
+            ["whatsnew.v3821.2"] = "Live History sync, canonical Report keys & source filtering, unified battery thresholds, and SMART health alerts",
+            ["whatsnew.v3821.3"] = "Theme-aware Benchmark badges, stress test confirmation guard, and smoother async hardware polling",
             ["whatsnew.v3820.1"] = "Open-source GNU GPL v3.0 — 100% unlocked, direct GitHub Releases auto-updater with SHA-256 verification",
             ["whatsnew.v3820.2"] = "Hardened HTTP(S) URL handling, Authenticode-verified DiskSpd execution, atomic DPAPI Settings, and Windows 11 24H2+ WMI licensing check",
             ["whatsnew.v3820.3"] = "Unified hardware sensor provider, full IDisposable/async cleanup, and anonymous usage telemetry opt-out toggle in Settings",
@@ -1172,6 +1175,10 @@ internal static partial class LocalizationData
             ["battery.testResultSummary"] = "Drained {0}% battery in {1}. Average power consumption {2}W. Estimated battery runtime under real usage: {3}.",
             ["battery.autoConfigDone"] = "Auto configured: {0}",
             ["battery.healthDetails"] = "Health: {0}% | {1}",
+            ["battery.stressConfirmTitle"] = "Confirm Battery Stress Test",
+            ["battery.stressConfirmMessage"] = "This test will load CPU/RAM and drain the battery until stopped or low battery. Monitor temperatures and save open work before starting.",
+            ["battery.stressConfirmStart"] = "Start Stress Test",
+            ["battery.exportError"] = "Export failed: {0}",
             
             // ===== BLUETOOTH DEVICE TYPES =====
             ["bluetooth.speaker"] = "Speaker",
@@ -1671,6 +1678,7 @@ internal static partial class LocalizationData
             ["temperature.stressRunning"] = "Stress Test running...",
             ["temperature.stressComplete"] = "Stress Test complete",
             ["temperature.stressStopped"] = "Stress Test stopped",
+            ["temperature.fanNotSpinning"] = "0 RPM (not spinning)",
             ["temperature.normal"] = "Normal",
             ["temperature.warm"] = "Warm",
             ["temperature.hot"] = "Hot",

@@ -62,6 +62,8 @@ public partial class LicenseCheckViewModel : ObservableObject
     [RelayCommand]
     private async Task CheckLicenseAsync()
     {
+        if (IsChecking) return;
+
         IsChecking = true;
         StatusMessage = L("license.checking");
         StatusIcon = "⏳";

@@ -46,6 +46,8 @@ public partial class AntiFakeViewModel : ObservableObject
     [RelayCommand]
     private async Task ScanForSpoofingAsync()
     {
+        if (IsScanning) return;
+
         try
         {
             IsScanning = true;

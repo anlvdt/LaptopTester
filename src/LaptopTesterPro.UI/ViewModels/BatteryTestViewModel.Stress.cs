@@ -5,6 +5,7 @@ using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.UI.Services;
 using System.Collections.ObjectModel;
 using LaptopTesterPro.UI;
+using LaptopTesterPro.UI.Views;
 using Serilog;
 
 namespace LaptopTesterPro.UI.ViewModels;
@@ -14,9 +15,11 @@ public partial class BatteryTestViewModel : ObservableObject
     [RelayCommand]
     private async Task StartStressTestAsync()
     {
+        if (IsTesting || IsStressTesting) return;
+
         // Reload battery info first to get current status
         await LoadBatteryInfoAsync();
-        
+
         // Check if on AC power — must unplug charger for stress test
         if (_batteryService != null && _batteryService.IsOnAcPower())
         {
@@ -38,8 +41,19 @@ public partial class BatteryTestViewModel : ObservableObject
              return;
         }
 
-        _cts?.Dispose();
-        _cts = new CancellationTokenSource();
+        var owner = System.Windows.Application.Current?.MainWindow;
+        var confirmed = ConfirmDialog.ShowConfirm(
+            L("battery.stressConfirmTitle"),
+            L("battery.stressConfirmMessage"),
+            L("battery.stressConfirmStart"),
+            L("dialog.no"),
+            owner);
+        if (!confirmed) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsStressTesting = true;
 
         // Set immediate rough estimate FIRST so UI shows something useful right away
@@ -143,7 +157,7 @@ public partial class BatteryTestViewModel : ObservableObject
 
                     StatusMessage = "🔋 " + string.Format(L("battery.stressTestStatus"), progress.DrainedPercent, StressTestEstimatedRemaining);
                 }));
-            }, _cts.Token);
+            }, cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -158,6 +172,9 @@ public partial class BatteryTestViewModel : ObservableObject
         finally
         {
             IsStressTesting = false;
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
 
             // Signal View to hide floating widget
             IsStressWidgetVisible = false;
@@ -244,7 +261,7 @@ public partial class BatteryTestViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"❌ Export failed: {ex.Message}";
+            StatusMessage = $"❌ {string.Format(L("battery.exportError"), ex.Message)}";
         }
     }
 

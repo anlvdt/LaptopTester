@@ -13,6 +13,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private CancellationTokenSource? _cts;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -63,7 +64,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _nKeyAssessment = "";
-    
+
     // Quick Test Mode
     public bool IsInQuickTestMode => _quickTestNav?.IsInQuickTestMode == true && _quickTestNav?.CurrentTestType == QuickTestType.Keyboard;
 
@@ -88,13 +89,26 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         _localization = localization;
         _quickTestNav = quickTestNav;
         _keyboardService.KeyTested += OnKeyTested;
-        
+
+        if (_quickTestNav != null)
+        {
+            _quickTestNav.NavigateToTestRequested += OnQuickTestNavigationChanged;
+            _quickTestNav.NavigateBackToWizardRequested += OnQuickTestNavigationChanged;
+        }
+
         StatusMessage = L("keyboard.startPrompt");
         InitializeKeyDisplay();
-        
+
         // Notify UI about quick test mode
         OnPropertyChanged(nameof(IsInQuickTestMode));
     }
+
+    private void OnQuickTestNavigationChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(IsInQuickTestMode));
+    }
+
+    public void NotifyQuickTestModeChanged() => OnPropertyChanged(nameof(IsInQuickTestMode));
 
     private void InitializeKeyDisplay()
     {
@@ -114,7 +128,10 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         if (IsTesting) return;
 
         IsTesting = true;
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         StartTime = DateTime.Now;
         StatusMessage = L("keyboard.testing");
 
@@ -125,11 +142,11 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         }
 
         // Start timer
-        _ = UpdateTimerAsync(_cts.Token);
+        _ = UpdateTimerAsync(cts.Token);
 
         try
         {
-            await _keyboardService.StartTestAsync(_cts.Token);
+            await _keyboardService.StartTestAsync(cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -138,6 +155,9 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         finally
         {
             IsTesting = false;
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
             // Cancellation is a terminal lifecycle transition. Do not let the
             // async continuation overwrite StopTest's Warning with Running.
             UpdateReport(allowRunningStatus: false);
@@ -184,7 +204,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         ElapsedTime = TimeSpan.Zero;
         StatusMessage = L("keyboard.startPrompt");
     }
-    
+
     [RelayCommand]
     private void ConfirmPassed()
     {
@@ -195,7 +215,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
             Message = L("quickTest.keyboardGood")
         });
     }
-    
+
     [RelayCommand]
     private void ConfirmFailed()
     {
@@ -206,7 +226,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
             Message = FailedKeys > 0 ? string.Format(L("quickTest.keysFailed"), FailedKeys) : L("quickTest.hasIssue")
         });
     }
-    
+
     [RelayCommand]
     private void SkipTest()
     {
@@ -220,8 +240,10 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
 
     private void OnKeyTested(object? sender, KeyTestResult result)
     {
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        if (_disposed) return;
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
         {
+            if (_disposed) return;
             var keyDisplay = Keys.FirstOrDefault(k => k.VirtualKeyCode == result.VirtualKeyCode);
             if (keyDisplay != null)
             {
@@ -243,29 +265,28 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         MaxSimultaneousKeys = report.MaxSimultaneousKeys;
         FnLockWarning = report.FnLockWarning;
         KeyBounceCount = report.KeyBounceCount;
-        ChatteredKeyNames = report.ChatteredKeyNames != null 
-            ? string.Join(", ", report.ChatteredKeyNames) 
+        ChatteredKeyNames = report.ChatteredKeyNames != null
+            ? string.Join(", ", report.ChatteredKeyNames)
             : "";
 
-        // N-Key assessment in plain Vietnamese
         NKeyAssessment = MaxSimultaneousKeys switch
         {
-            >= 6 => L("keyboard.nkeyGood"),      // "Tốt"
-            >= 3 => L("keyboard.nkeyAverage"),    // "Trung bình"
-            > 0 => L("keyboard.nkeyPoor"),        // "Có thể bị mất phím"
+            >= 6 => L("keyboard.nkeyGood"),
+            >= 3 => L("keyboard.nkeyAverage"),
+            > 0 => L("keyboard.nkeyPoor"),
             _ => ""
         };
 
         if (TestedKeys == TotalKeys)
         {
-            StatusMessage = FailedKeys == 0 
-                ? $"✓ {L("keyboard.allWorking")}" 
+            StatusMessage = FailedKeys == 0
+                ? $"✓ {L("keyboard.allWorking")}"
                 : $"⚠ {string.Format(L("keyboard.someIssues"), FailedKeys)}";
             _cts?.Cancel();
-            
+
             // Update TestResultsStore
             var status = FailedKeys == 0 ? TestStatus.Passed : TestStatus.Failed;
-            var details = FailedKeys == 0 
+            var details = FailedKeys == 0
                 ? string.Format(L("keyboard.keysOk"), WorkingKeys, TotalKeys)
                 : string.Format(L("keyboard.keysFailed"), FailedKeys);
             TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, status, details);
@@ -273,29 +294,47 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         else if (TestedKeys > 0 && allowRunningStatus)
         {
             // Update as running
-            TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, TestStatus.Running, 
+            TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, TestStatus.Running,
                 string.Format(L("keyboard.testingProgress"), TestedKeys, TotalKeys));
         }
     }
 
     private async Task UpdateTimerAsync(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested && StartTime.HasValue)
+        try
         {
-            ElapsedTime = DateTime.Now - StartTime.Value;
-            await Task.Delay(100, ct).ConfigureAwait(false);
+            while (!ct.IsCancellationRequested && StartTime.HasValue)
+            {
+                var elapsed = DateTime.Now - StartTime.Value;
+                var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                if (dispatcher != null && !dispatcher.CheckAccess())
+                    await dispatcher.BeginInvoke(() => ElapsedTime = elapsed);
+                else
+                    ElapsedTime = elapsed;
+
+                await Task.Delay(100, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected on test stop/reset
         }
     }
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _keyboardService.KeyTested -= OnKeyTested;
-        _cts?.Cancel();
-        _cts?.Dispose();
-        if (_keyboardService is IDisposable disposable)
+        if (_quickTestNav != null)
         {
-            disposable.Dispose();
+            _quickTestNav.NavigateToTestRequested -= OnQuickTestNavigationChanged;
+            _quickTestNav.NavigateBackToWizardRequested -= OnQuickTestNavigationChanged;
         }
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+        // Do NOT dispose DI-owned Singleton _keyboardService
         GC.SuppressFinalize(this);
     }
 }
@@ -306,6 +345,7 @@ public partial class KeyDisplayInfo : ObservableObject
     public int VirtualKeyCode { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusColor))]
     private KeyStatus _status;
 
     public string StatusColor => Status switch

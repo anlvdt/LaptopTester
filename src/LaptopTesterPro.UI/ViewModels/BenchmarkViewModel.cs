@@ -10,7 +10,7 @@ using System.Windows.Media;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class BenchmarkViewModel : ObservableObject
+public partial class BenchmarkViewModel : ObservableObject, IDisposable
 {
     private readonly IBenchmarkService? _benchmarkService;
     private readonly IHardwareService? _hardwareService;
@@ -21,6 +21,7 @@ public partial class BenchmarkViewModel : ObservableObject
     private readonly ITemperatureService? _temperatureService;
     private CancellationTokenSource? _cts;
     private System.Timers.Timer? _realtimeTimer;
+    private bool _disposed;
 
     // Localization helper
     private string L(string key) => _localization?.Get(key) ?? key;
@@ -76,8 +77,19 @@ public partial class BenchmarkViewModel : ObservableObject
     // Expert Advice
     [ObservableProperty] private string _overallRating = "";
     [ObservableProperty] private int _overallScore;
-    [ObservableProperty] private Brush _overallRatingColor = Brushes.White;
-    [ObservableProperty] private Brush _overallRatingBackground = new SolidColorBrush(Color.FromRgb(30, 30, 30));
+    [ObservableProperty] private Brush _overallRatingColor = ResolveThemeBrush("TextPrimary", Brushes.Transparent);
+    [ObservableProperty] private Brush _overallRatingBackground = ResolveThemeBrush("Surface", Brushes.Transparent);
+
+    internal static Brush ResolveThemeBrush(string resourceKey, Brush fallback)
+    {
+        try
+        {
+            if (System.Windows.Application.Current?.TryFindResource(resourceKey) is Brush brush)
+                return brush;
+        }
+        catch { /* design-time / headless test */ }
+        return fallback;
+    }
     
     // AI Advice
     [ObservableProperty] private string _aiAdvice = "";
@@ -220,11 +232,15 @@ public partial class BenchmarkViewModel : ObservableObject
         try
         {
             var load = await _temperatureService.GetGpuLoadPercentAsync();
-            await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null)
             {
-                _lastGpuUsage = load;
-                GpuUsage = load;
-            });
+                await dispatcher.InvokeAsync(() =>
+                {
+                    _lastGpuUsage = load;
+                    GpuUsage = load;
+                });
+            }
         }
         catch (Exception ex)
         {
@@ -289,7 +305,12 @@ public partial class BenchmarkViewModel : ObservableObject
     [RelayCommand]
     private async Task RunAllBenchmarksAsync()
     {
-        _cts = new CancellationTokenSource();
+        if (IsTesting) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsTesting = true;
         TestProgress = 0;
         ResetScores();
@@ -300,17 +321,17 @@ public partial class BenchmarkViewModel : ObservableObject
             // CPU Benchmark (0-50%)
             CurrentPhase = "CPU Benchmark";
             StatusMessage = L("benchmark.testingSingleCore");
-            await RunCpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p / 2));
+            await RunCpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p / 2), cts.Token);
 
             // GPU Benchmark (50-75%)
             CurrentPhase = "GPU Benchmark";
             StatusMessage = L("benchmark.testingGpu");
-            await RunGpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = 50 + p / 4));
+            await RunGpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = 50 + p / 4), cts.Token);
 
             // Memory Benchmark (75-100%)
             CurrentPhase = "Memory Benchmark";
             StatusMessage = L("benchmark.testingMemory");
-            await RunMemoryBenchmarkInternalAsync(new Progress<int>(p => TestProgress = 75 + p / 4));
+            await RunMemoryBenchmarkInternalAsync(new Progress<int>(p => TestProgress = 75 + p / 4), cts.Token);
 
             CalculateOverallScore();
             StatusMessage = L("benchmark.complete");
@@ -329,13 +350,21 @@ public partial class BenchmarkViewModel : ObservableObject
             RestoreLastStats();
             IsTesting = false;
             CurrentPhase = "";
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
     [RelayCommand]
     private async Task RunCpuBenchmarkAsync()
     {
-        _cts = new CancellationTokenSource();
+        if (IsTesting) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsTesting = true;
         TestProgress = 0;
         SingleCoreScore = 0;
@@ -345,12 +374,16 @@ public partial class BenchmarkViewModel : ObservableObject
         try
         {
             CurrentPhase = "CPU Benchmark";
-            await RunCpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p));
+            await RunCpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p), cts.Token);
             CalculateOverallScore();
         }
         catch (OperationCanceledException)
         {
             StatusMessage = L("benchmark.stopped");
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"{L("common.error")}: {ex.Message}";
         }
         finally
         {
@@ -358,13 +391,21 @@ public partial class BenchmarkViewModel : ObservableObject
             RestoreLastStats();
             IsTesting = false;
             CurrentPhase = "";
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
     [RelayCommand]
     private async Task RunGpuBenchmarkAsync()
     {
-        _cts = new CancellationTokenSource();
+        if (IsTesting) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsTesting = true;
         TestProgress = 0;
         GpuScore = 0;
@@ -373,12 +414,16 @@ public partial class BenchmarkViewModel : ObservableObject
         try
         {
             CurrentPhase = "GPU Benchmark";
-            await RunGpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p));
+            await RunGpuBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p), cts.Token);
             CalculateOverallScore();
         }
         catch (OperationCanceledException)
         {
             StatusMessage = L("benchmark.stopped");
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"{L("common.error")}: {ex.Message}";
         }
         finally
         {
@@ -386,13 +431,21 @@ public partial class BenchmarkViewModel : ObservableObject
             RestoreLastStats();
             IsTesting = false;
             CurrentPhase = "";
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
     [RelayCommand]
     private async Task RunMemoryBenchmarkAsync()
     {
-        _cts = new CancellationTokenSource();
+        if (IsTesting) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsTesting = true;
         TestProgress = 0;
         MemoryReadSpeed = 0;
@@ -402,12 +455,16 @@ public partial class BenchmarkViewModel : ObservableObject
         try
         {
             CurrentPhase = "Memory Benchmark";
-            await RunMemoryBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p));
+            await RunMemoryBenchmarkInternalAsync(new Progress<int>(p => TestProgress = p), cts.Token);
             CalculateOverallScore();
         }
         catch (OperationCanceledException)
         {
             StatusMessage = L("benchmark.stopped");
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"{L("common.error")}: {ex.Message}";
         }
         finally
         {
@@ -415,10 +472,13 @@ public partial class BenchmarkViewModel : ObservableObject
             RestoreLastStats();
             IsTesting = false;
             CurrentPhase = "";
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
-    private async Task RunCpuBenchmarkInternalAsync(IProgress<int> progress)
+    private async Task RunCpuBenchmarkInternalAsync(IProgress<int> progress, CancellationToken ct)
     {
         StatusMessage = L("benchmark.testingSingleCore");
 
@@ -428,7 +488,7 @@ public partial class BenchmarkViewModel : ObservableObject
             return;
         }
 
-        var result = await _benchmarkService.RunCpuBenchmarkAsync(progress, _cts!.Token);
+        var result = await _benchmarkService.RunCpuBenchmarkAsync(progress, ct);
         SingleCoreScore = result.SingleCoreScore;
         MultiCoreScore = result.MultiCoreScore;
         
@@ -452,7 +512,7 @@ public partial class BenchmarkViewModel : ObservableObject
             $"Single: {SingleCoreScore:N0} | Multi: {MultiCoreScore:N0}");
     }
 
-    private async Task RunGpuBenchmarkInternalAsync(IProgress<int> progress)
+    private async Task RunGpuBenchmarkInternalAsync(IProgress<int> progress, CancellationToken ct)
     {
         StatusMessage = L("benchmark.testingGpu");
 
@@ -462,7 +522,7 @@ public partial class BenchmarkViewModel : ObservableObject
             return;
         }
 
-        var result = await _benchmarkService.RunGpuBenchmarkAsync(progress, _cts!.Token);
+        var result = await _benchmarkService.RunGpuBenchmarkAsync(progress, ct);
         GpuScore = result.Score;
         
         // Store real values from benchmark result
@@ -482,7 +542,7 @@ public partial class BenchmarkViewModel : ObservableObject
                 : $"Score: {GpuScore:N0} | {GpuRating} | {result.Disclaimer}");
     }
 
-    private async Task RunMemoryBenchmarkInternalAsync(IProgress<int> progress)
+    private async Task RunMemoryBenchmarkInternalAsync(IProgress<int> progress, CancellationToken ct)
     {
         StatusMessage = L("benchmark.testingMemory");
 
@@ -492,7 +552,7 @@ public partial class BenchmarkViewModel : ObservableObject
             return;
         }
 
-        var result = await _benchmarkService.RunMemoryBenchmarkAsync(progress, _cts!.Token);
+        var result = await _benchmarkService.RunMemoryBenchmarkAsync(progress, ct);
         MemoryReadSpeed = result.ReadMBps;
         MemoryWriteSpeed = result.WriteMBps;
         MemoryCopySpeed = result.CopyMBps;
@@ -621,39 +681,39 @@ public partial class BenchmarkViewModel : ObservableObject
     {
         OverallRating = tier;
         var lowerTier = tier.ToLowerInvariant();
-        
+
         if (lowerTier.Contains("flagship") || lowerTier.Contains("cao cấp"))
         {
-            OverallRatingColor = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(16, 185, 129)) { Opacity = 0.15 };
+            OverallRatingColor = ResolveThemeBrush("Success", Brushes.Transparent);
+            OverallRatingBackground = ResolveThemeBrush("SuccessSubtle", Brushes.Transparent);
         }
         else if (lowerTier.Contains("high") || lowerTier.Contains("hiệu năng") || lowerTier.Contains("gaming"))
         {
-            OverallRatingColor = new SolidColorBrush(Color.FromRgb(59, 130, 246));
-            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(59, 130, 246)) { Opacity = 0.15 };
+            OverallRatingColor = ResolveThemeBrush("Info", Brushes.Transparent);
+            OverallRatingBackground = ResolveThemeBrush("InfoSubtle", Brushes.Transparent);
         }
         else if (lowerTier.Contains("mid") || lowerTier.Contains("tầm trung"))
         {
-            OverallRatingColor = new SolidColorBrush(Color.FromRgb(139, 92, 246));
-            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(139, 92, 246)) { Opacity = 0.15 };
+            OverallRatingColor = ResolveThemeBrush("AccentLight", Brushes.Transparent);
+            OverallRatingBackground = ResolveThemeBrush("AccentSubtle", Brushes.Transparent);
         }
         else if (lowerTier.Contains("ultrabook") || lowerTier.Contains("văn phòng"))
         {
-            OverallRatingColor = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(245, 158, 11)) { Opacity = 0.15 };
+            OverallRatingColor = ResolveThemeBrush("Warning", Brushes.Transparent);
+            OverallRatingBackground = ResolveThemeBrush("WarningSubtle", Brushes.Transparent);
         }
         else
         {
-            OverallRatingColor = new SolidColorBrush(Color.FromRgb(156, 163, 175));
-            OverallRatingBackground = new SolidColorBrush(Color.FromRgb(156, 163, 175)) { Opacity = 0.15 };
+            OverallRatingColor = ResolveThemeBrush("TextSecondary", Brushes.Transparent);
+            OverallRatingBackground = ResolveThemeBrush("Surface", Brushes.Transparent);
         }
     }
-    
+
     private void SetSimpleRating()
     {
         SuitableUseCases.Clear();
         Warnings.Clear();
-        
+
         if (SingleCoreScore > 2000 && GpuScore > 10000)
         {
             OverallRating = L("benchmark.highPerformance");
@@ -669,9 +729,9 @@ public partial class BenchmarkViewModel : ObservableObject
             OverallRating = L("benchmark.basicTier");
             SuitableUseCases.Add(L("benchmark.suitableLight"));
         }
-        
-        OverallRatingColor = new SolidColorBrush(Color.FromRgb(156, 163, 175));
-        OverallRatingBackground = new SolidColorBrush(Color.FromRgb(156, 163, 175)) { Opacity = 0.15 };
+
+        OverallRatingColor = ResolveThemeBrush("TextSecondary", Brushes.Transparent);
+        OverallRatingBackground = ResolveThemeBrush("Surface", Brushes.Transparent);
     }
     
     private async Task GetAiAdviceAsync(BenchmarkTestResult result, BenchmarkComparison? comparison)
@@ -853,6 +913,23 @@ public partial class BenchmarkViewModel : ObservableObject
         if (score >= 3000) return L("benchmark.tier.budget");
         return L("benchmark.tier.integrated");
     }
+
+    public void Deactivate()
+    {
+        _cts?.Cancel();
+        StopRealtimeMonitoring();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        StopRealtimeMonitoring();
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+        GC.SuppressFinalize(this);
+    }
 }
 
 public partial class CpuComparisonItem : ObservableObject
@@ -865,12 +942,12 @@ public partial class CpuComparisonItem : ObservableObject
     public bool IsCurrentCpu { get; set; }
     
     public string FontWeight => IsCurrentCpu ? "Bold" : "Normal";
-    public Brush Color => IsCurrentCpu 
-        ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(29, 185, 84)) 
-        : new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 100, 100));
-    public Brush TextColor => IsCurrentCpu 
-        ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(29, 185, 84)) 
-        : new SolidColorBrush(System.Windows.Media.Color.FromRgb(180, 180, 180));
+    public Brush Color => IsCurrentCpu
+        ? BenchmarkViewModel.ResolveThemeBrush("AccentLight", Brushes.Transparent)
+        : BenchmarkViewModel.ResolveThemeBrush("BorderHoverBrush", Brushes.Transparent);
+    public Brush TextColor => IsCurrentCpu
+        ? BenchmarkViewModel.ResolveThemeBrush("AccentLight", Brushes.Transparent)
+        : BenchmarkViewModel.ResolveThemeBrush("TextSecondary", Brushes.Transparent);
 
     public CpuComparisonItem(string name, int score, double barWidth, bool isCurrentCpu)
     {

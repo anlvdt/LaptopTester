@@ -28,6 +28,7 @@ public partial class QuickTestWizardViewModel : ObservableObject
     private readonly TestResultsStore _resultsStore;
     private readonly IQuickTestScoreEngine _scoreEngine;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _speakerToggleCts;
     private bool _hasAutoStarted;
     private TaskCompletionSource<bool>? _userInputTask;
 
@@ -143,39 +144,49 @@ public partial class QuickTestWizardViewModel : ObservableObject
         if (IsRunning) return;
         IsRunning = true;
         IsComplete = false;
-        _cts = new CancellationTokenSource();
-        
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        var ct = cts.Token;
+
         // Start quick test mode
         _quickTestNav?.StartQuickTestMode();
-        
+
         try
         {
-            await RunStep1HardwareAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep2StorageAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep3BatteryAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep4DisplayAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep5KeyboardAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep6TouchpadAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep7SpeakerAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep8MicrophoneAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep9CameraAsync();
-            if (_cts.Token.IsCancellationRequested) return;
-            await RunStep10SummaryAsync();
-            
+            await RunStep1HardwareAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep2StorageAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep3BatteryAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep4DisplayAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep5KeyboardAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep6TouchpadAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep7SpeakerAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep8MicrophoneAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep9CameraAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            await RunStep10SummaryAsync(ct);
+
             IsComplete = true;
             StatusText = L("quickTest.complete");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = L("quickTest.stopped");
         }
         catch (Exception ex) { StatusText = $"{L("quickTest.error")}{ex.Message}"; }
         finally
         {
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
             IsRunning = false;
             _quickTestNav?.EndQuickTestMode();
             WaitingForDisplayConfirm = WaitingForKeyboardTest = WaitingForTouchpadConfirm = WaitingForSpeakerConfirm = WaitingForMicrophoneConfirm = WaitingForCameraConfirm = false;
@@ -186,19 +197,22 @@ public partial class QuickTestWizardViewModel : ObservableObject
     private void StopTest()
     {
         _cts?.Cancel();
+        _keyboardCts?.Cancel();
+        _speakerToggleCts?.Cancel();
         _userInputTask?.TrySetCanceled();
-        IsRunning = false;
+        _speakerService?.Stop();
+        _microphoneService?.StopRecording();
         StatusText = L("quickTest.stopped");
     }
 
-    private async Task RunStep1HardwareAsync()
+    private async Task RunStep1HardwareAsync(CancellationToken ct)
     {
         CurrentStep = 1;
         Steps[0].Status = "Running";
         StatusText = L("quickTest.status.checkingHardware");
         ProgressPercent = 5;
-        await Task.Delay(500);
-        
+        await Task.Delay(500, ct);
+
         var (sysInfo, cpu, ram, storages, gpus) = await Task.Run(async () =>
         {
             var sys = await _hardwareService.GetSystemInfoAsync();
@@ -207,17 +221,19 @@ public partial class QuickTestWizardViewModel : ObservableObject
             var s = await _hardwareService.GetStorageInfoAsync();
             var g = await _hardwareService.GetGpuInfoAsync();
             return (sys, c, r, s, g);
-        });
-        
+        }, ct);
+
+        ct.ThrowIfCancellationRequested();
+
         // System info
         LaptopManufacturer = sysInfo.Manufacturer ?? "Unknown";
         LaptopModel = sysInfo.Model ?? "Unknown";
         LaptopSerial = sysInfo.SerialNumber ?? "Unknown";
-        
+
         CpuName = cpu.Name ?? L("quickTest.unknownCpu");
         RamInfo = $"{ram.TotalCapacity / (1024.0 * 1024 * 1024):F0} GB {ram.Speed} MHz";
         GpuName = gpus.FirstOrDefault()?.Name ?? "Unknown GPU";
-        
+
         if (storages.Any())
         {
             var s = storages.First();
@@ -229,31 +245,31 @@ public partial class QuickTestWizardViewModel : ObservableObject
                           mediaType.Contains("hdd") || mediaType.Contains("hard") ? "HDD" : "SSD";
         }
         else { StorageInfo = L("quickTest.notFound"); StorageType = "Unknown"; }
-        
+
         HardwareStatus = !string.IsNullOrEmpty(CpuName) && ram.TotalCapacity > 0 ? "Passed" : "Warning";
         HardwareResult = HardwareStatus == "Passed" ? L("quickTest.hardware.cpuRamOk") : L("quickTest.hasIssue");
         Steps[0].Status = HardwareStatus;
         UpdateRunningScore(HardwareStatus);
         ProgressPercent = 10;
-        await Task.Delay(800);
+        await Task.Delay(800, ct);
     }
 
-    private async Task RunStep2StorageAsync()
+    private async Task RunStep2StorageAsync(CancellationToken ct)
     {
         CurrentStep = 2;
         Steps[1].Status = "Running";
         StatusText = L("quickTest.status.checkingStorage");
         ProgressPercent = 12;
-        await Task.Delay(800);
-        
+        await Task.Delay(800, ct);
+
         if (_storageService != null)
         {
             try
             {
                 StatusText = L("quickTest.status.readingSmart");
                 var drives = await _storageService.GetDrivesAsync();
-                await Task.Delay(500);
-                
+                await Task.Delay(500, ct);
+
                 if (drives.Any())
                 {
                     var mainDrive = drives.FirstOrDefault(d => d.Letter == "C") ?? drives.First();
@@ -263,14 +279,18 @@ public partial class QuickTestWizardViewModel : ObservableObject
                     StorageStatus = health.HealthPercent >= 80 ? "Passed" : health.HealthPercent >= 50 ? "Warning" : "Failed";
                     StorageResult = $"{StorageType} - {StorageHealth}%";
                     StatusText = $"{L("quickTest.storage.label")}: {StorageHealthStatus} ({StorageHealth}%)";
-                    await Task.Delay(1000);
+                    await Task.Delay(1000, ct);
                 }
                 else
                 {
                     StorageStatus = "Warning";
                     StorageResult = L("quickTest.storage.cannotReadSmart");
-                    await Task.Delay(1000);
+                    await Task.Delay(1000, ct);
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -278,42 +298,43 @@ public partial class QuickTestWizardViewModel : ObservableObject
                 StorageHealth = 0;
                 StorageStatus = "Warning";
                 StorageResult = L("quickTest.storage.cannotReadSmart");
-                await Task.Delay(1000);
+                await Task.Delay(1000, ct);
             }
         }
         else { StorageStatus = "Skipped"; StorageResult = StorageType; }
-        
+
         Steps[1].Status = StorageStatus;
         UpdateRunningScore(StorageStatus);
         ProgressPercent = 18;
     }
 
-    private async Task RunStep3BatteryAsync()
+    private async Task RunStep3BatteryAsync(CancellationToken ct)
     {
         CurrentStep = 3;
         Steps[2].Status = "Running";
         StatusText = L("quickTest.status.checkingBattery");
         ProgressPercent = 20;
-        await Task.Delay(500);
-        
-        var battery = await Task.Run(() => _batteryService.GetBatteryInfoAsync());
+        await Task.Delay(500, ct);
+
+        var battery = await Task.Run(() => _batteryService.GetBatteryInfoAsync(ct), ct);
+        ct.ThrowIfCancellationRequested();
         HasBattery = battery.DesignCapacityMWh > 0;
         BatteryHealth = HasBattery ? (int)battery.HealthPercent : 0;
         BatteryCapacity = HasBattery ? $"{battery.FullChargeCapacityMWh / 1000.0:F1} / {battery.DesignCapacityMWh / 1000.0:F1} Wh" : L("quickTest.battery.noBattery");
-        
+
         if (!HasBattery) { BatteryStatus = "Skipped"; BatteryResult = L("quickTest.battery.noBattery"); }
         else if (BatteryHealth < 0) { BatteryStatus = "Warning"; BatteryResult = L("quickTest.battery.unknownHealth"); }
         else if (BatteryHealth >= 80) { BatteryStatus = "Passed"; BatteryResult = $"{L("quickTest.battery.good")} ({BatteryHealth}%)"; }
         else if (BatteryHealth >= 50) { BatteryStatus = "Warning"; BatteryResult = $"{L("quickTest.battery.degraded")} ({BatteryHealth}%)"; }
         else { BatteryStatus = "Failed"; BatteryResult = $"{L("quickTest.battery.weak")} ({BatteryHealth}%)"; }
-        
+
         Steps[2].Status = BatteryStatus;
         UpdateRunningScore(BatteryStatus);
         ProgressPercent = 28;
-        await Task.Delay(500);
+        await Task.Delay(500, ct);
     }
 
-    private async Task RunStep4DisplayAsync()
+    private async Task RunStep4DisplayAsync(CancellationToken ct)
     {
         CurrentStep = 4;
         Steps[3].Status = "Running";
@@ -323,14 +344,15 @@ public partial class QuickTestWizardViewModel : ObservableObject
         {
             WaitingForDisplayConfirm = true;
             _userInputTask = new TaskCompletionSource<bool>();
-            
+
             // Wait for user confirmation or 60s timeout
-            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(60)));
-            
+            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(60), ct));
+
             WaitingForDisplayConfirm = false;
+            ct.ThrowIfCancellationRequested();
             if (!DisplayConfirmed) { DisplayStatus = "Skipped"; DisplayResult = L("quickTest.timeout"); }
         }
-        
+
         Steps[3].Status = DisplayStatus;
         UpdateRunningScore(DisplayStatus);
         ProgressPercent = 38;
@@ -341,46 +363,61 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand] private void SkipDisplayTest() { DisplayConfirmed = true; DisplayStatus = "Skipped"; DisplayResult = L("quickTest.skipped"); _userInputTask?.TrySetResult(true); }
 
     private CancellationTokenSource? _keyboardCts;
-    
-    private async Task RunStep5KeyboardAsync()
+
+    private async Task RunStep5KeyboardAsync(CancellationToken ct)
     {
         CurrentStep = 5;
         Steps[4].Status = "Running";
         StatusText = L("quickTest.status.checkingKeyboard");
         ProgressPercent = 42;
 
-        // Reset keyboard service state for fresh metrics
-        if (_keyboardTestService != null)
+        Task? hookTask = null;
+        CancellationTokenSource? keyboardCts = null;
+        try
         {
-            _keyboardCts = new CancellationTokenSource();
-            // Start test in background (installs hook for Fn lock detection)
-            _ = Task.Run(() => _keyboardTestService.StartTestAsync(_keyboardCts.Token));
-            await Task.Delay(100); // Let hook install
-        }
+            if (_keyboardTestService != null)
+            {
+                keyboardCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                _keyboardCts = keyboardCts;
+                // Start test in background (installs hook for Fn lock detection)
+                hookTask = Task.Run(() => _keyboardTestService.StartTestAsync(keyboardCts.Token), keyboardCts.Token);
+                await Task.Delay(100, ct); // Let hook install
+            }
 
-        {
             WaitingForKeyboardTest = true;
             StatusText = L("quickTest.status.pressKeysToTest");
             _userInputTask = new TaskCompletionSource<bool>();
-            
-            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(120)));
-            
+
+            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(120), ct));
+
             WaitingForKeyboardTest = false;
+            ct.ThrowIfCancellationRequested();
             if (KeyboardStatus == "Pending") { KeyboardStatus = "Skipped"; KeyboardResult = L("quickTest.timeout"); }
         }
+        finally
+        {
+            WaitingForKeyboardTest = false;
+            keyboardCts?.Cancel();
+            if (hookTask != null)
+            {
+                try { await hookTask; }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { Serilog.Log.Debug(ex, "[QuickTest] Keyboard hook task"); }
+            }
+            if (ReferenceEquals(_keyboardCts, keyboardCts))
+                _keyboardCts = null;
+            keyboardCts?.Dispose();
+        }
 
-        // Stop keyboard hook
-        _keyboardCts?.Cancel();
-        
         // Capture final metrics from keyboard service
         if (_keyboardTestService != null)
         {
-            await Task.Delay(50); // Let hook cleanup
+            await Task.Delay(50, ct); // Let hook cleanup
             var finalReport = _keyboardTestService.GetCurrentReport();
             MaxSimultaneousKeys = finalReport.MaxSimultaneousKeys;
             FnLockWarning = finalReport.FnLockWarning;
         }
-        
+
         Steps[4].Status = KeyboardStatus;
         UpdateRunningScore(KeyboardStatus);
         ProgressPercent = 50;
@@ -418,7 +455,7 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand] private void ConfirmKeyboardBad() { KeyboardStatus = "Failed"; KeyboardResult = L("quickTest.hasIssue"); _userInputTask?.TrySetResult(true); }
     [RelayCommand] private void SkipKeyboardTest() { KeyboardStatus = "Skipped"; KeyboardResult = L("quickTest.skipped"); _userInputTask?.TrySetResult(true); }
 
-    private async Task RunStep6TouchpadAsync()
+    private async Task RunStep6TouchpadAsync(CancellationToken ct)
     {
         CurrentStep = 6;
         Steps[5].Status = "Running";
@@ -429,13 +466,14 @@ public partial class QuickTestWizardViewModel : ObservableObject
             WaitingForTouchpadConfirm = true;
             StatusText = L("quickTest.status.moveTouchpad");
             _userInputTask = new TaskCompletionSource<bool>();
-            
-            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(120)));
-            
+
+            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(120), ct));
+
             WaitingForTouchpadConfirm = false;
+            ct.ThrowIfCancellationRequested();
             if (TouchpadStatus == "Pending") { TouchpadStatus = "Skipped"; TouchpadResult = L("quickTest.timeout"); }
         }
-        
+
         Steps[5].Status = TouchpadStatus;
         UpdateRunningScore(TouchpadStatus);
         ProgressPercent = 62;
@@ -445,34 +483,46 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand] private void ConfirmTouchpadBad() { TouchpadStatus = "Failed"; TouchpadResult = L("quickTest.hasIssue"); _userInputTask?.TrySetResult(true); }
     [RelayCommand] private void SkipTouchpadTest() { TouchpadStatus = "Skipped"; TouchpadResult = L("quickTest.skipped"); _userInputTask?.TrySetResult(true); }
 
-    private async Task RunStep7SpeakerAsync()
+    private async Task RunStep7SpeakerAsync(CancellationToken ct)
     {
         CurrentStep = 7;
         Steps[6].Status = "Running";
         StatusText = L("quickTest.status.checkingSpeaker");
         ProgressPercent = 66;
 
+        Task? playTask = null;
+        try
         {
             WaitingForSpeakerConfirm = true;
             StatusText = L("quickTest.status.setVolume");
             _userInputTask = new TaskCompletionSource<bool>();
-            
+
             // Start playing in background (Infinite Loop until Stop)
-            // Duration -1 triggers infinite loop in service
             IsSpeakerPlaying = true;
             SpeakerButtonIcon = "\xE71A"; // Stop
             SpeakerButtonText = L("quickTest.speaker.stop");
-            var playTask = _speakerService?.PlayStereoTestAsync(-1, _cts?.Token ?? CancellationToken.None);
-            
-            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(60)));
-            
-            // Stop audio if user confirmed early
-            _speakerService?.Stop();
-            
-            WaitingForSpeakerConfirm = false;
-            if (SpeakerStatus == "Pending") { SpeakerStatus = "Skipped"; SpeakerResult = L("quickTest.timeout"); }
+            playTask = _speakerService?.PlayStereoTestAsync(-1, ct);
+
+            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(60), ct));
         }
-        
+        finally
+        {
+            _speakerService?.Stop();
+            if (playTask != null)
+            {
+                try { await playTask; }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { Serilog.Log.Debug(ex, "[QuickTest] Speaker playback task"); }
+            }
+            IsSpeakerPlaying = false;
+            SpeakerButtonIcon = "\xE768";
+            SpeakerButtonText = L("quickTest.speaker.play");
+            WaitingForSpeakerConfirm = false;
+        }
+
+        ct.ThrowIfCancellationRequested();
+        if (SpeakerStatus == "Pending") { SpeakerStatus = "Skipped"; SpeakerResult = L("quickTest.timeout"); }
+
         Steps[6].Status = SpeakerStatus;
         UpdateRunningScore(SpeakerStatus);
         ProgressPercent = 74;
@@ -482,53 +532,75 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand] private void ConfirmSpeakerBad() { SpeakerStatus = "Failed"; SpeakerResult = L("quickTest.hasIssue"); _userInputTask?.TrySetResult(true); }
     [RelayCommand] private void SkipSpeakerTest() { SpeakerStatus = "Skipped"; SpeakerResult = L("quickTest.skipped"); _userInputTask?.TrySetResult(true); }
 
-    private async Task RunStep8MicrophoneAsync()
+    private async Task RunStep8MicrophoneAsync(CancellationToken ct)
     {
         CurrentStep = 8;
         Steps[7].Status = "Running";
         StatusText = L("quickTest.status.checkingMicrophone");
         ProgressPercent = 76;
-        
+
         if (_microphoneService != null)
         {
+            Task? recordingTask = null;
+            _microphoneService.InputLevelChanged += OnMicrophoneLevelChanged;
             try
             {
-                // Subscribe to level changes
-                _microphoneService.InputLevelChanged += OnMicrophoneLevelChanged;
-                
                 StatusText = L("quickTest.status.speakToMic");
                 WaitingForMicrophoneConfirm = true;
                 _userInputTask = new TaskCompletionSource<bool>();
-                
+
                 // Start recording
-                var recordingTask = _microphoneService.StartRecordingAsync(_cts?.Token ?? CancellationToken.None);
-                
+                recordingTask = _microphoneService.StartRecordingAsync(ct);
+
                 // Wait for user confirmation or timeout
-                await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(30)));
-                
-                // Stop recording
+                await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(30), ct));
+
+                ct.ThrowIfCancellationRequested();
+
+                // Stop recording before calculating SNR
                 _microphoneService.StopRecording();
-                _microphoneService.InputLevelChanged -= OnMicrophoneLevelChanged;
-                
+                if (recordingTask != null)
+                {
+                    try { await recordingTask; }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex) { Serilog.Log.Debug(ex, "[QuickTest] Mic recording task"); }
+                    recordingTask = null;
+                }
+
                 // Calculate SNR from recorded data
                 try
                 {
                     var recordedData = _microphoneService.GetRecordedData();
                     if (recordedData != null && recordedData.Length > 0 && _microphoneService is MicrophoneTestService micService)
                     {
-                        // Use a noise floor estimate (ambient noise ~0.002 RMS for typical environments)
                         MicrophoneSNR = micService.CalculateSNR(recordedData, 0.002);
                     }
                 }
                 catch (Exception ex) { Serilog.Log.Debug(ex, "[QuickTest] SNR calculation failed"); }
-                
-                WaitingForMicrophoneConfirm = false;
+
                 if (MicrophoneStatus == "Pending") { MicrophoneStatus = "Skipped"; MicrophoneResult = L("quickTest.timeout"); }
             }
-            catch
+            catch (OperationCanceledException)
             {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "[QuickTest] Microphone step failed");
                 MicrophoneStatus = "Warning";
                 MicrophoneResult = L("quickTest.microphone.testError");
+            }
+            finally
+            {
+                _microphoneService.StopRecording();
+                _microphoneService.InputLevelChanged -= OnMicrophoneLevelChanged;
+                if (recordingTask != null)
+                {
+                    try { await recordingTask; }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex) { Serilog.Log.Debug(ex, "[QuickTest] Mic recording task cleanup"); }
+                }
+                WaitingForMicrophoneConfirm = false;
             }
         }
         else
@@ -536,13 +608,14 @@ public partial class QuickTestWizardViewModel : ObservableObject
             WaitingForMicrophoneConfirm = true;
             StatusText = L("quickTest.status.manualMicTest");
             _userInputTask = new TaskCompletionSource<bool>();
-            
-            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(60)));
-            
+
+            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(60), ct));
+
             WaitingForMicrophoneConfirm = false;
+            ct.ThrowIfCancellationRequested();
             if (MicrophoneStatus == "Pending") { MicrophoneStatus = "Skipped"; MicrophoneResult = L("quickTest.skipped"); }
         }
-        
+
         Steps[7].Status = MicrophoneStatus;
         UpdateRunningScore(MicrophoneStatus);
         ProgressPercent = 80;
@@ -564,24 +637,25 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand] private void ConfirmMicrophoneBad() { MicrophoneStatus = "Failed"; MicrophoneResult = L("quickTest.hasIssue"); _userInputTask?.TrySetResult(true); }
     [RelayCommand] private void SkipMicrophoneTest() { MicrophoneStatus = "Skipped"; MicrophoneResult = L("quickTest.skipped"); _userInputTask?.TrySetResult(true); }
 
-    private async Task RunStep9CameraAsync()
+    private async Task RunStep9CameraAsync(CancellationToken ct)
     {
         CurrentStep = 9;
         Steps[8].Status = "Running";
         StatusText = L("quickTest.status.checkingCamera");
         ProgressPercent = 84;
-        
+
         {
             WaitingForCameraConfirm = true;
             StatusText = L("quickTest.status.cameraPreview");
             _userInputTask = new TaskCompletionSource<bool>();
-            
-            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(120)));
-            
+
+            await Task.WhenAny(_userInputTask.Task, Task.Delay(TimeSpan.FromSeconds(120), ct));
+
             WaitingForCameraConfirm = false;
+            ct.ThrowIfCancellationRequested();
             if (CameraStatus == "Pending") { CameraStatus = "Skipped"; CameraResult = L("quickTest.timeout"); }
         }
-        
+
         Steps[8].Status = CameraStatus;
         UpdateRunningScore(CameraStatus);
         ProgressPercent = 90;
@@ -591,37 +665,29 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand] private void ConfirmCameraBad() { CameraStatus = "Failed"; CameraResult = L("quickTest.hasIssue"); _userInputTask?.TrySetResult(true); }
     [RelayCommand] private void SkipCameraTest() { CameraStatus = "Skipped"; CameraResult = L("quickTest.skipped"); _userInputTask?.TrySetResult(true); }
 
-    private async Task RunStep10SummaryAsync()
+    private async Task RunStep10SummaryAsync(CancellationToken ct)
     {
         CurrentStep = 10;
         Steps[9].Status = "Running";
         StatusText = L("quickTest.status.summarizing");
         ProgressPercent = 94;
-        
+
         // Use QuickTestScoreEngine for consistent scoring
         var testStatuses = GetCurrentTestStatuses();
         var scoreResult = _scoreEngine.Calculate(testStatuses);
-        
+
         OverallScore = scoreResult.TotalScore;
         OverallVerdict = L(scoreResult.Verdict);
         VerdictColor = scoreResult.VerdictColor;
-        
+
         // Update deductions for UI display, resolving localization keys
+        var localizedDeductions = LocalizeDeductions(scoreResult.Deductions);
         ScoreDeductions.Clear();
-        foreach (var deduction in scoreResult.Deductions)
+        foreach (var deduction in localizedDeductions)
         {
-            // Resolve pipe-delimited reason: "evaluation.deduction.warning|Hardware|7"
-            var parts = deduction.Reason.Split('|');
-            if (parts.Length == 3)
-            {
-                var formatKey = parts[0];
-                var testName = L($"evaluation.testName.{parts[1].ToLowerInvariant()}");
-                var points = parts[2];
-                deduction.Reason = string.Format(L(formatKey), testName, points);
-            }
             ScoreDeductions.Add(deduction);
         }
-        
+
         // Set overall status and result based on score
         if (OverallScore == 100)
         {
@@ -636,24 +702,53 @@ public partial class QuickTestWizardViewModel : ObservableObject
         else if (OverallScore >= 50)
         {
             OverallStatus = "Warning";
-            OverallResult = string.Join(", ", scoreResult.Deductions.Select(d => d.TestName));
+            OverallResult = string.Join(", ", localizedDeductions.Select(d => d.TestName));
         }
         else
         {
             OverallStatus = "Failed";
-            OverallResult = string.Join(", ", scoreResult.Deductions.Select(d => d.TestName));
+            OverallResult = string.Join(", ", localizedDeductions.Select(d => d.TestName));
         }
-        
+
         Steps[9].Status = OverallStatus;
         ProgressPercent = 100;
-        
+
         // Save results to TestResultsStore for Report
         SaveResultsToStore();
-        
+
         // Save session to History
         SaveSessionToHistory();
-        
-        await Task.Delay(500);
+
+        await Task.Delay(500, ct);
+    }
+
+    private List<ScoreDeduction> LocalizeDeductions(IEnumerable<ScoreDeduction> deductions)
+    {
+        var result = new List<ScoreDeduction>();
+        foreach (var deduction in deductions)
+        {
+            var reason = deduction.Reason;
+            var parts = reason.Split('|');
+            if (parts.Length == 3)
+            {
+                var formatKey = parts[0];
+                var testName = L($"evaluation.testName.{parts[1].ToLowerInvariant()}");
+                var points = parts[2];
+                reason = string.Format(L(formatKey), testName, points);
+            }
+
+            var nameKey = $"evaluation.testName.{deduction.TestName.ToLowerInvariant()}";
+            var localizedTestName = L(nameKey);
+            result.Add(new ScoreDeduction
+            {
+                TestName = localizedTestName != nameKey ? localizedTestName : deduction.TestName,
+                Status = deduction.Status,
+                MaxPoints = deduction.MaxPoints,
+                PointsDeducted = deduction.PointsDeducted,
+                Reason = reason
+            });
+        }
+        return result;
     }
     
     /// <summary>
@@ -707,7 +802,7 @@ public partial class QuickTestWizardViewModel : ObservableObject
         {
             Date = DateTime.Now,
             MachineName = Environment.MachineName,
-            MachineModel = CpuName,
+            MachineModel = LaptopModel,
             WorkflowType = "Quick Test",
             SourceType = "Quick Test", // Tag as Quick Test source
             Hardware = new HardwareSummary
@@ -747,11 +842,10 @@ public partial class QuickTestWizardViewModel : ObservableObject
     {
         _userInputTask?.TrySetCanceled();
         _keyboardCts?.Cancel();
-        _keyboardCts?.Dispose();
-        _keyboardCts = null;
+        _speakerToggleCts?.Cancel();
         _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
+        _speakerService?.Stop();
+        _microphoneService?.StopRecording();
         CurrentStep = 0; IsComplete = false; ProgressPercent = 0;
         StatusText = L("quickTest.ready"); _hasAutoStarted = false;
         RunningScore = 0; VerdictColor = VerdictBands.ColorGood;
@@ -786,6 +880,7 @@ public partial class QuickTestWizardViewModel : ObservableObject
 
         if (IsSpeakerPlaying)
         {
+            _speakerToggleCts?.Cancel();
             _speakerService.Stop();
             IsSpeakerPlaying = false;
             SpeakerButtonIcon = "\xE768"; // Play
@@ -796,33 +891,39 @@ public partial class QuickTestWizardViewModel : ObservableObject
             IsSpeakerPlaying = true;
             SpeakerButtonIcon = "\xE71A"; // Stop
             SpeakerButtonText = L("quickTest.speaker.stop");
-            
-            // Don't await the infinite loop here, otherwise the Command stays "Running" 
-            // and might disable the button depending on RelayCommand settings.
-            // Fire and forget, but handle exceptions/finally in the task.
-            _ = Task.Run(async () => 
+
+            var toggleCts = new CancellationTokenSource();
+            var oldToggleCts = Interlocked.Exchange(ref _speakerToggleCts, toggleCts);
+            oldToggleCts?.Cancel();
+            var ct = toggleCts.Token;
+
+            _ = Task.Run(async () =>
             {
                 try
                 {
-                    await _speakerService.PlayStereoTestAsync(-1, _cts?.Token ?? CancellationToken.None);
+                    await _speakerService.PlayStereoTestAsync(-1, ct);
                 }
                 catch (OperationCanceledException) { /* Expected when stopped */ }
                 catch (Exception ex)
                 {
                     Serilog.Log.Warning(ex, "[QuickTest] Speaker play error");
                 }
-                finally 
+                finally
                 {
-                     // Update UI back to Play state if stopped externally or naturally
-                     System.Windows.Application.Current?.Dispatcher?.Invoke(() => 
-                     {
-                         if (IsSpeakerPlaying && (_cts?.IsCancellationRequested ?? true))
-                         {
-                             IsSpeakerPlaying = false;
-                             SpeakerButtonIcon = "\xE768";
-                             SpeakerButtonText = L("quickTest.speaker.playAgain");
-                         }
-                     });
+                    if (ReferenceEquals(_speakerToggleCts, toggleCts))
+                        _speakerToggleCts = null;
+                    toggleCts.Dispose();
+
+                    // Update UI back to Play state if stopped externally or naturally
+                    System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                    {
+                        if (IsSpeakerPlaying)
+                        {
+                            IsSpeakerPlaying = false;
+                            SpeakerButtonIcon = "\xE768";
+                            SpeakerButtonText = L("quickTest.speaker.playAgain");
+                        }
+                    });
                 }
             });
         }
@@ -946,7 +1047,7 @@ public partial class QuickTestWizardViewModel : ObservableObject
             },
             Score = scoreResult.TotalScore,
             Verdict = L(scoreResult.Verdict),
-            Deductions = scoreResult.Deductions
+            Deductions = LocalizeDeductions(scoreResult.Deductions)
         };
     }
 

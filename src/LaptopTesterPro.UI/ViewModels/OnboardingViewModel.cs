@@ -125,7 +125,10 @@ public partial class OnboardingViewModel : ObservableObject
         _settingsService.Settings.LastSeenVersion = Services.UpdateService.CurrentVersion;
         _settingsService.Save();
 
-        var mainWindow = Application.Current.MainWindow;
+        CurrentStep = 0;
+        UpdateNavigation();
+
+        var mainWindow = Application.Current?.MainWindow;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             // Persona-based landing
