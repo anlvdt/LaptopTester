@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Chưa quét phần cứng",
             ["dashboard.scanStatusReady"] = "Đã quét phần cứng",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v3820.1"] = "Mở nguồn PolyForm Noncommercial 1.0.0 — 100% tính năng mở khóa, cập nhật trực tiếp từ GitHub Releases kèm kiểm tra SHA-256",
+            ["whatsnew.v3820.2"] = "Gia cố bảo mật mở link HTTP(S), kiểm tra chữ ký số DiskSpd, lưu Settings DPAPI an toàn và tương thích Windows 11 24H2+",
+            ["whatsnew.v3820.3"] = "Gộp cảm biến phần cứng dùng chung, dọn rò rỉ tài nguyên và thêm nút tắt thống kê sử dụng ẩn danh trong Cài đặt",
             ["whatsnew.v3819.1"] = "Mở nguồn theo giấy phép phi thương mại PolyForm Noncommercial 1.0.0 — mở khóa 100%, không quảng cáo, không key, không donate",
             ["whatsnew.v3819.2"] = "Sửa nhận diện CPU/phần cứng giả, DiskSpd parser, chọn ổ benchmark và điểm số trung thực khi bỏ qua bài test",
             ["whatsnew.v3819.3"] = "Cải thiện hủy RAM benchmark, xác nhận rõ khi cập nhật ứng dụng và hỗ trợ đầy đủ Windows x64 + ARM64",

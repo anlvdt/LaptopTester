@@ -100,7 +100,13 @@ firebase/index.html
 firebase/public/index_backup*.html
 firebase/index_backup*.html
 
-# Local tooling artifacts
+# Local tooling & internal IDE/spec artifacts
+.agent/
+.agents/
+.claude/
+.cursor/
+.kiro/
+design-plans/
 .playwright-mcp/
 .zcode/
 

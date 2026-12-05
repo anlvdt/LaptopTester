@@ -1,0 +1,279 @@
+using System.Management;
+using System.Runtime.InteropServices;
+using LibreHardwareMonitor.Hardware;
+
+namespace LaptopTesterPro.Core.Services;
+
+public partial class SmartDataService
+{
+    /// Calculate overall health score based on SMART attributes.
+    /// CrystalDiskInfo-style penalties + Backblaze/Scrutiny AFR clamps
+    /// (<see cref="SmartThresholds"/>) for critical raw attributes.
+    /// </summary>
+    private static void CalculateHealthScore(SmartData data)
+    {
+        // Start with 100% health
+        int health = 100;
+        
+        // CrystalDiskInfo-style linear penalties
+        if (data.ReallocatedSectors > 0)
+            health -= Math.Min(50, data.ReallocatedSectors * 5);
+        if (data.PendingSectors > 0)
+            health -= Math.Min(30, data.PendingSectors * 3);
+        if (data.UncorrectableSectors > 0)
+            health -= Math.Min(40, data.UncorrectableSectors * 4);
+        if (data.ReallocationEventCount > 0)
+            health -= Math.Min(20, data.ReallocationEventCount * 2);
+
+        // Backblaze/Scrutiny AFR clamps (may be stricter than linear for mid-range raw values)
+        health = ApplyAfrClamp(health, 5, data.ReallocatedSectors);
+        health = ApplyAfrClamp(health, 197, data.PendingSectors);
+        health = ApplyAfrClamp(health, 198, data.UncorrectableSectors);
+        health = ApplyAfrClamp(health, 196, data.ReallocationEventCount);
+
+        // SATA attributes without linear/AFR coverage above
+        if (data.SpinRetryCount > 0)
+            health = Math.Min(health, 85);
+        if (data.CrcErrorCount > 100)
+            health = Math.Min(health, 90);
+
+        // SMART attribute fell below its vendor threshold during parse
+        if (data.HasCriticalAttribute)
+            health = Math.Min(health, 20);
+
+        // MSFT_PhysicalDisk OperationalStatus hint
+        if (data.WmiHealthPercentHint > 0)
+            health = Math.Min(health, data.WmiHealthPercentHint);
+
+        // NVMe specific
+        if (data.IsNVMe && data.PercentageUsed > 0)
+        {
+            if (data.PercentageUsed >= 100)
+                health -= 30;
+            else if (data.PercentageUsed >= 90)
+                health -= 20;
+            else if (data.PercentageUsed >= 80)
+                health -= 10;
+        }
+        
+        if (data.IsNVMe && data.AvailableSpare < 100)
+        {
+            health -= (100 - data.AvailableSpare) / 2;
+        }
+        
+        // === NVMe: AvailableSpare vs Threshold (CRITICAL indicator) ===
+        if (data.IsNVMe && data.AvailableSpare > 0 && data.AvailableSpareThreshold > 0)
+        {
+            if (data.AvailableSpare <= data.AvailableSpareThreshold)
+            {
+                health = Math.Min(health, 10); // Critical: spare blocks exhausted
+                data.HasCriticalAttribute = true;
+            }
+        }
+        
+        // Temperature warning
+        if (data.Temperature > 60)
+        {
+            health -= Math.Min(10, (data.Temperature - 60) / 2);
+        }
+        
+        // Failure prediction
+        if (data.PredictFailure)
+        {
+            health = Math.Min(health, 10);
+        }
+        
+        // Ensure health is within bounds
+        data.HealthPercent = Math.Max(0, Math.Min(100, health));
+        
+        // Set status text
+        data.HealthStatus = data.HealthPercent >= 90 ? "Good" :
+                           data.HealthPercent >= 70 ? "Caution" :
+                           data.HealthPercent >= 50 ? "Bad" : "Critical";
+        
+        if (data.PredictFailure)
+            data.HealthStatus = "Critical - Failure Imminent";
+        
+        // === SMART DATA RESET DETECTION ===
+        // Cross-reference attributes to detect drives with reset SMART data
+        DetectSmartReset(data);
+    }
+
+    /// <summary>Clamp health using Backblaze-derived AFR for a critical SMART attribute.</summary>
+    private static int ApplyAfrClamp(int health, int attributeId, long rawValue)
+    {
+        if (rawValue <= 0) return health;
+        var afr = SmartThresholds.GetAnnualFailureRate(attributeId, rawValue);
+        if (afr <= 0) return health;
+        return SmartThresholds.GetRiskLevel(afr) switch
+        {
+            "Critical" => Math.Min(health, 20),
+            "High" => Math.Min(health, 45),
+            "Moderate" => Math.Min(health, 75),
+            _ => health
+        };
+    }
+    
+    /// <summary>
+    /// Cross-reference SMART attributes to detect if data has been reset.
+    /// Common trick: sellers reset power-on hours to make drives appear new.
+    /// </summary>
+    private static void DetectSmartReset(SmartData data)
+    {
+        // Case 1: ATA - Power-on hours is 0 but data has been written
+        if (!data.IsNVMe && data.PowerOnHours == 0 && data.TotalBytesWritten > 0)
+        {
+            data.SuspectedSmartReset = true;
+            data.SmartResetWarning = "⚠️ Power-on hours is 0 but data has been written — SMART data may have been reset";
+        }
+        
+        // Case 2: ATA - Very low power-on hours but sectors already reallocated
+        if (!data.IsNVMe && data.PowerOnHours < 100 && data.ReallocatedSectors > 0)
+        {
+            data.SuspectedSmartReset = true;
+            data.SmartResetWarning = "⚠️ Very low power-on hours but sectors already reallocated — suspicious";
+        }
+        
+        // Case 3: NVMe - Power-on hours very low but significant percentage used
+        if (data.IsNVMe && data.PowerOnHours == 0 && data.PercentageUsed > 0)
+        {
+            data.SuspectedSmartReset = true;
+            data.SmartResetWarning = "⚠️ NVMe power-on hours is 0 but wear detected — SMART data may have been reset";
+        }
+        
+        // Case 4: NVMe - Low hours but high wear
+        if (data.IsNVMe && data.PowerOnHours > 0 && data.PowerOnHours < 100 && data.PercentageUsed > 10)
+        {
+            data.SuspectedSmartReset = true;
+            data.SmartResetWarning = $"⚠️ Only {data.PowerOnHours} hours but {data.PercentageUsed}% wear — hours may have been reset";
+        }
+        
+        // Case 5: Power cycle count is 0 (even factory-new drives have a few cycles)
+        if (data.PowerCycleCount == 0 && data.TotalBytesWritten > 0)
+        {
+            data.SuspectedSmartReset = true;
+            var existing = data.SmartResetWarning;
+            var msg = "ℹ️ Power cycle count is 0 but data written — possible SMART reset";
+            data.SmartResetWarning = string.IsNullOrEmpty(existing) ? msg : existing + "\n" + msg;
+        }
+    }
+}
+
+public class SmartData
+{
+    public string Model { get; set; } = "Unknown";
+    public string SerialNumber { get; set; } = "Unknown";
+    public string FirmwareRevision { get; set; } = "Unknown";
+    public string InterfaceType { get; set; } = "Unknown";
+    public string MediaType { get; set; } = "Unknown";
+    public long Size { get; set; }
+    public bool IsNVMe { get; set; }
+    public int DiskIndex { get; set; } = -1;
+    /// <summary>Win32_DiskDrive.PNPDeviceID — used to match MSStorageDriver_* InstanceName.</summary>
+    public string? PnpDeviceId { get; set; }
+    
+    public int HealthPercent { get; set; } = 100;
+    public string HealthStatus { get; set; } = "Unknown";
+    public int Temperature { get; set; }
+    public bool PredictFailure { get; set; }
+    public bool HasCriticalAttribute { get; set; }
+    
+    public int PowerOnHours { get; set; }
+    public int PowerCycleCount { get; set; }
+    public long TotalBytesWritten { get; set; }
+    public long TotalBytesRead { get; set; }
+    
+    public int ReallocatedSectors { get; set; }
+    public int PendingSectors { get; set; }
+    public int UncorrectableSectors { get; set; }
+    public int ReallocationEventCount { get; set; }
+    public int RawReadErrorRate { get; set; }
+    public int CrcErrorCount { get; set; }
+    public int SpinRetryCount { get; set; }
+
+    /// <summary>Health cap derived from MSFT_PhysicalDisk OperationalStatus;
+    /// applied in <c>CalculateHealthScore</c> — never written straight to
+    /// HealthPercent or it gets overwritten by the score recomputation.</summary>
+    public int WmiHealthPercentHint { get; set; }
+    
+    // NVMe specific
+    public int AvailableSpare { get; set; } = 100;
+    public int AvailableSpareThreshold { get; set; } = 10;
+    public int PercentageUsed { get; set; }
+    public int WarningTemp { get; set; } = 70;
+    public int CriticalTemp { get; set; } = 85;
+    public int UnsafeShutdowns { get; set; }
+    public int MediaErrors { get; set; }
+    public int ErrorLogEntries { get; set; }
+    
+    // SMART attributes dictionary for detailed view
+    public Dictionary<byte, SmartAttribute> SmartAttributes { get; set; } = new();
+    
+    // Formatted properties
+    public string SizeFormatted => Size > 0 ? $"{Size / (1024.0 * 1024 * 1024):F0} GB" : "Unknown";
+    public string PowerOnDays => PowerOnHours > 0 ? $"{PowerOnHours / 24} days ({PowerOnHours} hours)" : "Unknown";
+    public string TotalWrittenFormatted => TotalBytesWritten > 0 
+        ? $"{TotalBytesWritten / (1024.0 * 1024 * 1024 * 1024):F2} TB" 
+        : "Unknown";
+    public string TotalReadFormatted => TotalBytesRead > 0 
+        ? $"{TotalBytesRead / (1024.0 * 1024 * 1024 * 1024):F2} TB" 
+        : "Unknown";
+    
+    // SMART reset detection
+    public bool SuspectedSmartReset { get; set; }
+    public string? SmartResetWarning { get; set; }
+    
+    // Computed failure risk based on SMART indicators
+    public string FailureRiskLevel
+    {
+        get
+        {
+            if (PredictFailure || HasCriticalAttribute) return "High";
+            if (ReallocatedSectors > 0 || PendingSectors > 0 || UncorrectableSectors > 0) return "Medium";
+            if (HealthPercent < 70) return "Medium";
+            return "Low";
+        }
+    }
+}
+
+/// <summary>
+/// Represents a single SMART attribute
+/// </summary>
+public class SmartAttribute
+{
+    public byte Id { get; set; }
+    public string Name => GetAttributeName(Id);
+    public byte Current { get; set; }
+    public byte Worst { get; set; }
+    public byte Threshold { get; set; }
+    public long RawValue { get; set; }
+    
+    public bool IsCritical => Id is 5 or 196 or 197 or 198 or 10;
+    public bool IsBelowThreshold => Threshold > 0 && Current > 0 && Current <= Threshold;
+    
+    private static string GetAttributeName(byte id) => id switch
+    {
+        1 => "Raw Read Error Rate",
+        2 => "Throughput Performance",
+        3 => "Spin-Up Time",
+        4 => "Start/Stop Count",
+        5 => "Reallocated Sectors Count",
+        7 => "Seek Error Rate",
+        9 => "Power-On Hours",
+        10 => "Spin Retry Count",
+        12 => "Power Cycle Count",
+        13 => "Soft Read Error Rate",
+        187 => "Reported Uncorrectable Errors",
+        188 => "Command Timeout",
+        190 => "Airflow Temperature",
+        194 => "Temperature",
+        196 => "Reallocation Event Count",
+        197 => "Current Pending Sector Count",
+        198 => "Uncorrectable Sector Count",
+        199 => "UltraDMA CRC Error Count",
+        200 => "Write Error Rate",
+        241 => "Total LBAs Written",
+        242 => "Total LBAs Read",
+        _ => $"Unknown ({id})"
+    };
+}

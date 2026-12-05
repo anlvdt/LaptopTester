@@ -74,6 +74,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "3.8.20" => new[]
+            {
+                L("whatsnew.v3820.1",
+                    "Mở nguồn PolyForm Noncommercial 1.0.0 — 100% tính năng mở khóa, cập nhật trực tiếp từ GitHub Releases kèm kiểm tra SHA-256",
+                    "Open-source PolyForm Noncommercial 1.0.0 — 100% unlocked, direct GitHub Releases auto-updater with SHA-256 verification"),
+                L("whatsnew.v3820.2",
+                    "Gia cố bảo mật mở link HTTP(S), kiểm tra chữ ký số DiskSpd, lưu Settings DPAPI an toàn và tương thích Windows 11 24H2+",
+                    "Hardened HTTP(S) URL handling, Authenticode-verified DiskSpd execution, atomic DPAPI Settings, and Windows 11 24H2+ WMI licensing check"),
+                L("whatsnew.v3820.3",
+                    "Gộp cảm biến phần cứng dùng chung, dọn rò rỉ tài nguyên và thêm nút tắt thống kê sử dụng ẩn danh trong Cài đặt",
+                    "Unified hardware sensor provider, full IDisposable/async cleanup, and anonymous usage telemetry opt-out toggle in Settings"),
+            },
             "3.8.19" => new[]
             {
                 L("whatsnew.v3819.1",
