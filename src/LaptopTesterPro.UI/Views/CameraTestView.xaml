@@ -28,13 +28,13 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Camera Test" AutomationProperties.AutomationId="CameraTitle" Text="{DynamicResource Camera.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Camera.Title}" AutomationProperties.AutomationId="CameraTitle" Text="{DynamicResource Camera.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Camera.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button  AutomationProperties.Name="ToggleCamera" AutomationProperties.AutomationId="CameraToggleButton" Content="{Binding CameraButtonText}" Command="{Binding ToggleCameraCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"/>
-                <Button  AutomationProperties.Name="CaptureImage" AutomationProperties.AutomationId="CameraCaptureButton" Content="{DynamicResource Camera.Capture}" Command="{Binding CaptureImageCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0" IsEnabled="{Binding IsCameraActive}"/>
-                <Button  AutomationProperties.Name="CheckObstruction" AutomationProperties.AutomationId="CameraObstructionButton" Content="{DynamicResource Camera.CheckObstruction}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource SecondaryButton}"/>
+                <Button AutomationProperties.Name="{Binding CameraButtonText}" AutomationProperties.AutomationId="CameraToggleButton" Content="{Binding CameraButtonText}" Command="{Binding ToggleCameraCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"/>
+                <Button AutomationProperties.Name="{DynamicResource Camera.Capture}" AutomationProperties.AutomationId="CameraCaptureButton" Content="{DynamicResource Camera.Capture}" Command="{Binding CaptureImageCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0" IsEnabled="{Binding IsCameraActive}"/>
+                <Button AutomationProperties.Name="{DynamicResource Camera.CheckObstruction}" AutomationProperties.AutomationId="CameraObstructionButton" Content="{DynamicResource Camera.CheckObstruction}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource SecondaryButton}"/>
             </StackPanel>
         </Grid>
 
@@ -228,7 +228,7 @@
                     <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Style="{DynamicResource SmallText}"/>
                 </Border>
 
-                <Button  AutomationProperties.Name="RefreshCameras" AutomationProperties.AutomationId="CameraRefreshButton" Content="{DynamicResource Btn.Refresh}" Command="{Binding RefreshCamerasCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" Margin="0,14,0,0"/>
+                <Button AutomationProperties.Name="{DynamicResource Btn.Refresh}" AutomationProperties.AutomationId="CameraRefreshButton" Content="{DynamicResource Btn.Refresh}" Command="{Binding RefreshCamerasCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" Margin="0,14,0,0"/>
 
 
             </StackPanel>

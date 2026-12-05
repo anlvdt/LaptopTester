@@ -24,7 +24,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="USB Test" AutomationProperties.AutomationId="UsbTitle" Text="{DynamicResource USB.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource USB.Title}" AutomationProperties.AutomationId="UsbTitle" Text="{DynamicResource USB.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{Binding StatusMessage}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">

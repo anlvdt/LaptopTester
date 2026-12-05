@@ -25,10 +25,10 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Anti Fake Check" AutomationProperties.AutomationId="AntiFakeTitle" Text="{DynamicResource AntiFake.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource AntiFake.Title}" AutomationProperties.AutomationId="AntiFakeTitle" Text="{DynamicResource AntiFake.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource AntiFake.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <Button  AutomationProperties.Name="ScanForSpoofing" AutomationProperties.AutomationId="AntiFakeScanButton" Grid.Column="1" Command="{Binding ScanForSpoofingCommand}" Style="{DynamicResource PrimaryButton}" VerticalAlignment="Top"
+            <Button AutomationProperties.Name="{DynamicResource AntiFake.ScanButton}" AutomationProperties.AutomationId="AntiFakeScanButton" Grid.Column="1" Command="{Binding ScanForSpoofingCommand}" Style="{DynamicResource PrimaryButton}" VerticalAlignment="Top"
                     IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -49,10 +49,14 @@
                 <!-- VM Warning -->
                 <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="14" Margin="0,0,0,12" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
                         Visibility="{Binding IsVirtualMachine, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <TextBlock Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </Grid>
                 </Border>
 
                 <!-- SECTION 1: Risk Level - Full Width Banner -->
@@ -173,12 +177,16 @@
                 <!-- Honest scope note — always visible under verdict -->
                 <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="0,0,0,12"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
                                    Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top" Margin="0,2,8,0"/>
-                        <TextBlock Text="{DynamicResource AntiFake.VerdictDisclaimer}" FontSize="{DynamicResource SmallFontSize}"
+                        <TextBlock Grid.Column="1" Text="{DynamicResource AntiFake.VerdictDisclaimer}" FontSize="{DynamicResource SmallFontSize}"
                                    Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
-                    </StackPanel>
+                    </Grid>
                 </Border>
 
                 <!-- SECTION 2: Quick Summary - 2 Cards Side by Side -->
@@ -219,10 +227,14 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="{DynamicResource ErrorSubtle}" Padding="12" CornerRadius="6" Margin="0,0,0,12">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource ErrorLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                <TextBlock Text="{Binding}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource ErrorLight}" TextWrapping="Wrap"/>
-                                            </StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource ErrorLight}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource ErrorLight}" TextWrapping="Wrap"/>
+                                            </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -294,7 +306,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                             <Border Background="{DynamicResource InfoSubtle}" Width="32" Height="32" CornerRadius="6" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource AntiFake.CompareTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
@@ -425,8 +437,8 @@
                 <Border Style="{DynamicResource Card}" Background="{DynamicResource InfoSubtle}" Margin="0,0,0,16">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                            <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <TextBlock Text="{DynamicResource Guide.Antifake.Title}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="{DynamicResource Guide.Antifake.Title}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <!-- All content with consistent spacing and line height -->
@@ -438,10 +450,14 @@
 
                         <!-- Tip box -->
                         <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="16" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,0,12,0"/>
-                                <TextBlock Text="{DynamicResource Guide.Antifake.Tip}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold" LineHeight="24"/>
-                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                                <TextBlock Grid.Column="1" Text="{DynamicResource Guide.Antifake.Tip}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold" LineHeight="24"/>
+                            </Grid>
                         </Border>
                     </StackPanel>
                 </Border>

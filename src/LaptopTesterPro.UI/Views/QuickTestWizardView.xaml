@@ -7,6 +7,42 @@
              mc:Ignorable="d" d:DesignHeight="900" d:DesignWidth="1400"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="QuickTestWizardView">
+    <UserControl.Resources>
+        <Style x:Key="WizardResultBadgeBorder" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="Passed">
+                    <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="Warning">
+                    <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="Failed">
+                    <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="WizardResultBadgeText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="Passed">
+                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="Warning">
+                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="Failed">
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorOnSubtle}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
     <ScrollViewer x:Name="WizardScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="{DynamicResource PageContentMargin}">
             <!-- Hero Header -->
@@ -35,14 +71,14 @@
                             <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16,10" Margin="0,0,16,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{DynamicResource QuickTest.ScoreLabel}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                                    <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center">
+                                    <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center">
                                         <Run Text="{Binding RunningScore}"/>
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
                             <!-- Progress Percent -->
                             <Border Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20,10">
-                                <TextBlock FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}">
+                                <TextBlock FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}">
                                     <Run Text="{Binding ProgressPercent}"/><Run Text="%" FontSize="{DynamicResource IconFontSizeLarge}"/>
                                 </TextBlock>
                             </Border>
@@ -61,17 +97,17 @@
                 </Grid>
             </Border>
 
-            <!-- Steps Timeline — ten equal columns fill the viewport at every width. -->
+            <!-- Steps Timeline — 10 columns on wide screens, 2x5 on narrow/150%-DPI screens. -->
             <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}" Padding="{DynamicResource CardCompactPadding}" Margin="{DynamicResource SectionGap}">
                 <ItemsControl ItemsSource="{Binding Steps}" HorizontalAlignment="Stretch">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="10"/>
+                            <UniformGrid Columns="10" SizeChanged="OnTimelineGridSizeChanged"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel HorizontalAlignment="Stretch" Margin="4,0">
+                            <StackPanel HorizontalAlignment="Stretch" Margin="4,4">
                                 <Border Width="48" Height="48" CornerRadius="24" Margin="0,0,0,10" HorizontalAlignment="Center">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -147,11 +183,11 @@
                             Style="{DynamicResource TestPrimaryAction}" Margin="0,0,0,28" Cursor="Hand"
                             AutomationProperties.Name="{DynamicResource QuickTest.OpenDisplayTest}"/>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmDisplayOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="0,0,32,0" Content="{DynamicResource QuickTest.DisplayOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.DisplayOk}"/>
-                        <Button Command="{Binding ConfirmDisplayBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="0,0,32,0" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}"/>
-                        <Button Command="{Binding SkipDisplayTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}"/>
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Command="{Binding ConfirmDisplayOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.DisplayOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.DisplayOk}"/>
+                        <Button Command="{Binding ConfirmDisplayBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}"/>
+                        <Button Command="{Binding SkipDisplayTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -166,11 +202,11 @@
 
                     <Button Content="{DynamicResource QuickTest.OpenKeyboardTest}" Click="OnOpenKeyboardTest" HorizontalAlignment="Center" Style="{DynamicResource PrimaryButton}" Margin="0,0,0,28" Cursor="Hand"/>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmKeyboardOkCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.KeyboardOk}" Cursor="Hand"/>
-                        <Button Command="{Binding ConfirmKeyboardBadCommand}" Style="{DynamicResource DangerButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
-                        <Button Command="{Binding SkipKeyboardTestCommand}" Style="{DynamicResource SecondaryButton}" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Command="{Binding ConfirmKeyboardOkCommand}" Style="{DynamicResource SuccessButton}" Margin="8,6" Content="{DynamicResource QuickTest.KeyboardOk}" Cursor="Hand"/>
+                        <Button Command="{Binding ConfirmKeyboardBadCommand}" Style="{DynamicResource DangerButton}" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
+                        <Button Command="{Binding SkipKeyboardTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -182,11 +218,11 @@
 
                     <Button Content="{DynamicResource QuickTest.OpenTouchpadTest}" Click="OnOpenTouchpadTest" HorizontalAlignment="Center" Style="{DynamicResource PrimaryButton}" Margin="0,0,0,28" Cursor="Hand"/>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmTouchpadOkCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.TouchpadOk}" Cursor="Hand"/>
-                        <Button Command="{Binding ConfirmTouchpadBadCommand}" Style="{DynamicResource DangerButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
-                        <Button Command="{Binding SkipTouchpadTestCommand}" Style="{DynamicResource SecondaryButton}" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Command="{Binding ConfirmTouchpadOkCommand}" Style="{DynamicResource SuccessButton}" Margin="8,6" Content="{DynamicResource QuickTest.TouchpadOk}" Cursor="Hand"/>
+                        <Button Command="{Binding ConfirmTouchpadBadCommand}" Style="{DynamicResource DangerButton}" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
+                        <Button Command="{Binding SkipTouchpadTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -204,11 +240,11 @@
                         </StackPanel>
                     </Button>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmSpeakerOkCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.SpeakerOk}" Cursor="Hand"/>
-                        <Button Command="{Binding ConfirmSpeakerBadCommand}" Style="{DynamicResource DangerButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
-                        <Button Command="{Binding SkipSpeakerTestCommand}" Style="{DynamicResource SecondaryButton}" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Command="{Binding ConfirmSpeakerOkCommand}" Style="{DynamicResource SuccessButton}" Margin="8,6" Content="{DynamicResource QuickTest.SpeakerOk}" Cursor="Hand"/>
+                        <Button Command="{Binding ConfirmSpeakerBadCommand}" Style="{DynamicResource DangerButton}" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
+                        <Button Command="{Binding SkipSpeakerTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -225,16 +261,16 @@
                     <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="16,10" Margin="0,0,0,20" HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{DynamicResource Microphone.SnrLabel}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" ToolTip="{DynamicResource Microphone.SNRTooltip}"/>
-                            <TextBlock Text="{Binding MicrophoneSNR, StringFormat={}{0:F1}}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding MicrophoneSNR, StringFormat={}{0:F1}}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
                             <TextBlock Text=" dB" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmMicrophoneOkCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.MicrophoneOk}" Cursor="Hand"/>
-                        <Button Command="{Binding ConfirmMicrophoneBadCommand}" Style="{DynamicResource DangerButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
-                        <Button Command="{Binding SkipMicrophoneTestCommand}" Style="{DynamicResource SecondaryButton}" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Command="{Binding ConfirmMicrophoneOkCommand}" Style="{DynamicResource SuccessButton}" Margin="8,6" Content="{DynamicResource QuickTest.MicrophoneOk}" Cursor="Hand"/>
+                        <Button Command="{Binding ConfirmMicrophoneBadCommand}" Style="{DynamicResource DangerButton}" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
+                        <Button Command="{Binding SkipMicrophoneTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -246,11 +282,11 @@
 
                     <Button Content="{DynamicResource QuickTest.OpenCameraTest}" Click="OnOpenCameraTest" HorizontalAlignment="Center" Style="{DynamicResource PrimaryButton}" Margin="0,0,0,16" Cursor="Hand"/>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmCameraOkCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.CameraOk}" Cursor="Hand"/>
-                        <Button Command="{Binding ConfirmCameraBadCommand}" Style="{DynamicResource DangerButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
-                        <Button Command="{Binding SkipCameraTestCommand}" Style="{DynamicResource SecondaryButton}" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Command="{Binding ConfirmCameraOkCommand}" Style="{DynamicResource SuccessButton}" Margin="8,6" Content="{DynamicResource QuickTest.CameraOk}" Cursor="Hand"/>
+                        <Button Command="{Binding ConfirmCameraBadCommand}" Style="{DynamicResource DangerButton}" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand"/>
+                        <Button Command="{Binding SkipCameraTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
             <!-- Results Section -->
@@ -258,11 +294,15 @@
                 <StackPanel>
                     <!-- Results Header -->
                     <Grid Margin="{DynamicResource SectionGap}">
-                        <TextBlock Text="{DynamicResource QuickTest.Results}" Style="{DynamicResource PageTitle}" Margin="0,0,220,0" TextWrapping="Wrap"/>
-                        <Border HorizontalAlignment="Right" Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Results}" Style="{DynamicResource PageTitle}" Margin="0,0,16,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" HorizontalAlignment="Right" Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16,10">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{DynamicResource QuickTest.TotalScore}" FontSize="{DynamicResource PageSubtitleFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
                                 <TextBlock Text="/100" FontSize="{DynamicResource PageSubtitleFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="4,0,0,0"/>
                             </StackPanel>
                         </Border>
@@ -285,9 +325,13 @@
                         <Border Grid.Row="0" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Hardware}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding HardwareStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding HardwareStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Hardware}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding HardwareStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding HardwareStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding HardwareStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding CpuName}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
@@ -297,9 +341,13 @@
                         <Border Grid.Row="0" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Storage}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding StorageStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding StorageStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Storage}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding StorageStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding StorageStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding StorageStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding StorageInfo}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
@@ -312,9 +360,13 @@
                         <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Battery}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding BatteryStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding BatteryStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Battery}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding BatteryStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding BatteryStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding BatteryStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding BatteryResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -323,9 +375,13 @@
                         <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Display}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding DisplayStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding DisplayStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Display}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding DisplayStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding DisplayStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding DisplayStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding DisplayResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -335,9 +391,13 @@
                         <Border Grid.Row="2" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Keyboard}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding KeyboardStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding KeyboardStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Keyboard}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding KeyboardStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding KeyboardStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding KeyboardStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding KeyboardResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -346,9 +406,13 @@
                         <Border Grid.Row="2" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Touchpad}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding TouchpadStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding TouchpadStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Touchpad}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding TouchpadStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding TouchpadStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding TouchpadStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding TouchpadResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -358,9 +422,13 @@
                         <Border Grid.Row="3" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Speaker}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding SpeakerStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding SpeakerStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Speaker}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding SpeakerStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding SpeakerStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding SpeakerStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding SpeakerResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -369,9 +437,13 @@
                         <Border Grid.Row="3" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Microphone}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding MicrophoneStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding MicrophoneStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Microphone}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding MicrophoneStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding MicrophoneStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding MicrophoneStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding MicrophoneResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -381,9 +453,13 @@
                         <Border Grid.Row="4" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
-                                    <TextBlock Text="{DynamicResource QuickTest.Camera}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,112,0" TextWrapping="Wrap"/>
-                                    <Border HorizontalAlignment="Right" CornerRadius="8" Padding="12,6" Background="{Binding CameraStatus, Converter={StaticResource StatusToBackgroundConverter}}">
-                                        <TextBlock Text="{Binding CameraStatus, Converter={StaticResource StatusToVietnameseConverter}}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource QuickTest.Camera}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Tag="{Binding CameraStatus}" Style="{StaticResource WizardResultBadgeBorder}">
+                                        <TextBlock Text="{Binding CameraStatus, Converter={StaticResource StatusToVietnameseConverter}}" Tag="{Binding CameraStatus}" Style="{StaticResource WizardResultBadgeText}"/>
                                     </Border>
                                 </Grid>
                                 <TextBlock Text="{Binding CameraResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
@@ -396,39 +472,39 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                     <TextBlock Text="{DynamicResource QuickTest.Summary}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12"/>
-                                    <TextBlock Text="{Binding OverallVerdict}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8"/>
+                                    <TextBlock Text="{Binding OverallVerdict}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
                                     <TextBlock Text="{Binding OverallResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Border Grid.Column="1" Background="{DynamicResource Accent}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20,16" VerticalAlignment="Center">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="/100" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Opacity="0.8"/>
+                                        <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="/100" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" Opacity="0.85"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
                         </Border>
                     </Grid>
                     <!-- Action Buttons -->
-                    <StackPanel Orientation="Horizontal" Margin="0,40,0,0" HorizontalAlignment="Center">
-                        <Button Command="{Binding StartTestCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,16,0" Content="{DynamicResource QuickTest.StartTest}" Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}" Cursor="Hand"/>
-                        <Button Command="{Binding StopTestCommand}" Style="{DynamicResource DangerButton}" Margin="0,0,32,0" Content="{DynamicResource QuickTest.StopTest}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" Cursor="Hand"/>
-                        <Button Command="{Binding ResetCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,16,0" Content="{DynamicResource QuickTest.Reset}" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand"/>
+                    <WrapPanel Orientation="Horizontal" Margin="0,32,0,0" HorizontalAlignment="Center">
+                        <Button Command="{Binding StartTestCommand}" Style="{DynamicResource PrimaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.StartTest}" Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}" Cursor="Hand"/>
+                        <Button Command="{Binding StopTestCommand}" Style="{DynamicResource DangerButton}" Margin="8,6" Content="{DynamicResource QuickTest.StopTest}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" Cursor="Hand"/>
+                        <Button Command="{Binding ResetCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.Reset}" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand"/>
                         <!-- Export Buttons - visible when complete -->
-                        <Button Command="{Binding ExportQuickReportPdfCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,16,0" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand">
+                        <Button Command="{Binding ExportQuickReportPdfCommand}" Style="{DynamicResource PrimaryButton}" Margin="8,6" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock Text="{DynamicResource QuickTest.ExportPDF}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Command="{Binding ExportQuickReportHtmlCommand}" Style="{DynamicResource SecondaryButton}" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand">
+                        <Button Command="{Binding ExportQuickReportHtmlCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock Text="{DynamicResource QuickTest.ExportHTML}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

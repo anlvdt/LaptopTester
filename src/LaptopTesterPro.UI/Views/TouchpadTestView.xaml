@@ -26,7 +26,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Touchpad Test" AutomationProperties.AutomationId="TouchpadTitle" Text="{DynamicResource Touchpad.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Touchpad.Title}" AutomationProperties.AutomationId="TouchpadTitle" Text="{DynamicResource Touchpad.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Touchpad.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <Button Grid.Column="1" Content="{DynamicResource Touchpad.ResetAll}" Click="OnResetAll" Style="{DynamicResource SecondaryButton}"/>

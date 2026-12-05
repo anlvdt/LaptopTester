@@ -24,13 +24,13 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Charger Test" AutomationProperties.AutomationId="ChargerTitle" Text="{DynamicResource Charger.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Charger.Title}" AutomationProperties.AutomationId="ChargerTitle" Text="{DynamicResource Charger.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{Binding StatusText}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button  AutomationProperties.Name="StartTest" AutomationProperties.AutomationId="ChargerStartButton" Content="{DynamicResource Charger.StartTest}" Command="{Binding StartTestCommand}" IsEnabled="{Binding HasBattery}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
+                <Button AutomationProperties.Name="{DynamicResource Charger.StartTest}" AutomationProperties.AutomationId="ChargerStartButton" Content="{DynamicResource Charger.StartTest}" Command="{Binding StartTestCommand}" IsEnabled="{Binding HasBattery}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
                         Visibility="{Binding IsStartButtonVisible, Converter={StaticResource BoolToVisibility}}"/>
-                <Button  AutomationProperties.Name="StopTest" AutomationProperties.AutomationId="ChargerStopButton" Content="{DynamicResource Charger.StopTest}" Command="{Binding StopTestCommand}" Style="{DynamicResource DangerButton}"
+                <Button AutomationProperties.Name="{DynamicResource Charger.StopTest}" AutomationProperties.AutomationId="ChargerStopButton" Content="{DynamicResource Charger.StopTest}" Command="{Binding StopTestCommand}" Style="{DynamicResource DangerButton}"
                         Visibility="{Binding IsStopButtonVisible, Converter={StaticResource BoolToVisibility}}"/>
             </StackPanel>
         </Grid>

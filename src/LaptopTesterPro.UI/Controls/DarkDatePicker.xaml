@@ -8,19 +8,22 @@
             BorderThickness="1"
             CornerRadius="4"
             Padding="10,8"
-            MinHeight="44">
+            MinHeight="44"
+            Cursor="Hand"
+            MouseLeftButtonUp="MainBorder_Click">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Date Text -->
+            <!-- Date Text (clickable via MainBorder) -->
             <TextBlock x:Name="DateText"
                        Grid.Column="0"
                        Text="{DynamicResource DatePicker.SelectDate}"
                        Foreground="{DynamicResource TextPrimary}"
                        VerticalAlignment="Center"
+                       IsHitTestVisible="False"
                        FontSize="{DynamicResource BodyFontSize}"/>
 
             <!-- Calendar Icon Button -->
@@ -64,6 +67,7 @@
                             <Button x:Name="PrevMonthBtn" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"
                                     Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0"
                                     Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="PrevMonth_Click"
+                                    Style="{DynamicResource DarkIconButton}"
                                     AutomationProperties.Name="{DynamicResource DatePicker.PreviousMonth}"/>
                             <TextBlock x:Name="MonthYearText" Grid.Column="1"
                                        Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
@@ -71,18 +75,19 @@
                             <Button x:Name="NextMonthBtn" Grid.Column="2" Content="&#xE76C;" FontFamily="Segoe MDL2 Assets"
                                     Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0"
                                     Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="NextMonth_Click"
+                                    Style="{DynamicResource DarkIconButton}"
                                     AutomationProperties.Name="{DynamicResource DatePicker.NextMonth}"/>
                         </Grid>
 
-                        <!-- Day Headers -->
+                        <!-- Day Headers aligned to 44px columns matching DaysGrid -->
                         <UniformGrid x:Name="DayHeaders" Columns="7" Margin="0,0,0,8">
-                            <TextBlock Text="{DynamicResource DatePicker.Sun}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
-                            <TextBlock Text="{DynamicResource DatePicker.Mon}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
-                            <TextBlock Text="{DynamicResource DatePicker.Tue}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
-                            <TextBlock Text="{DynamicResource DatePicker.Wed}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
-                            <TextBlock Text="{DynamicResource DatePicker.Thu}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
-                            <TextBlock Text="{DynamicResource DatePicker.Fri}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
-                            <TextBlock Text="{DynamicResource DatePicker.Sat}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Width="36"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Sun}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Mon}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Tue}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Wed}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Thu}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Fri}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
+                            <TextBlock Text="{DynamicResource DatePicker.Sat}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Center" Width="44"/>
                         </UniformGrid>
 
                         <!-- Days Grid -->

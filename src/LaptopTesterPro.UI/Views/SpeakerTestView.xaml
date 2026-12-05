@@ -26,7 +26,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Speaker Test" AutomationProperties.AutomationId="SpeakerTitle" Text="{DynamicResource Speaker.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Speaker.Title}" AutomationProperties.AutomationId="SpeakerTitle" Text="{DynamicResource Speaker.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Speaker.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
@@ -162,10 +162,10 @@
                                     </Border>
                                 </Border>
 
-                                <Button  AutomationProperties.Name="PlayLeftChannel" AutomationProperties.AutomationId="SpeakerLeftButton" Command="{Binding PlayLeftChannelCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="{DynamicResource Speaker.PlayLeft}">
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.PlayLeft}" AutomationProperties.AutomationId="SpeakerLeftButton" Command="{Binding PlayLeftChannelCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="{DynamicResource Speaker.PlayLeft}">
                                     <TextBlock Text="{Binding LeftButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
                                 </Button>
-                                <Button  AutomationProperties.Name="MarkLeftOk" AutomationProperties.AutomationId="SpeakerLeftOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkLeftOkCommand}"
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerLeftOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkLeftOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                         Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
@@ -206,7 +206,7 @@
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
-                                        <Button  AutomationProperties.Name="PlayBothChannels" AutomationProperties.AutomationId="SpeakerBothButton" Command="{Binding PlayBothChannelsCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" MinHeight="40">
+                                        <Button AutomationProperties.Name="{DynamicResource Speaker.PlayBoth}" AutomationProperties.AutomationId="SpeakerBothButton" Command="{Binding PlayBothChannelsCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" MinHeight="40">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding BothButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{DynamicResource Speaker.Start}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" FontWeight="SemiBold"/>
@@ -231,10 +231,10 @@
                                     </Border>
                                 </Border>
 
-                                <Button  AutomationProperties.Name="PlayRightChannel" AutomationProperties.AutomationId="SpeakerRightButton" Command="{Binding PlayRightChannelCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="{DynamicResource Speaker.PlayRight}">
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.PlayRight}" AutomationProperties.AutomationId="SpeakerRightButton" Command="{Binding PlayRightChannelCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="{DynamicResource Speaker.PlayRight}">
                                     <TextBlock Text="{Binding RightButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
                                 </Button>
-                                <Button  AutomationProperties.Name="MarkRightOk" AutomationProperties.AutomationId="SpeakerRightOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkRightOkCommand}"
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerRightOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkRightOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                         Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
@@ -260,7 +260,7 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Speaker.AudioTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12" Foreground="{DynamicResource Success}"/>
                         <UniformGrid Columns="2">
-                            <Button  AutomationProperties.Name="PlayDemoMusic" AutomationProperties.AutomationId="SpeakerMusicButton" Command="{Binding PlayDemoMusicCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,6" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
+                            <Button AutomationProperties.Name="{DynamicResource Speaker.PlayDemo}" AutomationProperties.AutomationId="SpeakerMusicButton" Command="{Binding PlayDemoMusicCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,6" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding DemoButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Success}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding DemoButtonText}" FontWeight="SemiBold" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
@@ -273,7 +273,7 @@
                                     <TextBlock Text="{Binding StereoButtonText}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button  AutomationProperties.Name="PlayFrequencySweep" AutomationProperties.AutomationId="SpeakerSweepButton" Command="{Binding PlayFrequencySweepCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
+                            <Button AutomationProperties.Name="{DynamicResource Speaker.FrequencySweep}" AutomationProperties.AutomationId="SpeakerSweepButton" Command="{Binding PlayFrequencySweepCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                    ToolTip="{DynamicResource Speaker.FrequencySweep.Tip}">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding SweepButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Info}" VerticalAlignment="Center"/>

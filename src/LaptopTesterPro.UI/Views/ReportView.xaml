@@ -39,9 +39,10 @@
                               SelectedItem="{Binding SelectedSourceOption, Mode=TwoWay}"
                               SelectedIndex="0"
                               Style="{DynamicResource DarkComboBox}"
-                              Width="120" FontSize="{DynamicResource SmallFontSize}"
+                              MinWidth="160" FontSize="{DynamicResource SmallFontSize}"
                               Background="Transparent"
-                              BorderThickness="0">
+                              BorderThickness="0"
+                              AutomationProperties.Name="{DynamicResource Report.SourceFilter}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextPrimary}"/>
@@ -116,7 +117,7 @@
             <Border Background="{DynamicResource InfoSubtle}" CornerRadius="6" Padding="12,10" Margin="4">
                 <StackPanel HorizontalAlignment="Center">
                     <TextBlock Text="{DynamicResource Report.TotalTests}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding TotalTests, FallbackValue='0'}" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding TotalTests, FallbackValue='0'}" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Border>
             <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="12,10" Margin="4">
@@ -345,7 +346,8 @@
                                     <TextBlock Text="{DynamicResource Report.BWMode}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Medium"/>
                                     <TextBlock Text="{DynamicResource Report.ForPrinting}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                 </StackPanel>
-                                <ToggleButton x:Name="BWToggle" Grid.Column="1" IsChecked="{Binding IsBlackAndWhite, Mode=TwoWay}" Style="{DynamicResource ToggleSwitch}" Width="40" Height="20" VerticalAlignment="Center"/>
+                                <ToggleButton x:Name="BWToggle" Grid.Column="1" IsChecked="{Binding IsBlackAndWhite, Mode=TwoWay}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                              AutomationProperties.Name="{DynamicResource Report.BWMode}"/>
                             </Grid>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="0,0,0,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
@@ -355,7 +357,8 @@
                                     <TextBlock Text="{DynamicResource Report.IncludeNotes}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" FontWeight="Medium"/>
                                     <TextBlock Text="{DynamicResource Report.AddToExport}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                 </StackPanel>
-                                <ToggleButton Grid.Column="1" IsChecked="{Binding IncludeNotesInExport, Mode=TwoWay}" Style="{DynamicResource ToggleSwitch}" Width="40" Height="20" VerticalAlignment="Center"/>
+                                <ToggleButton Grid.Column="1" IsChecked="{Binding IncludeNotesInExport, Mode=TwoWay}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                              AutomationProperties.Name="{DynamicResource Report.IncludeNotes}"/>
                             </Grid>
                         </Border>
                         <TextBlock Text="{DynamicResource Report.Notes}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>

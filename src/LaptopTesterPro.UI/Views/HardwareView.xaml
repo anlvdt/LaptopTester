@@ -28,10 +28,10 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Hardware Information" AutomationProperties.AutomationId="HardwareTitle" Text="{DynamicResource Hardware.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Hardware.Title}" AutomationProperties.AutomationId="HardwareTitle" Text="{DynamicResource Hardware.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Hardware.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <Button  AutomationProperties.Name="ScanHardware" AutomationProperties.AutomationId="HardwareScanButton" Grid.Column="1" Content="{DynamicResource Hardware.ScanBtn}" Command="{Binding ScanHardwareCommand}" Style="{DynamicResource PrimaryButton}"
+            <Button AutomationProperties.Name="{DynamicResource Hardware.ScanBtn}" AutomationProperties.AutomationId="HardwareScanButton" Grid.Column="1" Content="{DynamicResource Hardware.ScanBtn}" Command="{Binding ScanHardwareCommand}" Style="{DynamicResource PrimaryButton}"
                    IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolConverter}}" VerticalAlignment="Center"/>
         </Grid>
 
@@ -57,10 +57,14 @@
                 <!-- VM Warning -->
                 <Border Grid.Row="0" Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
                         Visibility="{Binding IsVirtualMachine, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding VmWarningMessage}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </Grid>
                 </Border>
 
                 <!-- Row 1: Hardware Info Cards - Grid 2 hàng x 3 cột -->
@@ -84,7 +88,7 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Hardware.System}" Style="{DynamicResource CardLabel}"/>
@@ -102,7 +106,7 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="CPU" Style="{DynamicResource CardLabel}"/>
@@ -121,8 +125,8 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource IconCyan}" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
+                                <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="RAM" Style="{DynamicResource CardLabel}"/>
@@ -147,7 +151,7 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="GPU" Style="{DynamicResource CardLabel}"/>
@@ -164,8 +168,8 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource IconTeal}" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xEDA2;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
+                                <TextBlock Text="&#xEDA2;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Hardware.StorageLabel}" Style="{DynamicResource CardLabel}"/>
@@ -260,10 +264,10 @@
 
                             <StackPanel Orientation="Horizontal">
                                 <Border Background="{DynamicResource InfoSubtle}" Width="40" Height="40" CornerRadius="20" Margin="0,0,12,0">
-                                    <TextBlock Text="&#xEA80;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="&#xEA80;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Hardware.Advisor}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                    <TextBlock Text="{DynamicResource Hardware.Advisor}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                     <TextBlock Text="{DynamicResource Hardware.AdvisorNote}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                 </StackPanel>
                             </StackPanel>
@@ -424,7 +428,7 @@
                                 <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Hardware.SmartUpgrade}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="{DynamicResource Hardware.SmartUpgrade}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text="{DynamicResource Hardware.SmartUpgradeDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                             </StackPanel>
                         </StackPanel>
@@ -458,12 +462,16 @@
                                             </Border>
 
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,8,4" VerticalAlignment="Center">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,8,4" VerticalAlignment="Top">
                                                         <TextBlock Text="{Binding Component}" FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                                                     </Border>
-                                                    <TextBlock Text="{Binding Suggestion}" FontWeight="SemiBold" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}"/>
-                                                </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Suggestion}" FontWeight="SemiBold" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                                </Grid>
                                                 <TextBlock Text="{Binding RoiAnalysis}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                             </StackPanel>
 
@@ -665,7 +673,7 @@
                             <Border Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="8" Padding="12" Margin="0,0,4,0">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                         <TextBlock Text="CPU" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}"/>
                                     </StackPanel>
                                     <TextBlock Text="{Binding CpuReferenceInfo}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="18"/>
@@ -676,7 +684,7 @@
                             <Border Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="8" Padding="12" Margin="4,0">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                         <TextBlock Text="GPU" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}"/>
                                     </StackPanel>
                                     <TextBlock Text="{Binding GpuReferenceInfo}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="18"/>
@@ -725,7 +733,7 @@
                             </StackPanel>
 
                             <!-- Compact Refresh Button -->
-                            <Button  AutomationProperties.Name="RefreshAiAdvice" AutomationProperties.AutomationId="HardwareRefreshAdviceButton" Grid.Column="2" Command="{Binding RefreshAiAdviceCommand}"
+                            <Button AutomationProperties.Name="{DynamicResource Hardware.AiRefresh}" AutomationProperties.AutomationId="HardwareRefreshAdviceButton" Grid.Column="2" Command="{Binding RefreshAiAdviceCommand}"
                                     Style="{DynamicResource SecondaryButton}" Padding="10,5"
                                     IsEnabled="{Binding IsAiAnalyzing, Converter={StaticResource InverseBoolConverter}}"
                                     ToolTip="{DynamicResource Hardware.AiRefresh}">
@@ -812,12 +820,16 @@
                         <!-- AI Disclaimer -->
                         <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="10" Margin="4,8,4,0"
                                 Visibility="{Binding HasAiAdvice, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <StackPanel Orientation="Horizontal">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
                                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top" Margin="0,2,8,0"/>
-                                <TextBlock Text="{DynamicResource Ai.Disclaimer}" FontSize="{DynamicResource SmallFontSize}"
+                                <TextBlock Grid.Column="1" Text="{DynamicResource Ai.Disclaimer}" FontSize="{DynamicResource SmallFontSize}"
                                            Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
-                            </StackPanel>
+                            </Grid>
                         </Border>
 
                         <!-- AI Not Configured Message -->
@@ -836,12 +848,16 @@
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <StackPanel Orientation="Horizontal">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                           Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <TextBlock Text="{DynamicResource Ai.NotConfigured}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                <TextBlock Grid.Column="1" Text="{DynamicResource Ai.NotConfigured}" FontSize="{DynamicResource SmallFontSize}"
                                            Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                            </StackPanel>
+                            </Grid>
                         </Border>
                     </StackPanel>
                 </Border>

@@ -26,17 +26,17 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Microphone Test" AutomationProperties.AutomationId="MicrophoneTitle" Text="{DynamicResource Microphone.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Microphone.Title}" AutomationProperties.AutomationId="MicrophoneTitle" Text="{DynamicResource Microphone.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Microphone.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button  AutomationProperties.Name="StartRecording" AutomationProperties.AutomationId="MicStartButton" Content="{DynamicResource Microphone.Record}" Command="{Binding StartRecordingCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0"
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Record}" AutomationProperties.AutomationId="MicStartButton" Content="{DynamicResource Microphone.Record}" Command="{Binding StartRecordingCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0"
                        IsEnabled="{Binding IsRecording, Converter={StaticResource InverseBoolConverter}}"/>
-                <Button  AutomationProperties.Name="StopRecording" AutomationProperties.AutomationId="MicStopButton" Content="{DynamicResource Microphone.Stop}" Command="{Binding StopRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Stop}" AutomationProperties.AutomationId="MicStopButton" Content="{DynamicResource Microphone.Stop}" Command="{Binding StopRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
                        IsEnabled="{Binding IsRecording}"/>
-                <Button  AutomationProperties.Name="PlayRecording" AutomationProperties.AutomationId="MicPlayButton" Content="{DynamicResource Microphone.Playback}" Command="{Binding PlayRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Playback}" AutomationProperties.AutomationId="MicPlayButton" Content="{DynamicResource Microphone.Playback}" Command="{Binding PlayRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
                        IsEnabled="{Binding HasRecording}"/>
-                <Button  AutomationProperties.Name="ClearRecording" AutomationProperties.AutomationId="MicClearButton" Content="{DynamicResource Microphone.Clear}" Command="{Binding ClearRecordingCommand}" Style="{DynamicResource SecondaryButton}"
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Clear}" AutomationProperties.AutomationId="MicClearButton" Content="{DynamicResource Microphone.Clear}" Command="{Binding ClearRecordingCommand}" Style="{DynamicResource SecondaryButton}"
                        IsEnabled="{Binding HasRecording}"/>
             </StackPanel>
         </Grid>

@@ -119,12 +119,12 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Physical Inspection" AutomationProperties.AutomationId="PhysicalTitle" Text="{DynamicResource Physical.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Physical.Title}" AutomationProperties.AutomationId="PhysicalTitle" Text="{DynamicResource Physical.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Physical.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button  AutomationProperties.Name="MarkAllPassed" AutomationProperties.AutomationId="PhysicalMarkAllPassedButton" Content="{DynamicResource Physical.PassAll}" Command="{Binding MarkAllPassedCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0"/>
-                <Button  AutomationProperties.Name="ResetAll" AutomationProperties.AutomationId="PhysicalResetAllButton" Content="{DynamicResource Physical.Reset}" Command="{Binding ResetAllCommand}" Style="{DynamicResource SecondaryButton}"/>
+                <Button AutomationProperties.Name="{DynamicResource Physical.PassAll}" AutomationProperties.AutomationId="PhysicalMarkAllPassedButton" Content="{DynamicResource Physical.PassAll}" Command="{Binding MarkAllPassedCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0"/>
+                <Button AutomationProperties.Name="{DynamicResource Physical.Reset}" AutomationProperties.AutomationId="PhysicalResetAllButton" Content="{DynamicResource Physical.Reset}" Command="{Binding ResetAllCommand}" Style="{DynamicResource SecondaryButton}"/>
             </StackPanel>
         </Grid>
 

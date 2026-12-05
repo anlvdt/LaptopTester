@@ -33,7 +33,7 @@
                         <TextBlock Text="{Binding WorkflowDescription}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"/>
                     </StackPanel>
 
-                    <Button  AutomationProperties.Name="CancelWorkflow" AutomationProperties.AutomationId="ActiveWorkflowCancelButton" Grid.Column="1" Content="{DynamicResource Workflow.CancelWorkflow}" Command="{Binding CancelWorkflowCommand}"
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.CancelWorkflow}" AutomationProperties.AutomationId="ActiveWorkflowCancelButton" Grid.Column="1" Content="{DynamicResource Workflow.CancelWorkflow}" Command="{Binding CancelWorkflowCommand}"
                             Style="{DynamicResource SecondaryButton}" VerticalAlignment="Top"/>
                 </Grid>
 
@@ -97,13 +97,13 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button  AutomationProperties.Name="GoToCurrentTest" AutomationProperties.AutomationId="ActiveWorkflowGoToButton" Content="{DynamicResource Workflow.OpenTest}" Command="{Binding GoToCurrentTestCommand}"
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.OpenTest}" AutomationProperties.AutomationId="ActiveWorkflowGoToButton" Content="{DynamicResource Workflow.OpenTest}" Command="{Binding GoToCurrentTestCommand}"
                             Style="{DynamicResource PrimaryButton}" Margin="0,0,6,0" Padding="12,8"/>
-                    <Button  AutomationProperties.Name="MarkCurrentAsPassed" AutomationProperties.AutomationId="ActiveWorkflowPassButton" Content="{DynamicResource Workflow.Pass}" Command="{Binding MarkCurrentAsPassedCommand}"
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.Pass}" AutomationProperties.AutomationId="ActiveWorkflowPassButton" Content="{DynamicResource Workflow.Pass}" Command="{Binding MarkCurrentAsPassedCommand}"
                             Style="{DynamicResource SuccessButton}" Margin="0,0,6,0" Padding="14,8"/>
-                    <Button  AutomationProperties.Name="MarkCurrentAsFailed" AutomationProperties.AutomationId="ActiveWorkflowFailButton" Content="{DynamicResource Workflow.Fail}" Command="{Binding MarkCurrentAsFailedCommand}"
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.Fail}" AutomationProperties.AutomationId="ActiveWorkflowFailButton" Content="{DynamicResource Workflow.Fail}" Command="{Binding MarkCurrentAsFailedCommand}"
                             Style="{DynamicResource DangerButton}" Margin="0,0,6,0" Padding="14,8"/>
-                    <Button  AutomationProperties.Name="SkipCurrentTest" AutomationProperties.AutomationId="ActiveWorkflowSkipButton" Content="{DynamicResource Workflow.SkipBtn}" Command="{Binding SkipCurrentTestCommand}"
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.SkipBtn}" AutomationProperties.AutomationId="ActiveWorkflowSkipButton" Content="{DynamicResource Workflow.SkipBtn}" Command="{Binding SkipCurrentTestCommand}"
                             Style="{DynamicResource SecondaryButton}" Padding="12,8"/>
                 </StackPanel>
             </Grid>

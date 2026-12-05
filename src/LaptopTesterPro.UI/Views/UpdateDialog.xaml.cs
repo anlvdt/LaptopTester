@@ -75,6 +75,10 @@ public partial class UpdateDialog : Window
             e.Cancel = true;
             return;
         }
+
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
     }
 
     private async Task StartAutoUpdateAsync()
@@ -90,6 +94,8 @@ public partial class UpdateDialog : Window
         ProgressPercentText.Text = "";
         StatusText.Text = TryFindResource("Update.Downloading") as string ?? "Downloading update…";
 
+        _cts?.Cancel();
+        _cts?.Dispose();
         _cts = new CancellationTokenSource();
         var progress = new Progress<double>(p =>
         {
@@ -155,12 +161,20 @@ public partial class UpdateDialog : Window
 
     private async void UpdateBtn_Click(object sender, RoutedEventArgs e)
     {
-        await StartAutoUpdateAsync();
+        try
+        {
+            await StartAutoUpdateAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[Update] Update button handler failed");
+            ShowFailure(ex.Message);
+        }
     }
 
     private void LaterBtn_Click(object sender, RoutedEventArgs e)
     {
-        DialogResult = false;
+        try { DialogResult = false; } catch (InvalidOperationException) { }
         Close();
     }
 
@@ -176,7 +190,15 @@ public partial class UpdateDialog : Window
 
     private async void RetryBtn_Click(object sender, RoutedEventArgs e)
     {
-        await StartAutoUpdateAsync();
+        try
+        {
+            await StartAutoUpdateAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[Update] Retry button handler failed");
+            ShowFailure(ex.Message);
+        }
     }
 
     private void ManualBtn_Click(object sender, RoutedEventArgs e)

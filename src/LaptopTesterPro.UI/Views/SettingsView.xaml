@@ -82,14 +82,14 @@
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <UniformGrid Columns="2">
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F1" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutHome}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F5" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutReport}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F2" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutWorkflow}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F6" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutSettings}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F3" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutHardware}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F7" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutHistory}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F4" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.ShortcutDevices}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="Esc" FontWeight="Bold" Foreground="{DynamicResource Accent}"/> <Run Text="{DynamicResource Settings.Back}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F1" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutHome}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F5" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutReport}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F2" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutWorkflow}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F6" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutSettings}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F3" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutHardware}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F7" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutHistory}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F4" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutDevices}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="Esc" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.Back}"/></TextBlock>
                         </UniformGrid>
                     </StackPanel>
                 </Border>
@@ -137,7 +137,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding FeedbackStatus}" Style="{DynamicResource SmallText}"
-                                       Foreground="{DynamicResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentLight}" TextWrapping="Wrap" VerticalAlignment="Center"
                                        Visibility="{Binding FeedbackStatus, Converter={StaticResource StringToVisibilityConverter}}" Margin="0,0,12,0"/>
                             <Button Grid.Column="1" Content="{DynamicResource Settings.FeedbackSend}"
                                     Command="{Binding SendFeedbackCommand}"
@@ -219,7 +219,7 @@
                                      AutomationProperties.Name="{DynamicResource Settings.AiBaseUrl}"/>
                         </StackPanel>
 
-                        <TextBlock Text="{Binding AiConfigStatus}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding AiConfigStatus}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8" TextWrapping="Wrap"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <Button Content="{DynamicResource Settings.AiGetKey}" Style="{DynamicResource SecondaryButton}" Padding="10,5"
@@ -229,13 +229,13 @@
 
                         <!-- Free presets + security collapsed to keep Settings short -->
                         <Expander Margin="0,4,0,0" IsExpanded="False"
-                                  Foreground="{DynamicResource TextSecondary}">
+                                  Style="{DynamicResource HelpExpander}">
                             <Expander.Header>
                                 <TextBlock Text="{DynamicResource Settings.AiAdvanced}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                             </Expander.Header>
                             <StackPanel Margin="0,8,0,0">
                                 <TextBlock Text="{DynamicResource Settings.AiFreeTitle}" Style="{DynamicResource SmallText}"
-                                           Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                           Foreground="{DynamicResource AccentLight}" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                 <ItemsControl ItemsSource="{Binding FreeAiPresets}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -284,11 +284,11 @@
                                 <Run Text="{DynamicResource Settings.By}" Foreground="{DynamicResource TextMuted}"/><Run Text=" "/><Run Text="Laptop Lê Ẩn" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                             </TextBlock>
                             <TextBlock Margin="0,4,0,0" Style="{DynamicResource SmallText}">
-                                <Hyperlink Click="OpenGitHub" Foreground="{DynamicResource Accent}"
+                                <Hyperlink Click="OpenGitHub" Foreground="{DynamicResource AccentLight}"
                                            AutomationProperties.Name="GitHub github.com/anlvdt/LaptopTester">github.com/anlvdt/LaptopTester</Hyperlink>
                             </TextBlock>
                             <TextBlock Margin="0,2,0,0" Style="{DynamicResource SmallText}">
-                                <Hyperlink Click="OpenFacebook" Foreground="{DynamicResource Accent}"
+                                <Hyperlink Click="OpenFacebook" Foreground="{DynamicResource AccentLight}"
                                            AutomationProperties.Name="Facebook fb.com/anlvdt">fb.com/anlvdt</Hyperlink>
                             </TextBlock>
                             <TextBlock Text="{DynamicResource Settings.OpenSourceLicense}" TextWrapping="Wrap"
@@ -319,7 +319,7 @@
                                    Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
                         <TextBlock Style="{DynamicResource SmallText}" TextWrapping="Wrap"
                                    ToolTip="https://github.com/duyluandethuong/laptop_battery_test">
-                            <Hyperlink Click="OpenBatteryTestCredit" Foreground="{DynamicResource Accent}"
+                            <Hyperlink Click="OpenBatteryTestCredit" Foreground="{DynamicResource AccentLight}"
                                        AutomationProperties.Name="github.com/duyluandethuong/laptop_battery_test">github.com/duyluandethuong/laptop_battery_test</Hyperlink>
                         </TextBlock>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12,0,10"/>

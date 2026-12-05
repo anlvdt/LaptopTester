@@ -9,28 +9,51 @@ namespace LaptopTesterPro.UI.Views;
 public partial class BatteryTestView : UserControl
 {
     private BatteryStressWidget? _stressWidget;
+    private INotifyPropertyChanged? _subscribedVm;
 
     public BatteryTestView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        SubscribeToViewModel();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        if (DataContext is INotifyPropertyChanged vm)
-            vm.PropertyChanged -= OnVmPropertyChanged;
-        _stressWidget?.Close();
+        if (_subscribedVm != null)
+        {
+            _subscribedVm.PropertyChanged -= OnVmPropertyChanged;
+            _subscribedVm = null;
+        }
+
+        _stressWidget?.ForceClose();
         _stressWidget = null;
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.OldValue is INotifyPropertyChanged oldVm)
-            oldVm.PropertyChanged -= OnVmPropertyChanged;
-        if (e.NewValue is INotifyPropertyChanged newVm)
-            newVm.PropertyChanged += OnVmPropertyChanged;
+        SubscribeToViewModel();
+    }
+
+    private void SubscribeToViewModel()
+    {
+        if (_subscribedVm != null)
+        {
+            _subscribedVm.PropertyChanged -= OnVmPropertyChanged;
+            _subscribedVm = null;
+        }
+
+        if (IsLoaded && DataContext is INotifyPropertyChanged vm)
+        {
+            vm.PropertyChanged += OnVmPropertyChanged;
+            _subscribedVm = vm;
+        }
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -21,7 +21,7 @@
             <StackPanel>
                 <!-- Icon -->
                 <Border Background="{DynamicResource AccentSubtle}" Width="80" Height="80" CornerRadius="20" Margin="0,0,0,24" HorizontalAlignment="Center">
-                    <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource HeroIconFontSize}" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource HeroIconFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
@@ -29,10 +29,10 @@
                                         <Setter Property="Text" Value="&#xE713;"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding CurrentStep}" Value="1">
-                                        <Setter Property="Text" Value="&#xE9D5;"/>
+                                        <Setter Property="Text" Value="&#xE77B;"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding CurrentStep}" Value="2">
-                                        <Setter Property="Text" Value="&#xE765;"/>
+                                        <Setter Property="Text" Value="&#xE9D5;"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding CurrentStep}" Value="3">
                                         <Setter Property="Text" Value="&#xE765;"/>
@@ -83,21 +83,43 @@
                 <!-- Persona picker (step 1) -->
                 <UniformGrid Columns="2" Margin="0,0,0,24"
                              Visibility="{Binding CurrentStep, Converter={StaticResource StepToVisibilityConverter}, ConverterParameter=1}">
-                    <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0" MinHeight="100"
+                    <Button Margin="0,0,8,0" MinHeight="100"
                             Command="{Binding SelectPersonaCommand}" CommandParameter="shop"
                             AutomationProperties.Name="{DynamicResource Onboarding.PersonaShop}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource RecommendCard}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsShopPersona}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                        <Setter Property="BorderThickness" Value="2"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
                         <StackPanel>
                             <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource PageTitleFontSize}"
-                                       Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                       Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Text="{DynamicResource Onboarding.PersonaShop}" FontWeight="SemiBold" FontSize="{DynamicResource BodyFontSize}"
                                        Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Onboarding.PersonaShopDesc}" FontSize="{DynamicResource SmallFontSize}"
                                        Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{DynamicResource RecommendCard}" Margin="8,0,0,0" MinHeight="100"
+                    <Button Margin="8,0,0,0" MinHeight="100"
                             Command="{Binding SelectPersonaCommand}" CommandParameter="buyer"
                             AutomationProperties.Name="{DynamicResource Onboarding.PersonaBuyer}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource RecommendCard}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBuyerPersona}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                        <Setter Property="BorderThickness" Value="2"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
                         <StackPanel>
                             <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource PageTitleFontSize}"
                                        Foreground="{DynamicResource Success}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
@@ -111,30 +133,33 @@
 
                 <!-- Features - Step 0 -->
                 <StackPanel Visibility="{Binding CurrentStep, Converter={StaticResource StepToVisibilityConverter}, ConverterParameter=0}" HorizontalAlignment="Center" Margin="0,0,0,24">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{DynamicResource Onboarding.Feature1}" Style="{DynamicResource BodyText}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{DynamicResource Onboarding.Feature2}" Style="{DynamicResource BodyText}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{DynamicResource Onboarding.Feature3}" Style="{DynamicResource BodyText}"/>
-                    </StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentLight}" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource Onboarding.Feature1}" Style="{DynamicResource BodyText}" TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentLight}" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource Onboarding.Feature2}" Style="{DynamicResource BodyText}" TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentLight}" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource Onboarding.Feature3}" Style="{DynamicResource BodyText}" TextWrapping="Wrap"/>
+                    </Grid>
                 </StackPanel>
 
                 <!-- Features - workflows (step 2) -->
                 <StackPanel Visibility="{Binding CurrentStep, Converter={StaticResource StepToVisibilityConverter}, ConverterParameter=2}" HorizontalAlignment="Center" Margin="0,0,0,24">
                     <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="16" Margin="0,0,0,8">
-                        <TextBlock Text="{DynamicResource Onboarding.Step1Feature1}" Style="{DynamicResource BodyText}"/>
+                        <TextBlock Text="{DynamicResource Onboarding.Step1Feature1}" Style="{DynamicResource BodyText}" TextWrapping="Wrap"/>
                     </Border>
                     <Border Background="{DynamicResource InfoSubtle}" CornerRadius="8" Padding="16" Margin="0,0,0,8">
-                        <TextBlock Text="{DynamicResource Onboarding.Step1Feature2}" Style="{DynamicResource BodyText}"/>
+                        <TextBlock Text="{DynamicResource Onboarding.Step1Feature2}" Style="{DynamicResource BodyText}" TextWrapping="Wrap"/>
                     </Border>
                     <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="8" Padding="16">
-                        <TextBlock Text="{DynamicResource Onboarding.Step1Feature3}" Style="{DynamicResource BodyText}"/>
+                        <TextBlock Text="{DynamicResource Onboarding.Step1Feature3}" Style="{DynamicResource BodyText}" TextWrapping="Wrap"/>
                     </Border>
                 </StackPanel>
 
@@ -143,42 +168,42 @@
                     <UniformGrid Columns="2" HorizontalAlignment="Center">
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8" Margin="4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="F1" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="F1" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text=" - " Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{DynamicResource Onboarding.Step2Home}" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8" Margin="4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="F2" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="F2" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text=" - " Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{DynamicResource Onboarding.Step2Workflow}" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8" Margin="4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="F3" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="F3" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text=" - " Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{DynamicResource Onboarding.Step2Hardware}" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8" Margin="4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="F4" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="F4" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text=" - " Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{DynamicResource Onboarding.Step2Devices}" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8" Margin="4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Esc" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="Esc" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text=" - " Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{DynamicResource Onboarding.Step2Back}" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8" Margin="4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Ctrl+H" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock Text="Ctrl+H" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
                                 <TextBlock Text=" - " Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{DynamicResource Onboarding.Step2GoHome}" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
@@ -202,18 +227,21 @@
                     </TextBlock>
                 </StackPanel>
 
-                <!-- Step Indicators — real buttons for keyboard / screen reader -->
+                <!-- Step Indicators — real buttons with clear inactive outline for keyboard / screen reader -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,24">
                     <Button Tag="0" Click="StepIndicator_Click" AutomationProperties.Name="{DynamicResource Onboarding.Step1}"
-                            Width="28" Height="28" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                            Width="32" Height="32" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
                             FocusVisualStyle="{DynamicResource FocusVisual}" ToolTip="{DynamicResource Onboarding.Step1}">
-                        <Ellipse Width="10" Height="10">
+                        <Ellipse Width="12" Height="12" Stroke="{DynamicResource BorderHoverBrush}" StrokeThickness="1.5">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="{DynamicResource Surface}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CurrentStep}" Value="0">
                                             <Setter Property="Fill" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Width" Value="14"/>
+                                            <Setter Property="Height" Value="14"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -221,15 +249,18 @@
                         </Ellipse>
                     </Button>
                     <Button Tag="1" Click="StepIndicator_Click" AutomationProperties.Name="{DynamicResource Onboarding.Step2}"
-                            Width="28" Height="28" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                            Width="32" Height="32" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
                             FocusVisualStyle="{DynamicResource FocusVisual}" ToolTip="{DynamicResource Onboarding.Step2}">
-                        <Ellipse Width="10" Height="10">
+                        <Ellipse Width="12" Height="12" Stroke="{DynamicResource BorderHoverBrush}" StrokeThickness="1.5">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="{DynamicResource Surface}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CurrentStep}" Value="1">
                                             <Setter Property="Fill" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Width" Value="14"/>
+                                            <Setter Property="Height" Value="14"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -237,15 +268,18 @@
                         </Ellipse>
                     </Button>
                     <Button Tag="2" Click="StepIndicator_Click" AutomationProperties.Name="{DynamicResource Onboarding.Step3}"
-                            Width="28" Height="28" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                            Width="32" Height="32" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
                             FocusVisualStyle="{DynamicResource FocusVisual}" ToolTip="{DynamicResource Onboarding.Step3}">
-                        <Ellipse Width="10" Height="10">
+                        <Ellipse Width="12" Height="12" Stroke="{DynamicResource BorderHoverBrush}" StrokeThickness="1.5">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="{DynamicResource Surface}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CurrentStep}" Value="2">
                                             <Setter Property="Fill" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Width" Value="14"/>
+                                            <Setter Property="Height" Value="14"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -253,15 +287,18 @@
                         </Ellipse>
                     </Button>
                     <Button Tag="3" Click="StepIndicator_Click" AutomationProperties.Name="{DynamicResource Onboarding.Step4}"
-                            Width="28" Height="28" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                            Width="32" Height="32" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
                             FocusVisualStyle="{DynamicResource FocusVisual}" ToolTip="{DynamicResource Onboarding.Step4}">
-                        <Ellipse Width="10" Height="10">
+                        <Ellipse Width="12" Height="12" Stroke="{DynamicResource BorderHoverBrush}" StrokeThickness="1.5">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="{DynamicResource Surface}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CurrentStep}" Value="3">
                                             <Setter Property="Fill" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Width" Value="14"/>
+                                            <Setter Property="Height" Value="14"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -269,15 +306,18 @@
                         </Ellipse>
                     </Button>
                     <Button Tag="4" Click="StepIndicator_Click" AutomationProperties.Name="{DynamicResource Onboarding.Step5}"
-                            Width="28" Height="28" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                            Width="32" Height="32" Margin="2,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
                             FocusVisualStyle="{DynamicResource FocusVisual}" ToolTip="{DynamicResource Onboarding.Step5}">
-                        <Ellipse Width="10" Height="10">
+                        <Ellipse Width="12" Height="12" Stroke="{DynamicResource BorderHoverBrush}" StrokeThickness="1.5">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="{DynamicResource Surface}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CurrentStep}" Value="4">
                                             <Setter Property="Fill" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+                                            <Setter Property="Width" Value="14"/>
+                                            <Setter Property="Height" Value="14"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

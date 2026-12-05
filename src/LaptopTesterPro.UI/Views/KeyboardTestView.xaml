@@ -17,7 +17,7 @@
 
 
     <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
                   Padding="0,0,4,0">
     <Grid Margin="{DynamicResource PageRootMargin}">
         <Grid.RowDefinitions>
@@ -36,7 +36,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock  AutomationProperties.Name="Keyboard Test" AutomationProperties.AutomationId="KeyboardTitle" Text="{DynamicResource Keyboard.Title}" Style="{DynamicResource PageTitle}"/>
+                <TextBlock AutomationProperties.Name="{DynamicResource Keyboard.Title}" AutomationProperties.AutomationId="KeyboardTitle" Text="{DynamicResource Keyboard.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Keyboard.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <Button Grid.Column="1" Content="{DynamicResource Keyboard.Reset}" Click="OnResetClick" Style="{DynamicResource SecondaryButton}" VerticalAlignment="Top"/>
@@ -83,7 +83,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{DynamicResource Keyboard.FnLockTitle}" FontWeight="Bold" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}"/>
                             <TextBlock Text="{DynamicResource Keyboard.FnLockDesc}"
@@ -179,9 +179,9 @@
                     <StackPanel>
                         <!-- Header with icon and label -->
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <StackPanel>
-                                <TextBlock Text="{DynamicResource Guide.Keyboard.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
+                                <TextBlock Text="{DynamicResource Guide.Keyboard.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}"/>
                                 <TextBlock Text="{DynamicResource Guide.ClickArrow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                             </StackPanel>
                         </StackPanel>
@@ -204,10 +204,14 @@
 
                         <!-- Tip box -->
                         <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="10" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock Text="{DynamicResource Guide.Keyboard.Tip}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                                <TextBlock Grid.Column="1" Text="{DynamicResource Guide.Keyboard.Tip}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            </Grid>
                         </Border>
                     </StackPanel>
                 </Border>

@@ -56,7 +56,7 @@ public partial class QuickTestWizardView : UserControl
 
     private void AutoScrollToActiveStep()
     {
-        if (_viewModel == null) return;
+        if (_viewModel == null || !IsLoaded) return;
         
         // Find the visible test panel for the current step
         FrameworkElement? target = null;
@@ -71,15 +71,23 @@ public partial class QuickTestWizardView : UserControl
             case 10: target = FindName("SummaryPanel") as FrameworkElement; break;
         }
 
-        if (target != null && target.Visibility == Visibility.Visible)
+        if (target != null && target.IsVisible)
         {
             var scrollViewer = FindName("WizardScrollViewer") as ScrollViewer;
-            if (scrollViewer != null)
+            if (scrollViewer != null && scrollViewer.IsLoaded && scrollViewer.IsAncestorOf(target))
             {
                 var transform = target.TransformToAncestor(scrollViewer);
                 var offset = transform.Transform(new Point(0, 0));
                 scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset + offset.Y - 20); // 20px padding
             }
+        }
+    }
+
+    private void OnTimelineGridSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Primitives.UniformGrid grid)
+        {
+            grid.Columns = e.NewSize.Width < 900 ? 5 : 10;
         }
     }
     
@@ -132,11 +140,19 @@ public partial class QuickTestWizardView : UserControl
 
     private void OnQuickColorTestClick(object sender, RoutedEventArgs e)
     {
-        var window = new FullScreenTestWindow(deadPixelMode: false);
-        window.Owner = Window.GetWindow(this);
+        var window = new FullScreenTestWindow(deadPixelMode: false)
+        {
+            Owner = Window.GetWindow(this)
+        };
         _activeModal = window;
-        window.ShowDialog();
-        _activeModal = null;
+        try
+        {
+            window.ShowDialog();
+        }
+        finally
+        {
+            _activeModal = null;
+        }
 
         if (DataContext is QuickTestWizardViewModel vm)
         {
@@ -157,23 +173,35 @@ public partial class QuickTestWizardView : UserControl
 
     private void OnQuickDeadPixelTestClick(object sender, RoutedEventArgs e)
     {
-        var window = new FullScreenTestWindow(deadPixelMode: true);
+        var window = new FullScreenTestWindow(deadPixelMode: true)
+        {
+            Owner = Window.GetWindow(this)
+        };
         _activeModal = window;
-        window.ShowDialog();
+        try { window.ShowDialog(); }
+        finally { _activeModal = null; }
     }
     
     private void OnQuickGradientTestClick(object sender, RoutedEventArgs e)
     {
-        var window = new FullScreenTestWindow(testMode: DisplayTestMode.Gradient);
+        var window = new FullScreenTestWindow(testMode: DisplayTestMode.Gradient)
+        {
+            Owner = Window.GetWindow(this)
+        };
         _activeModal = window;
-        window.ShowDialog();
+        try { window.ShowDialog(); }
+        finally { _activeModal = null; }
     }
     
     private void OnQuickPatternTestClick(object sender, RoutedEventArgs e)
     {
-        var window = new FullScreenTestWindow(testMode: DisplayTestMode.Pattern);
+        var window = new FullScreenTestWindow(testMode: DisplayTestMode.Pattern)
+        {
+            Owner = Window.GetWindow(this)
+        };
         _activeModal = window;
-        window.ShowDialog();
+        try { window.ShowDialog(); }
+        finally { _activeModal = null; }
     }
 
     private async void OnPlayLeftSpeaker(object sender, RoutedEventArgs e)
@@ -207,9 +235,17 @@ public partial class QuickTestWizardView : UserControl
             {
                 keyboardView.DataContext = keyboardViewModel;
             }
-            
-            ShowTestModal(L("quickTest.modal.keyboard"), keyboardView, 1200, 700, 
-                vm.ConfirmKeyboardOkCommand, vm.ConfirmKeyboardBadCommand, vm.SkipKeyboardTestCommand);
+
+            try
+            {
+                ShowTestModal(L("quickTest.modal.keyboard"), keyboardView, 1200, 700, 
+                    vm.ConfirmKeyboardOkCommand, vm.ConfirmKeyboardBadCommand, vm.SkipKeyboardTestCommand);
+            }
+            finally
+            {
+                if (keyboardViewModel?.IsTesting == true)
+                    keyboardViewModel.StopTestCommand.Execute(null);
+            }
         }
     }
     
@@ -239,9 +275,17 @@ public partial class QuickTestWizardView : UserControl
             {
                 speakerView.DataContext = speakerViewModel;
             }
-            
-            ShowTestModal(L("quickTest.modal.speaker"), speakerView, 800, 600,
-                vm.ConfirmSpeakerOkCommand, vm.ConfirmSpeakerBadCommand, vm.SkipSpeakerTestCommand);
+
+            try
+            {
+                ShowTestModal(L("quickTest.modal.speaker"), speakerView, 800, 600,
+                    vm.ConfirmSpeakerOkCommand, vm.ConfirmSpeakerBadCommand, vm.SkipSpeakerTestCommand);
+            }
+            finally
+            {
+                speakerViewModel?.StopCommand.Execute(null);
+                _speakerService?.Stop();
+            }
         }
     }
     
@@ -257,40 +301,51 @@ public partial class QuickTestWizardView : UserControl
             {
                 cameraView.DataContext = cameraViewModel;
             }
-            
-            ShowTestModal(L("quickTest.modal.camera"), cameraView, 1000, 700,
-                vm.ConfirmCameraOkCommand, vm.ConfirmCameraBadCommand, vm.SkipCameraTestCommand);
-            
-            // Cleanup camera khi đóng modal
-            cameraViewModel?.Dispose();
+
+            try
+            {
+                ShowTestModal(L("quickTest.modal.camera"), cameraView, 1000, 700,
+                    vm.ConfirmCameraOkCommand, vm.ConfirmCameraBadCommand, vm.SkipCameraTestCommand);
+            }
+            finally
+            {
+                // Cleanup camera preview without tearing down singleton event subscriptions
+                if (cameraViewModel?.StopCameraCommand.CanExecute(null) == true)
+                    cameraViewModel.StopCameraCommand.Execute(null);
+            }
         }
     }
 
     private void ShowTestModal(string title, object content, double width, double height, ICommand passCmd, ICommand failCmd, ICommand skipCmd)
     {
+        var workArea = SystemParameters.WorkArea;
         var window = new Window
         {
             Title = title,
-            Width = width,
-            Height = height,
-            WindowState = WindowState.Maximized,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-            Background = (Application.Current.TryFindResource("AppBackground") as Brush) ?? new SolidColorBrush(Color.FromRgb(0x12, 0x12, 0x12)),
+            Left = workArea.Left,
+            Top = workArea.Top,
+            Width = workArea.Width,
+            Height = workArea.Height,
+            MaxWidth = workArea.Width,
+            MaxHeight = workArea.Height,
+            WindowState = WindowState.Normal,
+            WindowStartupLocation = WindowStartupLocation.Manual,
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.CanResize,
             Owner = Window.GetWindow(this)
         };
+        window.SetResourceReference(Control.BackgroundProperty, "AppBackground");
         
         // Create main layout using DockPanel for robustness
         var rootDock = new DockPanel { LastChildFill = true };
 
         // 1. Title Bar
-        var titleBar = new Border 
-        { 
-            Background = (Application.Current.TryFindResource("Surface") as Brush) ?? new SolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x1F)),
-            BorderBrush = (Application.Current.TryFindResource("BorderBrush") as Brush) ?? new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
+        var titleBar = new Border
+        {
             BorderThickness = new Thickness(0, 0, 0, 1)
         };
+        titleBar.SetResourceReference(Border.BackgroundProperty, "Surface");
+        titleBar.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         
         var titleGrid = new Grid();
         titleGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -300,33 +355,39 @@ public partial class QuickTestWizardView : UserControl
         var titleText = new TextBlock
         {
             Text = title,
-            Foreground = Brushes.White,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            FontFamily = new FontFamily("Segoe UI")
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, Arial")
         };
+        titleText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         Grid.SetColumn(titleText, 0);
         titleGrid.Children.Add(titleText);
 
         // Close Button (X)
+        var closeIcon = new TextBlock
+        {
+            Text = "\uE8BB", // Segoe MDL2 'ChromeClose'
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            FontSize = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        closeIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+
+        var closeLabel = Application.Current?.TryFindResource("Btn.Close") as string ?? "Close";
         var closeBtn = new Button
         {
-            Width = 40,
+            Width = 44,
             Height = 40,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            Content = new TextBlock 
-            { 
-                Text = "\uE8BB", // Segoe MDL2 'ChromeClose'
-                FontFamily = new FontFamily("Segoe MDL2 Assets"),
-                FontSize = 12,
-                Foreground = (Application.Current.TryFindResource("TextMuted") as Brush) ?? new SolidColorBrush(Color.FromRgb(0xAA, 0xAA, 0xAA)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            },
+            Content = closeIcon,
+            ToolTip = closeLabel,
+            Cursor = Cursors.Hand
         };
+        System.Windows.Automation.AutomationProperties.SetName(closeBtn, closeLabel);
         closeBtn.Click += (s, e) => window.Close();
         
         // Simple hover for close button
@@ -341,9 +402,11 @@ public partial class QuickTestWizardView : UserControl
         closeBorder.AppendChild(closeContent);
         closeTemplate.VisualTree = closeBorder;
         
+        var closeHoverBrush = Application.Current?.TryFindResource("CloseHover") as Brush ?? new SolidColorBrush(Color.FromRgb(0xE8, 0x11, 0x23));
+        var closeHoverFg = Application.Current?.TryFindResource("TextOnAccent") as Brush ?? Brushes.White;
         var closeTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        closeTrigger.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xE8, 0x11, 0x23)), "Border")); // Red on hover
-        closeTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.White)); // White text on hover
+        closeTrigger.Setters.Add(new Setter(Border.BackgroundProperty, closeHoverBrush, "Border"));
+        closeTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, closeHoverFg));
         
         closeTemplate.Triggers.Add(closeTrigger);
         closeStyle.Setters.Add(new Setter(Button.TemplateProperty, closeTemplate));
@@ -357,16 +420,16 @@ public partial class QuickTestWizardView : UserControl
         rootDock.Children.Add(titleBar);
 
         // 3. Action Bar
-        var actionBar = new Border 
-        { 
-            Background = (Application.Current.TryFindResource("CardBackground") as Brush) ?? new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)),
-            Padding = new Thickness(48, 32, 48, 32),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            BorderBrush = (Application.Current.TryFindResource("BorderBrush") as Brush) ?? new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33))
+        var actionBar = new Border
+        {
+            Padding = new Thickness(24, 16, 24, 16),
+            BorderThickness = new Thickness(0, 1, 0, 0)
         };
+        actionBar.SetResourceReference(Border.BackgroundProperty, "CardBackground");
+        actionBar.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         DockPanel.SetDock(actionBar, Dock.Bottom);
 
-        var stack = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var actionPanel = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
 
         var choice = TestResult.Pending;
 
@@ -375,25 +438,26 @@ public partial class QuickTestWizardView : UserControl
             choice = TestResult.Pass;
             window.DialogResult = true; 
         };
-        btnPass.Margin = new Thickness(0, 0, 40, 0);
+        btnPass.Margin = new Thickness(10, 6, 10, 6);
 
         var btnFail = CreateModalButton(L("quickTest.modal.failed"), "DangerButton");
         btnFail.Click += (s, e) => { 
             choice = TestResult.Fail;
             window.DialogResult = true; 
         };
-        btnFail.Margin = new Thickness(0, 0, 40, 0);
+        btnFail.Margin = new Thickness(10, 6, 10, 6);
 
         var btnSkip = CreateModalButton(L("quickTest.modal.skip"), "SecondaryButton");
         btnSkip.Click += (s, e) => { 
             choice = TestResult.Skip;
             window.DialogResult = true; 
         };
+        btnSkip.Margin = new Thickness(10, 6, 10, 6);
 
-        stack.Children.Add(btnPass);
-        stack.Children.Add(btnFail);
-        stack.Children.Add(btnSkip);
-        actionBar.Child = stack;
+        actionPanel.Children.Add(btnPass);
+        actionPanel.Children.Add(btnFail);
+        actionPanel.Children.Add(btnSkip);
+        actionBar.Child = actionPanel;
         
         rootDock.Children.Add(actionBar);
 
@@ -411,8 +475,14 @@ public partial class QuickTestWizardView : UserControl
             window.Focus();
             if (content is Control c) c.Focus();
         };
-        window.ShowDialog();
-        _activeModal = null;
+        try
+        {
+            window.ShowDialog();
+        }
+        finally
+        {
+            _activeModal = null;
+        }
 
         // Execute command AFTER window is closed to ensure UI responsiveness
         switch(choice)

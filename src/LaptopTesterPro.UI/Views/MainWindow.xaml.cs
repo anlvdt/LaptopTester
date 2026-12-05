@@ -40,7 +40,11 @@ public partial class MainWindow : Window
             SourceInitialized += MainWindow_SourceInitialized;
             SizeChanged += MainWindow_SizeChanged;
             DpiChanged += (_, _) => ApplyResponsiveLayout(ActualWidth, ActualHeight);
-            Loaded += (_, _) => ApplyResponsiveLayout(ActualWidth, ActualHeight);
+            Loaded += (_, _) =>
+            {
+                ApplyResponsiveLayout(ActualWidth, ActualHeight);
+                UpdateMaximizeGlyph();
+            };
 
             // Fade content on every navigation (UX-04) — Loaded-only animation never re-fired
             _mainVm.PropertyChanged += MainViewModel_PropertyChanged;
@@ -185,7 +189,6 @@ public partial class MainWindow : Window
         {
             case Key.F1:
                 mainVm.NavigateToCommand.Execute("Dashboard");
-                TabDashboard.IsChecked = true;
                 e.Handled = true;
                 break;
             case Key.F2:
@@ -220,7 +223,6 @@ public partial class MainWindow : Window
                 if (Keyboard.Modifiers == ModifierKeys.Control)
                 {
                     mainVm.GoHomeCommand.Execute(null);
-                    TabDashboard.IsChecked = true;
                     e.Handled = true;
                 }
                 break;
@@ -276,9 +278,28 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CommandPaletteList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && FindAncestor<ListBoxItem>(source) != null)
+        {
+            _mainVm?.ExecuteSelectedCommandCommand.Execute(null);
+        }
+    }
+
     private void CommandPaletteList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         _mainVm?.ExecuteSelectedCommandCommand.Execute(null);
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current != null)
+        {
+            if (current is T match)
+                return match;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
