@@ -17,6 +17,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _stressCts;
     private DateTime _monitoringStartTime;
     private System.Timers.Timer? _usageTimer;
+    private bool _wasPollingUsage = true;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -196,19 +198,30 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         _monitoringStartTime = DateTime.Now;
         MaxCpuTemp = 0;
         MaxGpuTemp = 0;
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
 
         try
         {
-            await _temperatureService.StartMonitoringAsync(OnTemperatureUpdate, _cts.Token);
+            await _temperatureService.StartMonitoringAsync(OnTemperatureUpdate, cts.Token);
         }
         catch (OperationCanceledException)
         {
             MonitoringStatus = L("temperature.stopped");
         }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[Temperature] Monitoring failed");
+            MonitoringStatus = $"{L("common.error")}: {ex.Message}";
+        }
         finally
         {
             IsMonitoring = false;
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
         }
     }
 
@@ -283,26 +296,10 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             if (fans.Count > 0)
             {
                 HasFanData = true;
-                var fanStrings = fans.Select(f => f.Value > 0 
-                    ? $"{f.Key}: {f.Value:F0} RPM" 
-                    : $"{f.Key}: ⚠ 0 RPM (not spinning)");
+                var fanStrings = fans.Select(f => f.Value > 0
+                    ? $"{f.Key}: {f.Value:F0} RPM"
+                    : $"{f.Key}: ⚠ {L("temperature.fanNotSpinning")}");
                 FanSpeedInfo = string.Join(" | ", fanStrings);
-                
-                // Add fan readings to temperature list
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
-                {
-                    foreach (var (name, rpm) in fans)
-                    {
-                        var status = rpm switch
-                        {
-                            0 => "Critical",
-                            < 1000 => "Warm",
-                            < 3000 => "Normal",
-                            _ => "Hot"
-                        };
-                        Readings.Add(new TemperatureReading($"🌀 {name}", rpm, status));
-                    }
-                });
             }
             else
             {
@@ -466,7 +463,10 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
         IsStressTesting = true;
         MonitoringStatus = L("temperature.stressRunning");
-        _stressCts = new CancellationTokenSource();
+        var stressCts = new CancellationTokenSource();
+        var oldStressCts = Interlocked.Exchange(ref _stressCts, stressCts);
+        oldStressCts?.Cancel();
+        oldStressCts?.Dispose();
 
         // Start monitoring if not already
         if (!IsMonitoring)
@@ -480,20 +480,34 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
         for (int i = 0; i < threadCount; i++)
         {
-            tasks.Add(Task.Run(() => StressWorker(_stressCts.Token), _stressCts.Token));
+            tasks.Add(Task.Run(() => StressWorker(stressCts.Token), stressCts.Token));
         }
 
+        var wasCancelled = false;
         try
         {
             await Task.WhenAll(tasks);
         }
-        catch (OperationCanceledException) {
-                    // Intentionally empty - exception swallowed
-                }
+        catch (OperationCanceledException)
+        {
+            wasCancelled = true;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[Temperature] Stress test failed");
+            MonitoringStatus = $"{L("common.error")}: {ex.Message}";
+        }
         finally
         {
             IsStressTesting = false;
-            MonitoringStatus = L("temperature.stressComplete");
+            if (wasCancelled || stressCts.IsCancellationRequested)
+                MonitoringStatus = L("temperature.stressStopped");
+            else
+                MonitoringStatus = L("temperature.stressComplete");
+
+            if (ReferenceEquals(_stressCts, stressCts))
+                _stressCts = null;
+            stressCts.Dispose();
         }
     }
 
@@ -540,15 +554,41 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     public bool HasValidMaxCpuTemp => MaxCpuTemp > 0 && MaxCpuTemp <= 120;
     public bool HasValidMaxGpuTemp => MaxGpuTemp > 0 && MaxGpuTemp <= 120;
 
+    /// <summary>Pauses 1s polling timer and stops active monitoring/CPU stress when leaving the tab.</summary>
+    public void Deactivate()
+    {
+        if (_usageTimer != null)
+        {
+            _wasPollingUsage = _usageTimer.Enabled;
+            _usageTimer.Stop();
+        }
+        _cts?.Cancel();
+        _stressCts?.Cancel();
+    }
+
+    /// <summary>Resumes 1s usage polling when returning to the Temperature tab if it was previously active.</summary>
+    public void Activate()
+    {
+        if (_disposed) return;
+        if (_usageTimer != null && _wasPollingUsage && !_usageTimer.Enabled)
+        {
+            _usageTimer.Start();
+        }
+    }
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _usageTimer?.Stop();
         _usageTimer?.Dispose();
         _usageTimer = null;
         _cts?.Cancel();
         _cts?.Dispose();
+        _cts = null;
         _stressCts?.Cancel();
         _stressCts?.Dispose();
+        _stressCts = null;
     }
 }
 

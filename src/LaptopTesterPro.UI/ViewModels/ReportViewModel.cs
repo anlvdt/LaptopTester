@@ -6,22 +6,35 @@ using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Text;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class ReportViewModel : ObservableObject
+public partial class ReportViewModel : ObservableObject, IDisposable
 {
     private readonly IReportService? _reportService;
     private readonly IHardwareService? _hardwareService;
     private readonly IWorkflowService? _workflowService;
     private readonly ISettingsService? _settingsService;
+    private readonly ILocalizationService? _localization;
     private readonly TestResultsStore _resultsStore;
+    private bool _isRefreshingSourceOptions;
+    private bool _disposed;
 
     // Localization helper - uses LocalizationService (reliable) with XAML fallback
-    private static string L(string key)
+    private string L(string key)
     {
-        // Primary: LocalizationService via DI
+        if (_localization != null)
+        {
+            var value = _localization.Get(key);
+            if (!string.IsNullOrEmpty(value) && value != key)
+                return value;
+        }
+
+        return LStatic(key);
+    }
+
+    private static string LStatic(string key)
+    {
         try
         {
             var locService = App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
@@ -33,12 +46,11 @@ public partial class ReportViewModel : ObservableObject
             }
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportViewModel] Loc DI not ready: {ex.Message}"); }
-        
-        // Fallback: XAML resources
+
         var xamlValue = System.Windows.Application.Current?.Resources[key] as string;
         if (!string.IsNullOrEmpty(xamlValue) && xamlValue != key)
             return xamlValue;
-        
+
         return key;
     }
 
@@ -46,19 +58,21 @@ public partial class ReportViewModel : ObservableObject
     private bool _isGenerating;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasResults))]
     private int _totalTests;
 
-    /// <summary>False when no tests captured yet — show empty CTA on Report page.</summary>
-    public bool HasResults => TotalTests > 0;
+    /// <summary>True when at least one test has been executed (Passed, Failed, or Warning).</summary>
+    public bool HasResults => PassedTests + FailedTests + WarningTests > 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResults))]
     private int _passedTests;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResults))]
     private int _failedTests;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResults))]
     private int _warningTests;
 
     [ObservableProperty]
@@ -109,13 +123,7 @@ public partial class ReportViewModel : ObservableObject
     /// <summary>
     /// Available source options for filtering
     /// </summary>
-    public ObservableCollection<SourceFilterOption> SourceOptions { get; } = new()
-    {
-        new SourceFilterOption(null, L("report.sourceAll")),
-        new SourceFilterOption(TestSource.QuickTest, L("report.sourceQuickTest")),
-        new SourceFilterOption(TestSource.Workflow, L("report.sourceWorkflow")),
-        new SourceFilterOption(TestSource.Manual, L("report.sourceManual"))
-    };
+    public ObservableCollection<SourceFilterOption> SourceOptions { get; } = new();
 
     public ObservableCollection<TestResultDisplay> TestResults { get; } = new();
     public ObservableCollection<TestResultDisplay> HardwareResults { get; } = new();
@@ -142,34 +150,96 @@ public partial class ReportViewModel : ObservableObject
     [ObservableProperty]
     private bool _includeNotesInExport = true;
 
-    public ReportViewModel() : this(null, null, null, null) { }
+    public ReportViewModel() : this(null, null, null, null, null) { }
 
-    public ReportViewModel(IReportService? reportService, IHardwareService? hardwareService, IWorkflowService? workflowService = null, ISettingsService? settingsService = null)
+    public ReportViewModel(
+        IReportService? reportService,
+        IHardwareService? hardwareService,
+        IWorkflowService? workflowService = null,
+        ISettingsService? settingsService = null,
+        ILocalizationService? localization = null)
     {
         _reportService = reportService;
         _hardwareService = hardwareService;
         _workflowService = workflowService;
         _settingsService = settingsService;
+        _localization = localization ?? TryResolveLocalization();
         _resultsStore = TestResultsStore.Instance;
-        
+
+        RefreshSourceOptions();
+
         // Initialize localized strings
         _overallStatus = L("Report.NoData");
         _statusMessage = "";
         _overallRating = L("Report.NotRated");
-        
-        // Subscribe to result updates
+
+        // Subscribe to result updates & language changes
         _resultsStore.ResultUpdated += OnResultUpdated;
         _resultsStore.ResultsCleared += OnResultsCleared;
-        
-        LoadDefaultResults();
-        
-        // Load any existing results from store
+        if (_localization != null)
+            _localization.LanguageChanged += OnLanguageChanged;
+
+        // Load defaults + stored + workflow results
         LoadFromStore();
-        
-        // Check for workflow results
-        LoadWorkflowResults();
     }
-    
+
+    private static ILocalizationService? TryResolveLocalization()
+    {
+        try
+        {
+            return App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(RefreshLocalization);
+        else
+            RefreshLocalization();
+    }
+
+    private void RefreshLocalization()
+    {
+        RefreshSourceOptions();
+
+        foreach (var item in TestResults)
+            item.RefreshLocalization(L);
+        foreach (var item in HardwareResults)
+            item.RefreshLocalization(L);
+        foreach (var item in DeviceResults)
+            item.RefreshLocalization(L);
+
+        CurrentReport = null;
+        UpdateSummary();
+    }
+
+    private void RefreshSourceOptions()
+    {
+        _isRefreshingSourceOptions = true;
+        try
+        {
+            var currentSource = SelectedSource;
+            SourceOptions.Clear();
+            SourceOptions.Add(new SourceFilterOption(null, L("report.sourceAll")));
+            SourceOptions.Add(new SourceFilterOption(TestSource.QuickTest, L("report.sourceQuickTest")));
+            SourceOptions.Add(new SourceFilterOption(TestSource.Workflow, L("report.sourceWorkflow")));
+            SourceOptions.Add(new SourceFilterOption(TestSource.Manual, L("report.sourceManual")));
+            SelectedSourceOption = SourceOptions.FirstOrDefault(o => o.Source == currentSource)
+                                   ?? SourceOptions.FirstOrDefault();
+        }
+        finally
+        {
+            _isRefreshingSourceOptions = false;
+        }
+    }
+
     /// <summary>
     /// Called when navigating to Report view - refresh data from store
     /// </summary>
@@ -181,28 +251,28 @@ public partial class ReportViewModel : ObservableObject
     private void LoadWorkflowResults()
     {
         if (_workflowService == null) return;
-        
+
         // Try to restore workflow
         _workflowService.RestoreWorkflow();
         var progress = _workflowService.CurrentProgress;
-        
+
         if (progress != null && progress.IsComplete)
         {
             HasWorkflowResults = true;
             WorkflowName = progress.Definition.Name;
-            
-            var duration = progress.CompletedAt.HasValue 
-                ? progress.CompletedAt.Value - progress.StartedAt 
+
+            var duration = progress.CompletedAt.HasValue
+                ? progress.CompletedAt.Value - progress.StartedAt
                 : DateTime.Now - progress.StartedAt;
             WorkflowDuration = $"{(int)duration.TotalMinutes} {L("Report.Minutes")}";
-            
+
             // Merge workflow results into the same projections used by manual
-            // and Quick Test data. Clearing only TestResults left group rows stale.
+            // and Quick Test data.
             foreach (var step in progress.Definition.Steps)
             {
                 var result = progress.Results.FirstOrDefault(r => r.TestId == step.TestId);
                 var status = result?.Status ?? WorkflowStepStatus.Pending;
-                
+
                 var testStatus = status switch
                 {
                     WorkflowStepStatus.Passed => TestStatus.Passed,
@@ -211,31 +281,75 @@ public partial class ReportViewModel : ObservableObject
                     WorkflowStepStatus.Skipped => TestStatus.Skipped,
                     _ => TestStatus.NotStarted
                 };
-                
-                ApplyResultToCollections(step.TestName, testStatus, result?.Details ?? L("Test.NotTested"));
+
+                var canonicalKey = ResolveWorkflowTestKey(step.TestId, step.TestName);
+                ApplyResultToCollections(canonicalKey, testStatus, result?.Details ?? L("Test.NotTested"));
             }
-            
-            UpdateSummary();
+
             StatusMessage = $"{L("Report.WorkflowResult")} '{WorkflowName}'";
         }
     }
 
+    private static string ResolveWorkflowTestKey(string? testId, string fallbackName)
+    {
+        return (testId ?? "").Trim().ToLowerInvariant() switch
+        {
+            "hardware" => TestNames.Hardware,
+            "antifake" or "anti-fake" => TestNames.AntiFake,
+            "cpu" or "cpubenchmark" => TestNames.CPUBenchmark,
+            "gpu" or "gpubenchmark" => TestNames.GPUBenchmark,
+            "ram" or "memory" => TestNames.RAM,
+            "storage" => TestNames.Storage,
+            "battery" => TestNames.Battery,
+            "temperature" or "thermal" => TestNames.Temperature,
+            "keyboard" => TestNames.Keyboard,
+            "touchpad" => TestNames.Touchpad,
+            "display" => TestNames.Display,
+            "speaker" => TestNames.Speaker,
+            "microphone" or "mic" => TestNames.Microphone,
+            "camera" => TestNames.Camera,
+            "usb" => TestNames.USB,
+            "wifi" => TestNames.WiFi,
+            "bluetooth" => TestNames.Bluetooth,
+            _ => fallbackName
+        };
+    }
+
     private void OnResultUpdated(object? sender, TestResultEntry entry)
     {
-        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        void Apply()
         {
-            var localizedTestName = L(entry.TestName);
-            ApplyResultToCollections(localizedTestName, entry.Status, entry.Details);
+            CurrentReport = null;
+            if (SelectedSource.HasValue && entry.Source != SelectedSource.Value)
+                return;
+
+            ApplyResultToCollections(entry.TestName, entry.Status, entry.Details);
             UpdateSummary();
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.Invoke(Apply);
+        else
+            Apply();
     }
 
     private void OnResultsCleared(object? sender, EventArgs e)
     {
-        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        void Apply()
         {
+            CurrentReport = null;
+            HasWorkflowResults = false;
+            WorkflowName = "";
+            WorkflowDuration = "";
             LoadDefaultResults();
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.Invoke(Apply);
+        else
+            Apply();
     }
 
     private void LoadFromStore(bool includeAllSources = false)
@@ -248,32 +362,57 @@ public partial class ReportViewModel : ObservableObject
         var storedResults = !includeAllSources && SelectedSource.HasValue
             ? _resultsStore.GetResultsBySource(SelectedSource.Value)
             : _resultsStore.GetAllResults();
-            
+
         foreach (var kvp in storedResults)
         {
-            // kvp.Key is a localization key like "testName.hardware"
-            var localizedTestName = L(kvp.Key);
-            ApplyResultToCollections(localizedTestName, kvp.Value.Status, kvp.Value.Details);
+            // kvp.Key is a canonical key like "testName.hardware"
+            ApplyResultToCollections(kvp.Key, kvp.Value.Status, kvp.Value.Details);
         }
+
+        if (includeAllSources || !SelectedSource.HasValue || SelectedSource == TestSource.Workflow)
+        {
+            LoadWorkflowResults();
+        }
+        else
+        {
+            HasWorkflowResults = false;
+            WorkflowName = "";
+            WorkflowDuration = "";
+        }
+
         UpdateSummary();
     }
 
-    private void ApplyResultToCollections(string testName, TestStatus status, string? details)
+    private void ApplyResultToCollections(string testKeyOrName, TestStatus status, string? details)
     {
-        ReplaceResult(TestResults, testName, status, details, addWhenMissing: true);
-        ReplaceResult(HardwareResults, testName, status, details, addWhenMissing: false);
-        ReplaceResult(DeviceResults, testName, status, details, addWhenMissing: false);
+        var displayName = ResolveTestDisplayName(testKeyOrName);
+        ReplaceResult(TestResults, testKeyOrName, displayName, status, details, addWhenMissing: true);
+        ReplaceResult(HardwareResults, testKeyOrName, displayName, status, details, addWhenMissing: false);
+        ReplaceResult(DeviceResults, testKeyOrName, displayName, status, details, addWhenMissing: false);
+    }
+
+    private string ResolveTestDisplayName(string testKeyOrName)
+    {
+        var localized = L(testKeyOrName);
+        return !string.IsNullOrEmpty(localized) ? localized : testKeyOrName;
     }
 
     private static void ReplaceResult(
         ObservableCollection<TestResultDisplay> collection,
-        string testName,
+        string testKeyOrName,
+        string displayName,
         TestStatus status,
         string? details,
         bool addWhenMissing)
     {
-        var existing = collection.FirstOrDefault(r => r.TestName == testName);
-        var replacement = new TestResultDisplay(testName, status, details ?? string.Empty)
+        var existing = collection.FirstOrDefault(r =>
+            string.Equals(r.TestKey, testKeyOrName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(r.TestName, testKeyOrName, StringComparison.OrdinalIgnoreCase));
+        var canonicalKey = existing?.TestKey ?? testKeyOrName;
+        var resolvedName = existing != null && !string.Equals(displayName, testKeyOrName, StringComparison.Ordinal)
+            ? displayName
+            : existing?.TestName ?? displayName;
+        var replacement = new TestResultDisplay(canonicalKey, resolvedName, status, details ?? string.Empty)
         {
             Icon = existing?.Icon ?? string.Empty
         };
@@ -289,40 +428,40 @@ public partial class ReportViewModel : ObservableObject
         TestResults.Clear();
         HardwareResults.Clear();
         DeviceResults.Clear();
-        
-        // Hardware tests - use testName.* keys to match TestResultsStore
+
+        // Hardware tests - use canonical TestNames.* keys to match TestResultsStore
         var hwTests = new[]
         {
-            new TestResultDisplay(L(TestNames.Hardware), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE950" },
-            new TestResultDisplay(L(TestNames.CPUBenchmark), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE9D9" },
-            new TestResultDisplay(L(TestNames.GPUBenchmark), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE7F4" },
-            new TestResultDisplay(L(TestNames.RAM), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE964" },
-            new TestResultDisplay(L(TestNames.Storage), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uEDA2" },
-            new TestResultDisplay(L(TestNames.Battery), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE83E" },
-            new TestResultDisplay(L(TestNames.Temperature), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE9CA" },
-            new TestResultDisplay(L(TestNames.AntiFake), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE72E" },
+            new TestResultDisplay(TestNames.Hardware, L(TestNames.Hardware), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE950" },
+            new TestResultDisplay(TestNames.CPUBenchmark, L(TestNames.CPUBenchmark), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE9D9" },
+            new TestResultDisplay(TestNames.GPUBenchmark, L(TestNames.GPUBenchmark), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE7F4" },
+            new TestResultDisplay(TestNames.RAM, L(TestNames.RAM), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE964" },
+            new TestResultDisplay(TestNames.Storage, L(TestNames.Storage), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uEDA2" },
+            new TestResultDisplay(TestNames.Battery, L(TestNames.Battery), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE83E" },
+            new TestResultDisplay(TestNames.Temperature, L(TestNames.Temperature), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE9CA" },
+            new TestResultDisplay(TestNames.AntiFake, L(TestNames.AntiFake), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE72E" },
         };
-        
-        // Device tests - use testName.* keys to match TestResultsStore
+
+        // Device tests - use canonical TestNames.* keys to match TestResultsStore
         var devTests = new[]
         {
-            new TestResultDisplay(L(TestNames.Keyboard), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE92E" },
-            new TestResultDisplay(L(TestNames.Touchpad), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE962" },
-            new TestResultDisplay(L(TestNames.Display), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE7F4" },
-            new TestResultDisplay(L(TestNames.Speaker), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE995" },
-            new TestResultDisplay(L(TestNames.Microphone), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE720" },
-            new TestResultDisplay(L(TestNames.Camera), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE722" },
-            new TestResultDisplay(L(TestNames.USB), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE88E" },
-            new TestResultDisplay(L(TestNames.WiFi), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE701" },
-            new TestResultDisplay(L(TestNames.Bluetooth), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE702" },
+            new TestResultDisplay(TestNames.Keyboard, L(TestNames.Keyboard), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE92E" },
+            new TestResultDisplay(TestNames.Touchpad, L(TestNames.Touchpad), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE962" },
+            new TestResultDisplay(TestNames.Display, L(TestNames.Display), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE7F4" },
+            new TestResultDisplay(TestNames.Speaker, L(TestNames.Speaker), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE995" },
+            new TestResultDisplay(TestNames.Microphone, L(TestNames.Microphone), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE720" },
+            new TestResultDisplay(TestNames.Camera, L(TestNames.Camera), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE722" },
+            new TestResultDisplay(TestNames.USB, L(TestNames.USB), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE88E" },
+            new TestResultDisplay(TestNames.WiFi, L(TestNames.WiFi), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE701" },
+            new TestResultDisplay(TestNames.Bluetooth, L(TestNames.Bluetooth), TestStatus.NotStarted, L("status.notTested")) { Icon = "\uE702" },
         };
-        
+
         foreach (var t in hwTests)
         {
             HardwareResults.Add(t);
             TestResults.Add(t);
         }
-        
+
         foreach (var t in devTests)
         {
             DeviceResults.Add(t);
@@ -331,6 +470,11 @@ public partial class ReportViewModel : ObservableObject
 
         UpdateSummary();
     }
+
+    private static bool IsCriticalResult(TestResultDisplay r) =>
+        r.TestKey is TestNames.Hardware or TestNames.Storage or TestNames.Battery or TestNames.Keyboard or TestNames.AntiFake
+        || VerdictBands.IsCriticalTestName(r.TestKey)
+        || VerdictBands.IsCriticalTestName(r.TestName);
 
     private void UpdateSummary()
     {
@@ -341,29 +485,34 @@ public partial class ReportViewModel : ObservableObject
         SkippedTests = TestResults.Count(r => r.Status == TestStatus.Skipped);
 
         var testedCount = PassedTests + FailedTests + WarningTests;
-        var notTestedCount = TestResults.Count(r => r.Status == TestStatus.NotStarted);
-        
+
         // Calculate pass rate based on TESTED items only (not total)
         var completionRate = TotalTests > 0 ? (double)testedCount / TotalTests * 100 : 0;
         PassRate = testedCount > 0 ? (double)PassedTests / testedCount * 100 : 0;
         PassRateColor = PassRate >= VerdictBands.GoodMin ? "Success"
             : PassRate >= VerdictBands.PoorMin ? "Warning" : "Error";
-        
+
         // Show celebration when all tests pass and completion >= 80%
         ShowCelebration = testedCount > 0 && FailedTests == 0 && WarningTests == 0 && completionRate >= VerdictBands.GoodMin;
-        
+
         var hasFailedCritical = TestResults.Any(r =>
-            r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
+            r.Status == TestStatus.Failed && IsCriticalResult(r));
         var criticalNotTested = TestResults
             .Where(r => r.Status == TestStatus.NotStarted)
-            .Any(r => VerdictBands.IsCriticalTestName(r.TestName));
-        
+            .Any(IsCriticalResult);
+
         // === UNIFIED EVALUATION LOGIC (VerdictBands) ===
         if (hasFailedCritical)
         {
             OverallStatus = L("Report.Failed");
             OverallStatusColor = "Error";
             OverallRating = L("Report.DontBuy");
+        }
+        else if (testedCount == 0)
+        {
+            OverallStatus = L("Report.NoData");
+            OverallStatusColor = "TextMuted";
+            OverallRating = L("Report.NotRated");
         }
         else if (completionRate < VerdictBands.InsufficientCompletionPercent)
         {
@@ -383,58 +532,24 @@ public partial class ReportViewModel : ObservableObject
                 OverallRating = L("Report.ConsiderCarefully");
         }
         // 3. PASSED: pass rate >= 80%, no Failed/Warning, sufficient tests
-        else if (testedCount > 0)
+        else
         {
             OverallStatus = L("Report.Passed");
             OverallStatusColor = "Success";
             OverallRating = L("Report.WorthBuying");
-        }
-        else
-        {
-            OverallStatus = L("Report.NoData");
-            OverallStatusColor = "TextMuted";
-            OverallRating = L("Report.NotRated");
         }
     }
 
     [RelayCommand]
     private async Task GenerateReportAsync()
     {
+        if (IsGenerating) return;
         IsGenerating = true;
         StatusMessage = L("Report.Collecting");
 
         try
         {
-            // Get system info
-            if (_hardwareService != null)
-            {
-                var systemInfo = await _hardwareService.GetSystemInfoAsync();
-                DeviceName = systemInfo.Manufacturer;
-                DeviceModel = systemInfo.Model;
-            }
-
-            ReportDate = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
-
-            // Refresh every projection from the same store snapshot before export.
-            // Export intentionally includes all sources, regardless of the UI filter.
-            LoadFromStore(includeAllSources: true);
-
-            // Generate report with full details
-            if (_reportService != null)
-            {
-                // Pass both status and details - use TestName directly (already localized)
-                var testData = new Dictionary<string, object>();
-                foreach (var r in TestResults)
-                {
-                    // Ensure TestName is not empty
-                    var name = string.IsNullOrWhiteSpace(r.TestName) ? "Unknown" : r.TestName;
-                    testData[name] = new { Status = r.Status.ToString(), Details = r.Details ?? "" };
-                }
-
-                CurrentReport = await _reportService.GenerateReportAsync(testData);
-            }
-
-            UpdateSummary();
+            await GenerateReportCoreAsync();
             StatusMessage = L("Report.Generated");
         }
         catch (Exception ex)
@@ -447,6 +562,38 @@ public partial class ReportViewModel : ObservableObject
         }
     }
 
+    private async Task GenerateReportCoreAsync()
+    {
+        // Get system info
+        if (_hardwareService != null)
+        {
+            var systemInfo = await _hardwareService.GetSystemInfoAsync();
+            DeviceName = systemInfo.Manufacturer;
+            DeviceModel = systemInfo.Model;
+        }
+
+        ReportDate = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
+
+        // Honor SelectedSource filter when rebuilding projections for display/export.
+        LoadFromStore(includeAllSources: false);
+
+        // Generate report with full details
+        if (_reportService != null)
+        {
+            var testData = new Dictionary<string, object>();
+            foreach (var r in TestResults)
+            {
+                var name = string.IsNullOrWhiteSpace(r.TestName) ? r.TestKey : r.TestName;
+                if (string.IsNullOrWhiteSpace(name)) name = "Unknown";
+                testData[name] = new { Status = r.Status.ToString(), Details = r.Details ?? "" };
+            }
+
+            CurrentReport = await _reportService.GenerateReportAsync(testData);
+        }
+
+        UpdateSummary();
+    }
+
     [RelayCommand]
     private async Task ExportPdfAsync()
     {
@@ -455,23 +602,10 @@ public partial class ReportViewModel : ObservableObject
 
     private async Task ExportPdfInternalAsync(bool blackAndWhite)
     {
+        if (IsGenerating) return;
         if (_reportService == null)
         {
             StatusMessage = string.Format(L("common.serviceUnavailable"), "Report");
-            return;
-        }
-
-        var maskSensitive = _settingsService?.Settings.MaskSensitiveData ?? false;
-        
-        // Auto-generate report if not exists
-        if (CurrentReport == null)
-        {
-            await GenerateReportAsync();
-        }
-        
-        if (CurrentReport == null)
-        {
-            StatusMessage = L("common.cannotGenerate");
             return;
         }
 
@@ -480,27 +614,41 @@ public partial class ReportViewModel : ObservableObject
 
         try
         {
+            var maskSensitive = _settingsService?.Settings.MaskSensitiveData ?? false;
+
+            // Auto-generate report if not exists
+            if (CurrentReport == null)
+            {
+                await GenerateReportCoreAsync();
+            }
+
+            if (CurrentReport == null)
+            {
+                StatusMessage = L("common.cannotGenerate");
+                return;
+            }
+
             var suffix = blackAndWhite ? "_BW" : "";
             var outputPath = GetExportPath($"LaptopTest_Report_{DateTime.Now:yyyyMMdd_HHmmss}{suffix}.pdf");
 
             string path;
             var notesToInclude = IncludeNotesInExport && !string.IsNullOrWhiteSpace(Notes) ? Notes : null;
-            
+
             if (notesToInclude != null)
             {
-                path = blackAndWhite 
+                path = blackAndWhite
                     ? await _reportService.ExportToPdfBWWithNotesAsync(CurrentReport, outputPath, notesToInclude, false, maskSensitive)
                     : await _reportService.ExportToPdfWithNotesAsync(CurrentReport, outputPath, notesToInclude, false, maskSensitive);
             }
             else
             {
-                path = blackAndWhite 
+                path = blackAndWhite
                     ? await _reportService.ExportToPdfBWAsync(CurrentReport, outputPath, false, maskSensitive)
                     : await _reportService.ExportToPdfAsync(CurrentReport, outputPath, false, maskSensitive);
             }
-            
+
             StatusMessage = $"{L("Report.Exported")}: {path}";
-            
+
             OpenExportedFile(path);
         }
         catch (Exception ex)
@@ -517,23 +665,10 @@ public partial class ReportViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportHtmlAsync()
     {
+        if (IsGenerating) return;
         if (_reportService == null)
         {
             StatusMessage = string.Format(L("common.serviceUnavailable"), "Report");
-            return;
-        }
-
-        var maskSensitive = _settingsService?.Settings.MaskSensitiveData ?? false;
-        
-        // Auto-generate report if not exists
-        if (CurrentReport == null)
-        {
-            await GenerateReportAsync();
-        }
-        
-        if (CurrentReport == null)
-        {
-            StatusMessage = L("common.cannotGenerate");
             return;
         }
 
@@ -542,12 +677,25 @@ public partial class ReportViewModel : ObservableObject
 
         try
         {
+            var maskSensitive = _settingsService?.Settings.MaskSensitiveData ?? false;
+
+            if (CurrentReport == null)
+            {
+                await GenerateReportCoreAsync();
+            }
+
+            if (CurrentReport == null)
+            {
+                StatusMessage = L("common.cannotGenerate");
+                return;
+            }
+
             var suffix = IsBlackAndWhite ? "_BW" : "";
             var outputPath = GetExportPath($"LaptopTest_Report_{DateTime.Now:yyyyMMdd_HHmmss}{suffix}.html");
 
             string path;
             var notesToInclude = IncludeNotesInExport && !string.IsNullOrWhiteSpace(Notes) ? Notes : null;
-            
+
             if (notesToInclude != null)
             {
                 path = IsBlackAndWhite
@@ -560,9 +708,9 @@ public partial class ReportViewModel : ObservableObject
                     ? await _reportService.ExportToHtmlBWAsync(CurrentReport, outputPath, false, maskSensitive)
                     : await _reportService.ExportToHtmlAsync(CurrentReport, outputPath, false, maskSensitive);
             }
-            
+
             StatusMessage = $"{L("Report.Exported")}: {path}";
-            
+
             OpenExportedFile(path);
         }
         catch (Exception ex)
@@ -579,21 +727,10 @@ public partial class ReportViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportBuyerSummaryAsync()
     {
+        if (IsGenerating) return;
         if (_reportService == null)
         {
             StatusMessage = string.Format(L("common.serviceUnavailable"), "Report");
-            return;
-        }
-
-        // Auto-generate report if not exists
-        if (CurrentReport == null)
-        {
-            await GenerateReportAsync();
-        }
-
-        if (CurrentReport == null)
-        {
-            StatusMessage = L("common.cannotGenerate");
             return;
         }
 
@@ -602,6 +739,17 @@ public partial class ReportViewModel : ObservableObject
 
         try
         {
+            if (CurrentReport == null)
+            {
+                await GenerateReportCoreAsync();
+            }
+
+            if (CurrentReport == null)
+            {
+                StatusMessage = L("common.cannotGenerate");
+                return;
+            }
+
             var outputPath = GetExportPath($"LaptopTest_BuyerSummary_{DateTime.Now:yyyyMMdd_HHmmss}.html");
 
             // Serial is always masked inside GenerateBuyerSummaryHtml.
@@ -625,21 +773,10 @@ public partial class ReportViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportJsonAsync()
     {
+        if (IsGenerating) return;
         if (_reportService == null)
         {
             StatusMessage = string.Format(L("common.serviceUnavailable"), "Report");
-            return;
-        }
-
-        // Same as PDF/HTML: build report from current results if needed
-        if (CurrentReport == null)
-        {
-            await GenerateReportAsync();
-        }
-        
-        if (CurrentReport == null)
-        {
-            StatusMessage = L("common.noReportToExport");
             return;
         }
 
@@ -648,6 +785,17 @@ public partial class ReportViewModel : ObservableObject
 
         try
         {
+            if (CurrentReport == null)
+            {
+                await GenerateReportCoreAsync();
+            }
+
+            if (CurrentReport == null)
+            {
+                StatusMessage = L("common.noReportToExport");
+                return;
+            }
+
             var outputPath = GetExportPath($"LaptopTest_Report_{DateTime.Now:yyyyMMdd_HHmmss}.json");
 
             var maskSensitive = _settingsService?.Settings.MaskSensitiveData ?? false;
@@ -706,15 +854,15 @@ public partial class ReportViewModel : ObservableObject
 
     private async Task PrintReportInternalAsync(bool blackAndWhite)
     {
+        if (IsGenerating) return;
         IsGenerating = true;
         StatusMessage = L("Report.PreparingPrint");
 
         try
         {
-            // Generate report if not exists
             if (CurrentReport == null)
             {
-                await GenerateReportAsync();
+                await GenerateReportCoreAsync();
             }
 
             if (CurrentReport == null)
@@ -733,9 +881,11 @@ public partial class ReportViewModel : ObservableObject
                 return;
             }
 
-            await _reportService.ExportToHtmlAsync(CurrentReport, tempPath, false, maskSensitive);
+            if (blackAndWhite)
+                await _reportService.ExportToHtmlBWAsync(CurrentReport, tempPath, false, maskSensitive);
+            else
+                await _reportService.ExportToHtmlAsync(CurrentReport, tempPath, false, maskSensitive);
 
-            // Open in default browser - user can print from there
             var psi = new System.Diagnostics.ProcessStartInfo
             {
                 FileName = tempPath,
@@ -758,20 +908,32 @@ public partial class ReportViewModel : ObservableObject
     [RelayCommand]
     private void UpdateTestResult(TestResultDisplay result)
     {
-        ApplyResultToCollections(result.TestName, result.Status, result.Details);
+        CurrentReport = null;
+        ApplyResultToCollections(result.TestKey, result.Status, result.Details);
         UpdateSummary();
     }
 
     [RelayCommand]
     private void ClearResults()
     {
+        CurrentReport = null;
+        _resultsStore.ClearAll();
         TestResults.Clear();
+        HardwareResults.Clear();
+        DeviceResults.Clear();
         TotalTests = 0;
         PassedTests = 0;
         FailedTests = 0;
         WarningTests = 0;
+        SkippedTests = 0;
+        PassRate = 0;
+        ShowCelebration = false;
+        HasWorkflowResults = false;
+        WorkflowName = "";
+        WorkflowDuration = "";
         OverallStatus = L("Report.NoData");
         OverallStatusColor = "TextMuted";
+        OverallRating = L("Report.NotRated");
         StatusMessage = L("Report.Cleared");
     }
 
@@ -782,9 +944,10 @@ public partial class ReportViewModel : ObservableObject
     private void FilterBySource(SourceFilterOption? option)
     {
         SelectedSource = option?.Source;
+        CurrentReport = null;
         LoadFromStore();
-        StatusMessage = option?.Source == null 
-            ? L("Report.ShowingAll") 
+        StatusMessage = option?.Source == null
+            ? L("Report.ShowingAll")
             : $"{L("Report.FilteredBy")}: {option.DisplayName}";
     }
 
@@ -804,12 +967,25 @@ public partial class ReportViewModel : ObservableObject
 
     partial void OnSelectedSourceChanged(TestSource? value)
     {
+        CurrentReport = null;
         LoadFromStore();
     }
 
     partial void OnSelectedSourceOptionChanged(SourceFilterOption? value)
     {
+        if (_isRefreshingSourceOptions) return;
         SelectedSource = value?.Source;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _resultsStore.ResultUpdated -= OnResultUpdated;
+        _resultsStore.ResultsCleared -= OnResultsCleared;
+        if (_localization != null)
+            _localization.LanguageChanged -= OnLanguageChanged;
+        GC.SuppressFinalize(this);
     }
 }
 
@@ -830,9 +1006,8 @@ public class SourceFilterOption
     public override string ToString() => DisplayName;
 }
 
-public class TestResultDisplay
+public partial class TestResultDisplay : ObservableObject
 {
-    // Localization helper - uses LocalizationService (reliable) with XAML fallback
     private static string L(string key)
     {
         try
@@ -848,12 +1023,16 @@ public class TestResultDisplay
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ReportViewModel] Nested loc failed: {ex.Message}"); }
         return System.Windows.Application.Current?.Resources[key] as string ?? key;
     }
-        
-    public string TestName { get; }
+
+    public string TestKey { get; }
+
+    [ObservableProperty]
+    private string _testName = "";
+
     public TestStatus Status { get; set; }
     public string Details { get; }
     public string Icon { get; set; } = "\uE9D9";
-    
+
     public string StatusIcon => Status switch
     {
         TestStatus.Passed => "✓",
@@ -885,9 +1064,26 @@ public class TestResultDisplay
     };
 
     public TestResultDisplay(string testName, TestStatus status, string details)
+        : this(testName, testName, status, details)
     {
-        TestName = testName;
+    }
+
+    public TestResultDisplay(string testKey, string testName, TestStatus status, string details)
+    {
+        TestKey = testKey;
+        _testName = testName;
         Status = status;
         Details = details;
+    }
+
+    public void RefreshLocalization(Func<string, string> localizer)
+    {
+        if (!string.IsNullOrEmpty(TestKey))
+        {
+            var localized = localizer(TestKey);
+            if (!string.IsNullOrEmpty(localized) && localized != TestKey)
+                TestName = localized;
+        }
+        OnPropertyChanged(nameof(StatusText));
     }
 }

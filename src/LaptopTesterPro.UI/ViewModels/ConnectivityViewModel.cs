@@ -9,12 +9,14 @@ using System.Net.Sockets;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class ConnectivityViewModel : ObservableObject
+public partial class ConnectivityViewModel : ObservableObject, IDisposable
 {
     private readonly IWiFiTestService? _wifiService;
     private readonly IBluetoothTestService? _bluetoothService;
     private readonly ILocalizationService? _localization;
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _scanCts;
+    private CancellationTokenSource? _speedCts;
+    private bool _disposed;
 
     // Card Type Detection
     [ObservableProperty]
@@ -212,29 +214,55 @@ public partial class ConnectivityViewModel : ObservableObject
     [RelayCommand]
     private async Task ScanAllAsync()
     {
-        _cts = new CancellationTokenSource();
+        if (IsScanning || IsSpeedTesting) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _scanCts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsScanning = true;
         StatusMessage = L("connectivity.scanning");
-        
-        // Run all scans in parallel
-        var ethernetTask = LoadEthernetInfoAsync();
-        var wifiTask = LoadWiFiInfoAsync();
-        var btTask = LoadBluetoothInfoAsync();
-        
-        await Task.WhenAll(ethernetTask, wifiTask, btTask);
-        
-        // Detect card type after all loaded
-        DetectCardType();
-        
-        IsScanning = false;
-        StatusMessage = L("connectivity.scanComplete");
-        
-        UpdateTestResults();
+
+        try
+        {
+            // Run all scans in parallel
+            var ethernetTask = LoadEthernetInfoAsync();
+            var wifiTask = LoadWiFiInfoAsync();
+            var btTask = LoadBluetoothInfoAsync(cts.Token);
+
+            await Task.WhenAll(ethernetTask, wifiTask, btTask);
+
+            if (cts.IsCancellationRequested)
+            {
+                StatusMessage = L("connectivity.testStopped");
+                return;
+            }
+
+            // Detect card type after all loaded
+            DetectCardType();
+            StatusMessage = L("connectivity.scanComplete");
+            UpdateTestResults();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = L("connectivity.testStopped");
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            IsScanning = false;
+            if (ReferenceEquals(_scanCts, cts))
+                _scanCts = null;
+            cts.Dispose();
+        }
     }
 
     private async Task LoadEthernetInfoAsync()
     {
-        await Task.Run(() =>
+        var result = await Task.Run(() =>
         {
             try
             {
@@ -250,41 +278,71 @@ public partial class ConnectivityViewModel : ObservableObject
 
                 if (ethernetAdapters.Count > 0)
                 {
-                    // Prefer connected adapter, otherwise first one
                     var adapter = ethernetAdapters.FirstOrDefault(a => a.OperationalStatus == OperationalStatus.Up)
                                   ?? ethernetAdapters.First();
-                    
-                    HasEthernet = true;
-                    EthernetAdapterName = adapter.Description;
-                    IsEthernetConnected = adapter.OperationalStatus == OperationalStatus.Up;
-                    
-                    if (IsEthernetConnected)
+
+                    var isConnected = adapter.OperationalStatus == OperationalStatus.Up;
+                    if (isConnected)
                     {
-                        EthernetStatus = L("connectivity.connected");
-                        EthernetSpeed = $"{adapter.Speed / 1_000_000} Mbps";
-                        
                         var props = adapter.GetIPProperties();
                         var ipv4 = props.UnicastAddresses
                             .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
-                        EthernetIpAddress = ipv4?.Address.ToString() ?? "N/A";
+                        return (
+                            ok: true,
+                            hasEthernet: true,
+                            name: adapter.Description,
+                            isConnected: true,
+                            status: L("connectivity.connected"),
+                            speed: $"{adapter.Speed / 1_000_000} Mbps",
+                            ip: ipv4?.Address.ToString() ?? "N/A");
                     }
-                    else
-                    {
-                        EthernetStatus = L("connectivity.disconnected");
-                        EthernetSpeed = "---";
-                        EthernetIpAddress = "---";
-                    }
+
+                    return (
+                        ok: true,
+                        hasEthernet: true,
+                        name: adapter.Description,
+                        isConnected: false,
+                        status: L("connectivity.disconnected"),
+                        speed: "---",
+                        ip: "---");
                 }
-                else
-                {
-                    // No Ethernet adapter found
-                    HasEthernet = false;
-                    EthernetAdapterName = L("connectivity.noEthernet");
-                    EthernetStatus = "N/A";
-                }
+
+                return (
+                    ok: true,
+                    hasEthernet: false,
+                    name: L("connectivity.noEthernet"),
+                    isConnected: false,
+                    status: "N/A",
+                    speed: "---",
+                    ip: "---");
             }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "[Connectivity] Ethernet info failed"); }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "[Connectivity] Ethernet info failed");
+                return (ok: false, hasEthernet: false, name: "---", isConnected: false, status: "", speed: "---", ip: "---");
+            }
         });
+
+        if (!result.ok) return;
+
+        void Apply()
+        {
+            HasEthernet = result.hasEthernet;
+            EthernetAdapterName = result.name;
+            IsEthernetConnected = result.isConnected;
+            EthernetStatus = result.status;
+            if (result.hasEthernet)
+            {
+                EthernetSpeed = result.speed;
+                EthernetIpAddress = result.ip;
+            }
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            await dispatcher.InvokeAsync(Apply);
+        else
+            Apply();
     }
 
     private async Task LoadWiFiInfoAsync()
@@ -500,7 +558,7 @@ public partial class ConnectivityViewModel : ObservableObject
         return 30;
     }
 
-    private async Task LoadBluetoothInfoAsync()
+    private async Task LoadBluetoothInfoAsync(CancellationToken ct = default)
     {
         PairedDevices.Clear();
         NearbyDevices.Clear();
@@ -539,7 +597,7 @@ public partial class ConnectivityViewModel : ObservableObject
 
                     if (BluetoothEnabled)
                     {
-                        var nearby = await _bluetoothService.ScanNearbyDevicesAsync(5, _cts?.Token ?? default);
+                        var nearby = await _bluetoothService.ScanNearbyDevicesAsync(5, ct);
                         foreach (var device in nearby)
                         {
                             NearbyDevices.Add(new BluetoothDeviceDisplay(
@@ -735,6 +793,8 @@ public partial class ConnectivityViewModel : ObservableObject
     [RelayCommand]
     private async Task RunSpeedTestAsync()
     {
+        if (IsScanning || IsSpeedTesting) return;
+
         // Can test speed on either WiFi or Ethernet
         if (!IsWiFiConnected && !IsEthernetConnected)
         {
@@ -748,7 +808,10 @@ public partial class ConnectivityViewModel : ObservableObject
             return;
         }
 
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _speedCts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsSpeedTesting = true;
         SpeedTestProgress = 0;
         DownloadSpeed = 0;
@@ -759,7 +822,7 @@ public partial class ConnectivityViewModel : ObservableObject
         try
         {
             SpeedTestProgress = 10;
-            var result = await _wifiService.RunSpeedTestAsync(_cts.Token);
+            var result = await _wifiService.RunSpeedTestAsync(cts.Token);
             SpeedTestProgress = 50;
             Ping = result.PingMs;
             DownloadSpeed = result.DownloadMbps;
@@ -781,13 +844,36 @@ public partial class ConnectivityViewModel : ObservableObject
         finally
         {
             IsSpeedTesting = false;
+            if (ReferenceEquals(_speedCts, cts))
+                _speedCts = null;
+            cts.Dispose();
         }
     }
 
     [RelayCommand]
     private void StopTest()
     {
-        _cts?.Cancel();
+        _scanCts?.Cancel();
+        _speedCts?.Cancel();
+    }
+
+    public void Deactivate()
+    {
+        _scanCts?.Cancel();
+        _speedCts?.Cancel();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        var scanCts = Interlocked.Exchange(ref _scanCts, null);
+        scanCts?.Cancel();
+        scanCts?.Dispose();
+        var speedCts = Interlocked.Exchange(ref _speedCts, null);
+        speedCts?.Cancel();
+        speedCts?.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     private void UpdateTestResults()

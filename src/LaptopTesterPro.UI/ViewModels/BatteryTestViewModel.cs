@@ -9,7 +9,7 @@ using Serilog;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class BatteryTestViewModel : ObservableObject
+public partial class BatteryTestViewModel : ObservableObject, IDisposable
 {
     private readonly IBatteryTestService? _batteryService;
     private readonly IExpertAdvisorService? _expertAdvisor;
@@ -19,6 +19,7 @@ public partial class BatteryTestViewModel : ObservableObject
     private readonly ISettingsService? _settingsService;
     private readonly IDialogService? _dialogService;
     private CancellationTokenSource? _cts;
+    private bool _disposed;
 
     // Typical stress-test power draw assumption (W) for initial estimates
     private const double STRESS_TEST_TYPICAL_POWER_W = 17.5;
@@ -413,6 +414,7 @@ public partial class BatteryTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RunBatteryTestAsync()
     {
+        if (IsTesting || IsStressTesting) return;
         IsTesting = true;
         StatusMessage = L("battery.testing");
 
@@ -429,7 +431,7 @@ public partial class BatteryTestViewModel : ObservableObject
                 TestResultsStore.Instance.UpdateResult(TestNames.Battery, TestStatus.Skipped, StatusMessage);
                 return;
             }
-            
+
             // Generate Expert Assessment
             if (_expertAdvisor != null)
             {
@@ -445,18 +447,23 @@ public partial class BatteryTestViewModel : ObservableObject
             {
                 StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, HealthStatus);
             }
-            
-            // Update TestResultsStore — invalid / VM-without-battery → Warning, not Failed panic
+
+            // Update TestResultsStore — unified threshold: >= 80 Passed, >= 60 Warning, < 60 Failed
             TestStatus status;
             string details;
-            status = HealthPercent > 80 ? TestStatus.Passed
-                   : HealthPercent > 60 ? TestStatus.Warning
+            status = HealthPercent >= 80 ? TestStatus.Passed
+                   : HealthPercent >= 60 ? TestStatus.Warning
                    : TestStatus.Failed;
             details = string.Format(L("battery.healthDetails"), HealthPercent, HealthStatus);
             TestResultsStore.Instance.UpdateResult(TestNames.Battery, status, details);
-            
+
             // Get AI Advice asynchronously
             _ = GetAiAdviceAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[BatteryTestViewModel] RunBatteryTestAsync failed");
+            StatusMessage = $"{L("common.error")}: {ex.Message}";
         }
         finally
         {
@@ -601,14 +608,17 @@ public partial class BatteryTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RunDrainTestAsync()
     {
+        if (IsTesting || IsStressTesting) return;
         if (_batteryService == null)
         {
             StatusMessage = L("error.batteryService");
             return;
         }
 
-        _cts?.Dispose();
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
         IsTesting = true;
         DrainHistory.Clear();
         StatusMessage = L("battery.drainMonitoring");
@@ -629,15 +639,23 @@ public partial class BatteryTestViewModel : ObservableObject
                         DrainHistory.RemoveAt(0);
                     }
                 }));
-            }, _cts.Token);
+            }, cts.Token);
         }
         catch (OperationCanceledException)
         {
             StatusMessage = L("battery.drainTestStopped");
         }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[BatteryTestViewModel] Drain test failed");
+            StatusMessage = $"{L("common.error")}: {ex.Message}";
+        }
         finally
         {
             IsTesting = false;
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
             if (DrainHistory.Count > 0)
             {
                 var avgWattage = DrainHistory.Average(d => d.Wattage);
@@ -773,6 +791,7 @@ public partial class BatteryTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshInfoAsync()
     {
+        if (IsTesting || IsStressTesting) return;
         await LoadBatteryInfoAsync();
         StatusMessage = L("battery.refreshed");
     }
@@ -790,10 +809,10 @@ public partial class BatteryTestViewModel : ObservableObject
     private string GetHealthStatus(int healthPercent) => healthPercent switch
     {
         < 0 or > 100 => L("battery.healthUnavailable"),
-        > 90 => L("battery.healthExcellent"),
-        > 80 => L("battery.healthGood"),
-        > 60 => L("battery.healthFair"),
-        > 40 => L("battery.healthPoor"),
+        >= 90 => L("battery.healthExcellent"),
+        >= 80 => L("battery.healthGood"),
+        >= 60 => L("battery.healthFair"),
+        >= 40 => L("battery.healthPoor"),
         _ => L("battery.healthReplace")
     };
 
@@ -804,10 +823,10 @@ public partial class BatteryTestViewModel : ObservableObject
     private static string GetHealthStatusKey(int healthPercent) => healthPercent switch
     {
         < 0 or > 100 => "Unavailable",
-        > 90 => "Excellent",
-        > 80 => "Good",
-        > 60 => "Fair",
-        > 40 => "Poor",
+        >= 90 => "Excellent",
+        >= 80 => "Good",
+        >= 60 => "Fair",
+        >= 40 => "Poor",
         _ => "Replace"
     };
 
@@ -858,5 +877,22 @@ public partial class BatteryTestViewModel : ObservableObject
             var owner = System.Windows.Application.Current.MainWindow;
             Views.InfoDialog.ShowDialog(title, message, icon, owner);
         });
+    }
+
+    public void Deactivate()
+    {
+        _cts?.Cancel();
+        IsStressWidgetVisible = false;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+        IsStressWidgetVisible = false;
+        GC.SuppressFinalize(this);
     }
 }

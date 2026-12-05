@@ -82,29 +82,29 @@ public partial class PhysicalInspectionViewModel : ObservableObject
     private void InitializeInspectionItems()
     {
         // Case & Hinge
-        CaseItems.Add(new InspectionItem(L("physical.case"), L("physical.case.desc")));
-        CaseItems.Add(new InspectionItem(L("physical.hinge"), L("physical.hinge.desc")));
-        CaseItems.Add(new InspectionItem(L("physical.hingeHold"), L("physical.hingeHold.desc")));
-        CaseItems.Add(new InspectionItem(L("physical.crack"), L("physical.crack.desc")));
-        CaseItems.Add(new InspectionItem(L("physical.screen"), L("physical.screen.desc")));
-        CaseItems.Add(new InspectionItem(L("physical.keyboard"), L("physical.keyboard.desc")));
-        CaseItems.Add(new InspectionItem(L("physical.touchpad"), L("physical.touchpad.desc")));
+        CaseItems.Add(new InspectionItem("case", L("physical.case"), L("physical.case.desc")));
+        CaseItems.Add(new InspectionItem("hinge", L("physical.hinge"), L("physical.hinge.desc")));
+        CaseItems.Add(new InspectionItem("hingeHold", L("physical.hingeHold"), L("physical.hingeHold.desc")));
+        CaseItems.Add(new InspectionItem("crack", L("physical.crack"), L("physical.crack.desc")));
+        CaseItems.Add(new InspectionItem("screen", L("physical.screen"), L("physical.screen.desc")));
+        CaseItems.Add(new InspectionItem("keyboard", L("physical.keyboard"), L("physical.keyboard.desc")));
+        CaseItems.Add(new InspectionItem("touchpad", L("physical.touchpad"), L("physical.touchpad.desc")));
 
         // Ports
-        PortItems.Add(new InspectionItem(L("physical.chargingPort"), L("physical.chargingPort.desc")));
-        PortItems.Add(new InspectionItem(L("physical.usbPort"), L("physical.usbPort.desc")));
-        PortItems.Add(new InspectionItem(L("physical.hdmiPort"), L("physical.hdmiPort.desc")));
-        PortItems.Add(new InspectionItem(L("physical.audioJack"), L("physical.audioJack.desc")));
-        PortItems.Add(new InspectionItem(L("physical.sdCard"), L("physical.sdCard.desc")));
-        PortItems.Add(new InspectionItem(L("physical.ethernet"), L("physical.ethernet.desc")));
+        PortItems.Add(new InspectionItem("chargingPort", L("physical.chargingPort"), L("physical.chargingPort.desc")));
+        PortItems.Add(new InspectionItem("usbPort", L("physical.usbPort"), L("physical.usbPort.desc")));
+        PortItems.Add(new InspectionItem("hdmiPort", L("physical.hdmiPort"), L("physical.hdmiPort.desc")));
+        PortItems.Add(new InspectionItem("audioJack", L("physical.audioJack"), L("physical.audioJack.desc")));
+        PortItems.Add(new InspectionItem("sdCard", L("physical.sdCard"), L("physical.sdCard.desc")));
+        PortItems.Add(new InspectionItem("ethernet", L("physical.ethernet"), L("physical.ethernet.desc")));
 
         // Screws & Warranty
-        ScrewItems.Add(new InspectionItem(L("physical.screws"), L("physical.screws.desc")));
-        ScrewItems.Add(new InspectionItem(L("physical.warranty"), L("physical.warranty.desc")));
-        ScrewItems.Add(new InspectionItem(L("physical.serial"), L("physical.serial.desc")));
-        ScrewItems.Add(new InspectionItem(L("physical.vent"), L("physical.vent.desc")));
-        ScrewItems.Add(new InspectionItem(L("physical.speaker"), L("physical.speaker.desc")));
-        ScrewItems.Add(new InspectionItem(L("physical.led"), L("physical.led.desc")));
+        ScrewItems.Add(new InspectionItem("screws", L("physical.screws"), L("physical.screws.desc")));
+        ScrewItems.Add(new InspectionItem("warranty", L("physical.warranty"), L("physical.warranty.desc")));
+        ScrewItems.Add(new InspectionItem("serial", L("physical.serial"), L("physical.serial.desc")));
+        ScrewItems.Add(new InspectionItem("vent", L("physical.vent"), L("physical.vent.desc")));
+        ScrewItems.Add(new InspectionItem("speaker", L("physical.speaker"), L("physical.speaker.desc")));
+        ScrewItems.Add(new InspectionItem("led", L("physical.led"), L("physical.led.desc")));
 
         foreach (var item in CaseItems) InspectionItems.Add(item);
         foreach (var item in PortItems) InspectionItems.Add(item);
@@ -185,7 +185,7 @@ public partial class PhysicalInspectionViewModel : ObservableObject
     {
         var warnings = new List<string>();
         var checkedCount = InspectionItems.Count(i => i.Status != InspectionStatus.NotChecked);
-        
+
         if (checkedCount == 0)
         {
             Recommendation = "";
@@ -194,11 +194,11 @@ public partial class PhysicalInspectionViewModel : ObservableObject
             return;
         }
 
-        var hingeIssue = CaseItems.Any(i => i.Name.Contains(L("physical.hinge")) && i.Status == InspectionStatus.Failed);
-        var crackIssue = CaseItems.Any(i => i.Name.Contains(L("physical.crack")) && i.Status == InspectionStatus.Failed);
-        var chargingPortIssue = PortItems.Any(i => i.Name.Contains(L("physical.chargingPort")) && i.Status == InspectionStatus.Failed);
-        var screwIssue = ScrewItems.Any(i => i.Name.Contains(L("physical.screws")) && i.Status == InspectionStatus.Failed);
-        var sealIssue = ScrewItems.Any(i => i.Name.Contains(L("physical.warranty")) && i.Status == InspectionStatus.Failed);
+        var hingeIssue = CaseItems.Any(i => i.Key == "hinge" && i.Status == InspectionStatus.Failed);
+        var crackIssue = CaseItems.Any(i => i.Key == "crack" && i.Status == InspectionStatus.Failed);
+        var chargingPortIssue = PortItems.Any(i => i.Key == "chargingPort" && i.Status == InspectionStatus.Failed);
+        var screwIssue = ScrewItems.Any(i => i.Key == "screws" && i.Status == InspectionStatus.Failed);
+        var sealIssue = ScrewItems.Any(i => i.Key == "warranty" && i.Status == InspectionStatus.Failed);
 
         if (hingeIssue)
             warnings.Add(L("physical.warn.hinge"));
@@ -239,6 +239,7 @@ public enum InspectionStatus
 
 public partial class InspectionItem : ObservableObject
 {
+    public string Key { get; }
     public string Name { get; }
     public string Description { get; }
 
@@ -246,7 +247,13 @@ public partial class InspectionItem : ObservableObject
     private InspectionStatus _status = InspectionStatus.NotChecked;
 
     public InspectionItem(string name, string description)
+        : this(name, name, description)
     {
+    }
+
+    public InspectionItem(string key, string name, string description)
+    {
+        Key = key;
         Name = name;
         Description = description;
     }

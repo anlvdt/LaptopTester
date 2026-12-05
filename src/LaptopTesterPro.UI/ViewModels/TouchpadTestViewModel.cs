@@ -8,11 +8,12 @@ using System.Windows;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class TouchpadTestViewModel : ObservableObject
+public partial class TouchpadTestViewModel : ObservableObject, IDisposable
 {
     private readonly ITouchpadTestService? _touchpadService;
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -73,7 +74,7 @@ public partial class TouchpadTestViewModel : ObservableObject
     public ObservableCollection<Point> TouchPoints { get; } = new();
     public ObservableCollection<GestureTestItem> GestureTests { get; } = new();
     public ObservableCollection<PrecisionSettingItem> PrecisionSettings { get; } = new();
-    
+
     // Quick Test Mode
     public bool IsInQuickTestMode => _quickTestNav?.IsInQuickTestMode == true && _quickTestNav?.CurrentTestType == QuickTestType.Touchpad;
 
@@ -84,6 +85,12 @@ public partial class TouchpadTestViewModel : ObservableObject
         _touchpadService = touchpadService;
         _localization = localization;
         _quickTestNav = quickTestNav;
+        if (_quickTestNav != null)
+        {
+            _quickTestNav.NavigateToTestRequested += OnQuickTestNavigationChanged;
+            _quickTestNav.NavigateBackToWizardRequested += OnQuickTestNavigationChanged;
+        }
+
         TouchpadInfo = L("touchpad.loading");
         LastGesture = L("touchpad.notDetected");
         StatusMessage = L("touchpad.clickStart");
@@ -92,14 +99,17 @@ public partial class TouchpadTestViewModel : ObservableObject
         OnPropertyChanged(nameof(IsInQuickTestMode));
     }
 
+    private void OnQuickTestNavigationChanged(object? sender, EventArgs e) =>
+        OnPropertyChanged(nameof(IsInQuickTestMode));
+
     private void InitializeGestureTests()
     {
-        GestureTests.Add(new GestureTestItem(L("touchpad.gestureLeftClick"), L("touchpad.gestureLeftClickDesc"), false));
-        GestureTests.Add(new GestureTestItem(L("touchpad.gestureRightClick"), L("touchpad.gestureRightClickDesc"), false));
-        GestureTests.Add(new GestureTestItem(L("touchpad.gestureTwoFingerScroll"), L("touchpad.gestureTwoFingerScrollDesc"), false));
-        GestureTests.Add(new GestureTestItem(L("touchpad.gestureDragDrop"), L("touchpad.gestureDragDropDesc"), false));
-        GestureTests.Add(new GestureTestItem(L("touchpad.gesturePinchZoom"), L("touchpad.gesturePinchZoomDesc"), false));
-        GestureTests.Add(new GestureTestItem(L("touchpad.gestureThreeFingerSwipe"), L("touchpad.gestureThreeFingerSwipeDesc"), false));
+        GestureTests.Add(new GestureTestItem("LeftClick", L("touchpad.gestureLeftClick"), L("touchpad.gestureLeftClickDesc"), false));
+        GestureTests.Add(new GestureTestItem("RightClick", L("touchpad.gestureRightClick"), L("touchpad.gestureRightClickDesc"), false));
+        GestureTests.Add(new GestureTestItem("TwoFingerScroll", L("touchpad.gestureTwoFingerScroll"), L("touchpad.gestureTwoFingerScrollDesc"), false));
+        GestureTests.Add(new GestureTestItem("DragDrop", L("touchpad.gestureDragDrop"), L("touchpad.gestureDragDropDesc"), false));
+        GestureTests.Add(new GestureTestItem("PinchZoom", L("touchpad.gesturePinchZoom"), L("touchpad.gesturePinchZoomDesc"), false));
+        GestureTests.Add(new GestureTestItem("ThreeFingerSwipe", L("touchpad.gestureThreeFingerSwipe"), L("touchpad.gestureThreeFingerSwipeDesc"), false));
     }
 
     private async Task LoadTouchpadInfoAsync()
@@ -199,10 +209,10 @@ public partial class TouchpadTestViewModel : ObservableObject
         IsTesting = false;
         var passedCount = GestureTests.Count(g => g.IsPassed);
         StatusMessage = string.Format(L("touchpad.testStopped"), passedCount, GestureTests.Count);
-        
+
         // Update TestResultsStore
-        var status = passedCount == GestureTests.Count ? TestStatus.Passed 
-                   : passedCount > 0 ? TestStatus.Warning 
+        var status = passedCount == GestureTests.Count ? TestStatus.Passed
+                   : passedCount > 0 ? TestStatus.Warning
                    : TestStatus.NotStarted;
         var details = $"{passedCount}/{GestureTests.Count} gesture OK";
         TestResultsStore.Instance.UpdateResult(TestNames.Touchpad, status, details);
@@ -214,7 +224,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         if (!IsTesting) return;
         LeftClickOk = true;
         LastGesture = L("touchpad.gestureLeftClick");
-        UpdateGestureTest(L("touchpad.gestureLeftClick"), true);
+        UpdateGestureTest("LeftClick", true);
     }
 
     [RelayCommand]
@@ -223,7 +233,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         if (!IsTesting) return;
         RightClickOk = true;
         LastGesture = L("touchpad.gestureRightClick");
-        UpdateGestureTest(L("touchpad.gestureRightClick"), true);
+        UpdateGestureTest("RightClick", true);
     }
 
     [RelayCommand]
@@ -233,7 +243,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         ScrollOk = true;
         TwoFingerScrollOk = true;
         LastGesture = L("touchpad.gestureTwoFingerScroll");
-        UpdateGestureTest(L("touchpad.gestureTwoFingerScroll"), true);
+        UpdateGestureTest("TwoFingerScroll", true);
     }
 
     [RelayCommand]
@@ -242,7 +252,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         if (!IsTesting) return;
         DragOk = true;
         LastGesture = L("touchpad.gestureDragDrop");
-        UpdateGestureTest(L("touchpad.gestureDragDrop"), true);
+        UpdateGestureTest("DragDrop", true);
     }
 
     [RelayCommand]
@@ -251,7 +261,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         if (!IsTesting) return;
         PinchZoomOk = true;
         LastGesture = L("touchpad.gesturePinchZoom");
-        UpdateGestureTest(L("touchpad.gesturePinchZoom"), true);
+        UpdateGestureTest("PinchZoom", true);
     }
 
     [RelayCommand]
@@ -260,7 +270,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         if (!IsTesting) return;
         ThreeFingerSwipeOk = true;
         LastGesture = L("touchpad.gestureThreeFingerSwipe");
-        UpdateGestureTest(L("touchpad.gestureThreeFingerSwipe"), true);
+        UpdateGestureTest("ThreeFingerSwipe", true);
     }
 
     [RelayCommand]
@@ -287,7 +297,7 @@ public partial class TouchpadTestViewModel : ObservableObject
         LastGesture = L("touchpad.notDetected");
         StatusMessage = L("touchpad.clickStart");
     }
-    
+
     [RelayCommand]
     private void ConfirmPassed()
     {
@@ -298,7 +308,7 @@ public partial class TouchpadTestViewModel : ObservableObject
             Message = L("quickTest.touchpadGood")
         });
     }
-    
+
     [RelayCommand]
     private void ConfirmFailed()
     {
@@ -310,7 +320,7 @@ public partial class TouchpadTestViewModel : ObservableObject
             Message = passedCount > 0 ? $"{passedCount}/{GestureTests.Count} gesture OK" : L("quickTest.hasIssue")
         });
     }
-    
+
     [RelayCommand]
     private void SkipTest()
     {
@@ -329,9 +339,9 @@ public partial class TouchpadTestViewModel : ObservableObject
         TouchCount++;
     }
 
-    private void UpdateGestureTest(string name, bool passed)
+    private void UpdateGestureTest(string keyOrName, bool passed)
     {
-        var test = GestureTests.FirstOrDefault(g => g.Name == name);
+        var test = GestureTests.FirstOrDefault(g => g.Key == keyOrName || g.Name == keyOrName);
         if (test != null)
         {
             test.IsPassed = passed;
@@ -342,9 +352,9 @@ public partial class TouchpadTestViewModel : ObservableObject
         {
             StatusMessage = L("touchpad.allWorking");
             IsTesting = false;
-            
+
             // Update TestResultsStore
-            TestResultsStore.Instance.UpdateResult(TestNames.Touchpad, TestStatus.Passed, 
+            TestResultsStore.Instance.UpdateResult(TestNames.Touchpad, TestStatus.Passed,
                 $"{GestureTests.Count}/{GestureTests.Count} gesture OK");
         }
     }
@@ -356,21 +366,42 @@ public partial class TouchpadTestViewModel : ObservableObject
             test.IsPassed = false;
         }
     }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_quickTestNav != null)
+        {
+            _quickTestNav.NavigateToTestRequested -= OnQuickTestNavigationChanged;
+            _quickTestNav.NavigateBackToWizardRequested -= OnQuickTestNavigationChanged;
+        }
+        GC.SuppressFinalize(this);
+    }
 }
 
 public partial class GestureTestItem : ObservableObject
 {
+    public string Key { get; }
     public string Name { get; }
     public string Description { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusIcon))]
+    [NotifyPropertyChangedFor(nameof(StatusColor))]
     private bool _isPassed;
 
     public string StatusIcon => IsPassed ? "✓" : "○";
     public string StatusColor => IsPassed ? "Success" : "TextMuted";
 
     public GestureTestItem(string name, string description, bool isPassed)
+        : this(name, name, description, isPassed)
     {
+    }
+
+    public GestureTestItem(string key, string name, string description, bool isPassed)
+    {
+        Key = key;
         Name = name;
         Description = description;
         _isPassed = isPassed;

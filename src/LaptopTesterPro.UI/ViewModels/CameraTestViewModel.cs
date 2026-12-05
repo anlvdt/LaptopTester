@@ -16,6 +16,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private CancellationTokenSource? _cts;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -125,8 +126,12 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
     private void OnObstructionDetected(object? sender, bool isObstructed)
     {
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+
+        dispatcher.BeginInvoke(() =>
         {
+            if (!IsCameraActive) return;
             ObstructionDetected = isObstructed;
             if (isObstructed)
             {
@@ -147,8 +152,12 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
     private void OnFrameCaptured(object? sender, byte[] frameData)
     {
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+
+        dispatcher.BeginInvoke(() =>
         {
+            if (!IsCameraActive) return;
             try
             {
                 PreviewImage = BytesToBitmapImage(frameData);
@@ -302,7 +311,10 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         }
 
         StatusMessage = L("camera.starting");
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        oldCts?.Cancel();
+        oldCts?.Dispose();
 
         try
         {
@@ -311,8 +323,8 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             if (cameraIndex < 0) cameraIndex = 0;
 
             // Run with timeout
-            var startTask = _cameraService.StartPreviewAsync(cameraIndex, _cts.Token);
-            var completed = await Task.WhenAny(startTask, Task.Delay(8000, _cts.Token));
+            var startTask = _cameraService.StartPreviewAsync(cameraIndex, cts.Token);
+            var completed = await Task.WhenAny(startTask, Task.Delay(8000, cts.Token));
             
             bool success = false;
             if (completed == startTask)
@@ -320,7 +332,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 success = await startTask;
             }
             
-            if (success)
+            if (success && !cts.IsCancellationRequested)
             {
                 IsCameraActive = true;
                 CameraButtonText = L("camera.stopBtn");
@@ -332,7 +344,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 CameraInterface = DetectCameraInterface(CameraName);
                 StatusMessage = L("camera.active");
             }
-            else
+            else if (!cts.IsCancellationRequested)
             {
                 StatusMessage = $"⚠ {L("camera.cannotOpen")}";
             }
@@ -350,11 +362,20 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task StopCameraAsync()
     {
-        _cts?.Cancel();
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
         
         if (_cameraService != null)
         {
-            await _cameraService.StopPreviewAsync();
+            try
+            {
+                await _cameraService.StopPreviewAsync();
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Debug(ex, "[Camera] StopPreview failed");
+            }
         }
 
         IsCameraActive = false;
@@ -363,6 +384,43 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         CapturedImage = null;
         HasCapturedImage = false;
         StatusMessage = L("camera.stopped");
+    }
+
+    /// <summary>
+    /// Stops active camera preview and resets preview UI when leaving the view or modal,
+    /// preserving event subscriptions for Singleton reuse.
+    /// </summary>
+    public async Task DeactivateAsync()
+    {
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+
+        if (_cameraService != null)
+        {
+            try
+            {
+                await _cameraService.StopPreviewAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Debug(ex, "[Camera] Deactivate StopPreview failed");
+            }
+        }
+
+        void ResetUi()
+        {
+            IsCameraActive = false;
+            PreviewImage = null;
+            CameraButtonText = L("camera.startBtn");
+            StatusMessage = L("camera.stopped");
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            await dispatcher.InvokeAsync(ResetUi);
+        else
+            ResetUi();
     }
 
     [RelayCommand]
@@ -593,9 +651,12 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
+        if (_disposed) return;
+        _disposed = true;
+
+        var cts = Interlocked.Exchange(ref _cts, null);
+        cts?.Cancel();
+        cts?.Dispose();
         
         if (_cameraService != null)
         {

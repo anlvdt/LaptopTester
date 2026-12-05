@@ -7,7 +7,7 @@ using System.Windows;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class HistoryViewModel : ObservableObject
+public partial class HistoryViewModel : ObservableObject, IDisposable
 {
     private readonly ITestHistoryService _historyService;
     private readonly ILocalizationService? _localization;
@@ -88,12 +88,26 @@ public partial class HistoryViewModel : ObservableObject
         _localization = localization;
         _reportService = reportService;
         _settingsService = settingsService;
+        _historyService.HistoryChanged += OnHistoryChanged;
         LoadHistory();
+    }
+
+    private void OnHistoryChanged(object? sender, EventArgs e)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(LoadHistory);
+        else
+            LoadHistory();
     }
 
     private void LoadHistory()
     {
         _allSessions = _historyService.GetAllSessions();
+        if (SelectedSession != null && _allSessions.All(s => s.Id != SelectedSession.Id))
+        {
+            SelectedSession = null;
+        }
         ApplyFilters();
     }
 
@@ -210,13 +224,10 @@ public partial class HistoryViewModel : ObservableObject
 
         if (result == true)
         {
-            // Delete all sessions from disk
-            foreach (var session in _allSessions.ToList())
-            {
-                _historyService.DeleteSession(session.Id);
-            }
+            _historyService.ClearAllSessions();
             _allSessions = new List<TestSession>();
             Sessions.Clear();
+            SelectedForCompare.Clear();
             SelectedSession = null;
             HasHistory = false;
             HasNoFilteredResults = false;
@@ -415,6 +426,12 @@ public partial class HistoryViewModel : ObservableObject
                 Views.InfoDialog.ShowDialog(L("history.notice"), ex.Message, MessageBoxImage.Error, Application.Current.MainWindow);
             });
         }
+    }
+
+    public void Dispose()
+    {
+        _historyService.HistoryChanged -= OnHistoryChanged;
+        GC.SuppressFinalize(this);
     }
 }
 

@@ -22,6 +22,9 @@ public partial class CompareViewModel : ObservableObject
         LoadCompareData();
     }
 
+    [RelayCommand]
+    public void Refresh() => LoadCompareData();
+
     private void LoadCompareData()
     {
         Sessions.Clear();
@@ -64,7 +67,7 @@ public partial class CompareViewModel : ObservableObject
     [RelayCommand]
     private void GoBack()
     {
-        var mainWindow = Application.Current.MainWindow;
+        var mainWindow = Application.Current?.MainWindow;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             mainVm.GoBackCommand.Execute(null);

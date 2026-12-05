@@ -8,11 +8,12 @@ using System.Collections.ObjectModel;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class WorkflowSelectionViewModel : ObservableObject
+public partial class WorkflowSelectionViewModel : ObservableObject, IDisposable
 {
     private readonly IWorkflowService _workflowService;
     private readonly ILocalizationService _localization;
     private readonly MainViewModel _mainViewModel;
+    private bool _disposed;
 
     [ObservableProperty]
     private ObservableCollection<WorkflowDefinition> _workflows = new();
@@ -30,21 +31,21 @@ public partial class WorkflowSelectionViewModel : ObservableObject
     [ObservableProperty] private string _continueBtn = "";
     [ObservableProperty] private string _cancelBtn = "";
     [ObservableProperty] private string _startBtn = "";
-    
+
     // Buy Used Laptop
     [ObservableProperty] private string _buyUsedTitle = "";
     [ObservableProperty] private string _buyUsedDesc = "";
     [ObservableProperty] private string _buyUsedTime = "";
     [ObservableProperty] private string _buyUsedTests = "";
     [ObservableProperty] private string _buyUsedFlow = "";
-    
+
     // Periodic Check
     [ObservableProperty] private string _periodicTitle = "";
     [ObservableProperty] private string _periodicDesc = "";
     [ObservableProperty] private string _periodicTime = "";
     [ObservableProperty] private string _periodicTests = "";
     [ObservableProperty] private string _periodicFlow = "";
-    
+
     // Full Test
     [ObservableProperty] private string _fullTitle = "";
     [ObservableProperty] private string _fullDesc = "";
@@ -59,21 +60,19 @@ public partial class WorkflowSelectionViewModel : ObservableObject
     [ObservableProperty] private string _shopCheckoutTests = "";
     [ObservableProperty] private string _shopCheckoutFlow = "";
 
-    public WorkflowSelectionViewModel(IWorkflowService workflowService, ILocalizationService localization, 
+    public WorkflowSelectionViewModel(IWorkflowService workflowService, ILocalizationService localization,
         MainViewModel mainViewModel)
     {
         _workflowService = workflowService;
         _localization = localization;
         _mainViewModel = mainViewModel;
-        
+
         try
         {
-            _localization.LanguageChanged += () => 
-            {
-                // Ensure UI thread
-                System.Windows.Application.Current?.Dispatcher?.Invoke(UpdateLabels);
-            };
-            
+            _localization.LanguageChanged += OnLanguageChanged;
+            _workflowService.WorkflowCancelled += OnWorkflowEnded;
+            _workflowService.WorkflowCompleted += OnWorkflowCompleted;
+
             LoadWorkflows();
             CheckActiveWorkflow();
             UpdateLabels();
@@ -83,7 +82,37 @@ public partial class WorkflowSelectionViewModel : ObservableObject
             Log.Error(ex, "[WorkflowSelection] Constructor failed");
         }
     }
-    
+
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(UpdateLabels);
+        else
+            UpdateLabels();
+    }
+
+    private void OnWorkflowEnded(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        void Clear()
+        {
+            HasActiveWorkflow = false;
+            ActiveProgress = null;
+        }
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(Clear);
+        else
+            Clear();
+    }
+
+    private void OnWorkflowCompleted(object? sender, WorkflowCompletedEventArgs e)
+    {
+        OnWorkflowEnded(sender, e);
+    }
+
     private void UpdateLabels()
     {
         Title = _localization.Get("workflow.title");
@@ -92,21 +121,21 @@ public partial class WorkflowSelectionViewModel : ObservableObject
         ContinueBtn = _localization.Get("workflow.continue");
         CancelBtn = _localization.Get("workflow.cancel");
         StartBtn = _localization.Get("workflow.start");
-        
+
         // Buy Used Laptop
         BuyUsedTitle = _localization.Get("workflow.buyUsedTitle");
         BuyUsedDesc = _localization.Get("workflow.buyUsedDescFull");
         BuyUsedTime = _localization.Get("workflow.buyUsedTime");
         BuyUsedTests = _localization.Get("workflow.buyUsedTests");
         BuyUsedFlow = _localization.Get("workflow.buyUsedFlow");
-        
+
         // Periodic Check
         PeriodicTitle = _localization.Get("workflow.periodicTitle");
         PeriodicDesc = _localization.Get("workflow.periodicDescFull");
         PeriodicTime = _localization.Get("workflow.periodicTime");
         PeriodicTests = _localization.Get("workflow.periodicTests");
         PeriodicFlow = _localization.Get("workflow.periodicFlow");
-        
+
         // Full Test
         FullTitle = _localization.Get("workflow.fullTitle");
         FullDesc = _localization.Get("workflow.fullDescFull");
@@ -146,7 +175,7 @@ public partial class WorkflowSelectionViewModel : ObservableObject
         var progress = _workflowService.StartWorkflow(type);
         HasActiveWorkflow = true;
         ActiveProgress = progress;
-        
+
         // Navigate to ActiveWorkflow view
         _mainViewModel.NavigateToCommand.Execute("ActiveWorkflow");
         return Task.CompletedTask;
@@ -188,5 +217,15 @@ public partial class WorkflowSelectionViewModel : ObservableObject
     public string GetEstimatedTime(TimeSpan duration)
     {
         return string.Format(_localization.Get("workflow.estimatedMin"), (int)duration.TotalMinutes);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _localization.LanguageChanged -= OnLanguageChanged;
+        _workflowService.WorkflowCancelled -= OnWorkflowEnded;
+        _workflowService.WorkflowCompleted -= OnWorkflowCompleted;
+        GC.SuppressFinalize(this);
     }
 }

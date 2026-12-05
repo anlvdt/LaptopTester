@@ -9,40 +9,42 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 {
     private readonly IChargerTestService _chargerService;
     private readonly ILocalizationService _loc;
-    
+
     private DispatcherTimer? _autoTimer;
     private DispatcherTimer? _testTimer;
     private DateTime _testStartTime;
     private readonly List<double> _wattageReadings = new();
     private double _batteryCapacityWh;
-    
+
     // For percentage-based power estimation
     private int _lastBatteryPercent = -1;
     private DateTime _lastPercentChangeTime;
     private double _estimatedWattageFromPercent;
+    private int _pollBusy;
+    private bool _disposed;
 
     // === Observable Properties ===
-    
+
     [ObservableProperty] private int _batteryPercent;
     [ObservableProperty] private bool _hasBattery;
     [ObservableProperty] private string _batteryStatusText = "--";
     [ObservableProperty] private bool _isCharging;
     [ObservableProperty] private string _chargingStatusText = "";
     [ObservableProperty] private string _chargingStatusColor = "TextMuted"; // Resource key
-    
+
     [ObservableProperty] private string _currentWattageText = "-- W";
     [ObservableProperty] private string _currentVoltageText = "-- V";
-    
+
     [ObservableProperty] private string _avgWattageText = "-- W";
     [ObservableProperty] private string _maxWattageText = "-- W";
     [ObservableProperty] private string _testDurationText = "--:--";
     [ObservableProperty] private string _sampleCountText = "0";
-    
+
     [ObservableProperty] private string _adapterAssessmentText = "";
     [ObservableProperty] private string _adapterAssessmentColor = "TextMuted";
-    
+
     [ObservableProperty] private string _statusText = "";
-    
+
     [ObservableProperty] private bool _isTesting;
     [ObservableProperty] private bool _isStartButtonVisible = true;
     [ObservableProperty] private bool _isStopButtonVisible;
@@ -51,27 +53,62 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     {
         _chargerService = chargerService;
         _loc = localizationService;
-        
+
         StatusText = _loc.Get("charger.subtitle") ?? "";
         AdapterAssessmentText = _loc.Get("charger.needData") ?? "";
         ChargingStatusText = _loc.Get("charger.notPlugged") ?? "";
-        
+
         _batteryCapacityWh = _chargerService.GetBatteryCapacityWh();
         UpdatePowerStatus();
-        
-        // Auto-update every 2 seconds
+
+        // Auto-update every 2 seconds (poll WMI off UI thread)
         _autoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _autoTimer.Tick += (_, _) => UpdatePowerStatus();
+        _autoTimer.Tick += async (_, _) => await PollPowerStatusAsync();
         _autoTimer.Start();
     }
-    
+
     private string L(string key) => _loc.Get(key) ?? key;
+
+    private async Task PollPowerStatusAsync()
+    {
+        if (_disposed || Interlocked.CompareExchange(ref _pollBusy, 1, 0) != 0)
+            return;
+
+        try
+        {
+            var power = await Task.Run(() => _chargerService.GetPowerStatus());
+            if (_disposed) return;
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                await dispatcher.InvokeAsync(() => ApplyPowerStatus(power));
+            else
+                ApplyPowerStatus(power);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Charger] Async power status unavailable");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _pollBusy, 0);
+        }
+    }
 
     private void UpdatePowerStatus()
     {
         try
         {
             var power = _chargerService.GetPowerStatus();
+            ApplyPowerStatus(power);
+        }
+        catch (Exception ex) { Serilog.Log.Debug(ex, "[Charger] Power status unavailable"); }
+    }
+
+    private void ApplyPowerStatus(ChargerPowerStatus power)
+    {
+        try
+        {
             HasBattery = power.HasBattery;
             BatteryPercent = power.BatteryPercent;
             BatteryStatusText = power.HasBattery ? $"{power.BatteryPercent}%" : L("charger.noBattery");
@@ -90,12 +127,13 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                     IsTesting = false;
                     _testTimer?.Stop();
                     _testTimer = null;
+                    if (!_disposed) _autoTimer?.Start();
                     IsStartButtonVisible = true;
                     IsStopButtonVisible = false;
                 }
                 return;
             }
-            
+
             if (power.IsCharging)
             {
                 ChargingStatusText = L("dashboard.charging");
@@ -109,7 +147,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
             var wattage = power.WattageW;
             var voltage = power.VoltageV;
-            
+
             // If WMI doesn't return data, estimate from battery % change
             if (wattage == 0 && power.IsCharging && IsTesting)
             {
@@ -140,7 +178,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                 }
             }
         }
-        catch (Exception ex) { Serilog.Log.Debug(ex, "[Charger] Power status unavailable"); }
+        catch (Exception ex) { Serilog.Log.Debug(ex, "[Charger] ApplyPowerStatus failed"); }
     }
 
     private void UpdateTestResults()
@@ -160,7 +198,10 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartTest()
     {
+        if (IsTesting) return;
+
         var power = _chargerService.GetPowerStatus();
+        ApplyPowerStatus(power);
         if (!power.HasBattery)
         {
             StatusText = L("charger.noBatteryDetails");
@@ -173,6 +214,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _autoTimer?.Stop();
         IsTesting = true;
         IsStartButtonVisible = false;
         IsStopButtonVisible = true;
@@ -186,8 +228,9 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
         StatusText = L("charger.measuring");
 
+        _testTimer?.Stop();
         _testTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _testTimer.Tick += (_, _) => UpdatePowerStatus();
+        _testTimer.Tick += async (_, _) => await PollPowerStatusAsync();
         _testTimer.Start();
     }
 
@@ -197,6 +240,8 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         IsTesting = false;
         _testTimer?.Stop();
         _testTimer = null;
+        if (!_disposed)
+            _autoTimer?.Start();
 
         IsStartButtonVisible = true;
         IsStopButtonVisible = false;
@@ -209,19 +254,41 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     private void RunAssessment()
     {
         var assessment = _chargerService.AssessAdapter(_wattageReadings);
-        
+
         var text = string.Format(L(assessment.AssessmentKey), assessment.MaxWattage.ToString("F0"));
         if (assessment.IsUnstable)
         {
             text += "\n" + L("charger.unstable");
         }
-        
+
         AdapterAssessmentText = text;
         AdapterAssessmentColor = assessment.AssessmentColor;
     }
 
+    public void Deactivate()
+    {
+        _autoTimer?.Stop();
+        _testTimer?.Stop();
+        _testTimer = null;
+        if (IsTesting)
+        {
+            IsTesting = false;
+            IsStartButtonVisible = true;
+            IsStopButtonVisible = false;
+        }
+    }
+
+    public void Activate()
+    {
+        if (_disposed || IsTesting) return;
+        _autoTimer?.Start();
+        _ = PollPowerStatusAsync();
+    }
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _autoTimer?.Stop();
         _autoTimer = null;
         _testTimer?.Stop();

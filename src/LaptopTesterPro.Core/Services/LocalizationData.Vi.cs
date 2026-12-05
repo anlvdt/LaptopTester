@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Chưa quét phần cứng",
             ["dashboard.scanStatusReady"] = "Đã quét phần cứng",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v3821.1"] = "Ổn định vòng đời Quick Test, Shop Checkout, Camera, Loa, Nhiệt độ và Sạc khi chuyển tab",
+            ["whatsnew.v3821.2"] = "Đồng bộ Lịch sử tức thì, chuẩn hóa khóa Báo cáo & lọc nguồn, thống nhất ngưỡng Pin và cảnh báo SMART",
+            ["whatsnew.v3821.3"] = "Màu Benchmark theo theme, xác nhận trước khi Stress Test pin và đo phần cứng bất đồng bộ mượt hơn",
             ["whatsnew.v3820.1"] = "Mở nguồn GNU GPL v3.0 — 100% tính năng mở khóa, cập nhật trực tiếp từ GitHub Releases kèm kiểm tra SHA-256",
             ["whatsnew.v3820.2"] = "Gia cố bảo mật mở link HTTP(S), kiểm tra chữ ký số DiskSpd, lưu Settings DPAPI an toàn và tương thích Windows 11 24H2+",
             ["whatsnew.v3820.3"] = "Gộp cảm biến phần cứng dùng chung, dọn rò rỉ tài nguyên và thêm nút tắt thống kê sử dụng ẩn danh trong Cài đặt",
@@ -1204,6 +1207,10 @@ internal static partial class LocalizationData
             ["battery.testResultSummary"] = "Đã xả {0}% pin trong {1}. Công suất tiêu thụ trung bình {2}W. Thời lượng pin ước tính khi sử dụng thực tế: {3}.",
             ["battery.autoConfigDone"] = "Đã tự động: {0}",
             ["battery.healthDetails"] = "Sức khỏe: {0}% | {1}",
+            ["battery.stressConfirmTitle"] = "Xác nhận stress test pin",
+            ["battery.stressConfirmMessage"] = "Bài test sẽ tải CPU/RAM và xả pin đến khi dừng hoặc pin yếu. Hãy theo dõi nhiệt độ và lưu công việc trước khi chạy.",
+            ["battery.stressConfirmStart"] = "Bắt đầu stress test",
+            ["battery.exportError"] = "Xuất báo cáo thất bại: {0}",
             
             // ===== BLUETOOTH DEVICE TYPES =====
             ["bluetooth.speaker"] = "Loa",
@@ -1721,6 +1728,7 @@ internal static partial class LocalizationData
             ["temperature.stressRunning"] = "Stress Test đang chạy...",
             ["temperature.stressComplete"] = "Stress Test hoàn tất",
             ["temperature.stressStopped"] = "Stress Test đã dừng",
+            ["temperature.fanNotSpinning"] = "0 RPM (không quay)",
             ["temperature.normal"] = "Bình thường",
             ["temperature.warm"] = "Ấm",
             ["temperature.hot"] = "Nóng",
