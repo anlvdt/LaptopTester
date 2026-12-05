@@ -107,6 +107,16 @@ public class ViewModelAuditFixTests
         sessions.Add(new TestSession { Id = "s1", MachineName = "Laptop1" });
         historyMock.Raise(h => h.HistoryChanged += null, EventArgs.Empty);
 
+        if (System.Windows.Application.Current?.Dispatcher is { HasShutdownStarted: false, HasShutdownFinished: false } d &&
+            !d.CheckAccess())
+        {
+            try
+            {
+                d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background, TimeSpan.FromSeconds(5));
+            }
+            catch (TimeoutException) { }
+        }
+
         vm.HasHistory.Should().BeTrue();
         vm.Sessions.Should().ContainSingle(s => s.Id == "s1");
     }

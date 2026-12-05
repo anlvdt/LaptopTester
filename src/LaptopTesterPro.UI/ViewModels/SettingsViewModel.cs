@@ -135,10 +135,17 @@ public partial class SettingsViewModel : ObservableObject
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
             dispatcher.BeginInvoke(RefreshHistory);
+        }
         else
+        {
             RefreshHistory();
+        }
     }
 
     [RelayCommand]
