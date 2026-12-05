@@ -8,7 +8,7 @@ using Serilog;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class HardwareViewModel
+public partial class HardwareViewModel : ObservableObject
 {
     private async Task GetAiAdviceAsync()
     {

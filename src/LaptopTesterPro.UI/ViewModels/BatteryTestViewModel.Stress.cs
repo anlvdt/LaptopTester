@@ -9,7 +9,7 @@ using Serilog;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class BatteryTestViewModel
+public partial class BatteryTestViewModel : ObservableObject
 {
     [RelayCommand]
     private async Task StartStressTestAsync()
