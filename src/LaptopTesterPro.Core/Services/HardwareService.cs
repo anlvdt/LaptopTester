@@ -886,10 +886,14 @@ public class HardwareService : IHardwareService
 
     public async Task<HardwareReport> GetFullReportAsync()
     {
-        lock (FullReportLock)
+        var useSharedCache = _wmiService is WindowsWmiService;
+        if (useSharedCache)
         {
-            if (_fullReportCache != null && DateTime.UtcNow < _fullReportExpiresUtc)
-                return _fullReportCache;
+            lock (FullReportLock)
+            {
+                if (_fullReportCache != null && DateTime.UtcNow < _fullReportExpiresUtc)
+                    return _fullReportCache;
+            }
         }
 
         // Await GetSystemInfoAsync first so _isVirtualMachine / _vmType are set
@@ -913,10 +917,13 @@ public class HardwareService : IHardwareService
             ScanTime: DateTime.Now
         );
 
-        lock (FullReportLock)
+        if (useSharedCache)
         {
-            _fullReportCache = report;
-            _fullReportExpiresUtc = DateTime.UtcNow.Add(FullReportTtl);
+            lock (FullReportLock)
+            {
+                _fullReportCache = report;
+                _fullReportExpiresUtc = DateTime.UtcNow.Add(FullReportTtl);
+            }
         }
 
         return report;
