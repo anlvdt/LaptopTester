@@ -122,16 +122,22 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     [RelayCommand]
     private async Task StartTestAsync()
     {
-        if (IsTesting) return;
+        if (_disposed || IsTesting) return;
 
         IsTesting = true;
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         StartTime = DateTime.Now;
         StatusMessage = L("keyboard.testing");
 
@@ -154,20 +160,22 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsTesting = false;
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
-            // Cancellation is a terminal lifecycle transition. Do not let the
-            // async continuation overwrite StopTest's Warning with Running.
-            UpdateReport(allowRunningStatus: false);
+            if (cleared)
+            {
+                IsTesting = false;
+                // Cancellation is a terminal lifecycle transition. Do not let the
+                // async continuation overwrite StopTest's Warning with Running.
+                UpdateReport(allowRunningStatus: false);
+            }
         }
     }
 
     [RelayCommand]
     private void StopTest()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
         IsTesting = false;
         UpdateReport(allowRunningStatus: false);
         var stoppedTemplate = L("keyboard.stopped");
@@ -241,7 +249,8 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
     private void OnKeyTested(object? sender, KeyTestResult result)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+
+        void Apply()
         {
             if (_disposed) return;
             var keyDisplay = Keys.FirstOrDefault(k => k.VirtualKeyCode == result.VirtualKeyCode);
@@ -252,7 +261,20 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
 
             LastKeyPressed = result.KeyName;
             UpdateReport(allowRunningStatus: IsTesting);
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
     }
 
     private void UpdateReport(bool allowRunningStatus = true)
@@ -282,7 +304,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
             StatusMessage = FailedKeys == 0
                 ? $"✓ {L("keyboard.allWorking")}"
                 : $"⚠ {string.Format(L("keyboard.someIssues"), FailedKeys)}";
-            _cts?.Cancel();
+            CancelSafe(Volatile.Read(ref _cts));
 
             // Update TestResultsStore
             var status = FailedKeys == 0 ? TestStatus.Passed : TestStatus.Failed;
@@ -303,14 +325,24 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
     {
         try
         {
-            while (!ct.IsCancellationRequested && StartTime.HasValue)
+            while (!ct.IsCancellationRequested && StartTime.HasValue && !_disposed)
             {
                 var elapsed = DateTime.Now - StartTime.Value;
                 var dispatcher = System.Windows.Application.Current?.Dispatcher;
-                if (dispatcher != null && !dispatcher.CheckAccess())
-                    await dispatcher.BeginInvoke(() => ElapsedTime = elapsed);
-                else
+                if (dispatcher != null &&
+                    !dispatcher.HasShutdownStarted &&
+                    !dispatcher.HasShutdownFinished &&
+                    !dispatcher.CheckAccess())
+                {
+                    await dispatcher.BeginInvoke(() =>
+                    {
+                        if (!_disposed) ElapsedTime = elapsed;
+                    });
+                }
+                else if (dispatcher == null || dispatcher.CheckAccess())
+                {
                     ElapsedTime = elapsed;
+                }
 
                 await Task.Delay(100, ct);
             }
@@ -332,7 +364,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
             _quickTestNav.NavigateBackToWizardRequested -= OnQuickTestNavigationChanged;
         }
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
+        CancelSafe(cts);
         cts?.Dispose();
         // Do NOT dispose DI-owned Singleton _keyboardService
         GC.SuppressFinalize(this);

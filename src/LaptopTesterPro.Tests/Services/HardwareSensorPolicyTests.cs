@@ -10,4 +10,11 @@ public class HardwareSensorPolicyTests
     {
         HardwareSensorPolicy.LegacyKernelSensorsEnabled.Should().BeFalse();
     }
+
+    [Fact]
+    public void SharedMonitorProvider_RespectsLegacyKernelSensorPolicyWithoutThrowing()
+    {
+        var executed = HardwareMonitorProvider.Shared.Execute(_ => true, fallback: false);
+        executed.Should().Be(HardwareSensorPolicy.LegacyKernelSensorsEnabled);
+    }
 }

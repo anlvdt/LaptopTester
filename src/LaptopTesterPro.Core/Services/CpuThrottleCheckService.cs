@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Management;
 using System.Text.RegularExpressions;
 #if NET8_0_WINDOWS_OR_GREATER
@@ -144,13 +144,17 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT Name, MaxClockSpeed, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
-            foreach (ManagementObject obj in searcher.Get())
+            using var cpuResults = searcher.Get();
+            foreach (ManagementObject obj in cpuResults)
             {
-                report.CpuName = obj["Name"]?.ToString()?.Trim() ?? "Unknown";
-                report.SpecMaxClockMHz = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0);
-                report.CoreCount = Convert.ToInt32(obj["NumberOfCores"] ?? 0);
-                report.LogicalProcessors = Convert.ToInt32(obj["NumberOfLogicalProcessors"] ?? 0);
-                break;
+                using (obj)
+                {
+                    report.CpuName = obj["Name"]?.ToString()?.Trim() ?? "Unknown";
+                    report.SpecMaxClockMHz = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0);
+                    report.CoreCount = Convert.ToInt32(obj["NumberOfCores"] ?? 0);
+                    report.LogicalProcessors = Convert.ToInt32(obj["NumberOfLogicalProcessors"] ?? 0);
+                    break;
+                }
             }
         }
         catch (Exception ex)

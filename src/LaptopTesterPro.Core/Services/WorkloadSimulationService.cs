@@ -40,6 +40,9 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
     private static extern IntPtr SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int nIndex);
 
     [DllImport("user32.dll")]
@@ -119,6 +122,19 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
             {
                 lock (_processLock)
                 {
+                    for (int i = _launchedProcesses.Count - 1; i >= 0; i--)
+                    {
+                        var existing = _launchedProcesses[i];
+                        try
+                        {
+                            if (existing.HasExited)
+                            {
+                                _launchedProcesses.RemoveAt(i);
+                                existing.Dispose();
+                            }
+                        }
+                        catch { /* keep if query failed */ }
+                    }
                     _launchedProcesses.Add(proc);
                 }
             }
@@ -145,19 +161,42 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
         if (process == null) return;
         try
         {
+            if (process.HasExited)
+            {
+                RemoveAndDisposeTrackedProcess(process);
+                return;
+            }
+
             process.Refresh();
             if (process.MainWindowHandle != IntPtr.Zero)
             {
                 PostMessage(process.MainWindowHandle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 WorkloadMessages.Enqueue($"[Close] Sent WM_CLOSE to PID {process.Id}");
             }
-            else
+            else if (!process.CloseMainWindow())
             {
-                try { process.Kill(); }
-                catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Kill process failed: {ex.Message}"); }
+                if (!process.WaitForExit(250) && !process.HasExited)
+                {
+                    try { process.Kill(); }
+                    catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Kill process failed: {ex.Message}"); }
+                }
+            }
+
+            if (process.HasExited)
+            {
+                RemoveAndDisposeTrackedProcess(process);
             }
         }
         catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] CloseProcessWindow failed: {ex.Message}"); }
+    }
+
+    private void RemoveAndDisposeTrackedProcess(Process process)
+    {
+        lock (_processLock)
+        {
+            _launchedProcesses.Remove(process);
+        }
+        try { process.Dispose(); } catch { /* ignore */ }
     }
 
     public void FocusProcessWindow(Process? process)
@@ -176,28 +215,31 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
     public void CloseAllLaunchedApps()
     {
+        List<Process> snapshot;
         lock (_processLock)
         {
-            foreach (var proc in _launchedProcesses)
+            snapshot = new List<Process>(_launchedProcesses);
+            _launchedProcesses.Clear();
+        }
+
+        foreach (var proc in snapshot)
+        {
+            try
             {
-                try
+                if (!proc.HasExited)
                 {
-                    if (!proc.HasExited)
+                    proc.CloseMainWindow();
+                    if (!proc.WaitForExit(1000))
                     {
-                        proc.CloseMainWindow();
-                        if (!proc.WaitForExit(1000))
-                        {
-                            proc.Kill();
-                        }
+                        proc.Kill();
                     }
                 }
-                catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Close launched app failed: {ex.Message}"); }
-                finally
-                {
-                    try { proc.Dispose(); } catch { /* ignore */ }
-                }
             }
-            _launchedProcesses.Clear();
+            catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Close launched app failed: {ex.Message}"); }
+            finally
+            {
+                try { proc.Dispose(); } catch { /* ignore */ }
+            }
         }
     }
 
@@ -350,9 +392,14 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
                     {
                         if (proc != null && !proc.HasExited)
                         {
-                            keybd_event(0x4E, 0, 0, UIntPtr.Zero); // 'N' key for "Don't Save"
-                            keybd_event(0x4E, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-                            await Task.Delay(1000, ct);
+                            proc.Refresh();
+                            if (proc.MainWindowHandle != IntPtr.Zero &&
+                                GetForegroundWindow() == proc.MainWindowHandle)
+                            {
+                                keybd_event(0x4E, 0, 0, UIntPtr.Zero); // 'N' key for "Don't Save"
+                                keybd_event(0x4E, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                                await Task.Delay(1000, ct);
+                            }
                         }
                     }
                     catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Office Don't-Save keybd failed: {ex.Message}"); }

@@ -3,9 +3,10 @@ using LaptopTesterPro.Core.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class HardwareHubViewModel : ObservableObject
+public partial class HardwareHubViewModel : ObservableObject, IDisposable
 {
     private readonly ILocalizationService _localization;
+    private bool _disposed;
 
     // Localized labels - Page header
     [ObservableProperty] private string _title = "";
@@ -39,16 +40,31 @@ public partial class HardwareHubViewModel : ObservableObject
     {
         _localization = localization;
         
-        _localization.LanguageChanged += () => 
-        {
-            System.Windows.Application.Current?.Dispatcher?.Invoke(UpdateLabels);
-        };
+        _localization.LanguageChanged += OnLanguageChanged;
         
         UpdateLabels();
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(UpdateLabels);
+        }
+        else
+        {
+            UpdateLabels();
+        }
     }
     
     private void UpdateLabels()
     {
+        if (_disposed) return;
         // Page header
         Title = _localization.Get("hardware.title");
         Subtitle = _localization.Get("hardware.subtitle");
@@ -76,5 +92,13 @@ public partial class HardwareHubViewModel : ObservableObject
         BatteryDesc = _localization.Get("hardwareHub.batteryDesc");
         ChargerTitle = _localization.Get("hardwareHub.charger");
         ChargerDesc = _localization.Get("hardwareHub.chargerDesc");
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _localization.LanguageChanged -= OnLanguageChanged;
+        GC.SuppressFinalize(this);
     }
 }

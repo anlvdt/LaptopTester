@@ -99,7 +99,8 @@ public partial class UpdateDialog : Window
         _cts = new CancellationTokenSource();
         var progress = new Progress<double>(p =>
         {
-            Dispatcher.Invoke(() =>
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            _ = Dispatcher.BeginInvoke(() =>
             {
                 if (p < 0)
                 {
@@ -141,7 +142,7 @@ public partial class UpdateDialog : Window
                 await Task.Delay(1000);
                 try
                 {
-                    Application.Current.Shutdown(0);
+                    Application.Current?.Shutdown(0);
                 }
                 catch { /* ignore */ }
                 // Ensure process really dies so apply script can replace the running file
@@ -205,18 +206,19 @@ public partial class UpdateDialog : Window
     {
         if (!_updateService.OpenDownloadPage(_versionInfo.DownloadUrl))
         {
-            MessageBox.Show(
+            InfoDialog.ShowDialog(
+                TryFindResource("Update.Title") as string ?? "Update",
                 TryFindResource("Update.Blocked") as string
                     ?? "Download link is not trusted. Please update from GitHub Releases.",
-                TryFindResource("Update.Title") as string ?? "Update",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+                MessageBoxImage.Warning,
+                this,
+                MessageBoxButton.OK);
             return;
         }
 
         // User opened browser — allow closing
         _updateInProgress = false;
-        DialogResult = false;
+        try { DialogResult = false; } catch (InvalidOperationException) { }
         Close();
     }
 }

@@ -16,14 +16,31 @@ public partial class ReportService
         // Buyer copies are shared with a third party — always mask, regardless of settings.
         report = ReportPrivacyHelper.ApplyMasking(report);
 
-        var (verdictText, verdictColor) = BuyerVerdict(report);
+        var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        var (verdictText, verdictColor) = BuyerVerdict(report, isEn);
         var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
         var passRate = (int)Math.Round(CalculatePassRate(report));
+
+        var titleText = isEn ? "Buyer Summary" : "Tóm tắt cho người mua";
+        var rateText = isEn
+            ? $"{report.PassedTests}/{testedCount} tested items passed ({passRate}%)"
+            : $"{report.PassedTests}/{testedCount} mục đã kiểm tra đạt ({passRate}%)";
+        var deviceInfoHeading = isEn ? "Device Information" : "Thông tin máy";
+        var mfgLabel = isEn ? "Manufacturer" : "Nhà sản xuất";
+        var osLabel = isEn ? "Operating System" : "Hệ điều hành";
+        var serialLabel = isEn ? "Serial Number" : "Số sê-ri";
+        var resultsHeading = isEn ? "Test Results" : "Kết quả kiểm tra";
+        var passedLabel = isEn ? "Passed" : "Đạt";
+        var warningLabel = isEn ? "Warning" : "Cảnh báo";
+        var failedLabel = isEn ? "Failed" : "Không đạt";
+        var footerHtml = isEn
+            ? $"Generated on {report.GeneratedAt:dd/MM/yyyy HH:mm} by {EscapeHtml(ReportFooterBrand)}. This summary is for purchase reference only; please verify hardware in person before deciding."
+            : $"Tạo lúc {report.GeneratedAt:dd/MM/yyyy HH:mm} bởi {EscapeHtml(ReportFooterBrand)}. Đây là bản tóm tắt để tham khảo khi mua bán; vui lòng kiểm tra thực tế trước khi quyết định.";
 
         var rows = new StringBuilder();
         foreach (var result in report.TestResults)
         {
-            var (badge, badgeColor) = BuyerStatusBadge(result.Status);
+            var (badge, badgeColor) = BuyerStatusBadge(result.Status, isEn);
             rows.Append(
                 $"<tr><td class=\"name\">{EscapeHtml(result.TestName)}</td>" +
                 $"<td class=\"status\" style=\"color:{badgeColor}\">{badge}</td></tr>");
@@ -31,11 +48,11 @@ public partial class ReportService
 
         return $$"""
         <!DOCTYPE html>
-        <html lang="{{(_localization.CurrentLanguage == "en" ? "en" : "vi")}}">
+        <html lang="{{(isEn ? "en" : "vi")}}">
         <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Tóm tắt cho người mua - {{EscapeHtml(report.System.Model)}}</title>
+        <title>{{EscapeHtml(titleText)}} - {{EscapeHtml(report.System.Model)}}</title>
         <style>
             body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px; color: #1f2937; }
             .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -61,64 +78,63 @@ public partial class ReportService
                 {{ReportHtmlLogoBlock(40)}}
                 <div>
                     <div class="name">{{EscapeHtml(ReportBrandName("LaptopTester"))}}</div>
-                    <div class="tag">{{EscapeHtml(ReportBrandSubtitle("Tóm tắt cho người mua", "Tóm tắt cho người mua"))}}</div>
+                    <div class="tag">{{EscapeHtml(ReportBrandSubtitle(titleText, titleText))}}</div>
                 </div>
             </div>
             <div class="verdict" style="background:{{verdictColor}}">
                 <h1>{{EscapeHtml(verdictText)}}</h1>
-                <div class="rate">{{report.PassedTests}}/{{testedCount}} mục đã kiểm tra đạt ({{passRate}}%)</div>
+                <div class="rate">{{EscapeHtml(rateText)}}</div>
             </div>
 
-            <h2>Thông tin máy</h2>
+            <h2>{{EscapeHtml(deviceInfoHeading)}}</h2>
             <div class="specs">
-                <div><span class="label">Nhà sản xuất</span><span>{{EscapeHtml(report.System.Manufacturer)}}</span></div>
+                <div><span class="label">{{EscapeHtml(mfgLabel)}}</span><span>{{EscapeHtml(report.System.Manufacturer)}}</span></div>
                 <div><span class="label">Model</span><span>{{EscapeHtml(report.System.Model)}}</span></div>
-                <div><span class="label">Hệ điều hành</span><span>{{EscapeHtml(report.System.OsVersion)}}</span></div>
-                <div><span class="label">Số sê-ri</span><span>{{EscapeHtml(report.System.SerialNumber)}}</span></div>
+                <div><span class="label">{{EscapeHtml(osLabel)}}</span><span>{{EscapeHtml(report.System.OsVersion)}}</span></div>
+                <div><span class="label">{{EscapeHtml(serialLabel)}}</span><span>{{EscapeHtml(report.System.SerialNumber)}}</span></div>
             </div>
 
-            <h2>Kết quả kiểm tra</h2>
+            <h2>{{EscapeHtml(resultsHeading)}}</h2>
             <div class="summary">
-                <div>Đạt: <span style="color:{{VerdictBands.ColorGood}}">{{report.PassedTests}}</span></div>
-                <div>Cảnh báo: <span style="color:#F59E0B">{{report.WarningTests}}</span></div>
-                <div>Không đạt: <span style="color:#EF4444">{{report.FailedTests}}</span></div>
+                <div>{{EscapeHtml(passedLabel)}}: <span style="color:{{VerdictBands.ColorGood}}">{{report.PassedTests}}</span></div>
+                <div>{{EscapeHtml(warningLabel)}}: <span style="color:#F59E0B">{{report.WarningTests}}</span></div>
+                <div>{{EscapeHtml(failedLabel)}}: <span style="color:#EF4444">{{report.FailedTests}}</span></div>
             </div>
             <table>
                 {{rows}}
             </table>
 
             <div class="footer">
-                Tạo lúc {{report.GeneratedAt:dd/MM/yyyy HH:mm}} bởi {{EscapeHtml(ReportFooterBrand)}}.
-                Đây là bản tóm tắt để tham khảo khi mua bán; vui lòng kiểm tra thực tế trước khi quyết định.
+                {{footerHtml}}
             </div>
         </body>
         </html>
         """;
     }
 
-    internal static (string Text, string Color) BuyerVerdict(FullTestReport report)
+    internal static (string Text, string Color) BuyerVerdict(FullTestReport report, bool isEnglish = false)
     {
         var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
         var completionRate = report.TotalTests > 0
             ? (double)testedCount / report.TotalTests * 100
             : 0;
         if (testedCount == 0 || completionRate < VerdictBands.InsufficientCompletionPercent)
-            return ("Chưa có đủ dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
+            return (isEnglish ? "Insufficient test data" : "Chưa có đủ dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
         var hasFailedCritical = report.TestResults.Any(r =>
             r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
         if (hasFailedCritical)
-            return ("Không nên mua — hạng mục tới hạn không đạt", VerdictBands.ColorBad);
+            return (isEnglish ? "Not recommended — critical test failed" : "Không nên mua — hạng mục tới hạn không đạt", VerdictBands.ColorBad);
         if (report.FailedTests > 0 || report.WarningTests > 0)
-            return ("Khá tốt — có lưu ý nhỏ", VerdictBands.ColorFair);
-        return ("Tốt — tất cả các mục đều đạt", VerdictBands.ColorGood);
+            return (isEnglish ? "Fair — minor warnings noted" : "Khá tốt — có lưu ý nhỏ", VerdictBands.ColorFair);
+        return (isEnglish ? "Good — all tested items passed" : "Tốt — tất cả các mục đều đạt", VerdictBands.ColorGood);
     }
 
-    private static (string Badge, string Color) BuyerStatusBadge(TestStatus status) => status switch
+    private static (string Badge, string Color) BuyerStatusBadge(TestStatus status, bool isEnglish = false) => status switch
     {
-        TestStatus.Passed => ("Đạt", VerdictBands.ColorGood),
-        TestStatus.Warning => ("Cảnh báo", VerdictBands.ColorFair),
-        TestStatus.Failed => ("Không đạt", VerdictBands.ColorBad),
-        TestStatus.Skipped => ("Bỏ qua", "#9CA3AF"),
+        TestStatus.Passed => (isEnglish ? "Passed" : "Đạt", VerdictBands.ColorGood),
+        TestStatus.Warning => (isEnglish ? "Warning" : "Cảnh báo", VerdictBands.ColorFair),
+        TestStatus.Failed => (isEnglish ? "Failed" : "Không đạt", VerdictBands.ColorBad),
+        TestStatus.Skipped => (isEnglish ? "Skipped" : "Bỏ qua", "#9CA3AF"),
         _ => ("—", "#9CA3AF")
     };
 }

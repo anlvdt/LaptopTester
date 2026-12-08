@@ -41,7 +41,7 @@ public static class VerdictBands
 
     public static bool HasFailedCritical(IEnumerable<KeyValuePair<string, string>> statuses) =>
         statuses.Any(kv =>
-            kv.Value.Equals("Failed", StringComparison.OrdinalIgnoreCase)
+            string.Equals(EvaluationService.NormalizeStatus(kv.Value), "Failed", StringComparison.OrdinalIgnoreCase)
             && IsCriticalTestId(kv.Key));
 
     public static string GetVerdictKey(

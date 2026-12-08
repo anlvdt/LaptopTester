@@ -47,7 +47,7 @@ public partial class ReportService
             string.Equals(EvaluationService.NormalizeStatus(r.Status), "Failed", StringComparison.OrdinalIgnoreCase) &&
             VerdictBands.IsCriticalTestName(r.TestName)) ?? false;
 
-        double completionRate = 100;
+        double completionRate = 0;
         if (results is { Count: > 0 })
         {
             var testedCount = results.Count(r =>
@@ -81,9 +81,7 @@ public partial class ReportService
             var testDisplay = _localization.Get(testKey);
             if (string.IsNullOrEmpty(testDisplay) || testDisplay == testKey)
             {
-                testDisplay = _localization.CurrentLanguage == "en"
-                    ? parts[1]
-                    : GetQuickTestNameVi(parts[1]);
+                testDisplay = GetQuickTestNameLocalized(parts[1]);
             }
 
             var fmt = _localization.Get(parts[0]);
@@ -94,6 +92,11 @@ public partial class ReportService
         }
         return reason;
     }
+
+    private string GetQuickTestNameLocalized(string testName) =>
+        string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase)
+            ? testName
+            : GetQuickTestNameVi(testName);
 
     private void GenerateQuickPdfDocument(QuickTestSession session, string outputPath, bool watermark = false)
     {
@@ -138,6 +141,8 @@ public partial class ReportService
 
     private void QuickPdfContent(IContainer container, QuickTestSession session, string verdictColor)
     {
+        var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
         container.PaddingTop(15).Column(column =>
         {
             // Hardware Summary
@@ -152,15 +157,15 @@ public partial class ReportService
                         cols.RelativeColumn();
                     });
                     
-                    table.Cell().Padding(4).Text(t => { t.Span("Máy: ").FontColor(ReportColors.TextMuted); t.Span($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim() is var m && m.Length > 0 ? m : "N/A").Bold(); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Device: " : "Máy: ").FontColor(ReportColors.TextMuted); t.Span($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim() is var m && m.Length > 0 ? m : "N/A").Bold(); });
                     table.Cell().Padding(4).Text(t => { t.Span("S/N: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.SerialNumber is var sn && !string.IsNullOrEmpty(sn) ? sn : "N/A"); });
                     table.Cell().Padding(4).Text(t => { t.Span("CPU: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.CPU ?? "N/A").Bold(); });
                     table.Cell().Padding(4).Text(t => { t.Span("RAM: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.RAM ?? "N/A").Bold(); });
                     table.Cell().Padding(4).Text(t => { t.Span("GPU: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.GPU ?? "N/A"); });
-                    table.Cell().Padding(4).Text(t => { t.Span("Ổ cứng: ").FontColor(ReportColors.TextMuted); t.Span($"{session.Hardware.Storage} ({session.Hardware.StorageType})"); });
-                    table.Cell().Padding(4).Text(t => { t.Span("Màn hình: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.Display ?? "N/A"); });
-                    table.Cell().Padding(4).Text(t => { t.Span("Pin: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.Battery ?? "N/A"); });
-                    table.Cell().ColumnSpan(2).Padding(4).Text(t => { t.Span("Hệ điều hành: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.OS ?? "N/A"); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Storage: " : "Ổ cứng: ").FontColor(ReportColors.TextMuted); t.Span($"{session.Hardware.Storage} ({session.Hardware.StorageType})"); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Display: " : "Màn hình: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.Display ?? "N/A"); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Battery: " : "Pin: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.Battery ?? "N/A"); });
+                    table.Cell().ColumnSpan(2).Padding(4).Text(t => { t.Span(isEn ? "OS: " : "Hệ điều hành: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.OS ?? "N/A"); });
                 });
             });
 
@@ -171,8 +176,8 @@ public partial class ReportService
                 {
                     row.RelativeItem().Column(c =>
                     {
-                        c.Item().Text("ĐIỂM ĐÁNH GIÁ").FontSize(11).Bold();
-                        c.Item().PaddingTop(4).Text($"{session.Score}/100 điểm").FontSize(18).Bold()
+                        c.Item().Text(isEn ? "EVALUATION SCORE" : "ĐIỂM ĐÁNH GIÁ").FontSize(11).Bold();
+                        c.Item().PaddingTop(4).Text(isEn ? $"{session.Score}/100 pts" : $"{session.Score}/100 điểm").FontSize(18).Bold()
                             .FontColor(verdictColor);
                     });
                     row.ConstantItem(200).AlignRight().Column(c =>
@@ -183,15 +188,16 @@ public partial class ReportService
             });
 
             // Test Results Table
-            column.Item().Text("KẾT QUẢ 9 BÀI KIỂM TRA").FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
-            column.Item().PaddingTop(8).Element(c => QuickPdfTestTable(c, session.Results));
+            var testCount = session.Results?.Count > 0 ? session.Results.Count : 9;
+            column.Item().Text(isEn ? $"RESULTS ({testCount} TESTS)" : $"KẾT QUẢ {testCount} BÀI KIỂM TRA").FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
+            column.Item().PaddingTop(8).Element(c => QuickPdfTestTable(c, session.Results ?? new List<QuickTestResultItem>()));
 
             // Deductions Section
             if (session.Deductions?.Any() == true)
             {
                 column.Item().PaddingTop(20).Column(deductCol =>
                 {
-                    deductCol.Item().Text("CHI TIẾT TRỪ ĐIỂM").FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
+                    deductCol.Item().Text(isEn ? "DEDUCTION DETAILS" : "CHI TIẾT TRỪ ĐIỂM").FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
                     deductCol.Item().PaddingTop(8).Border(1).BorderColor(ReportColors.Border)
                         .Background(ReportColors.Background).Padding(10).Column(dc =>
                         {
@@ -207,15 +213,17 @@ public partial class ReportService
 
     private void QuickPdfTestTable(IContainer container, List<QuickTestResultItem> results)
     {
+        var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
         container.Table(table =>
         {
             table.ColumnsDefinition(columns =>
             {
                 columns.ConstantColumn(25);      // #
-                columns.RelativeColumn(2f);      // Tên bài test
-                columns.RelativeColumn(1.2f);    // Kết quả
-                columns.ConstantColumn(60);      // Điểm
-                columns.RelativeColumn(2.5f);    // Chi tiết
+                columns.RelativeColumn(2f);      // Test name
+                columns.RelativeColumn(1.2f);    // Result
+                columns.ConstantColumn(60);      // Points
+                columns.RelativeColumn(2.5f);    // Details
             });
 
             // Header
@@ -224,13 +232,13 @@ public partial class ReportService
                 header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
                     .Padding(6).Text("#").Bold().FontSize(9);
                 header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
-                    .Padding(6).Text("Bài kiểm tra").Bold().FontSize(9);
+                    .Padding(6).Text(isEn ? "Test" : "Bài kiểm tra").Bold().FontSize(9);
                 header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
-                    .Padding(6).Text("Kết quả").Bold().FontSize(9);
+                    .Padding(6).Text(isEn ? "Result" : "Kết quả").Bold().FontSize(9);
                 header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
-                    .Padding(6).Text("Điểm").Bold().FontSize(9);
+                    .Padding(6).Text(isEn ? "Points" : "Điểm").Bold().FontSize(9);
                 header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
-                    .Padding(6).Text("Chi tiết").Bold().FontSize(9);
+                    .Padding(6).Text(isEn ? "Details" : "Chi tiết").Bold().FontSize(9);
             });
 
             // Rows
@@ -248,12 +256,12 @@ public partial class ReportService
                 var statusColor = GetStatusColor(status);
                 var statusIcon = GetStatusIcon(status);
                 var statusText = GetStatusTextVi(status);
-                var testNameVi = GetQuickTestNameVi(result.TestName);
+                var testNameDisplay = GetQuickTestNameLocalized(result.TestName);
                 
                 table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
                     .Text(index.ToString()).FontSize(9).FontColor(ReportColors.TextMuted);
                 table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
-                    .Text(testNameVi).FontSize(9);
+                    .Text(testNameDisplay).FontSize(9);
                 table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
                     .Text($"{statusIcon} {statusText}").FontSize(9).FontColor(statusColor);
                 table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
@@ -268,13 +276,15 @@ public partial class ReportService
 
     private void QuickPdfFooter(IContainer container, QuickTestSession session)
     {
+        var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
         container.PaddingTop(10).BorderTop(1).BorderColor(ReportColors.Border).PaddingTop(8).Row(row =>
         {
-            row.RelativeItem().Text($"{ReportFooterBrand} • Báo cáo kiểm tra nhanh • {session.Date:dd/MM/yyyy HH:mm}")
+            row.RelativeItem().Text($"{ReportFooterBrand} • {(isEn ? "Quick test report" : "Báo cáo kiểm tra nhanh")} • {session.Date:dd/MM/yyyy HH:mm}")
                 .FontSize(8).FontColor(ReportColors.TextMuted);
             row.ConstantItem(80).AlignRight().Text(x =>
             {
-                x.Span("Trang ").FontSize(8).FontColor(ReportColors.TextMuted);
+                x.Span(isEn ? "Page " : "Trang ").FontSize(8).FontColor(ReportColors.TextMuted);
                 x.CurrentPageNumber().FontSize(8).FontColor(ReportColors.TextMuted);
                 x.Span("/").FontSize(8).FontColor(ReportColors.TextMuted);
                 x.TotalPages().FontSize(8).FontColor(ReportColors.TextMuted);
@@ -284,16 +294,19 @@ public partial class ReportService
 
     private string GenerateQuickHtmlReport(QuickTestSession session, bool watermark = false)
     {
+        var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
         var verdictColor = ResolveQuickVerdictColor(session);
         var verdictText = ResolveQuickVerdictText(session.Verdict);
+        var results = session.Results ?? new List<QuickTestResultItem>();
+        var testCount = results.Count > 0 ? results.Count : 9;
 
         var sb = new StringBuilder();
         sb.AppendLine($@"<!DOCTYPE html>
-<html lang=""vi"">
+<html lang=""{(isEn ? "en" : "vi")}"">
 <head>
 <meta charset=""UTF-8"">
 <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
-<title>Báo Cáo Kiểm Tra Nhanh - {EscapeHtml(session.MachineName)}</title>
+<title>{EscapeHtml(_localization.Get("report.quick.title"))} - {EscapeHtml(session.MachineName)}</title>
 <style>
 * {{ margin: 0; padding: 0; box-sizing: border-box; }}
 body {{ 
@@ -447,46 +460,46 @@ body {{
     </div>
 
     <div class=""hardware-info"">
-        <h2>Thông tin phần cứng</h2>
+        <h2>{EscapeHtml(_localization.Get("report.quick.hardware"))}</h2>
         <div class=""hardware-grid"">
-            <div class=""hardware-item""><span class=""label"">Máy:</span><span class=""value"">{EscapeHtml($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim())}</span></div>
+            <div class=""hardware-item""><span class=""label"">{(isEn ? "Device:" : "Máy:")}</span><span class=""value"">{EscapeHtml($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim())}</span></div>
             <div class=""hardware-item""><span class=""label"">S/N:</span><span class=""value"">{EscapeHtml(session.Hardware.SerialNumber is var sn && !string.IsNullOrEmpty(sn) ? sn : "N/A")}</span></div>
             <div class=""hardware-item""><span class=""label"">CPU:</span><span class=""value"">{EscapeHtml(session.Hardware.CPU ?? "N/A")}</span></div>
             <div class=""hardware-item""><span class=""label"">RAM:</span><span class=""value"">{EscapeHtml(session.Hardware.RAM ?? "N/A")}</span></div>
             <div class=""hardware-item""><span class=""label"">GPU:</span><span class=""value"">{EscapeHtml(session.Hardware.GPU ?? "N/A")}</span></div>
-            <div class=""hardware-item""><span class=""label"">Ổ cứng:</span><span class=""value"">{EscapeHtml(session.Hardware.Storage ?? "N/A")} ({EscapeHtml(session.Hardware.StorageType)})</span></div>
-            <div class=""hardware-item""><span class=""label"">Màn hình:</span><span class=""value"">{EscapeHtml(session.Hardware.Display ?? "N/A")}</span></div>
-            <div class=""hardware-item""><span class=""label"">Pin:</span><span class=""value"">{EscapeHtml(session.Hardware.Battery ?? "N/A")}</span></div>
-            <div class=""hardware-item"" style=""grid-column: span 2""><span class=""label"">Hệ điều hành:</span><span class=""value"">{EscapeHtml(session.Hardware.OS ?? "N/A")}</span></div>
+            <div class=""hardware-item""><span class=""label"">{(isEn ? "Storage:" : "Ổ cứng:")}</span><span class=""value"">{EscapeHtml(session.Hardware.Storage ?? "N/A")} ({EscapeHtml(session.Hardware.StorageType)})</span></div>
+            <div class=""hardware-item""><span class=""label"">{(isEn ? "Display:" : "Màn hình:")}</span><span class=""value"">{EscapeHtml(session.Hardware.Display ?? "N/A")}</span></div>
+            <div class=""hardware-item""><span class=""label"">{(isEn ? "Battery:" : "Pin:")}</span><span class=""value"">{EscapeHtml(session.Hardware.Battery ?? "N/A")}</span></div>
+            <div class=""hardware-item"" style=""grid-column: span 2""><span class=""label"">{(isEn ? "OS:" : "Hệ điều hành:")}</span><span class=""value"">{EscapeHtml(session.Hardware.OS ?? "N/A")}</span></div>
         </div>
     </div>
 
     <div class=""score-box"">
         <div class=""score-header"">
             <div>
-                <h3>ĐIỂM ĐÁNH GIÁ</h3>
-                <div class=""score"">{session.Score}/100 điểm</div>
+                <h3>{(isEn ? "EVALUATION SCORE" : "ĐIỂM ĐÁNH GIÁ")}</h3>
+                <div class=""score"">{(isEn ? $"{session.Score}/100 pts" : $"{session.Score}/100 điểm")}</div>
             </div>
             <div class=""verdict"">{EscapeHtml(verdictText)}</div>
         </div>
     </div>
 
     <div class=""test-section"">
-        <h2>Kết quả 9 bài kiểm tra</h2>
+        <h2>{(isEn ? $"Results ({testCount} tests)" : $"Kết quả {testCount} bài kiểm tra")}</h2>
         <table class=""test-table"">
             <thead>
                 <tr>
                     <th class=""num"">#</th>
-                    <th>Bài kiểm tra</th>
-                    <th>Kết quả</th>
-                    <th>Điểm</th>
-                    <th>Chi tiết</th>
+                    <th>{(isEn ? "Test" : "Bài kiểm tra")}</th>
+                    <th>{(isEn ? "Result" : "Kết quả")}</th>
+                    <th>{(isEn ? "Points" : "Điểm")}</th>
+                    <th>{(isEn ? "Details" : "Chi tiết")}</th>
                 </tr>
             </thead>
             <tbody>");
 
         int index = 1;
-        foreach (var result in session.Results)
+        foreach (var result in results)
         {
             var normalizedStatus = EvaluationService.NormalizeStatus(result.Status);
             var statusClass = normalizedStatus.ToLowerInvariant();
@@ -499,18 +512,18 @@ body {{
             };
             var statusText = normalizedStatus switch
             {
-                "Passed" => "Đạt",
-                "Warning" => "Cảnh báo",
-                "Failed" => "Không đạt",
-                "Skipped" => "Bỏ qua",
+                "Passed" => isEn ? "Passed" : "Đạt",
+                "Warning" => isEn ? "Warning" : "Cảnh báo",
+                "Failed" => isEn ? "Failed" : "Không đạt",
+                "Skipped" => isEn ? "Skipped" : "Bỏ qua",
                 _ => "N/A"
             };
-            var testNameVi = GetQuickTestNameVi(result.TestName);
+            var testNameDisplay = GetQuickTestNameLocalized(result.TestName);
             var details = string.IsNullOrEmpty(result.Details) ? "—" : EscapeHtml(result.Details);
 
             sb.AppendLine($@"                <tr>
                     <td class=""num"">{index}</td>
-                    <td class=""name"">{EscapeHtml(testNameVi)}</td>
+                    <td class=""name"">{EscapeHtml(testNameDisplay)}</td>
                     <td class=""status {statusClass}"">{statusIcon} {statusText}</td>
                     <td class=""points"">{result.EarnedPoints}/{result.MaxPoints}</td>
                     <td class=""details"">{details}</td>
@@ -525,9 +538,9 @@ body {{
         // Deductions section
         if (session.Deductions?.Any() == true)
         {
-            sb.AppendLine(@"
+            sb.AppendLine($@"
     <div class=""deductions"">
-        <h2>Chi tiết trừ điểm</h2>
+        <h2>{(isEn ? "Deduction details" : "Chi tiết trừ điểm")}</h2>
         <div class=""deductions-content"">
             <ul>");
             foreach (var d in session.Deductions)
@@ -541,7 +554,7 @@ body {{
 
         sb.AppendLine($@"
     <div class=""footer"">
-        {EscapeHtml(ReportFooterBrand)} • Báo cáo kiểm tra nhanh • {session.Date:dd/MM/yyyy HH:mm}
+        {EscapeHtml(ReportFooterBrand)} • {(isEn ? "Quick test report" : "Báo cáo kiểm tra nhanh")} • {session.Date:dd/MM/yyyy HH:mm}
     </div>
 </div>
 </body>

@@ -8,14 +8,35 @@ using System.Windows.Media;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class DisplayTestViewModel : ObservableObject
+public partial class DisplayTestViewModel : ObservableObject, IDisposable
 {
     private readonly IDisplayTestService? _displayService;
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private readonly Func<DisplaySessionContext> _displaySessionProvider;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return Task.CompletedTask;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
+        }
+
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
+    }
 
     [ObservableProperty]
     private bool _isFullScreenTest;
@@ -123,6 +144,8 @@ public partial class DisplayTestViewModel : ObservableObject
         CurrentColorName = L("display.colorRed");
 
         // Initialize color keys
+        var midGray = new SolidColorBrush(Color.FromRgb(128, 128, 128));
+        midGray.Freeze();
         _testColorKeys = new (Brush, string)[]
         {
             (Brushes.Red, "display.colorRed"),
@@ -134,7 +157,7 @@ public partial class DisplayTestViewModel : ObservableObject
             (Brushes.Cyan, "display.colorCyan"),
             (Brushes.Magenta, "display.colorMagenta"),
             (Brushes.Gray, "display.colorGray"),
-            (new SolidColorBrush(Color.FromRgb(128, 128, 128)), "display.colorGray")
+            (midGray, "display.colorGray")
         };
 
         _ = LoadDisplayInfoAsync();
@@ -142,6 +165,7 @@ public partial class DisplayTestViewModel : ObservableObject
 
     private async Task LoadDisplayInfoAsync()
     {
+        if (_disposed) return;
         try
         {
             if (_displayService == null)
@@ -150,92 +174,109 @@ public partial class DisplayTestViewModel : ObservableObject
                 return;
             }
 
-            HasPanelInfo = false;
-            PanelManufacturer = "";
-            PanelType = "";
-            PanelWarning = "";
-            HasQuality = false;
-            QualitySummary = "";
-            HasProvenance = false;
-            ProvenanceSummary = "";
-            DisplayName = L("display.loading");
-            Resolution = L("display.loading");
-            ResolutionLabel = "";
-            AspectRatio = "";
-            RefreshRate = L("display.loading");
-            BitsPerPixel = 0;
-            Brightness = L("display.loading");
+            await RunOnUiAsync(() =>
+            {
+                HasPanelInfo = false;
+                PanelManufacturer = "";
+                PanelType = "";
+                PanelWarning = "";
+                HasQuality = false;
+                QualitySummary = "";
+                HasProvenance = false;
+                ProvenanceSummary = "";
+                DisplayName = L("display.loading");
+                Resolution = L("display.loading");
+                ResolutionLabel = "";
+                AspectRatio = "";
+                RefreshRate = L("display.loading");
+                BitsPerPixel = 0;
+                Brightness = L("display.loading");
+            });
 
             var displays = await _displayService.GetAllDisplaysAsync();
-            foreach (var display in displays)
-            {
-                Displays.Add(new DisplayInfoDisplay(
-                    display.Name,
-                    display.Width,
-                    display.Height,
-                    display.RefreshRate,
-                    display.BitsPerPixel,
-                    display.IsPrimary
-                ));
-            }
+            if (_disposed) return;
 
-            var primary = displays.FirstOrDefault(d => d.IsPrimary) ?? displays.FirstOrDefault();
-            if (primary != null)
-            {
-                var session = _displaySessionProvider();
-                DisplayName = primary.Name;
-                Resolution = $"{primary.Width} x {primary.Height}";
-                AspectRatio = GetAspectRatio(primary.Width, primary.Height);
-                RefreshRate = $"{primary.RefreshRate} Hz";
-                BitsPerPixel = primary.BitsPerPixel;
-                Brightness = "N/A";
-
-                var provenance = PanelProvenanceEvaluator.Evaluate(
-                    primary,
-                    session.IsVirtualMachine,
-                    session.IsRemoteSession);
-                ProvenanceSummary = BuildProvenanceSummary(provenance, session);
-                HasProvenance = true;
-
-                var hasPanelIdentity = PanelProvenanceEvaluator.HasIdentity(primary.Panel);
-                var canEvaluatePhysicalPanel = !session.IsVirtualMachine &&
-                                               !session.IsRemoteSession &&
-                                               hasPanelIdentity &&
-                                               provenance.Status == PanelProvenanceStatus.IdentityDetected;
-                ResolutionLabel = session.IsVirtualMachine
-                    ? L("display.resolution.virtual")
-                    : session.IsRemoteSession
-                        ? L("display.resolution.remote")
-                        : hasPanelIdentity
-                            ? GetResolutionLabel(primary.Panel!.NativeWidth > 0 ? primary.Panel.NativeWidth : primary.Width,
-                                primary.Panel.NativeHeight > 0 ? primary.Panel.NativeHeight : primary.Height)
-                            : L("display.resolution.outputMode");
-
-                if (canEvaluatePhysicalPanel)
-                {
-                    var quality = DisplayQualityEvaluator.Evaluate(primary);
-                    QualitySummary = BuildQualitySummary(quality);
-                    HasQuality = true;
-                }
-
-                // Panel info from EDID
-                if (primary.Panel != null && hasPanelIdentity && !session.IsVirtualMachine && !session.IsRemoteSession)
-                {
-                    HasPanelInfo = true;
-                    PanelManufacturer = BuildPanelSummary(primary.Panel);
-                    PanelType = primary.Panel.PanelType;
-                    PanelWarning = primary.PanelWarning ?? "";
-                }
-            }
-
-            // Load dead pixel test colors info
             var dpColors = DisplayTestService.GetDeadPixelTestColors();
-            DeadPixelTestHint = string.Join("\n", dpColors.Select(c => $"● {c.ColorName}: {c.Instruction}"));
+            var dpHint = string.Join("\n", dpColors.Select(c => $"● {c.ColorName}: {c.Instruction}"));
+            var primary = displays.FirstOrDefault(d => d.IsPrimary) ?? displays.FirstOrDefault();
+            DisplaySessionContext? session = primary != null ? _displaySessionProvider() : null;
+
+            await RunOnUiAsync(() =>
+            {
+                Displays.Clear();
+                foreach (var display in displays)
+                {
+                    Displays.Add(new DisplayInfoDisplay(
+                        display.Name,
+                        display.Width,
+                        display.Height,
+                        display.RefreshRate,
+                        display.BitsPerPixel,
+                        display.IsPrimary
+                    ));
+                }
+
+                if (primary != null && session.HasValue)
+                {
+                    var sessionContext = session.Value;
+                    DisplayName = primary.Name;
+                    Resolution = $"{primary.Width} x {primary.Height}";
+                    AspectRatio = GetAspectRatio(primary.Width, primary.Height);
+                    RefreshRate = $"{primary.RefreshRate} Hz";
+                    BitsPerPixel = primary.BitsPerPixel;
+                    Brightness = "N/A";
+
+                    var provenance = PanelProvenanceEvaluator.Evaluate(
+                        primary,
+                        sessionContext.IsVirtualMachine,
+                        sessionContext.IsRemoteSession);
+                    ProvenanceSummary = BuildProvenanceSummary(provenance, sessionContext);
+                    HasProvenance = true;
+
+                    var hasPanelIdentity = PanelProvenanceEvaluator.HasIdentity(primary.Panel);
+                    var canEvaluatePhysicalPanel = !sessionContext.IsVirtualMachine &&
+                                                   !sessionContext.IsRemoteSession &&
+                                                   hasPanelIdentity &&
+                                                   provenance.Status == PanelProvenanceStatus.IdentityDetected;
+                    ResolutionLabel = sessionContext.IsVirtualMachine
+                        ? L("display.resolution.virtual")
+                        : sessionContext.IsRemoteSession
+                            ? L("display.resolution.remote")
+                            : hasPanelIdentity
+                                ? GetResolutionLabel(primary.Panel!.NativeWidth > 0 ? primary.Panel.NativeWidth : primary.Width,
+                                    primary.Panel.NativeHeight > 0 ? primary.Panel.NativeHeight : primary.Height)
+                                : L("display.resolution.outputMode");
+
+                    if (canEvaluatePhysicalPanel)
+                    {
+                        var quality = DisplayQualityEvaluator.Evaluate(primary);
+                        QualitySummary = BuildQualitySummary(quality);
+                        HasQuality = true;
+                    }
+
+                    // Panel info from EDID
+                    if (primary.Panel != null && hasPanelIdentity && !sessionContext.IsVirtualMachine && !sessionContext.IsRemoteSession)
+                    {
+                        HasPanelInfo = true;
+                        PanelManufacturer = BuildPanelSummary(primary.Panel);
+                        PanelType = primary.Panel.PanelType;
+                        PanelWarning = primary.PanelWarning ?? "";
+                    }
+                }
+
+                DeadPixelTestHint = dpHint;
+            });
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Error: {ex.Message}";
+            await RunOnUiAsync(() => StatusMessage = $"Error: {ex.Message}");
         }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        GC.SuppressFinalize(this);
     }
 
     private string BuildPanelSummary(PanelInfo panel)

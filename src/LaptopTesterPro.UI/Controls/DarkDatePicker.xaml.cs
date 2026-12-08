@@ -45,12 +45,12 @@ public partial class DarkDatePicker : UserControl
         if (SelectedDate.HasValue)
         {
             DateText.Text = SelectedDate.Value.ToString("d", ActiveCulture);
-            DateText.Foreground = FindBrush("TextPrimary", Brushes.Black);
+            DateText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         }
         else
         {
             DateText.SetResourceReference(TextBlock.TextProperty, "DatePicker.SelectDate");
-            DateText.Foreground = FindBrush("TextSecondary", Brushes.Gray);
+            DateText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         }
     }
 
@@ -69,6 +69,7 @@ public partial class DarkDatePicker : UserControl
 
     private void CalendarButton_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         BuildCalendar();
         CalendarPopup.IsOpen = !CalendarPopup.IsOpen;
     }
@@ -160,31 +161,31 @@ public partial class DarkDatePicker : UserControl
 
         if (isSelected)
         {
-            btn.Background = FindBrush("AccentSubtle", Brushes.Transparent);
-            btn.Foreground = FindBrush("AccentLight", Brushes.Green);
+            btn.SetResourceReference(BackgroundProperty, "AccentSubtle");
+            btn.SetResourceReference(ForegroundProperty, "AccentLight");
             btn.FontWeight = FontWeights.SemiBold;
         }
         else if (isToday)
         {
-            btn.Background = FindBrush("Accent", Brushes.Green);
-            btn.Foreground = FindBrush("TextOnAccent", Brushes.White);
+            btn.SetResourceReference(BackgroundProperty, "Accent");
+            btn.SetResourceReference(ForegroundProperty, "TextOnAccent");
             btn.FontWeight = FontWeights.Bold;
         }
         else if (isCurrentMonth)
         {
             btn.Background = Brushes.Transparent;
-            btn.Foreground = FindBrush("TextPrimary", Brushes.Black);
+            btn.SetResourceReference(ForegroundProperty, "TextPrimary");
         }
         else
         {
             btn.Background = Brushes.Transparent;
-            btn.Foreground = FindBrush("TextMuted", Brushes.Gray);
+            btn.SetResourceReference(ForegroundProperty, "TextMuted");
         }
 
         btn.MouseEnter += (_, _) =>
         {
             if (!isSelected && !isToday)
-                btn.Background = FindBrush("SurfaceHover", Brushes.LightGray);
+                btn.SetResourceReference(BackgroundProperty, "SurfaceHover");
         };
         btn.MouseLeave += (_, _) =>
         {
@@ -195,9 +196,6 @@ public partial class DarkDatePicker : UserControl
         btn.Click += DayButton_Click;
         return btn;
     }
-
-    private Brush FindBrush(string key, Brush fallback) =>
-        TryFindResource(key) as Brush ?? fallback;
 
     private void DayButton_Click(object sender, RoutedEventArgs e)
     {

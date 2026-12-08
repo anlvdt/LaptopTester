@@ -429,7 +429,12 @@ public class AntiFakeService : IAntiFakeService
     
     private static string NormalizeCpuName(string name)
     {
-        return name.ToLower()
+        var cleaned = Regex.Replace(
+            name,
+            @"\(Detection may be limited by Windows\)",
+            "",
+            RegexOptions.IgnoreCase);
+        return cleaned.ToLowerInvariant()
             .Replace("(r)", "")
             .Replace("(tm)", "")
             .Replace("®", "")
@@ -903,9 +908,12 @@ public class AntiFakeService : IAntiFakeService
                 {
                     using var searcher = new System.Management.ManagementObjectSearcher(
                         @"root\wmi", "SELECT YearOfManufacture, UserFriendlyName, ManufacturerName FROM WmiMonitorID");
+                    using var panelResults = searcher.Get();
                     var monitorIndex = 0;
-                    foreach (var monitor in searcher.Get())
+                    foreach (System.Management.ManagementObject monitor in panelResults)
                     {
+                        using (monitor)
+                        {
                         monitorIndex++;
                         var year = Convert.ToInt32(monitor["YearOfManufacture"] ?? 0);
                         
@@ -942,6 +950,7 @@ public class AntiFakeService : IAntiFakeService
                                 displayLabel, $"Panel year: {year}", $"BIOS year: {biosYear}",
                                 plausibleYear, TrustLevel.Low,
                                 $"EDID metadata only; reported panel age: {panelAge} years — not proof of factory origin"));
+                        }
                         }
                     }
                 }

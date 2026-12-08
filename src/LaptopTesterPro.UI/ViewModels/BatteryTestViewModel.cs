@@ -19,12 +19,41 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     private readonly ISettingsService? _settingsService;
     private readonly IDialogService? _dialogService;
     private CancellationTokenSource? _cts;
+    private int _isStartingStress;
+    private volatile bool _deactivated;
     private bool _disposed;
 
     // Typical stress-test power draw assumption (W) for initial estimates
     private const double STRESS_TEST_TYPICAL_POWER_W = 17.5;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) action();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            action();
+        }
+    }
 
     [ObservableProperty]
     private bool _isTesting;
@@ -608,17 +637,17 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RunDrainTestAsync()
     {
-        if (IsTesting || IsStressTesting) return;
+        if (_disposed || IsTesting || IsStressTesting || Volatile.Read(ref _isStartingStress) != 0) return;
         if (_batteryService == null)
         {
             StatusMessage = L("error.batteryService");
             return;
         }
 
+        _deactivated = false;
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsTesting = true;
         DrainHistory.Clear();
         StatusMessage = L("battery.drainMonitoring");
@@ -627,7 +656,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         {
             await _batteryService.StartDrainTestAsync(reading =>
             {
-                System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                RunOnUi(() =>
                 {
                     CurrentCharge = reading.ChargePercent;
                     Wattage = reading.WattageW;
@@ -638,7 +667,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                     {
                         DrainHistory.RemoveAt(0);
                     }
-                }));
+                });
             }, cts.Token);
         }
         catch (OperationCanceledException)
@@ -652,22 +681,25 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsTesting = false;
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
-            if (DrainHistory.Count > 0)
+            if (cleared)
+                IsTesting = false;
+            RunOnUi(() =>
             {
-                var avgWattage = DrainHistory.Average(d => d.Wattage);
-                StatusMessage = string.Format(L("battery.drainTestComplete"), avgWattage.ToString("F1"));
-            }
+                if (DrainHistory.Count > 0)
+                {
+                    var avgWattage = DrainHistory.Average(d => d.Wattage);
+                    StatusMessage = string.Format(L("battery.drainTestComplete"), avgWattage.ToString("F1"));
+                }
+            });
         }
     }
 
     [RelayCommand]
     private void StopDrainTest()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
     }
 
 
@@ -690,6 +722,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task AutoConfigureAsync()
     {
+        if (_disposed || IsAutoConfiguring) return;
         IsAutoConfiguring = true;
         StatusMessage = "⚙️ " + L("battery.autoConfiguring");
 
@@ -699,11 +732,11 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             {
                 StatusMessage = L("error.batteryService");
                 AutoConfigStatus = "";
-                IsAutoConfiguring = false;
                 return;
             }
 
             var result = await _batteryService.AutoConfigureForTestAsync();
+            if (_disposed) return;
             
             // Update checklist based on result
             foreach (var item in ChecklistItems)
@@ -872,16 +905,25 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             return;
         }
         // Fallback
-        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        void Show()
         {
-            var owner = System.Windows.Application.Current.MainWindow;
+            var mainWindow = System.Windows.Application.Current?.MainWindow;
+            var owner = mainWindow is { IsLoaded: true } ? mainWindow : null;
             Views.InfoDialog.ShowDialog(title, message, icon, owner);
-        });
+        }
+
+        if (dispatcher.CheckAccess()) Show();
+        else dispatcher.Invoke(Show);
     }
 
     public void Deactivate()
     {
-        _cts?.Cancel();
+        _deactivated = true;
+        CancelSafe(Volatile.Read(ref _cts));
         IsStressWidgetVisible = false;
     }
 
@@ -889,9 +931,9 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _deactivated = true;
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
         IsStressWidgetVisible = false;
         GC.SuppressFinalize(this);
     }

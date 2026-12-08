@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <!-- Navigation -->
@@ -1642,8 +1642,8 @@
     <system:String x:Key="Wifi.TestingSpeed">Đang test tốc độ...</system:String>
     <system:String x:Key="Wifi.MeasuringPing">Đang đo ping...</system:String>
     <system:String x:Key="Wifi.TestingDownload">Ping: {0}ms - Đang test download...</system:String>
-    <system:String x:Key="Wifi.TestingUpload">Download: {0:F0} Mbps - Đang test upload...</system:String>
-    <system:String x:Key="Wifi.TestComplete">Hoàn tất: ↓{0:F0} ↑{1:F0} Mbps | {2}ms</system:String>
+    <system:String x:Key="Wifi.TestingUpload">Download: {0:F1} Mbps - Đang test upload...</system:String>
+    <system:String x:Key="Wifi.TestComplete">Hoàn tất: ↓{0:F1} ↑{1:F1} Mbps | {2}ms</system:String>
     <system:String x:Key="Wifi.TestStopped">Đã dừng test</system:String>
     <system:String x:Key="Wifi.ConnectionUpdated">Đã cập nhật thông tin kết nối</system:String>
     <system:String x:Key="Wifi.SignalExcellent">Xuất sắc</system:String>
@@ -3079,5 +3079,23 @@
     <system:String x:Key="Temperature.NoSensorsTitle">Chưa có dữ liệu cảm biến nhiệt độ</system:String>
     <system:String x:Key="Temperature.NoSensorsDesc">Bấm Đọc 1 lần hoặc Bắt đầu theo dõi để đọc nhiệt độ CPU/GPU (một số máy ảo/phần cứng chặn cảm biến).</system:String>
     <system:String x:Key="Touchpad.TestedOk">✓ Đạt</system:String>
+    <system:String x:Key="Common.ErrorTitle">Lỗi</system:String>
+    <system:String x:Key="Export.EstimatedSizeFormat">Kích thước ước tính: ~{0} KB</system:String>
+    <system:String x:Key="Display.Color.Gray">Xám 50%</system:String>
+    <system:String x:Key="Display.Color.Unknown">Không xác định</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackWhite">Gradient ngang: Đen → Trắng</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackRed">Gradient ngang: Đen → Đỏ</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackGreen">Gradient ngang: Đen → Xanh lá</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackBlue">Gradient ngang: Đen → Xanh dương</system:String>
+    <system:String x:Key="Display.Gradient.HorizRedBlue">Gradient ngang: Đỏ → Xanh dương</system:String>
+    <system:String x:Key="Display.Gradient.HorizRedGreen">Gradient ngang: Đỏ → Xanh lá</system:String>
+    <system:String x:Key="Display.Gradient.HorizGreenBlue">Gradient ngang: Xanh lá → Xanh dương</system:String>
+    <system:String x:Key="Display.Gradient.VertBlackWhite">Gradient dọc: Đen → Trắng</system:String>
+    <system:String x:Key="Display.Gradient.VertRedBlue">Gradient dọc: Đỏ → Xanh dương</system:String>
+    <system:String x:Key="Export.FormatPdf">PDF</system:String>
+    <system:String x:Key="Export.FormatHtml">HTML</system:String>
+    <system:String x:Key="Export.FormatJson">JSON</system:String>
+    <system:String x:Key="Settings.LangVi">Tiếng Việt</system:String>
+    <system:String x:Key="Settings.LangEn">Tiếng Anh</system:String>
 
 </ResourceDictionary>

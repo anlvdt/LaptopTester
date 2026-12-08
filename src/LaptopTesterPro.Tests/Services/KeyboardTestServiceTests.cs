@@ -139,4 +139,30 @@ public class KeyboardTestServiceTests
             .Should().Be(LaptopTesterPro.Core.Models.KeyStatus.Working);
         report.FailedKeys.Should().Be(0);
     }
+
+    [Fact]
+    public async Task StartTestAsync_OverlappingSessionCancellation_DoesNotStopNewerSession()
+    {
+        using var sut = new KeyboardTestService();
+        using var cts1 = new CancellationTokenSource();
+        using var cts2 = new CancellationTokenSource();
+
+        var run1 = sut.StartTestAsync(cts1.Token);
+        await Task.Delay(30);
+
+        // Start a second session before cancelling run1 (simulating fast reset)
+        var run2 = sut.StartTestAsync(cts2.Token);
+        await Task.Delay(30);
+
+        cts1.Cancel();
+        await run1;
+
+        // Run2 must still be running (EndTime == null) until cts2 is cancelled
+        var midReport = sut.GetCurrentReport();
+        midReport.EndTime.Should().BeNull();
+
+        cts2.Cancel();
+        var finalReport = await run2;
+        finalReport.EndTime.Should().NotBeNull();
+    }
 }

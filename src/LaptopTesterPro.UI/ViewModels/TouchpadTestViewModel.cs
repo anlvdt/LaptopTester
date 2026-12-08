@@ -112,8 +112,29 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         GestureTests.Add(new GestureTestItem("ThreeFingerSwipe", L("touchpad.gestureThreeFingerSwipe"), L("touchpad.gestureThreeFingerSwipeDesc"), false));
     }
 
+    private Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return Task.CompletedTask;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
+        }
+
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
+    }
+
     private async Task LoadTouchpadInfoAsync()
     {
+        if (_disposed) return;
         if (_touchpadService == null)
         {
             TouchpadInfo = L("touchpad.serviceError");
@@ -130,37 +151,53 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         try
         {
             var info = await _touchpadService.GetTouchpadInfoAsync();
-            TouchpadInfo = info.DeviceName;
-            TouchpadDriver = DetectTouchpadDriver(info.DeviceName);
-            TouchpadManufacturer = DetectTouchpadManufacturer(info.DeviceName);
-            IsPresent = info.IsPresent;
-            MultiTouchSupported = info.MaxTouchPoints > 1;
-            MaxTouchPoints = info.MaxTouchPoints;
-            IsPrecision = info.SupportsPrecision;
+            if (_disposed) return;
+
+            var driver = DetectTouchpadDriver(info.DeviceName);
+            var manufacturer = DetectTouchpadManufacturer(info.DeviceName);
+            var multiTouch = info.MaxTouchPoints > 1;
+            Dictionary<string, string>? settings = null;
 
             // Load detailed precision settings
-            if (IsPrecision && _touchpadService is TouchpadTestService tps)
+            if (info.SupportsPrecision && _touchpadService is TouchpadTestService tps)
             {
                 try
                 {
-                    var settings = await tps.GetPrecisionSettingsAsync();
+                    settings = await tps.GetPrecisionSettingsAsync();
+                }
+                catch (Exception ex) { Serilog.Log.Debug(ex, "[Touchpad] Precision settings failed"); }
+            }
+
+            if (_disposed) return;
+
+            await RunOnUiAsync(() =>
+            {
+                TouchpadInfo = info.DeviceName;
+                TouchpadDriver = driver;
+                TouchpadManufacturer = manufacturer;
+                IsPresent = info.IsPresent;
+                MultiTouchSupported = multiTouch;
+                MaxTouchPoints = info.MaxTouchPoints;
+                IsPrecision = info.SupportsPrecision;
+
+                if (settings != null)
+                {
                     PrecisionSettings.Clear();
                     foreach (var kvp in settings)
                     {
                         PrecisionSettings.Add(new PrecisionSettingItem(kvp.Key, kvp.Value));
                     }
                 }
-                catch (Exception ex) { Serilog.Log.Debug(ex, "[Touchpad] Precision settings failed"); }
-            }
 
-            if (!IsPresent)
-            {
-                StatusMessage = L("touchpad.noTouchpad");
-            }
+                if (!IsPresent)
+                {
+                    StatusMessage = L("touchpad.noTouchpad");
+                }
+            });
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Error: {ex.Message}";
+            await RunOnUiAsync(() => StatusMessage = $"Error: {ex.Message}");
         }
     }
 

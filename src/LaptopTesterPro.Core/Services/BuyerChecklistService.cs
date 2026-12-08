@@ -105,29 +105,29 @@ public class BuyerChecklistService : IBuyerChecklistService
             ref passCount, ref totalItems);
 
         // 7. WiFi/BT/USB
-        var networkTest = FindTest(report, "wifi", "network", "bluetooth");
-        var usbTest = FindTest(report, "usb", "port");
-        var networkOk = PassedIfTested(networkTest);
-        var usbOk = PassedIfTested(usbTest);
+        var networkTests = FindTests(report, "wifi", "network", "bluetooth");
+        var usbTests = FindTests(report, "usb", "port");
+        var networkOk = AggregateTests(networkTests);
+        var usbOk = AggregateTests(usbTests);
         bool? connectivityOk = (networkOk == null && usbOk == null)
             ? null
             : (networkOk ?? true) && (usbOk ?? true);
         AddItem(items, "WiFi/Bluetooth/USB hoạt động",
-            $"WiFi: {StatusIcon(networkTest)} | USB: {StatusIcon(usbTest)}",
+            $"WiFi/BT: {AggregateIcon(networkTests)} | USB: {AggregateIcon(usbTests)}",
             connectivityOk,
             "Kiểm tra kết nối mạng và các cổng ngoại vi",
             ref passCount, ref totalItems);
 
         // 8. Camera/Mic/Speaker
-        var cameraTest = FindTest(report, "camera", "webcam");
-        var audioTest = FindTest(report, "audio", "speaker", "mic", "loa");
-        var cameraOk = PassedIfTested(cameraTest);
-        var audioOk = PassedIfTested(audioTest);
+        var cameraTests = FindTests(report, "camera", "webcam");
+        var audioTests = FindTests(report, "audio", "speaker", "mic", "loa");
+        var cameraOk = AggregateTests(cameraTests);
+        var audioOk = AggregateTests(audioTests);
         bool? multimediaOk = (cameraOk == null && audioOk == null)
             ? null
             : (cameraOk ?? true) && (audioOk ?? true);
         AddItem(items, "Camera/Mic/Loa hoạt động",
-            $"Camera: {StatusIcon(cameraTest)} | Audio: {StatusIcon(audioTest)}",
+            $"Camera: {AggregateIcon(cameraTests)} | Audio: {AggregateIcon(audioTests)}",
             multimediaOk,
             "Kiểm tra webcam, microphone và loa",
             ref passCount, ref totalItems);
@@ -260,6 +260,13 @@ public class BuyerChecklistService : IBuyerChecklistService
             keywords.Any(k => t.TestName.Contains(k, StringComparison.OrdinalIgnoreCase)));
     }
 
+    private static List<TestResult> FindTests(FullTestReport report, params string[] keywords)
+    {
+        return report.TestResults
+            .Where(t => keywords.Any(k => t.TestName.Contains(k, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
     private static bool? PassedIfTested(TestResult? test)
     {
         if (test == null || test.Status is TestStatus.NotStarted or TestStatus.Skipped)
@@ -267,9 +274,35 @@ public class BuyerChecklistService : IBuyerChecklistService
         return test.Status == TestStatus.Passed;
     }
 
+    private static bool? AggregateTests(IReadOnlyList<TestResult> tests)
+    {
+        bool anyTested = false;
+        bool allPassed = true;
+        foreach (var t in tests)
+        {
+            if (t.Status is TestStatus.NotStarted or TestStatus.Skipped)
+                continue;
+            anyTested = true;
+            if (t.Status != TestStatus.Passed)
+                allPassed = false;
+        }
+        return anyTested ? allPassed : null;
+    }
+
     internal static bool IsPanelIndicator(SpoofingIndicator indicator) =>
         indicator.Component.StartsWith("Panel", StringComparison.OrdinalIgnoreCase)
         || indicator.Component.Equals("Display", StringComparison.OrdinalIgnoreCase);
+
+    private static string AggregateIcon(IReadOnlyList<TestResult> tests)
+    {
+        var agg = AggregateTests(tests);
+        return agg switch
+        {
+            true => "✓",
+            false => "✗",
+            null => "?"
+        };
+    }
 
     private static string StatusIcon(TestResult? test)
     {

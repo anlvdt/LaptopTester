@@ -50,8 +50,7 @@ public partial class DarkComboBox : UserControl
     {
         if (string.IsNullOrEmpty(Placeholder))
         {
-            try { Placeholder = FindResource("Common.Select") as string ?? "Select..."; }
-            catch { Placeholder = "Select..."; }
+            Placeholder = TryFindResource("Common.Select") as string ?? "Select...";
         }
         UpdateSelectedText();
         BuildOptions();
@@ -83,12 +82,12 @@ public partial class DarkComboBox : UserControl
         if (string.IsNullOrEmpty(SelectedValue))
         {
             SelectedText.Text = Placeholder;
-            SelectedText.Foreground = (Brush)FindResource("TextSecondary");
+            SelectedText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         }
         else
         {
             SelectedText.Text = SelectedValue;
-            SelectedText.Foreground = (Brush)FindResource("TextPrimary");
+            SelectedText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         }
     }
 
@@ -140,20 +139,24 @@ public partial class DarkComboBox : UserControl
                 FontSize = 14,
                 Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(0),
-                Style = itemStyle,
-                Background = isSelected
-                    ? (Brush)FindResource("AccentSubtle")
-                    : Brushes.Transparent,
-                Foreground = isSelected
-                    ? (Brush)FindResource("AccentLight")
-                    : (Brush)FindResource("TextPrimary")
+                Style = itemStyle
             };
+            if (isSelected)
+            {
+                btn.SetResourceReference(BackgroundProperty, "AccentSubtle");
+                btn.SetResourceReference(ForegroundProperty, "AccentLight");
+            }
+            else
+            {
+                btn.Background = Brushes.Transparent;
+                btn.SetResourceReference(ForegroundProperty, "TextPrimary");
+            }
             System.Windows.Automation.AutomationProperties.SetName(btn, item);
 
             btn.MouseEnter += (_, _) =>
             {
                 if (!isSelected)
-                    btn.Background = (Brush)FindResource("SurfaceHover");
+                    btn.SetResourceReference(BackgroundProperty, "SurfaceHover");
             };
             btn.MouseLeave += (_, _) =>
             {

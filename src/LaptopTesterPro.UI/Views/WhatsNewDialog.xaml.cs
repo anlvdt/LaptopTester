@@ -74,6 +74,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "3.9.2" => new[]
+            {
+                L("whatsnew.v392.1",
+                    "LaptopTester 3.9.2 (GNU GPL v3.0, mở khóa 100%) — sửa toàn diện lỗi Core/UI/XAML cho âm thanh, SMART, phần cứng, stress pin và vòng đời ViewModel",
+                    "LaptopTester 3.9.2 (GNU GPL v3.0, 100% unlocked) — comprehensive Core/UI/XAML audit fixes across audio, SMART, hardware, battery stress, and lifecycle safety"),
+                L("whatsnew.v392.2",
+                    "Nâng cấp thanh điều hướng & tab Cài đặt tương thích chuẩn UI Automation, gắn AutomationId trên 43 màn hình và sửa lỗi cắt nút/hiển thị biểu tượng",
+                    "Upgraded main navigation & Settings tabs for native UI Automation, standardized AutomationIds across 43 views, and fixed layout clipping/icon rendering"),
+                L("whatsnew.v392.3",
+                    "Mở rộng 40 bộ unit test Core/ViewModel, thêm test Firebase Cloud Functions và bổ sung kiểm thử giao diện E2E tự động bằng agent-desktop trên Windows",
+                    "Expanded 40 Core/ViewModel test suites, Firebase Cloud Functions tests, and automated headless agent-desktop Windows E2E verification"),
+            },
             "3.9.1" => new[]
             {
                 L("whatsnew.v391.1",

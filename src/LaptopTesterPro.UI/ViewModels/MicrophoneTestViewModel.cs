@@ -83,15 +83,36 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         _ = LoadMicrophoneInfoAsync();
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     private void OnInputLevelChanged(object? sender, double level)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+
+        void Apply()
         {
             if (_disposed) return;
             InputLevel = level;
             if (level > PeakLevel) PeakLevel = level;
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
     }
 
     private async Task LoadMicrophoneInfoAsync()
@@ -108,6 +129,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         try
         {
             var info = await _microphoneService.GetMicrophoneInfoAsync();
+            if (_disposed) return;
             MicrophoneName = info.DeviceName;
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels} channels";
@@ -145,7 +167,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
 
     private async Task StartRecordingInternalAsync(int durationSeconds)
     {
-        if (IsRecording) return;
+        if (_disposed || IsRecording) return;
 
         if (_microphoneService == null)
         {
@@ -156,8 +178,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         _aborted = false;
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
 
         IsRecording = true;
         HasRecording = false;
@@ -186,11 +207,13 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsRecording = false;
-            InputLevel = 0;
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+            {
+                IsRecording = false;
+                InputLevel = 0;
+            }
 
             var cancelledOrDisposed = _aborted || _disposed || failed;
             if (!cancelledOrDisposed)
@@ -203,26 +226,32 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
                     try
                     {
                         var (noiseRms, noiseFloorDb) = await micService.MeasureNoiseFloorAsync();
-                        NoiseFloorDb = noiseFloorDb;
-                        SignalToNoiseRatio = micService.CalculateSNR(micService.LastRecordedData, noiseRms);
+                        if (!_disposed)
+                        {
+                            NoiseFloorDb = noiseFloorDb;
+                            SignalToNoiseRatio = micService.CalculateSNR(micService.LastRecordedData, noiseRms);
+                        }
                     }
                     catch (Exception ex) { Serilog.Log.Debug(ex, "[Microphone] Noise floor measurement failed"); }
                 }
 
-                StatusMessage = HasRecording
-                    ? MicrophoneWorking
-                        ? L("microphone.recordingComplete")
-                        : $"⚠ {L("microphone.noSound")}"
-                    : L("microphone.tooShort");
-
-                if (HasRecording)
+                if (!_disposed)
                 {
-                    var status = MicrophoneWorking ? TestStatus.Passed : TestStatus.Failed;
-                    var details = MicrophoneWorking
-                        ? $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
-                          (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "")
-                        : L("microphone.noSoundDetected");
-                    TestResultsStore.Instance.UpdateResult(TestNames.Microphone, status, details);
+                    StatusMessage = HasRecording
+                        ? MicrophoneWorking
+                            ? L("microphone.recordingComplete")
+                            : $"⚠ {L("microphone.noSound")}"
+                        : L("microphone.tooShort");
+
+                    if (HasRecording)
+                    {
+                        var status = MicrophoneWorking ? TestStatus.Passed : TestStatus.Failed;
+                        var details = MicrophoneWorking
+                            ? $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
+                              (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "")
+                            : L("microphone.noSoundDetected");
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, status, details);
+                    }
                 }
             }
         }
@@ -232,7 +261,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
     {
         try
         {
-            while (!ct.IsCancellationRequested && IsRecording)
+            while (!ct.IsCancellationRequested && IsRecording && !_disposed)
             {
                 RecordingDuration = (DateTime.Now - _recordingStartTime).TotalSeconds;
 
@@ -254,35 +283,36 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StopRecording()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
         _microphoneService?.StopRecording();
     }
 
     public void Deactivate()
     {
         _aborted = true;
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
         _microphoneService?.StopRecording();
     }
 
     [RelayCommand]
     private async Task PlayRecordingAsync()
     {
-        if (!HasRecording || IsPlaying) return;
+        if (_disposed || _aborted || !HasRecording || IsPlaying) return;
 
         IsPlaying = true;
         StatusMessage = L("microphone.playing");
 
+        var succeeded = false;
         try
         {
             if (_microphoneService == null)
             {
                 StatusMessage = L("common.noRecording");
-                IsPlaying = false;
                 return;
             }
 
             await _microphoneService.PlayRecordingAsync();
+            succeeded = !_disposed && !_aborted;
         }
         catch (Exception ex)
         {
@@ -292,7 +322,8 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         finally
         {
             IsPlaying = false;
-            StatusMessage = L("microphone.playbackComplete");
+            if (succeeded)
+                StatusMessage = L("microphone.playbackComplete");
         }
     }
 

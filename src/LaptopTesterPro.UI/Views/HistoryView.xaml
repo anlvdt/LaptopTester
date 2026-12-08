@@ -25,7 +25,9 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="{DynamicResource History.Compare}" Command="{Binding ToggleCompareModeCommand}" Margin="0,0,8,0">
+                <Button Content="{DynamicResource History.Compare}" Command="{Binding ToggleCompareModeCommand}" Margin="0,0,8,0"
+                        AutomationProperties.Name="{DynamicResource History.Compare}"
+                        AutomationProperties.AutomationId="HistoryCompareButton">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                             <Style.Triggers>
@@ -38,8 +40,12 @@
                     </Button.Style>
                 </Button>
                 <Button Content="{DynamicResource History.ClearAll}" Command="{Binding ClearAllHistoryCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
-                        Foreground="{DynamicResource Error}"/>
-                <Button Content="{DynamicResource History.Refresh}" Command="{Binding RefreshCommand}" Style="{DynamicResource SecondaryButton}"/>
+                        Foreground="{DynamicResource Error}"
+                        AutomationProperties.Name="{DynamicResource History.ClearAll}"
+                        AutomationProperties.AutomationId="HistoryClearAllButton"/>
+                <Button Content="{DynamicResource History.Refresh}" Command="{Binding RefreshCommand}" Style="{DynamicResource SecondaryButton}"
+                        AutomationProperties.Name="{DynamicResource History.Refresh}"
+                        AutomationProperties.AutomationId="HistoryRefreshButton"/>
             </StackPanel>
         </Grid>
 
@@ -48,7 +54,9 @@
             <StackPanel>
                 <!-- Quick Filters Row -->
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                    <Button Content="{DynamicResource History.Today}" Command="{Binding QuickFilterCommand}" CommandParameter="Today" Margin="0,0,8,0">
+                    <Button Content="{DynamicResource History.Today}" Command="{Binding QuickFilterCommand}" CommandParameter="Today" Margin="0,0,8,0"
+                            AutomationProperties.Name="{DynamicResource History.Today}"
+                            AutomationProperties.AutomationId="HistoryTodayFilterButton">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                                 <Setter Property="Padding" Value="12,6"/>
@@ -62,7 +70,9 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="{DynamicResource History.ThisWeek}" Command="{Binding QuickFilterCommand}" CommandParameter="Week" Margin="0,0,8,0">
+                    <Button Content="{DynamicResource History.ThisWeek}" Command="{Binding QuickFilterCommand}" CommandParameter="Week" Margin="0,0,8,0"
+                            AutomationProperties.Name="{DynamicResource History.ThisWeek}"
+                            AutomationProperties.AutomationId="HistoryWeekFilterButton">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                                 <Setter Property="Padding" Value="12,6"/>
@@ -76,7 +86,9 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="{DynamicResource History.ThisMonth}" Command="{Binding QuickFilterCommand}" CommandParameter="Month" Margin="0,0,16,0">
+                    <Button Content="{DynamicResource History.ThisMonth}" Command="{Binding QuickFilterCommand}" CommandParameter="Month" Margin="0,0,16,0"
+                            AutomationProperties.Name="{DynamicResource History.ThisMonth}"
+                            AutomationProperties.AutomationId="HistoryMonthFilterButton">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                                 <Setter Property="Padding" Value="12,6"/>
@@ -98,7 +110,9 @@
                                    Foreground="{DynamicResource TextSecondary}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0"/>
-                        <ComboBox SelectedValue="{Binding CurrentSort}" Width="150" VerticalAlignment="Center">
+                        <ComboBox SelectedValue="{Binding CurrentSort}" SelectedValuePath="Tag" MinWidth="195" VerticalAlignment="Center"
+                                  AutomationProperties.Name="{DynamicResource History.SortBy}"
+                                  AutomationProperties.AutomationId="HistorySortComboBox">
                             <ComboBoxItem Content="{DynamicResource History.SortDateDesc}" Tag="DateDesc" IsSelected="True"/>
                             <ComboBoxItem Content="{DynamicResource History.SortDateAsc}" Tag="DateAsc"/>
                             <ComboBoxItem Content="{DynamicResource History.SortStatus}" Tag="StatusDesc"/>
@@ -121,7 +135,9 @@
                              Background="{DynamicResource Surface}" Foreground="{DynamicResource TextPrimary}"
                              BorderBrush="{DynamicResource BorderBrush}" Padding="10,8" FontSize="{DynamicResource BodyFontSize}"
                              VerticalAlignment="Center" Margin="0,0,12,0"
-                             CaretBrush="{DynamicResource TextPrimary}">
+                             CaretBrush="{DynamicResource TextPrimary}"
+                             AutomationProperties.Name="{DynamicResource History.SearchPlaceholder}"
+                             AutomationProperties.AutomationId="HistorySearchTextBox">
                         <TextBox.Style>
                             <Style TargetType="TextBox">
                                 <Setter Property="Template">
@@ -166,23 +182,34 @@
                                                SelectedValue="{Binding FilterStatus}"
                                                Width="140"
                                                Placeholder="{DynamicResource Common.All}"
-                                               Loaded="StatusComboBox_Loaded"/>
+                                               Loaded="StatusComboBox_Loaded"
+                                               AutomationProperties.Name="{DynamicResource History.StatusLabel}"
+                                               AutomationProperties.AutomationId="HistoryStatusComboBox"/>
                     </StackPanel>
 
                     <!-- Date Filter -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <controls:DarkDatePicker SelectedDate="{Binding FilterDateFrom}" Width="140" Margin="0,0,8,0"/>
+                        <controls:DarkDatePicker SelectedDate="{Binding FilterDateFrom}" Width="140" Margin="0,0,8,0"
+                                                 AutomationProperties.Name="{DynamicResource History.DateFrom}"
+                                                 AutomationProperties.AutomationId="HistoryDateFromPicker"/>
                         <TextBlock Text="{DynamicResource History.DateTo}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0"
                                    Foreground="{DynamicResource TextSecondary}"
                                    Style="{DynamicResource SmallText}"/>
-                        <controls:DarkDatePicker SelectedDate="{Binding FilterDateTo}" Width="140"/>
+                        <controls:DarkDatePicker SelectedDate="{Binding FilterDateTo}" Width="140"
+                                                 AutomationProperties.Name="{DynamicResource History.DateToLabel}"
+                                                 AutomationProperties.AutomationId="HistoryDateToPicker"/>
                     </StackPanel>
 
                     <!-- Clear Filters -->
-                    <Button Grid.Column="3" Content="&#xE894;" FontFamily="Segoe MDL2 Assets" Command="{Binding ClearFiltersCommand}"
-                            Style="{DynamicResource DarkIconButton}" Width="32" Height="32" ToolTip="{DynamicResource History.ClearFilters}" AutomationProperties.Name="{DynamicResource History.ClearFilters}"/>
+                    <Button Grid.Column="3" Command="{Binding ClearFiltersCommand}"
+                            Style="{DynamicResource DarkIconButton}" Width="44" Height="44" ToolTip="{DynamicResource History.ClearFilters}"
+                            AutomationProperties.Name="{DynamicResource History.ClearFilters}"
+                            AutomationProperties.AutomationId="HistoryClearFiltersButton">
+                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Button>
                 </Grid>
 
                 <!-- Active Filters Tags -->
@@ -201,11 +228,12 @@
                                     <Button Padding="0" Margin="6,0,0,0"
                                             Command="{Binding DataContext.RemoveFilterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}"
-                                            Style="{DynamicResource DarkIconButton}" Width="18" Height="18"
+                                            Style="{DynamicResource DarkIconButton}" Width="24" Height="24" MinWidth="24" MinHeight="24"
                                             ToolTip="{DynamicResource Common.Close}"
-                                            AutomationProperties.Name="{DynamicResource Common.Close}">
+                                            AutomationProperties.Name="{DynamicResource Common.Close}"
+                                            AutomationProperties.AutomationId="HistoryRemoveFilterButton">
                                         <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                     </Button>
                                 </StackPanel>
                             </Border>
@@ -225,24 +253,26 @@
                     <TextBlock Text="&#xE81C;" Style="{DynamicResource EmptyStateIcon}"/>
                     <TextBlock Text="{DynamicResource History.NoHistory}" Style="{DynamicResource EmptyStateTitle}"/>
                     <TextBlock Text="{DynamicResource History.NoHistoryDesc}" Style="{DynamicResource EmptyStateDescription}"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="0,0,10,0"
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                                 Command="{Binding StartShopCheckoutCommand}"
-                                AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}">
-                            <StackPanel Orientation="Horizontal">
+                                AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}"
+                                AutomationProperties.AutomationId="HistoryEmptyStartCheckoutButton">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
                                 <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="{DynamicResource History.EmptyStartCheckout}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10"
+                        <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                                 Command="{Binding StartQuickTestCommand}"
-                                AutomationProperties.Name="{DynamicResource History.EmptyStartQuick}">
-                            <StackPanel Orientation="Horizontal">
+                                AutomationProperties.Name="{DynamicResource History.EmptyStartQuick}"
+                                AutomationProperties.AutomationId="HistoryEmptyStartQuickButton">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
                                 <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="{DynamicResource History.EmptyStartQuick}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -263,7 +293,8 @@
                         <Button Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="16,8"
                                 Command="{Binding ClearFiltersCommand}"
                                 Content="{DynamicResource History.ClearFilters}"
-                                AutomationProperties.Name="{DynamicResource History.ClearFilters}"/>
+                                AutomationProperties.Name="{DynamicResource History.ClearFilters}"
+                                AutomationProperties.AutomationId="HistoryEmptyClearFiltersButton"/>
                     </StackPanel>
                 </Border>
 
@@ -271,10 +302,13 @@
                 <ListBox ItemsSource="{Binding Sessions}"
                          SelectedItem="{Binding SelectedSession, Mode=OneWay}"
                          SelectionChanged="OnSessionSelectionChanged"
+                         PreviewKeyDown="OnSessionsListPreviewKeyDown"
                          Background="Transparent" BorderThickness="0"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
                          VirtualizingPanel.IsVirtualizing="True"
                          VirtualizingPanel.VirtualizationMode="Recycling"
+                         AutomationProperties.Name="{DynamicResource History.Title}"
+                         AutomationProperties.AutomationId="HistorySessionsListBox"
                          Visibility="{Binding HasNoFilteredResults, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
@@ -492,7 +526,9 @@
 
                                         <!-- Actions -->
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{DynamicResource DarkIconButton}" Width="32" Height="32" AutomationProperties.Name="{DynamicResource History.Delete}" ToolTip="{DynamicResource History.Delete}"/>
+                                            <Button Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" AutomationProperties.Name="{DynamicResource History.Delete}" AutomationProperties.AutomationId="HistoryDeleteSessionButton" ToolTip="{DynamicResource History.Delete}">
+                                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                            </Button>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -505,7 +541,8 @@
                         Visibility="{Binding IsCompareMode, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding SelectedForCompare.Count, StringFormat='{}{0}/3'}" Style="{DynamicResource CardDescription}" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                        <Button Content="{DynamicResource History.Compare}" Command="{Binding CompareSelectedCommand}" Style="{DynamicResource PrimaryButton}"/>
+                        <Button Content="{DynamicResource History.Compare}" Command="{Binding CompareSelectedCommand}" Style="{DynamicResource PrimaryButton}"
+                                AutomationProperties.Name="{DynamicResource History.Compare}" AutomationProperties.AutomationId="HistoryCompareSelectedButton"/>
                     </StackPanel>
                 </Border>
 
@@ -516,7 +553,9 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,16">
                                 <TextBlock Text="{DynamicResource History.Details}" Style="{DynamicResource CardTitle}"/>
-                                <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Command="{Binding CloseDetailsCommand}" Style="{DynamicResource DarkIconButton}" HorizontalAlignment="Right" Width="28" Height="28" AutomationProperties.Name="{DynamicResource Common.Close}" ToolTip="{DynamicResource Common.Close}"/>
+                                <Button Command="{Binding CloseDetailsCommand}" Style="{DynamicResource DarkIconButton}" HorizontalAlignment="Right" Width="44" Height="44" AutomationProperties.Name="{DynamicResource Common.Close}" AutomationProperties.AutomationId="HistoryCloseDetailsButton" ToolTip="{DynamicResource Common.Close}">
+                                    <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                </Button>
                             </Grid>
 
                             <TextBlock Text="{Binding SelectedSession.MachineName}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>

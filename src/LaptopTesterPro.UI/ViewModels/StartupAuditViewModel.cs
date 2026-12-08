@@ -10,6 +10,7 @@ public partial class StartupAuditViewModel : ObservableObject, IDisposable
     private readonly IStartupAuditService _auditService;
     private readonly ILocalizationService _loc;
     private CancellationTokenSource? _cts;
+    private bool _disposed;
 
     private string L(string key) => _loc.Get(key) ?? key;
 
@@ -36,10 +37,17 @@ public partial class StartupAuditViewModel : ObservableObject, IDisposable
         StatusMessage = L("startupAudit.prompt");
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     [RelayCommand]
     private async Task AnalyzeAsync()
     {
-        if (IsBusy) return;
+        if (_disposed || IsBusy) return;
 
         IsBusy = true;
         HasResult = false;
@@ -51,13 +59,16 @@ public partial class StartupAuditViewModel : ObservableObject, IDisposable
         MediumRiskCount = 0;
         LowRiskCount = 0;
         UnknownRiskCount = 0;
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        CancelSafe(oldCts);
 
         StatusMessage = L("startupAudit.scanning");
 
         try
         {
-            var report = await _auditService.AnalyzeAsync(_cts.Token).ConfigureAwait(true);
+            var report = await _auditService.AnalyzeAsync(cts.Token).ConfigureAwait(true);
+            if (_disposed || cts.IsCancellationRequested) return;
             ApplyReport(report);
         }
         catch (OperationCanceledException)
@@ -73,16 +84,17 @@ public partial class StartupAuditViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsBusy = false;
-            _cts?.Dispose();
-            _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
+            cts.Dispose();
+            if (cleared)
+                IsBusy = false;
         }
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
     }
 
     private void ApplyReport(StartupAuditReport report)
@@ -184,8 +196,11 @@ public partial class StartupAuditViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
+        if (_disposed) return;
+        _disposed = true;
+        var cts = Interlocked.Exchange(ref _cts, null);
+        CancelSafe(cts);
+        GC.SuppressFinalize(this);
     }
 }
 

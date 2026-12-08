@@ -93,8 +93,9 @@
                 <Button Style="{DynamicResource TestPrimaryAction}"
                         Command="{Binding NavigateToShopCheckoutCommand}"
                         Margin="0,0,8,6"
-                        AutomationProperties.Name="{DynamicResource Dashboard.ShopCheckout}">
-                    <StackPanel Orientation="Horizontal">
+                        AutomationProperties.Name="{DynamicResource Dashboard.ShopCheckout}"
+                        AutomationProperties.AutomationId="DashboardShopCheckoutButton">
+                    <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                         <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                         <TextBlock Text="{DynamicResource Dashboard.ShopCheckout}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
@@ -102,8 +103,9 @@
                 <Button Style="{DynamicResource SecondaryButton}"
                         Command="{Binding NavigateToQuickTestCommand}"
                         MinHeight="44" Padding="18,10" Margin="0,0,0,6"
-                        AutomationProperties.Name="{DynamicResource Dashboard.QuickTest}">
-                    <StackPanel Orientation="Horizontal">
+                        AutomationProperties.Name="{DynamicResource Dashboard.QuickTest}"
+                        AutomationProperties.AutomationId="DashboardQuickTestButton">
+                    <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                         <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                         <TextBlock Text="{DynamicResource Dashboard.QuickTest}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                     </StackPanel>
@@ -119,8 +121,9 @@
                 <UniformGrid x:Name="RecommendedGrid" Columns="3">
                     <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
                             Command="{Binding NavigateToShopCheckoutCommand}"
-                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendCheckoutTitle}">
-                        <Grid>
+                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendCheckoutTitle}"
+                            AutomationProperties.AutomationId="DashboardRecommendCheckoutButton">
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -138,8 +141,9 @@
                     </Button>
                     <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
                             Command="{Binding NavigateToQuickTestCommand}"
-                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendQuickTitle}">
-                        <Grid>
+                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendQuickTitle}"
+                            AutomationProperties.AutomationId="DashboardRecommendQuickButton">
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -157,8 +161,9 @@
                     </Button>
                     <Button Style="{DynamicResource RecommendCard}"
                             Command="{Binding NavigateToWorkflowCommand}"
-                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendWorkflowTitle}">
-                        <Grid>
+                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendWorkflowTitle}"
+                            AutomationProperties.AutomationId="DashboardRecommendWorkflowButton">
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>

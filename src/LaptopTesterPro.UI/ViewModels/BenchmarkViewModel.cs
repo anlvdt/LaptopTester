@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
@@ -149,20 +149,67 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] Ignore errors : {ex.Message}"); }
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return Task.CompletedTask;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
+        }
+
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) action();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            action();
+        }
+    }
+
     private void StartRealtimeMonitoring()
     {
-        _realtimeTimer?.Stop();
-        _realtimeTimer?.Dispose();
-        _realtimeTimer = new System.Timers.Timer(500); // Update every 500ms
-        _realtimeTimer.Elapsed += (s, e) => UpdateRealtimeStats();
-        _realtimeTimer.Start();
+        StopRealtimeMonitoring();
+        var timer = new System.Timers.Timer(500); // Update every 500ms
+        timer.Elapsed += (s, e) => UpdateRealtimeStats();
+        _realtimeTimer = timer;
+        timer.Start();
     }
 
     private void StopRealtimeMonitoring()
     {
-        _realtimeTimer?.Stop();
-        _realtimeTimer?.Dispose();
-        _realtimeTimer = null;
+        var timer = Interlocked.Exchange(ref _realtimeTimer, null);
+        timer?.Stop();
+        timer?.Dispose();
     }
 
     private double _lastTemperature;
@@ -173,7 +220,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
 
     private void UpdateRealtimeStats()
     {
-        if (!IsTesting) return;
+        if (_disposed || !IsTesting) return;
         // Never run WMI on UI thread — timer callback + Dispatcher.Invoke was janking the UI
         if (System.Threading.Interlocked.CompareExchange(ref _statsBusy, 1, 0) != 0) return;
 
@@ -181,6 +228,8 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         {
             try
             {
+                if (_disposed || !IsTesting) return;
+
                 double cpu = _lastCpuUsage;
                 try
                 {
@@ -197,17 +246,15 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                     System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] CPU usage WMI failed: {ex.Message}");
                 }
 
-                var dispatcher = System.Windows.Application.Current?.Dispatcher;
-                if (dispatcher != null)
+                if (_disposed || !IsTesting) return;
+
+                await RunOnUiAsync(() =>
                 {
-                    await dispatcher.InvokeAsync(() =>
-                    {
-                        if (!IsTesting) return;
-                        _lastCpuUsage = cpu;
-                        CpuUsage = cpu;
-                        IsOverheating = _lastTemperature > 90 && _lastTemperature <= 120;
-                    });
-                }
+                    if (_disposed || !IsTesting) return;
+                    _lastCpuUsage = cpu;
+                    CpuUsage = cpu;
+                    IsOverheating = _lastTemperature > 90 && _lastTemperature <= 120;
+                }).ConfigureAwait(false);
 
                 await UpdateGpuLoadAsync().ConfigureAwait(false);
             }
@@ -229,19 +276,18 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
 
     private async Task UpdateGpuLoadAsync()
     {
-        if (_temperatureService == null || !IsTesting) return;
+        if (_disposed || _temperatureService == null || !IsTesting) return;
         try
         {
-            var load = await _temperatureService.GetGpuLoadPercentAsync();
-            var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher != null)
+            var load = await _temperatureService.GetGpuLoadPercentAsync().ConfigureAwait(false);
+            if (_disposed || !IsTesting) return;
+
+            await RunOnUiAsync(() =>
             {
-                await dispatcher.InvokeAsync(() =>
-                {
-                    _lastGpuUsage = load;
-                    GpuUsage = load;
-                });
-            }
+                if (_disposed || !IsTesting) return;
+                _lastGpuUsage = load;
+                GpuUsage = load;
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -264,9 +310,11 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
             }
 
             var cpuInfo = await _hardwareService.GetCpuInfoAsync();
+            if (_disposed) return;
             CpuName = cpuInfo.Name;
 
             var gpuList = await _hardwareService.GetGpuInfoAsync();
+            if (_disposed) return;
             var gpuInfo = gpuList.FirstOrDefault();
             if (gpuInfo != null)
             {
@@ -278,9 +326,16 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
             }
 
             var ramInfo = await _hardwareService.GetRamInfoAsync();
+            if (_disposed) return;
             var totalGB = ramInfo.TotalCapacity / (1024.0 * 1024 * 1024);
-            var memType = !string.IsNullOrEmpty(ramInfo.MemoryType) ? ramInfo.MemoryType : "DDR";
-            MemoryInfo = $"{totalGB:F0}GB {memType}-{ramInfo.Speed}";
+            var rawType = ramInfo.MemoryType?.Trim();
+            var hasType = !string.IsNullOrWhiteSpace(rawType) &&
+                          !rawType.Equals("Unknown", StringComparison.OrdinalIgnoreCase);
+            MemoryInfo = ramInfo.Speed > 0
+                ? $"{totalGB:F0}GB {(hasType ? rawType : "DDR")}-{ramInfo.Speed}"
+                : hasType
+                    ? $"{totalGB:F0}GB {rawType}"
+                    : $"{totalGB:F0}GB";
         }
         catch (Exception ex)
         {
@@ -306,12 +361,11 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RunAllBenchmarksAsync()
     {
-        if (IsTesting) return;
+        if (_disposed || IsTesting) return;
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsTesting = true;
         TestProgress = 0;
         ResetScores();
@@ -347,25 +401,26 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            StopRealtimeMonitoring();
-            RestoreLastStats();
-            IsTesting = false;
-            CurrentPhase = "";
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+            {
+                StopRealtimeMonitoring();
+                RestoreLastStats();
+                IsTesting = false;
+                CurrentPhase = "";
+            }
         }
     }
 
     [RelayCommand]
     private async Task RunCpuBenchmarkAsync()
     {
-        if (IsTesting) return;
+        if (_disposed || IsTesting) return;
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsTesting = true;
         TestProgress = 0;
         SingleCoreScore = 0;
@@ -388,25 +443,26 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            StopRealtimeMonitoring();
-            RestoreLastStats();
-            IsTesting = false;
-            CurrentPhase = "";
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+            {
+                StopRealtimeMonitoring();
+                RestoreLastStats();
+                IsTesting = false;
+                CurrentPhase = "";
+            }
         }
     }
 
     [RelayCommand]
     private async Task RunGpuBenchmarkAsync()
     {
-        if (IsTesting) return;
+        if (_disposed || IsTesting) return;
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsTesting = true;
         TestProgress = 0;
         GpuScore = 0;
@@ -428,25 +484,26 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            StopRealtimeMonitoring();
-            RestoreLastStats();
-            IsTesting = false;
-            CurrentPhase = "";
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+            {
+                StopRealtimeMonitoring();
+                RestoreLastStats();
+                IsTesting = false;
+                CurrentPhase = "";
+            }
         }
     }
 
     [RelayCommand]
     private async Task RunMemoryBenchmarkAsync()
     {
-        if (IsTesting) return;
+        if (_disposed || IsTesting) return;
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsTesting = true;
         TestProgress = 0;
         MemoryReadSpeed = 0;
@@ -469,13 +526,15 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            StopRealtimeMonitoring();
-            RestoreLastStats();
-            IsTesting = false;
-            CurrentPhase = "";
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+            {
+                StopRealtimeMonitoring();
+                RestoreLastStats();
+                IsTesting = false;
+                CurrentPhase = "";
+            }
         }
     }
 
@@ -568,7 +627,8 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StopBenchmark()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
+        StopRealtimeMonitoring();
         IsTesting = false;
         StatusMessage = L("benchmark.stopped");
         CurrentPhase = "";
@@ -737,6 +797,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     
     private async Task GetAiAdviceAsync(BenchmarkTestResult result, BenchmarkComparison? comparison)
     {
+        if (_disposed) return;
         if (_aiAdvisorService == null)
         {
             AiAdvice = L("ai.serviceNotAvailable");
@@ -753,8 +814,11 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         
         IsLoadingAiAdvice = true;
         AiAdvice = L("ai.analyzing");
-        AiSections.Clear();
-        HasAiSections = false;
+        RunOnUi(() =>
+        {
+            AiSections.Clear();
+            HasAiSections = false;
+        });
         
         try
         {
@@ -769,6 +833,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                 0, // latency
                 _lastTemperature
             );
+            if (_disposed) return;
             
             if (aiResult.Success)
             {
@@ -792,7 +857,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     
     private void ParseAiSections(string rawResponse)
     {
-        if (string.IsNullOrWhiteSpace(rawResponse)) return;
+        if (_disposed || string.IsNullOrWhiteSpace(rawResponse)) return;
         
         // Parse sections from AI response
         var sectionPatterns = new Dictionary<string, string>
@@ -819,6 +884,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
             { "[KẾT LUẬN]", "Success" },
         };
         
+        var parsedSections = new List<AiAdviceSection>();
         var lines = rawResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         AiAdviceSection? currentSection = null;
         var contentBuilder = new System.Text.StringBuilder();
@@ -840,7 +906,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                         currentSection.Content = contentBuilder.ToString().Trim();
                         if (!string.IsNullOrWhiteSpace(currentSection.Content))
                         {
-                            System.Windows.Application.Current?.Dispatcher?.Invoke(() => AiSections.Add(currentSection));
+                            parsedSections.Add(currentSection);
                         }
                     }
                     
@@ -879,11 +945,17 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
             currentSection.Content = contentBuilder.ToString().Trim();
             if (!string.IsNullOrWhiteSpace(currentSection.Content))
             {
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() => AiSections.Add(currentSection));
+                parsedSections.Add(currentSection);
             }
         }
 
-        HasAiSections = AiSections.Count > 0;
+        RunOnUi(() =>
+        {
+            AiSections.Clear();
+            foreach (var section in parsedSections)
+                AiSections.Add(section);
+            HasAiSections = AiSections.Count > 0;
+        });
     }
     
 
@@ -917,7 +989,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
 
     public void Deactivate()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
         StopRealtimeMonitoring();
     }
 
@@ -927,8 +999,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         _disposed = true;
         StopRealtimeMonitoring();
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
         GC.SuppressFinalize(this);
     }
 }

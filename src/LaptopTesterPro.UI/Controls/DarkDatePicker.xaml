@@ -29,9 +29,6 @@
             <!-- Calendar Icon Button -->
             <Button x:Name="CalendarButton"
                     Grid.Column="1"
-                    Content="&#xE787;"
-                    FontFamily="Segoe MDL2 Assets"
-                    FontSize="{DynamicResource BodyFontSize}"
                     Foreground="{DynamicResource TextSecondary}"
                     Background="Transparent"
                     BorderThickness="0"
@@ -39,7 +36,10 @@
                     Padding="4,0,0,0"
                     Click="CalendarButton_Click"
                     AutomationProperties.Name="{DynamicResource DatePicker.SelectDate}"
-                    ToolTip="{DynamicResource DatePicker.SelectDate}"/>
+                    ToolTip="{DynamicResource DatePicker.SelectDate}">
+                <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
+                           Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Button>
 
             <!-- Popup with Calendar -->
             <Popup x:Name="CalendarPopup"
@@ -64,19 +64,25 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="PrevMonthBtn" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"
+                            <Button x:Name="PrevMonthBtn"
                                     Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0"
                                     Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="PrevMonth_Click"
                                     Style="{DynamicResource DarkIconButton}"
-                                    AutomationProperties.Name="{DynamicResource DatePicker.PreviousMonth}"/>
+                                    AutomationProperties.Name="{DynamicResource DatePicker.PreviousMonth}">
+                                <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Button>
                             <TextBlock x:Name="MonthYearText" Grid.Column="1"
                                        Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <Button x:Name="NextMonthBtn" Grid.Column="2" Content="&#xE76C;" FontFamily="Segoe MDL2 Assets"
+                            <Button x:Name="NextMonthBtn" Grid.Column="2"
                                     Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0"
                                     Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="NextMonth_Click"
                                     Style="{DynamicResource DarkIconButton}"
-                                    AutomationProperties.Name="{DynamicResource DatePicker.NextMonth}"/>
+                                    AutomationProperties.Name="{DynamicResource DatePicker.NextMonth}">
+                                <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Button>
                         </Grid>
 
                         <!-- Day Headers aligned to 44px columns matching DaysGrid -->

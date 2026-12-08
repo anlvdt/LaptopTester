@@ -53,7 +53,7 @@ public partial class MainWindow : Window
             // Check if should show onboarding
             if (_settingsService?.Settings.ShowOnboarding == true)
             {
-                _mainVm.NavigateToCommand.Execute("Onboarding");
+                _mainVm.StartInitialOnboarding();
             }
         }
         catch (Exception ex)
@@ -234,6 +234,12 @@ public partial class MainWindow : Window
         || mainVm.CurrentView is QuickTestWizardViewModel { WaitingForKeyboardTest: true };
 
     private void CommandPaletteBackdrop_Click(object sender, MouseButtonEventArgs e)
+    {
+        _mainVm?.CloseCommandPaletteCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void CommandPaletteClose_Click(object sender, RoutedEventArgs e)
     {
         _mainVm?.CloseCommandPaletteCommand.Execute(null);
         e.Handled = true;

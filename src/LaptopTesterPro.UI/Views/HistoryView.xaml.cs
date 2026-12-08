@@ -32,49 +32,35 @@ public partial class HistoryView : UserControl
         }
     }
 
+    private bool _suppressSelectionChanged;
+
     private void OnSessionSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is ListBox { SelectedItem: TestSession session })
-            HandleSessionAction(session);
-    }
-
-    private void OnSessionClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement element && element.DataContext is TestSession session)
+        if (_suppressSelectionChanged) return;
+        if (sender is ListBox listBox && listBox.SelectedItem is TestSession session)
         {
             HandleSessionAction(session);
+            if (DataContext is HistoryViewModel { IsCompareMode: true })
+            {
+                _suppressSelectionChanged = true;
+                try
+                {
+                    listBox.SelectedItem = null;
+                }
+                finally
+                {
+                    _suppressSelectionChanged = false;
+                }
+            }
         }
     }
 
-    private void OnSessionButtonClick(object sender, RoutedEventArgs e)
+    private void OnSessionsListPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // Prefer button DataContext; ignore nested delete button clicks (they set Handled)
-        if (e.OriginalSource is DependencyObject src)
-        {
-            var parentButton = FindParentButton(src);
-            if (parentButton != null && parentButton != sender && parentButton.Command != null)
-                return; // nested action button
-        }
-        if (sender is FrameworkElement element && element.DataContext is TestSession session)
-        {
-            HandleSessionAction(session);
-            e.Handled = true;
-        }
-    }
-
-    private static System.Windows.Controls.Button? FindParentButton(DependencyObject? node)
-    {
-        while (node != null)
-        {
-            if (node is System.Windows.Controls.Button b) return b;
-            node = System.Windows.Media.VisualTreeHelper.GetParent(node);
-        }
-        return null;
-    }
-
-    private void OnSessionKeyDown(object sender, KeyEventArgs e)
-    {
-        if ((e.Key == Key.Enter || e.Key == Key.Space) && sender is FrameworkElement element && element.DataContext is TestSession session)
+        if (e.Key is Key.Enter or Key.Space
+            && e.OriginalSource is DependencyObject src
+            && (src as FrameworkElement)?.DataContext is TestSession session
+            && DataContext is HistoryViewModel { IsCompareMode: true })
         {
             HandleSessionAction(session);
             e.Handled = true;

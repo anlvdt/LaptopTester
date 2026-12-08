@@ -213,19 +213,35 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         LoadHistory();
     }
 
+    private static void RunDialog(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        if (dispatcher.CheckAccess()) action();
+        else dispatcher.Invoke(action);
+    }
+
+    private static Window? GetLoadedOwner()
+    {
+        var mainWindow = Application.Current?.MainWindow;
+        return mainWindow is { IsLoaded: true } ? mainWindow : null;
+    }
+
     [RelayCommand]
     private void ClearAllHistory()
     {
         if (_allSessions.Count == 0) return;
 
         bool? result = false;
-        Application.Current?.Dispatcher.Invoke(() =>
+        RunDialog(() =>
         {
             result = Views.InfoDialog.ShowDialog(
                 L("dialog.clearHistoryTitle"),
                 L("dialog.clearHistoryConfirm"),
                 MessageBoxImage.Warning,
-                Application.Current.MainWindow,
+                GetLoadedOwner(),
                 MessageBoxButton.YesNo);
         });
 
@@ -314,13 +330,13 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         if (session == null) return;
 
         bool? result = false;
-        Application.Current?.Dispatcher.Invoke(() =>
+        RunDialog(() =>
         {
             result = Views.InfoDialog.ShowDialog(
                 L("history.confirmDeleteTitle"),
                 string.Format(L("history.confirmDelete"), session.Date.ToString("dd/MM/yyyy HH:mm")),
                 MessageBoxImage.Warning,
-                Application.Current.MainWindow,
+                GetLoadedOwner(),
                 MessageBoxButton.YesNo);
         });
 
@@ -329,11 +345,13 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
             _historyService.DeleteSession(session.Id);
             _allSessions.Remove(session);
             Sessions.Remove(session);
+            SelectedForCompare.Remove(session);
             if (SelectedSession?.Id == session.Id)
             {
                 SelectedSession = null;
             }
             HasHistory = _allSessions.Count > 0;
+            HasNoFilteredResults = HasHistory && Sessions.Count == 0;
         }
     }
 
@@ -362,9 +380,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         }
         else
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            RunDialog(() =>
             {
-                Views.InfoDialog.ShowDialog(L("history.maxCompareTitle"), L("history.maxCompare"), MessageBoxImage.Information, Application.Current.MainWindow);
+                Views.InfoDialog.ShowDialog(L("history.maxCompareTitle"), L("history.maxCompare"), MessageBoxImage.Information, GetLoadedOwner());
             });
         }
     }
@@ -374,15 +392,15 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     {
         if (SelectedForCompare.Count < 2)
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            RunDialog(() =>
             {
-                Views.InfoDialog.ShowDialog(L("history.notice"), L("history.selectAtLeast2"), MessageBoxImage.Information, Application.Current.MainWindow);
+                Views.InfoDialog.ShowDialog(L("history.notice"), L("history.selectAtLeast2"), MessageBoxImage.Information, GetLoadedOwner());
             });
             return;
         }
 
         // Navigate to compare view with selected sessions
-        var mainWindow = Application.Current.MainWindow;
+        var mainWindow = Application.Current?.MainWindow;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             CompareData.Sessions = SelectedForCompare.ToList();
@@ -428,9 +446,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            RunDialog(() =>
             {
-                Views.InfoDialog.ShowDialog(L("history.notice"), ex.Message, MessageBoxImage.Error, Application.Current.MainWindow);
+                Views.InfoDialog.ShowDialog(L("history.notice"), ex.Message, MessageBoxImage.Error, GetLoadedOwner());
             });
         }
     }

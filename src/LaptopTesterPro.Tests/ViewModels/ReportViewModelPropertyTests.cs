@@ -12,6 +12,7 @@ namespace LaptopTesterPro.Tests.ViewModels;
 /// Property-based tests for ReportViewModel status-to-color mapping.
 /// Feature: history-report-improvements
 /// </summary>
+[Collection("TestResultsStore")]
 public class ReportViewModelPropertyTests
 {
     [Fact]

@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.BIOSCheckView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.BIOSCheckView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
@@ -146,8 +146,10 @@
                     <TextBlock x:Name="ResultText" Text="" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}" Margin="0,4,0,0"/>
                 </StackPanel>
 
-                <Button x:Name="BtnOk" Grid.Column="1" Content="{DynamicResource BIOS.PassButton}" Click="OnBiosOk" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0" Padding="16,10"/>
-                <Button x:Name="BtnFail" Grid.Column="2" Content="{DynamicResource BIOS.FailButton}" Click="OnBiosFail" Style="{DynamicResource DangerButton}" Padding="16,10"/>
+                <Button x:Name="BtnOk" Grid.Column="1" Content="{DynamicResource BIOS.PassButton}" Click="OnBiosOk" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0" Padding="16,10"
+                        AutomationProperties.Name="{DynamicResource BIOS.PassButton}" AutomationProperties.AutomationId="BtnOk"/>
+                <Button x:Name="BtnFail" Grid.Column="2" Content="{DynamicResource BIOS.FailButton}" Click="OnBiosFail" Style="{DynamicResource DangerButton}" Padding="16,10"
+                        AutomationProperties.Name="{DynamicResource BIOS.FailButton}" AutomationProperties.AutomationId="BtnFail"/>
             </Grid>
         </Border>
     </Grid>

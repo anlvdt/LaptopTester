@@ -8,12 +8,13 @@ using System.Windows;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class ActiveWorkflowViewModel : ObservableObject
+public partial class ActiveWorkflowViewModel : ObservableObject, IDisposable
 {
     private readonly IWorkflowService _workflowService;
     private readonly MainViewModel _mainViewModel;
     private readonly IDialogService _dialogService;
     private bool _isProcessing;
+    private volatile bool _disposed;
 
     [ObservableProperty]
     private WorkflowProgress? _progress;
@@ -81,7 +82,9 @@ public partial class ActiveWorkflowViewModel : ObservableObject
 
             // Calculate estimated time remaining
             var remainingSteps = Progress.TotalSteps - Progress.CompletedSteps - Progress.SkippedSteps;
-            var avgTimePerStep = Progress.Definition.EstimatedDuration.TotalMinutes / Progress.TotalSteps;
+            var avgTimePerStep = Progress.TotalSteps > 0
+                ? Progress.Definition.EstimatedDuration.TotalMinutes / Progress.TotalSteps
+                : 0;
             var remainingMinutes = (int)(remainingSteps * avgTimePerStep);
             var minLabel = L("Report.Minutes");
             EstimatedTimeRemaining = remainingMinutes > 0 ? $"~{remainingMinutes} {minLabel}" : L("Workflow.AlmostDone");
@@ -205,15 +208,24 @@ public partial class ActiveWorkflowViewModel : ObservableObject
     [RelayCommand]
     private void CancelWorkflow()
     {
+        if (_isProcessing) return;
         if (!_dialogService.ShowConfirmDialog(
                 L("workflow.confirmTitle"),
                 L("workflow.confirmCancel")))
             return;
-        _workflowService.CancelWorkflow();
-        HasActiveWorkflow = false;
-        Progress = null;
-        Steps.Clear();
-        _mainViewModel.NavigateToCommand.Execute("WorkflowSelection");
+        _isProcessing = true;
+        try
+        {
+            _workflowService.CancelWorkflow();
+            HasActiveWorkflow = false;
+            Progress = null;
+            Steps.Clear();
+            _mainViewModel.NavigateToCommand.Execute("WorkflowSelection");
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
     }
 
     [RelayCommand]
@@ -272,12 +284,36 @@ public partial class ActiveWorkflowViewModel : ObservableObject
 
     private void OnWorkflowCancelled(object? sender, EventArgs e)
     {
-        Application.Current?.Dispatcher.BeginInvoke(() =>
+        if (_disposed) return;
+
+        void Apply()
         {
+            if (_disposed) return;
             HasActiveWorkflow = false;
             Progress = null;
             Steps.Clear();
-        });
+        }
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _workflowService.WorkflowCancelled -= OnWorkflowCancelled;
+        GC.SuppressFinalize(this);
     }
 }
 

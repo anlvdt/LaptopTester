@@ -16,7 +16,10 @@ public partial class CustomDialog : Window
 
     public static bool Show(string title, string message, DialogType type = DialogType.Info, Window? owner = null)
     {
-        var dialog = new CustomDialog { Owner = owner ?? Application.Current.MainWindow };
+        var dialog = new CustomDialog();
+        var resolvedOwner = owner ?? Application.Current?.MainWindow;
+        if (resolvedOwner is { IsLoaded: true })
+            dialog.Owner = resolvedOwner;
         dialog.SetupDialog(title, message, type);
         dialog.ShowDialog();
         return dialog.Result;

@@ -3063,5 +3063,23 @@
     <system:String x:Key="Temperature.NoSensorsTitle">No temperature sensors loaded yet</system:String>
     <system:String x:Key="Temperature.NoSensorsDesc">Click Read Once or Start Monitoring to read CPU/GPU temperatures (some VMs/hardware restrict sensors).</system:String>
     <system:String x:Key="Touchpad.TestedOk">✓ OK</system:String>
+    <system:String x:Key="Common.ErrorTitle">Error</system:String>
+    <system:String x:Key="Export.EstimatedSizeFormat">Estimated size: ~{0} KB</system:String>
+    <system:String x:Key="Display.Color.Gray">50% Gray</system:String>
+    <system:String x:Key="Display.Color.Unknown">Unknown</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackWhite">Horizontal Gradient: Black → White</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackRed">Horizontal Gradient: Black → Red</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackGreen">Horizontal Gradient: Black → Green</system:String>
+    <system:String x:Key="Display.Gradient.HorizBlackBlue">Horizontal Gradient: Black → Blue</system:String>
+    <system:String x:Key="Display.Gradient.HorizRedBlue">Horizontal Gradient: Red → Blue</system:String>
+    <system:String x:Key="Display.Gradient.HorizRedGreen">Horizontal Gradient: Red → Green</system:String>
+    <system:String x:Key="Display.Gradient.HorizGreenBlue">Horizontal Gradient: Green → Blue</system:String>
+    <system:String x:Key="Display.Gradient.VertBlackWhite">Vertical Gradient: Black → White</system:String>
+    <system:String x:Key="Display.Gradient.VertRedBlue">Vertical Gradient: Red → Blue</system:String>
+    <system:String x:Key="Export.FormatPdf">PDF</system:String>
+    <system:String x:Key="Export.FormatHtml">HTML</system:String>
+    <system:String x:Key="Export.FormatJson">JSON</system:String>
+    <system:String x:Key="Settings.LangVi">Vietnamese</system:String>
+    <system:String x:Key="Settings.LangEn">English</system:String>
 
 </ResourceDictionary>

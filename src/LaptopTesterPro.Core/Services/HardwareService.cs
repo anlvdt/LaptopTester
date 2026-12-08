@@ -10,6 +10,7 @@ public class HardwareService : IHardwareService
     
     // Detect if running in VM
     private volatile bool _isVirtualMachine;
+    private volatile bool _vmDetectionCompleted;
     private string _vmType = "";
 
     // Full-report TTL so Dashboard → ShopCheckout → AntiFake don't re-scan within seconds
@@ -165,6 +166,7 @@ public class HardwareService : IHardwareService
 
     private void DetectVirtualMachine(string manufacturer, string model)
     {
+        _vmDetectionCompleted = true;
         var mfgLower = manufacturer.ToLower();
         var modelLower = model.ToLower();
         
@@ -276,12 +278,7 @@ public class HardwareService : IHardwareService
                 }
             }
             
-            // If ProcessorId is available, we might be able to infer more
-            // For now, add a note that full name might not be available
-            if (cleanedName.Length < 15 && !cleanedName.Contains("@"))
-            {
-                return cleanedName + " (Detection may be limited by Windows)";
-            }
+            return cleanedName;
         }
         
         return cleanedName;
@@ -297,6 +294,19 @@ public class HardwareService : IHardwareService
         long maxCapacity = 0;
         string memoryType = "Unknown";
         var modules = new List<RamModuleInfo>();
+
+        if (!_vmDetectionCompleted)
+        {
+            try
+            {
+                var csInfo = (await _wmiService.QueryAsync("SELECT Manufacturer, Model FROM Win32_ComputerSystem"))?.FirstOrDefault();
+                if (csInfo != null)
+                {
+                    DetectVirtualMachine(GetValue(csInfo, "Manufacturer") ?? "Unknown", GetValue(csInfo, "Model") ?? "Unknown");
+                }
+            }
+            catch { /* Ignore VM pre-check failure */ }
+        }
 
         // Parallel: modules + slot array
         try
@@ -327,7 +337,7 @@ public class HardwareService : IHardwareService
             }
 
             slotsUsed = modules.Count(module => module.Capacity > 0);
-            var firstRam = modules.FirstOrDefault();
+            var firstRam = modules.FirstOrDefault(module => module.Capacity > 0) ?? modules.FirstOrDefault();
             if (firstRam != null)
             {
                 speed = firstRam.ConfiguredSpeed > 0 ? firstRam.ConfiguredSpeed : firstRam.Speed;
@@ -580,7 +590,7 @@ public class HardwareService : IHardwareService
                     long bytes = 0;
                     var qw = adapter.GetValue("HardwareInformation.qwMemorySize");
                     if (qw is long l) bytes = l;
-                    else if (qw is int i) bytes = i;
+                    else if (qw is int i) bytes = unchecked((uint)i);
                     else if (qw is byte[] arr && arr.Length >= 8)
                         bytes = BitConverter.ToInt64(arr, 0);
 

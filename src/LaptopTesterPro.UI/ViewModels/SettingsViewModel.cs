@@ -13,7 +13,7 @@ using System.Windows.Media.Imaging;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private readonly ISettingsService _settingsService;
     private readonly ILocalizationService _localization;
@@ -21,6 +21,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IFeedbackService? _feedbackService;
 
     private bool _isLoadingSettings;
+    private bool _disposed;
 
     /// <summary>Brand + version for About card.</summary>
     public string AppDisplayName => $"LaptopTester v{UpdateService.CurrentVersion}";
@@ -125,24 +126,48 @@ public partial class SettingsViewModel : ObservableObject
         _localization = localization;
         _historyService = historyService;
         _feedbackService = feedbackService;
-        _localization.LanguageChanged += UpdateLabels;
+        _localization.LanguageChanged += OnLanguageChanged;
         if (_historyService != null)
             _historyService.HistoryChanged += OnHistoryChanged;
         LoadSettings();
         UpdateLabels();
     }
 
-    private void OnHistoryChanged(object? sender, EventArgs e)
+    private void OnLanguageChanged()
     {
+        if (_disposed) return;
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher != null &&
             !dispatcher.HasShutdownStarted &&
             !dispatcher.HasShutdownFinished &&
             !dispatcher.CheckAccess())
         {
-            dispatcher.BeginInvoke(RefreshHistory);
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) UpdateLabels();
+            });
         }
-        else
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            UpdateLabels();
+        }
+    }
+
+    private void OnHistoryChanged(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) RefreshHistory();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
         {
             RefreshHistory();
         }
@@ -384,6 +409,28 @@ public partial class SettingsViewModel : ObservableObject
         ApplyThemeMode(ThemeManager.System);
     }
 
+    [RelayCommand]
+    private void SetTheme(string? mode)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(mode)) return;
+        if (string.Equals(mode, ThemeManager.Light, StringComparison.OrdinalIgnoreCase))
+            IsThemeLight = true;
+        else if (string.Equals(mode, ThemeManager.System, StringComparison.OrdinalIgnoreCase))
+            IsThemeSystem = true;
+        else if (string.Equals(mode, ThemeManager.Dark, StringComparison.OrdinalIgnoreCase))
+            IsThemeDark = true;
+    }
+
+    [RelayCommand]
+    private void SetLanguage(string? lang)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(lang)) return;
+        if (string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase))
+            IsEnglish = true;
+        else if (string.Equals(lang, "vi", StringComparison.OrdinalIgnoreCase))
+            IsVietnamese = true;
+    }
+
     private void ApplyThemeMode(string mode)
     {
         _settingsService.Settings.Theme = mode;
@@ -562,12 +609,16 @@ public partial class SettingsViewModel : ObservableObject
                 result.LatestVersion.Version);
 
             var app = System.Windows.Application.Current;
-            if (app?.Dispatcher == null) return;
-            await app.Dispatcher.InvokeAsync(() =>
+            var dispatcher = app?.Dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished || _disposed) return;
+            await dispatcher.InvokeAsync(() =>
             {
+                if (_disposed || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+                    return;
+                var owner = app?.MainWindow is { IsLoaded: true } mw ? mw : null;
                 var dialog = new UpdateDialog(result.LatestVersion, forceUpdate: result.ForceUpdate)
                 {
-                    Owner = app.MainWindow,
+                    Owner = owner,
                     Topmost = true
                 };
                 dialog.ShowDialog();
@@ -616,7 +667,7 @@ public partial class SettingsViewModel : ObservableObject
     private void OpenOnboarding()
     {
         // Navigate to Onboarding view
-        var mainWindow = System.Windows.Application.Current.MainWindow;
+        var mainWindow = System.Windows.Application.Current?.MainWindow;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             mainVm.NavigateToCommand.Execute("Onboarding");
@@ -683,6 +734,16 @@ public partial class SettingsViewModel : ObservableObject
         {
             Serilog.Log.Warning(ex, "[Settings] Failed to open data folder");
         }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _localization.LanguageChanged -= OnLanguageChanged;
+        if (_historyService != null)
+            _historyService.HistoryChanged -= OnHistoryChanged;
+        GC.SuppressFinalize(this);
     }
 }
 

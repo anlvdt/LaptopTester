@@ -12,10 +12,13 @@ public partial class TouchpadTestView : UserControl
 {
     private const int MaxCanvasSegments = 500;
     private readonly List<DispatcherTimer> _activeTimers = new();
+    private readonly HashSet<int> _activeTouchIds = new();
     private int _leftClicks;
     private int _rightClicks;
     private int _scrolls;
     private Point? _lastPoint;
+    private Point? _dragStartPoint;
+    private bool _dragRecorded;
 
     public TouchpadTestView()
     {
@@ -38,6 +41,7 @@ public partial class TouchpadTestView : UserControl
             timer.Stop();
         }
         _activeTimers.Clear();
+        _activeTouchIds.Clear();
 
         if (ViewModel is { IsTesting: true } vm)
         {
@@ -62,6 +66,18 @@ public partial class TouchpadTestView : UserControl
     {
         var pos = e.GetPosition(DrawingCanvas);
         EnsureViewModelTesting();
+
+        if (e.LeftButton == MouseButtonState.Pressed && _dragStartPoint.HasValue && !_dragRecorded)
+        {
+            var ddx = pos.X - _dragStartPoint.Value.X;
+            var ddy = pos.Y - _dragStartPoint.Value.Y;
+            if ((ddx * ddx + ddy * ddy) >= 256)
+            {
+                _dragRecorded = true;
+                ViewModel?.RecordDragCommand.Execute(null);
+                MarkGestureTested(GestureDragDrop);
+            }
+        }
 
         if (_lastPoint.HasValue)
         {
@@ -103,13 +119,21 @@ public partial class TouchpadTestView : UserControl
         _leftClicks++;
         LeftClickCount.Text = _leftClicks.ToString();
 
+        var pos = e.GetPosition(DrawingCanvas);
+        _dragStartPoint = pos;
+        _dragRecorded = false;
+
         EnsureViewModelTesting();
         ViewModel?.RecordLeftClickCommand.Execute(null);
 
         MarkGestureTested(GestureLeftClick);
 
-        var pos = e.GetPosition(DrawingCanvas);
         DrawClickIndicator(pos, ResolveBrush("Error", Brushes.Crimson), "L");
+    }
+
+    private void OnCanvasMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragStartPoint = null;
     }
 
     private void OnCanvasRightClick(object sender, MouseButtonEventArgs e)
@@ -128,13 +152,20 @@ public partial class TouchpadTestView : UserControl
 
     private void OnCanvasMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        _scrolls++;
-        ScrollCount.Text = _scrolls.ToString();
-
         EnsureViewModelTesting();
-        ViewModel?.RecordScrollCommand.Execute(null);
 
-        MarkGestureTested(GestureScroll);
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            ViewModel?.RecordPinchZoomCommand.Execute(null);
+            MarkGestureTested(GesturePinchZoom);
+        }
+        else
+        {
+            _scrolls++;
+            ScrollCount.Text = _scrolls.ToString();
+            ViewModel?.RecordScrollCommand.Execute(null);
+            MarkGestureTested(GestureScroll);
+        }
 
         var pos = e.GetPosition(DrawingCanvas);
         var direction = e.Delta > 0 ? "↑" : "↓";
@@ -159,6 +190,40 @@ public partial class TouchpadTestView : UserControl
         {
             DrawingCanvas.Children.Remove(text);
         });
+    }
+
+    private void OnCanvasManipulationDelta(object sender, ManipulationDeltaEventArgs e)
+    {
+        if (Math.Abs(e.DeltaManipulation.Scale.X - 1.0) > 0.02 ||
+            Math.Abs(e.DeltaManipulation.Scale.Y - 1.0) > 0.02)
+        {
+            EnsureViewModelTesting();
+            ViewModel?.RecordPinchZoomCommand.Execute(null);
+            MarkGestureTested(GesturePinchZoom);
+        }
+    }
+
+    private void OnCanvasTouchDown(object sender, TouchEventArgs e)
+    {
+        _activeTouchIds.Add(e.TouchDevice.Id);
+        if (_activeTouchIds.Count >= 3)
+        {
+            EnsureViewModelTesting();
+            ViewModel?.RecordThreeFingerSwipeCommand.Execute(null);
+            MarkGestureTested(GestureThreeFingerSwipe);
+        }
+    }
+
+    private void OnCanvasTouchUp(object sender, TouchEventArgs e)
+    {
+        _activeTouchIds.Remove(e.TouchDevice.Id);
+    }
+
+    private void OnConfirmThreeFingerSwipe(object sender, RoutedEventArgs e)
+    {
+        EnsureViewModelTesting();
+        ViewModel?.RecordThreeFingerSwipeCommand.Execute(null);
+        MarkGestureTested(GestureThreeFingerSwipe);
     }
 
     private void MarkGestureTested(Border border)
@@ -227,6 +292,7 @@ public partial class TouchpadTestView : UserControl
     {
         DrawingCanvas.Children.Clear();
         _lastPoint = null;
+        _dragStartPoint = null;
         ViewModel?.ClearTouchPointsCommand.Execute(null);
     }
 
@@ -234,6 +300,9 @@ public partial class TouchpadTestView : UserControl
     {
         DrawingCanvas.Children.Clear();
         _lastPoint = null;
+        _dragStartPoint = null;
+        _dragRecorded = false;
+        _activeTouchIds.Clear();
         _leftClicks = 0;
         _rightClicks = 0;
         _scrolls = 0;
@@ -245,6 +314,9 @@ public partial class TouchpadTestView : UserControl
         ResetGestureIndicator(GestureScroll);
         ResetGestureIndicator(GestureLeftClick);
         ResetGestureIndicator(GestureRightClick);
+        ResetGestureIndicator(GestureDragDrop);
+        ResetGestureIndicator(GesturePinchZoom);
+        ResetGestureIndicator(GestureThreeFingerSwipe);
 
         ViewModel?.ResetTestCommand.Execute(null);
     }

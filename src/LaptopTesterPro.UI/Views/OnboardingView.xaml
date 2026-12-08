@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.OnboardingView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.OnboardingView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource AppBackground}"
@@ -85,7 +85,8 @@
                              Visibility="{Binding CurrentStep, Converter={StaticResource StepToVisibilityConverter}, ConverterParameter=1}">
                     <Button Margin="0,0,8,0" MinHeight="100"
                             Command="{Binding SelectPersonaCommand}" CommandParameter="shop"
-                            AutomationProperties.Name="{DynamicResource Onboarding.PersonaShop}">
+                            AutomationProperties.Name="{DynamicResource Onboarding.PersonaShop}"
+                            AutomationProperties.AutomationId="OnboardingShopPersonaButton">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource RecommendCard}">
                                 <Style.Triggers>
@@ -108,7 +109,8 @@
                     </Button>
                     <Button Margin="8,0,0,0" MinHeight="100"
                             Command="{Binding SelectPersonaCommand}" CommandParameter="buyer"
-                            AutomationProperties.Name="{DynamicResource Onboarding.PersonaBuyer}">
+                            AutomationProperties.Name="{DynamicResource Onboarding.PersonaBuyer}"
+                            AutomationProperties.AutomationId="OnboardingBuyerPersonaButton">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource RecommendCard}">
                                 <Style.Triggers>
@@ -334,12 +336,18 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Button Content="{DynamicResource Onboarding.Skip}" Command="{Binding SkipCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left"/>
+                    <Button Content="{DynamicResource Onboarding.Skip}" Command="{Binding SkipCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left"
+                            AutomationProperties.Name="{DynamicResource Onboarding.Skip}"
+                            AutomationProperties.AutomationId="OnboardingSkipButton"/>
 
                     <Button Grid.Column="1" Content="{DynamicResource Onboarding.Back}" Command="{Binding BackCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
-                            Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"
+                            AutomationProperties.Name="{DynamicResource Onboarding.Back}"
+                            AutomationProperties.AutomationId="OnboardingBackButton"/>
 
-                    <Button Grid.Column="2" Command="{Binding NextCommand}" Content="{Binding NextButtonText}" Style="{DynamicResource PrimaryButton}"/>
+                    <Button Grid.Column="2" Command="{Binding NextCommand}" Content="{Binding NextButtonText}" Style="{DynamicResource PrimaryButton}"
+                            AutomationProperties.Name="{Binding NextButtonText}"
+                            AutomationProperties.AutomationId="OnboardingNextButton"/>
                 </Grid>
             </StackPanel>
         </Border>

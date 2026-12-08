@@ -2,7 +2,7 @@
   "name": "laptoptesterpro-functions",
   "description": "Cloud Functions for LaptopTester (anonymous usage metrics and feedback delivery)",
   "scripts": {
-    "test": "node usageMetrics.test.js && node feedbackValidation.test.js",
+    "test": "node usageMetrics.test.js && node feedbackValidation.test.js && node index.test.js",
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",

@@ -135,24 +135,51 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsInQuickTestMode));
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     private void OnLeftLevelChanged(object? sender, double level)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
         {
-            if (_disposed) return;
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) LeftLevel = level;
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
             LeftLevel = level;
-        });
+        }
     }
 
     private void OnRightLevelChanged(object? sender, double level)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
         {
-            if (_disposed) return;
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) RightLevel = level;
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
             RightLevel = level;
-        });
+        }
     }
 
     private void ResetButtonLabels()
@@ -263,6 +290,8 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         string statusText,
         Func<CancellationToken, Task>? playAction)
     {
+        if (_disposed) return;
+
         if (IsPlaying && string.Equals(_activeChannelKey, channelKey, StringComparison.Ordinal))
         {
             await StopAsync();
@@ -270,12 +299,12 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         }
 
         await StopAsync();
+        if (_disposed) return;
 
         var gen = Interlocked.Increment(ref _playbackGeneration);
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         var token = cts.Token;
 
         _activeChannelKey = channelKey;
@@ -301,7 +330,10 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
             }
             finally
             {
-                if (!token.IsCancellationRequested && Interlocked.Read(ref _playbackGeneration) == gen)
+                Interlocked.CompareExchange(ref _cts, null, cts);
+                cts.Dispose();
+
+                if (!token.IsCancellationRequested && !_disposed && Interlocked.Read(ref _playbackGeneration) == gen)
                 {
                     await StopForGenerationAsync(gen);
                 }
@@ -406,14 +438,14 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         Interlocked.Increment(ref _playbackGeneration);
         _activeChannelKey = null;
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
         _speakerService?.Stop();
         return RunOnUiAsync(ResetPlaybackUi);
     }
 
     private void ResetPlaybackUi()
     {
+        if (_disposed) return;
         IsPlaying = false;
         LeftLevel = 0;
         RightLevel = 0;
@@ -421,16 +453,24 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         ResetButtonLabels();
     }
 
-    private static Task RunOnUiAsync(Action action)
+    private Task RunOnUiAsync(Action action)
     {
+        if (_disposed) return Task.CompletedTask;
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher == null || dispatcher.CheckAccess())
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
         {
-            action();
-            return Task.CompletedTask;
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
         }
 
-        return dispatcher.InvokeAsync(action).Task;
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
@@ -519,8 +559,7 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         Interlocked.Increment(ref _playbackGeneration);
         _activeChannelKey = null;
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
         if (_speakerService != null)
         {
             _speakerService.LeftLevelChanged -= OnLeftLevelChanged;

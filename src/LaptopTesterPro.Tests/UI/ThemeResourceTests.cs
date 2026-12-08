@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Xunit;
 
 namespace LaptopTesterPro.Tests.UI;
@@ -17,7 +17,12 @@ public class ThemeResourceTests
         theme.Should().Contain("x:Key=\"AnimatedFadeIn\"");
 
         var references = Directory.EnumerateFiles(viewsPath, "*.xaml", SearchOption.AllDirectories)
-            .Where(path => File.ReadAllText(path).Contains("{StaticResource AnimatedFadeIn}", StringComparison.Ordinal))
+            .Where(path =>
+            {
+                var text = File.ReadAllText(path);
+                return text.Contains("{StaticResource AnimatedFadeIn}", StringComparison.Ordinal)
+                    || text.Contains("{DynamicResource AnimatedFadeIn}", StringComparison.Ordinal);
+            })
             .ToList();
 
         references.Should().NotBeEmpty("the shared animation must stay defined while views use it");

@@ -425,4 +425,78 @@ public class QuickTestWizardViewModelTests
 
         sut.VerdictColor.Should().Be(VerdictBands.ColorGood);
     }
+
+    [Fact]
+    public async Task StopTest_DuringAutoStartDelay_PreventsWizardFromStarting()
+    {
+        var sut = CreateSut();
+
+        var autoStartTask = sut.AutoStartAsync();
+        await Task.Delay(50);
+        sut.StopTestCommand.Execute(null);
+
+        await autoStartTask;
+        await Task.Delay(550);
+
+        sut.IsRunning.Should().BeFalse();
+        sut.StatusText.Should().Be("quickTest.stopped");
+        _hwMock.Verify(h => h.GetSystemInfoAsync(), Times.Never);
+    }
+
+    [Fact]
+    public void Reset_ClearsKeysTestedMicrophoneLevelLaptopFieldsAndSpeakerState()
+    {
+        var sut = CreateSut();
+        sut.KeysTestedCount = 42;
+        sut.MicrophoneLevel = 0.85;
+        sut.LaptopManufacturer = "Lenovo";
+        sut.LaptopModel = "ThinkPad T14";
+        sut.LaptopSerial = "PF123456";
+        sut.IsSpeakerPlaying = true;
+        sut.SpeakerButtonIcon = "\xE71A";
+
+        sut.ResetCommand.Execute(null);
+
+        sut.KeysTestedCount.Should().Be(0);
+        sut.MicrophoneLevel.Should().Be(0);
+        sut.LaptopManufacturer.Should().BeEmpty();
+        sut.LaptopModel.Should().BeEmpty();
+        sut.LaptopSerial.Should().BeEmpty();
+        sut.IsSpeakerPlaying.Should().BeFalse();
+        sut.SpeakerButtonIcon.Should().Be("\xE768");
+        sut.StatusText.Should().Be("quickTest.ready");
+    }
+
+    [Fact]
+    public void Dispose_IsIdempotent()
+    {
+        var sut = CreateSut();
+        var act = () =>
+        {
+            sut.Dispose();
+            sut.Dispose();
+        };
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public async Task RunStep1HardwareAsync_OmitsZeroMHzAndUnknownTypeInRamInfo()
+    {
+        _hwMock.Setup(h => h.GetSystemInfoAsync()).ReturnsAsync(new SystemInfo("VM", "Host", "SN", "1.0", "Win11"));
+        _hwMock.Setup(h => h.GetCpuInfoAsync()).ReturnsAsync(new CpuInfo("Test CPU", "Intel", 4, 8, 3000, "x64"));
+        _hwMock.Setup(h => h.GetRamInfoAsync()).ReturnsAsync(new RamInfo(16L * 1024 * 1024 * 1024, 0, "Unknown", 0, "Unknown"));
+        _hwMock.Setup(h => h.GetStorageInfoAsync()).ReturnsAsync(new List<StorageInfo>());
+        _hwMock.Setup(h => h.GetGpuInfoAsync()).ReturnsAsync(new List<GpuInfo>());
+
+        using var sut = CreateSut();
+        var method = typeof(QuickTestWizardViewModel).GetMethod(
+            "RunStep1HardwareAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        method.Should().NotBeNull();
+
+        await (Task)method!.Invoke(sut, new object[] { CancellationToken.None })!;
+
+        sut.RamInfo.Should().Be("16 GB");
+        sut.RamInfo.Should().NotContain("0 MHz");
+    }
 }

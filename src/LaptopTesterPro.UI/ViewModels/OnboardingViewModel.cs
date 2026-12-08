@@ -6,10 +6,11 @@ using System.Windows;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class OnboardingViewModel : ObservableObject
+public partial class OnboardingViewModel : ObservableObject, IDisposable
 {
     private readonly ISettingsService _settingsService;
     private readonly ILocalizationService _localization;
+    private bool _disposed;
 
     [ObservableProperty]
     private int _currentStep = 0;
@@ -41,24 +42,56 @@ public partial class OnboardingViewModel : ObservableObject
     {
         _settingsService = settingsService;
         _localization = localization;
-        _localization.LanguageChanged += UpdateLabels;
+        _localization.LanguageChanged += OnLanguageChanged;
         SelectedPersona = settingsService.Settings.OnboardingPersona ?? "";
         IsShopPersona = SelectedPersona == "shop";
         IsBuyerPersona = SelectedPersona == "buyer";
         UpdateNavigation();
     }
 
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(UpdateLabels);
+        }
+        else
+        {
+            UpdateLabels();
+        }
+    }
+
     private void UpdateLabels()
     {
+        if (_disposed) return;
         UpdateNavigation();
     }
 
     private string GetLocalizedString(string key)
     {
-        // Primary: LocalizationService
-        var locValue = _localization.Get(key.ToLower().Replace(".", "."));
-        if (!string.IsNullOrEmpty(locValue) && locValue != key.ToLower().Replace(".", "."))
-            return locValue;
+        // Primary: exact key, then camelCase (e.g. Onboarding.GetStarted -> onboarding.getStarted), then lowercase
+        var candidates = new List<string> { key };
+        var dotIdx = key.IndexOf('.');
+        if (dotIdx > 0 && dotIdx + 1 < key.Length)
+        {
+            var prefix = key[..dotIdx].ToLowerInvariant();
+            var suffix = key[(dotIdx + 1)..];
+            var camelSuffix = char.ToLowerInvariant(suffix[0]) + suffix[1..];
+            candidates.Add($"{prefix}.{camelSuffix}");
+        }
+        candidates.Add(key.ToLowerInvariant());
+
+        foreach (var candidate in candidates)
+        {
+            var locValue = _localization.Get(candidate);
+            if (!string.IsNullOrEmpty(locValue) && !string.Equals(locValue, candidate, StringComparison.Ordinal))
+                return locValue;
+        }
         // Fallback: XAML resources
         if (Application.Current?.Resources[key] is string value)
             return value;
@@ -150,5 +183,13 @@ public partial class OnboardingViewModel : ObservableObject
             CurrentStep = step;
             UpdateNavigation();
         }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _localization.LanguageChanged -= OnLanguageChanged;
+        GC.SuppressFinalize(this);
     }
 }

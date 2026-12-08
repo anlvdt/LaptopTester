@@ -10,6 +10,8 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
 {
     private CancellationTokenSource? _cts;
     private WaveOutEvent? _waveOut;
+    private readonly object _playbackLock = new();
+    private volatile bool _disposed;
 
     public event EventHandler<double>? LeftLevelChanged;
     public event EventHandler<double>? RightLevelChanged;
@@ -61,13 +63,16 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                 {
                     using var searcher = new ManagementObjectSearcher(
                         "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
-
-                    foreach (var device in searcher.Get().Cast<ManagementObject>())
+                    using var results = searcher.Get();
+                    foreach (ManagementObject device in results)
                     {
-                        var name = device["Name"]?.ToString() ?? "Unknown";
-                        if (!name.Contains("Microphone", StringComparison.OrdinalIgnoreCase))
+                        using (device)
                         {
-                            return new SpeakerInfo(name, 48000, 2, true);
+                            var name = device["Name"]?.ToString() ?? "Unknown";
+                            if (!name.Contains("Microphone", StringComparison.OrdinalIgnoreCase))
+                            {
+                                return new SpeakerInfo(name, 48000, 2, true);
+                            }
                         }
                     }
                 }
@@ -91,16 +96,72 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         });
     }
 
-    public async Task PlayTestToneAsync(AudioChannel channel, int durationMs = 10000, CancellationToken ct = default)
+    private CancellationTokenSource? BeginPlaybackSession(CancellationToken externalCt)
     {
         Stop();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _cts = cts;
+        lock (_playbackLock)
+        {
+            if (_disposed || externalCt.IsCancellationRequested)
+                return null;
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(externalCt);
+            _cts = cts;
+            return cts;
+        }
+    }
+
+    private bool TryAttachWaveOut(WaveOutEvent waveOut, CancellationTokenSource cts)
+    {
+        lock (_playbackLock)
+        {
+            if (_disposed || cts.IsCancellationRequested || !ReferenceEquals(_cts, cts))
+                return false;
+            _waveOut = waveOut;
+            return true;
+        }
+    }
+
+    private void ReleaseWaveOut(WaveOutEvent? waveOut)
+    {
+        if (waveOut != null && ReferenceEquals(Interlocked.CompareExchange(ref _waveOut, null, waveOut), waveOut))
+        {
+            try { waveOut.Stop(); } catch { }
+            try { waveOut.Dispose(); } catch { }
+        }
+        else if (waveOut != null)
+        {
+            // Already exchanged by Stop(); ensure local instance is disposed if never attached
+            try { waveOut.Dispose(); } catch { }
+        }
+    }
+
+    private void EndPlaybackSession(CancellationTokenSource cts, WaveOutEvent? waveOut)
+    {
+        ReleaseWaveOut(waveOut);
+        bool wasActiveSession;
+        lock (_playbackLock)
+        {
+            wasActiveSession = ReferenceEquals(_cts, cts);
+            if (wasActiveSession)
+                _cts = null;
+        }
+        if (wasActiveSession)
+        {
+            LeftLevelChanged?.Invoke(this, 0);
+            RightLevelChanged?.Invoke(this, 0);
+        }
+        try { cts.Dispose(); } catch (ObjectDisposedException) { }
+    }
+
+    public async Task PlayTestToneAsync(AudioChannel channel, int durationMs = 10000, CancellationToken ct = default)
+    {
+        var cts = BeginPlaybackSession(ct);
+        if (cts == null) return;
         var token = cts.Token;
 
         // Infinite loop if duration is < 0
         bool isInfinite = durationMs < 0;
         int effectiveDuration = isInfinite ? 15000 : durationMs;
+        WaveOutEvent? activeWaveOut = null;
 
         try
         {
@@ -114,6 +175,7 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
 
                 if (specificFile != null && File.Exists(specificFile))
                 {
+                    WaveOutEvent? waveOut = null;
                     try
                     {
                         using var reader = new AudioFileReader(specificFile);
@@ -126,9 +188,15 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                             _ => 0.0f
                         };
 
-                        _waveOut = new WaveOutEvent();
-                        _waveOut.Init(panned.ToWaveProvider());
-                        _waveOut.Play();
+                        waveOut = new WaveOutEvent();
+                        waveOut.Init(panned.ToWaveProvider());
+                        if (!TryAttachWaveOut(waveOut, cts))
+                        {
+                            waveOut.Dispose();
+                            return;
+                        }
+                        activeWaveOut = waveOut;
+                        waveOut.Play();
 
                         // Stabilization delay
                         await Task.Delay(200, token);
@@ -137,12 +205,12 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                         var stepMs = 50;
                         var rnd = new Random();
 
-                        while ((isInfinite || elapsed < effectiveDuration) && _waveOut.PlaybackState == PlaybackState.Playing && !token.IsCancellationRequested)
+                        while ((isInfinite || elapsed < effectiveDuration) && waveOut.PlaybackState == PlaybackState.Playing && !token.IsCancellationRequested)
                         {
-                            if (_waveOut.PlaybackState == PlaybackState.Stopped)
+                            if (waveOut.PlaybackState == PlaybackState.Stopped)
                             {
                                 reader.Position = 0;
-                                _waveOut.Play();
+                                waveOut.Play();
                                 await Task.Delay(200, token);
                             }
 
@@ -157,17 +225,19 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                             await Task.Delay(stepMs, token);
                             elapsed += stepMs;
                         }
-                        
-                        _waveOut.Stop();
-                        _waveOut.Dispose();
-                        _waveOut = null;
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception) { _waveOut?.Dispose(); _waveOut = null; }
+                    catch (Exception) { }
+                    finally
+                    {
+                        ReleaseWaveOut(waveOut);
+                        if (ReferenceEquals(activeWaveOut, waveOut)) activeWaveOut = null;
+                    }
                 }
                 else
                 {
                     // Fallback: Technical Synth Tone (Mono Sine Wave panned to target channel)
+                    WaveOutEvent? waveOut = null;
                     try
                     {
                         var freq = 440; // Technical standard A4
@@ -187,9 +257,15 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                             }
                         };
 
-                        _waveOut = new WaveOutEvent();
-                        _waveOut.Init(panned);
-                        _waveOut.Play();
+                        waveOut = new WaveOutEvent();
+                        waveOut.Init(panned);
+                        if (!TryAttachWaveOut(waveOut, cts))
+                        {
+                            waveOut.Dispose();
+                            return;
+                        }
+                        activeWaveOut = waveOut;
+                        waveOut.Play();
 
                         await Task.Delay(200, token);
 
@@ -208,35 +284,35 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                             await Task.Delay(stepMs, token);
                             elapsed += stepMs;
                         }
-                        _waveOut.Stop();
-                        _waveOut.Dispose();
-                        _waveOut = null;
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch { _waveOut?.Dispose(); _waveOut = null; }
+                    catch { }
+                    finally
+                    {
+                        ReleaseWaveOut(waveOut);
+                        if (ReferenceEquals(activeWaveOut, waveOut)) activeWaveOut = null;
+                    }
                 }
 
                 if (!isInfinite) break;
 
                 // Small pause between loops
-                if (isInfinite) await Task.Delay(500, token);
+                await Task.Delay(500, token);
             }
         }
         catch (OperationCanceledException) { /* Stopped or cancelled */ }
         finally
         {
-            Stop();
-            if (ReferenceEquals(_cts, cts)) _cts = null;
-            cts.Dispose();
+            EndPlaybackSession(cts, activeWaveOut);
         }
     }
 
     public async Task PlayFrequencySweepAsync(int startHz, int endHz, int durationMs, CancellationToken ct = default)
     {
-        Stop();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _cts = cts;
+        var cts = BeginPlaybackSession(ct);
+        if (cts == null) return;
         var token = cts.Token;
+        WaveOutEvent? waveOut = null;
 
         try
         {
@@ -253,9 +329,15 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                 Type = SignalGeneratorType.Sin
             };
 
-            _waveOut = new WaveOutEvent();
-            _waveOut.Init(sineWave);
-            _waveOut.Play();
+            waveOut = new WaveOutEvent();
+            waveOut.Init(sineWave);
+            if (!TryAttachWaveOut(waveOut, cts))
+            {
+                waveOut.Dispose();
+                waveOut = null;
+                return;
+            }
+            waveOut.Play();
             
             // Stabilization delay
             await Task.Delay(200, token);
@@ -275,17 +357,15 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
             }
         }
         catch (OperationCanceledException) {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - cancellation exits sweep cleanly
+        }
         catch (Exception ex)
         {
              System.Diagnostics.Debug.WriteLine($"Sweep Error: {ex.Message}");
         }
         finally
         {
-            Stop();
-            if (ReferenceEquals(_cts, cts)) _cts = null;
-            cts.Dispose();
+            EndPlaybackSession(cts, waveOut);
         }
     }
 
@@ -303,10 +383,10 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
 
     public async Task PlayPinkNoiseAsync(int durationMs = 3000, CancellationToken ct = default)
     {
-        Stop();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _cts = cts;
+        var cts = BeginPlaybackSession(ct);
+        if (cts == null) return;
         var token = cts.Token;
+        WaveOutEvent? waveOut = null;
 
         try
         {
@@ -317,16 +397,22 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                 Type = SignalGeneratorType.Pink
             };
 
-            _waveOut = new WaveOutEvent();
-            _waveOut.Init(pinkNoise);
-            _waveOut.Play();
+            waveOut = new WaveOutEvent();
+            waveOut.Init(pinkNoise);
+            if (!TryAttachWaveOut(waveOut, cts))
+            {
+                waveOut.Dispose();
+                waveOut = null;
+                return;
+            }
+            waveOut.Play();
             
             // Stabilization delay
             await Task.Delay(200, token);
 
             var elapsed = 0;
             var stepMs = 50;
-            while (elapsed < durationMs && !token.IsCancellationRequested && _waveOut.PlaybackState == PlaybackState.Playing)
+            while (elapsed < durationMs && !token.IsCancellationRequested && waveOut.PlaybackState == PlaybackState.Playing)
             {
                 var level = 0.4 + 0.2 * Math.Sin(elapsed * 0.005);
                 LeftLevelChanged?.Invoke(this, level);
@@ -336,28 +422,26 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
             }
         }
         catch (OperationCanceledException) {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - cancellation exits pink noise cleanly
+        }
         catch {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - audio failure swallowed
+        }
         finally
         {
-            Stop();
-            if (ReferenceEquals(_cts, cts)) _cts = null;
-            cts.Dispose();
+            EndPlaybackSession(cts, waveOut);
         }
     }
 
     public async Task PlayStereoTestAsync(int durationMs = 15000, CancellationToken ct = default)
     {
-        Stop();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _cts = cts;
+        var cts = BeginPlaybackSession(ct);
+        if (cts == null) return;
         var token = cts.Token;
 
         bool isInfinite = durationMs < 0;
         int effectiveDuration = isInfinite ? 15000 : durationMs;
+        WaveOutEvent? activeWaveOut = null;
 
         try
         {
@@ -365,6 +449,7 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
             {
                 var partTime = TimeSpan.FromMilliseconds(effectiveDuration / 3);
                 var readers = new List<AudioFileReader>();
+                WaveOutEvent? waveOut = null;
 
                 try
                 {
@@ -391,13 +476,19 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                         CreatePart("test_both.wav", 0.0f)
                     });
 
-                    _waveOut = new WaveOutEvent();
-                    _waveOut.Init(playlist);
-                    _waveOut.Play();
+                    waveOut = new WaveOutEvent();
+                    waveOut.Init(playlist);
+                    if (!TryAttachWaveOut(waveOut, cts))
+                    {
+                        waveOut.Dispose();
+                        return;
+                    }
+                    activeWaveOut = waveOut;
+                    waveOut.Play();
 
                     // Notify UI of activity (simplified)
                     var t = 0;
-                    while ((isInfinite || t * 100 < effectiveDuration) && _waveOut.PlaybackState == PlaybackState.Playing && !token.IsCancellationRequested)
+                    while ((isInfinite || t * 100 < effectiveDuration) && waveOut.PlaybackState == PlaybackState.Playing && !token.IsCancellationRequested)
                     {
                         // Fake visualization based on current segment
                         var totalMs = t * 100;
@@ -431,99 +522,100 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                 }
                 finally
                 {
-                    Stop(); // Stops WaveOut (and disposes via Stop)
+                    ReleaseWaveOut(waveOut);
+                    if (ReferenceEquals(activeWaveOut, waveOut)) activeWaveOut = null;
                     foreach (var reader in readers)
                     {
-                        try { reader.Dispose(); } catch {
-                        // Intentionally empty - exception swallowed
-                    }
+                        try { reader.Dispose(); } catch { }
                     }
                 }
 
                 if (!isInfinite) break;
-                if (isInfinite) await Task.Delay(500, token);
+                await Task.Delay(500, token);
             }
         }
         catch (OperationCanceledException) { /* Stopped */ }
         finally
         {
-            if (ReferenceEquals(_cts, cts)) _cts = null;
-            cts.Dispose();
+            EndPlaybackSession(cts, activeWaveOut);
         }
     }
 
     public async Task PlayDemoMusicAsync(int durationMs = 30000, CancellationToken ct = default)
     {
-        Stop();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _cts = cts;
+        var cts = BeginPlaybackSession(ct);
+        if (cts == null) return;
         var token = cts.Token;
-
-        // Try to find a music file
-        var musicFile = GetMusicFilePath();
-
-        if (musicFile != null)
-        {
-            try 
-            {
-                // For demo music, we play in stereo (no panning)
-                using var reader = new AudioFileReader(musicFile);
-                _waveOut = new WaveOutEvent();
-                _waveOut.Init(reader);
-                _waveOut.Play();
-                
-                // Stabilization delay to avoid race condition where PlaybackState is not yet 'Playing'
-                await Task.Delay(200, token);
-
-                var elapsed = 0;
-                var stepMs = 50;
-                var rnd = new Random();
-
-                while (elapsed < durationMs && !token.IsCancellationRequested)
-                {
-                    // If file playback stopped (EOF), loop it if we still have time
-                    if (_waveOut.PlaybackState == PlaybackState.Stopped)
-                    {
-                        reader.Position = 0;
-                        _waveOut.Play();
-                        await Task.Delay(200, token);
-                    }
-
-                    var active = 0.3 + 0.4 * rnd.NextDouble();
-                    LeftLevelChanged?.Invoke(this, active);
-                    RightLevelChanged?.Invoke(this, active);
-                    
-                    await Task.Delay(stepMs, token);
-                    elapsed += stepMs;
-                }
-                
-                _waveOut.Stop();
-                _waveOut.Dispose();
-                _waveOut = null;
-                if (ReferenceEquals(_cts, cts)) _cts = null;
-                cts.Dispose();
-                return;
-            }
-            catch (OperationCanceledException)
-            {
-                Stop();
-                if (ReferenceEquals(_cts, cts)) _cts = null;
-                cts.Dispose();
-                return;
-            }
-            catch (Exception) 
-            { 
-                // Fallback to synth if music fails
-                _waveOut?.Dispose();
-                _waveOut = null;
-            }
-        }
+        WaveOutEvent? activeWaveOut = null;
 
         try
         {
+            // Try to find a music file
+            var musicFile = GetMusicFilePath();
+            bool playedFile = false;
+
+            if (musicFile != null)
+            {
+                WaveOutEvent? fileWaveOut = null;
+                try
+                {
+                    // For demo music, we play in stereo (no panning)
+                    using var reader = new AudioFileReader(musicFile);
+                    fileWaveOut = new WaveOutEvent();
+                    fileWaveOut.Init(reader);
+                    if (!TryAttachWaveOut(fileWaveOut, cts))
+                    {
+                        fileWaveOut.Dispose();
+                        return;
+                    }
+                    activeWaveOut = fileWaveOut;
+                    fileWaveOut.Play();
+
+                    // Stabilization delay to avoid race condition where PlaybackState is not yet 'Playing'
+                    await Task.Delay(200, token);
+
+                    var elapsed = 0;
+                    var stepMs = 50;
+                    var rnd = new Random();
+
+                    while (elapsed < durationMs && !token.IsCancellationRequested)
+                    {
+                        // If file playback stopped (EOF), loop it if we still have time
+                        if (fileWaveOut.PlaybackState == PlaybackState.Stopped)
+                        {
+                            reader.Position = 0;
+                            fileWaveOut.Play();
+                            await Task.Delay(200, token);
+                        }
+
+                        var active = 0.3 + 0.4 * rnd.NextDouble();
+                        LeftLevelChanged?.Invoke(this, active);
+                        RightLevelChanged?.Invoke(this, active);
+
+                        await Task.Delay(stepMs, token);
+                        elapsed += stepMs;
+                    }
+
+                    playedFile = true;
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception)
+                {
+                    // Fallback to synth if music fails
+                }
+                finally
+                {
+                    ReleaseWaveOut(fileWaveOut);
+                    if (ReferenceEquals(activeWaveOut, fileWaveOut)) activeWaveOut = null;
+                }
+            }
+
+            if (playedFile || token.IsCancellationRequested)
+                return;
+
             var sampleRate = 44100;
-            var elapsed = 0;
-            
+            var synthElapsed = 0;
+
             // Play a sequence of pleasant tones simulating music
             var notes = new[]
             {
@@ -539,19 +631,25 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
 
             // Init WaveOut ONCE for Synth Fallback
             var sineWave = new SignalGenerator(sampleRate, 2) { Gain = 0.4, Frequency = 262, Type = SignalGeneratorType.Sin };
-            _waveOut = new WaveOutEvent();
-            _waveOut.Init(sineWave);
-            _waveOut.Play();
+            var synthWaveOut = new WaveOutEvent();
+            synthWaveOut.Init(sineWave);
+            if (!TryAttachWaveOut(synthWaveOut, cts))
+            {
+                synthWaveOut.Dispose();
+                return;
+            }
+            activeWaveOut = synthWaveOut;
+            synthWaveOut.Play();
 
-            while (elapsed < durationMs && !token.IsCancellationRequested)
+            while (synthElapsed < durationMs && !token.IsCancellationRequested)
             {
                 foreach (var (freq, dur) in notes)
                 {
-                    if (token.IsCancellationRequested || elapsed >= durationMs) break;
-                    
-                    var actualDur = Math.Min(dur, durationMs - elapsed);
+                    if (token.IsCancellationRequested || synthElapsed >= durationMs) break;
+
+                    var actualDur = Math.Min(dur, durationMs - synthElapsed);
                     if (actualDur <= 0) break;
-                    
+
                     // Update Frequency
                     sineWave.Frequency = freq;
 
@@ -559,21 +657,19 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                     LeftLevelChanged?.Invoke(this, level); RightLevelChanged?.Invoke(this, level);
 
                     await Task.Delay(actualDur, token);
-                    elapsed += actualDur;
+                    synthElapsed += actualDur;
                 }
             }
         }
         catch (OperationCanceledException) {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - cancellation exits demo cleanly
+        }
         catch {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - audio failure swallowed
+        }
         finally
         {
-            Stop();
-            if (ReferenceEquals(_cts, cts)) _cts = null;
-            cts.Dispose();
+            EndPlaybackSession(cts, activeWaveOut);
         }
     }
 
@@ -600,7 +696,10 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
 
     public void Stop()
     {
-        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        lock (_playbackLock)
+        {
+            try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        }
         var waveOut = Interlocked.Exchange(ref _waveOut, null);
         if (waveOut != null)
         {
@@ -613,8 +712,19 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
 
     public void Dispose()
     {
+        lock (_playbackLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
         Stop();
-        _cts?.Dispose();
+        CancellationTokenSource? cts;
+        lock (_playbackLock)
+        {
+            cts = _cts;
+            _cts = null;
+        }
+        try { cts?.Dispose(); } catch (ObjectDisposedException) { }
         GC.SuppressFinalize(this);
     }
 

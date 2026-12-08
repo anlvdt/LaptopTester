@@ -116,12 +116,15 @@ public class EvaluationService : IEvaluationService
     {
         int earnedPoints = 0;
         int testedMaxPoints = 0;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         
         foreach (var (testName, rawStatus) in testStatuses)
         {
+            if (!TestPoints.TryGetValue(testName, out var maxPoints) || !seen.Add(testName))
+                continue;
+
             var status = NormalizeStatus(rawStatus);
-            if (status is "Pending" or "Skipped"
-                || !TestPoints.TryGetValue(testName, out var maxPoints))
+            if (status is "Pending" or "Skipped")
                 continue;
             
             testedMaxPoints += maxPoints;

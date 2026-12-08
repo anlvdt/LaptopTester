@@ -42,7 +42,8 @@
                               MinWidth="160" FontSize="{DynamicResource SmallFontSize}"
                               Background="Transparent"
                               BorderThickness="0"
-                              AutomationProperties.Name="{DynamicResource Report.SourceFilter}">
+                              AutomationProperties.Name="{DynamicResource Report.SourceFilter}"
+                              AutomationProperties.AutomationId="ReportSourceFilterComboBox">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextPrimary}"/>
@@ -71,16 +72,18 @@
                 <TextBlock Text="&#xE9F9;" Style="{DynamicResource EmptyStateIcon}"/>
                 <TextBlock Text="{DynamicResource Report.EmptyTitle}" Style="{DynamicResource EmptyStateTitle}"/>
                 <TextBlock Text="{DynamicResource Report.EmptyDesc}" Style="{DynamicResource EmptyStateDescription}"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="0,0,10,0"
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                             Command="{Binding StartShopCheckoutCommand}"
                             Content="{DynamicResource History.EmptyStartCheckout}"
-                            AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}"/>
-                    <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10"
+                            AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}"
+                            AutomationProperties.AutomationId="ReportEmptyStartCheckoutButton"/>
+                    <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                             Command="{Binding StartQuickTestCommand}"
                             Content="{DynamicResource History.EmptyStartQuick}"
-                            AutomationProperties.Name="{DynamicResource History.EmptyStartQuick}"/>
-                </StackPanel>
+                            AutomationProperties.Name="{DynamicResource History.EmptyStartQuick}"
+                            AutomationProperties.AutomationId="ReportEmptyStartQuickButton"/>
+                </WrapPanel>
             </StackPanel>
         </Border>
 
@@ -304,32 +307,42 @@
 
                     <StackPanel x:Name="ReportExportGroup" Grid.Row="1" Grid.Column="0" Margin="0,0,16,0">
                         <UniformGrid Columns="2" Margin="-4">
-                            <Button Command="{Binding ExportPdfCommand}" Style="{DynamicResource ActionButtonAccent}" Margin="4" Padding="12,10">
-                                <StackPanel Orientation="Horizontal">
+                            <Button Command="{Binding ExportPdfCommand}" Style="{DynamicResource ActionButtonAccent}" Margin="4" Padding="12,10"
+                                    AutomationProperties.Name="{DynamicResource Report.ExportPDFBtn}"
+                                    AutomationProperties.AutomationId="ReportExportPdfButton">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportPDFBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding ExportHtmlCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10">
-                                <StackPanel Orientation="Horizontal">
+                            <Button Command="{Binding ExportHtmlCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
+                                    AutomationProperties.Name="{DynamicResource Report.ExportHTMLBtn}"
+                                    AutomationProperties.AutomationId="ReportExportHtmlButton">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportHTMLBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding ExportBuyerSummaryCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10">
-                                <StackPanel Orientation="Horizontal">
+                            <Button Command="{Binding ExportBuyerSummaryCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
+                                    AutomationProperties.Name="{DynamicResource Report.ExportBuyerSummaryBtn}"
+                                    AutomationProperties.AutomationId="ReportExportBuyerSummaryButton">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportBuyerSummaryBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding ExportJsonCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10">
-                                <StackPanel Orientation="Horizontal">
+                            <Button Command="{Binding ExportJsonCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
+                                    AutomationProperties.Name="{DynamicResource Report.ExportJSONBtn}"
+                                    AutomationProperties.AutomationId="ReportExportJsonButton">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE943;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportJSONBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding PrintReportCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10">
-                                <StackPanel Orientation="Horizontal">
+                            <Button Command="{Binding PrintReportCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
+                                    AutomationProperties.Name="{DynamicResource Report.Print}"
+                                    AutomationProperties.AutomationId="ReportPrintButton">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.Print}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
@@ -347,7 +360,8 @@
                                     <TextBlock Text="{DynamicResource Report.ForPrinting}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                 </StackPanel>
                                 <ToggleButton x:Name="BWToggle" Grid.Column="1" IsChecked="{Binding IsBlackAndWhite, Mode=TwoWay}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
-                                              AutomationProperties.Name="{DynamicResource Report.BWMode}"/>
+                                              AutomationProperties.Name="{DynamicResource Report.BWMode}"
+                                              AutomationProperties.AutomationId="BWToggle"/>
                             </Grid>
                         </Border>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="0,0,0,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
@@ -358,14 +372,17 @@
                                     <TextBlock Text="{DynamicResource Report.AddToExport}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                 </StackPanel>
                                 <ToggleButton Grid.Column="1" IsChecked="{Binding IncludeNotesInExport, Mode=TwoWay}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
-                                              AutomationProperties.Name="{DynamicResource Report.IncludeNotes}"/>
+                                              AutomationProperties.Name="{DynamicResource Report.IncludeNotes}"
+                                              AutomationProperties.AutomationId="IncludeNotesToggle"/>
                             </Grid>
                         </Border>
                         <TextBlock Text="{DynamicResource Report.Notes}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                             <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Background="Transparent" Foreground="{DynamicResource TextPrimary}" BorderThickness="0"
                                      Padding="8" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap" AcceptsReturn="True" Height="62"
-                                     VerticalScrollBarVisibility="Auto" CaretBrush="{DynamicResource AccentLight}"/>
+                                     VerticalScrollBarVisibility="Auto" CaretBrush="{DynamicResource AccentLight}"
+                                     AutomationProperties.Name="{DynamicResource Report.Notes}"
+                                     AutomationProperties.AutomationId="ReportNotesTextBox"/>
                         </Border>
                     </StackPanel>
 

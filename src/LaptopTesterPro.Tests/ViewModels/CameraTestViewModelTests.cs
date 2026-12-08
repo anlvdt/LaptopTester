@@ -32,4 +32,26 @@ public class CameraTestViewModelTests
         cameraMock.Raise(c => c.FrameCaptured += null, cameraMock.Object, new byte[] { 4, 5, 6 });
         sut.PreviewImage.Should().BeNull();
     }
+
+    [Fact]
+    public async Task DeactivateAsync_DuringRunFullTest_PreventsStaleStoreUpdate_AndDisposeIsIdempotent()
+    {
+        var cameraMock = new Mock<ICameraService>();
+        cameraMock.Setup(c => c.GetCamerasAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<CameraInfo> { new("TestCam", "0", true) });
+        cameraMock.Setup(c => c.StartPreviewAsync(0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        cameraMock.Setup(c => c.GetResolution()).Returns((1280, 720));
+        cameraMock.Setup(c => c.StopPreviewAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        using var sut = new CameraTestViewModel(cameraMock.Object);
+        await Task.Delay(150);
+
+        await sut.DeactivateAsync();
+        sut.IsCameraActive.Should().BeFalse();
+
+        sut.Dispose();
+        sut.Dispose();
+    }
 }

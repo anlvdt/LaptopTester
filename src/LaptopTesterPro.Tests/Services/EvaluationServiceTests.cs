@@ -420,6 +420,30 @@ public class EvaluationServiceTests
         score.Should().Be(100);
     }
 
+    [Fact]
+    public void CalculateRunningScore_DeduplicatesCaseVariantKeys()
+    {
+        var statuses = new Dictionary<string, string>
+        {
+            ["hardware"] = "Passed",
+            ["Hardware"] = "Failed",
+            ["Storage"] = "Passed"
+        };
+
+        _sut.CalculateRunningScore(statuses).Should().Be(100);
+    }
+
+    [Fact]
+    public void VerdictBands_HasFailedCritical_TrimsAndNormalizesStatus()
+    {
+        var statuses = new Dictionary<string, string>
+        {
+            ["Battery"] = " failed "
+        };
+
+        VerdictBands.HasFailedCritical(statuses).Should().BeTrue();
+    }
+
     #endregion
 
     #region Helper Methods

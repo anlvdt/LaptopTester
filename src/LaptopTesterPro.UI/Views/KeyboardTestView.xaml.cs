@@ -26,6 +26,7 @@ public partial class KeyboardTestView : UserControl
     private readonly HashSet<string> _heldKeyNames = new();  // Keys currently physically held down
     private readonly Dictionary<string, Border> _keyBorderCache = new(); // Cache FindName results for performance
     private ScrollViewer? _attachedScrollViewer;
+    private Window? _ownerWindow;
 
     private readonly IKeyboardTestService? _keyboardService;
 
@@ -44,6 +45,7 @@ public partial class KeyboardTestView : UserControl
 
         this.Loaded += OnLoaded;
         this.Unloaded += OnUnloaded;
+        this.LostKeyboardFocus += OnViewLostKeyboardFocus;
     }
 
     private Brush ResolveThemeBrush(string key, Brush fallback) =>
@@ -76,6 +78,16 @@ public partial class KeyboardTestView : UserControl
         ComponentDispatcher.ThreadFilterMessage -= ComponentDispatcher_ThreadFilterMessage;
         ComponentDispatcher.ThreadFilterMessage += ComponentDispatcher_ThreadFilterMessage;
 
+        if (_ownerWindow != null)
+        {
+            _ownerWindow.Deactivated -= OnOwnerWindowDeactivated;
+        }
+        _ownerWindow = Window.GetWindow(this);
+        if (_ownerWindow != null)
+        {
+            _ownerWindow.Deactivated += OnOwnerWindowDeactivated;
+        }
+
         // Auto-start the ViewModel test (populates report metrics via KeyTested events)
         if (DataContext is ViewModels.KeyboardTestViewModel vm && !vm.IsTesting)
         {
@@ -106,6 +118,13 @@ public partial class KeyboardTestView : UserControl
         ComponentDispatcher.ThreadFilterMessage -= ComponentDispatcher_ThreadFilterMessage;
         _keyboardService?.StopMonitoring();
 
+        if (_ownerWindow != null)
+        {
+            _ownerWindow.Deactivated -= OnOwnerWindowDeactivated;
+            _ownerWindow = null;
+        }
+        ReleaseHeldKeys();
+
         if (_attachedScrollViewer != null)
         {
             _attachedScrollViewer.ScrollChanged -= OnScrollChanged;
@@ -116,6 +135,31 @@ public partial class KeyboardTestView : UserControl
         if (DataContext is ViewModels.KeyboardTestViewModel vm && vm.IsTesting)
         {
             vm.StopTestCommand.Execute(null);
+        }
+    }
+
+    private void OnOwnerWindowDeactivated(object? sender, EventArgs e) => ReleaseHeldKeys();
+
+    private void OnViewLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (!IsKeyboardFocusWithin)
+            ReleaseHeldKeys();
+    }
+
+    private void ReleaseHeldKeys()
+    {
+        if (_heldKeyNames.Count == 0) return;
+        foreach (var keyName in _heldKeyNames.ToArray())
+        {
+            _heldKeyNames.Remove(keyName);
+            var border = GetCachedBorder(keyName);
+            if (border != null)
+            {
+                if (_testedKeys.Contains(keyName))
+                    ApplyKeyVisualState(border, "Success", "TextOnAccent");
+                else
+                    ApplyKeyVisualState(border, "CardBackground", "TextPrimary");
+            }
         }
     }
 
@@ -275,8 +319,13 @@ public partial class KeyboardTestView : UserControl
         }
         if (string.IsNullOrEmpty(keyName)) return;
 
-        if (_heldKeyNames.Remove(keyName))
+        // Windows often sends only WM_KEYUP (without WM_KEYDOWN) for PrintScreen (0x2C).
+        if (_heldKeyNames.Remove(keyName) || vkCode == 0x2C)
+        {
+            if (vkCode == 0x2C)
+                LastKeyText.Text = GetDisplayName(keyName);
             MarkKeyTestedWithFlash(keyName);
+        }
     }
 
     /// <summary>
