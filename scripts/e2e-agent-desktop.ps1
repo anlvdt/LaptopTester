@@ -383,6 +383,16 @@ function Find-NodesInSnapshot {
     return ,$hits
 }
 
+function Test-NodeVisible {
+    param($Node)
+    if ($null -eq $Node) { return $false }
+    $states = Get-PropValue $Node "states"
+    if ($null -eq $states) { return $true }
+    if ($states -contains "offscreen") { return $false }
+    if ($states -contains "hidden") { return $false }
+    return $true
+}
+
 function Test-NodeEnabled {
     param($Node)
     if ($null -eq $Node) { return $false }
@@ -551,13 +561,17 @@ function Wait-ForNode {
         [string]$Role = "",
         [string]$Name = "",
         [string]$WindowId = $script:MainWindowId,
-        [int]$TimeoutSec = 20
+        [int]$TimeoutSec = 20,
+        [switch]$VisibleOnly
     )
 
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSec)
     while ([DateTimeOffset]::UtcNow -lt $deadline) {
         $snap = Get-WindowSnapshot -WindowId $WindowId
         $hits = Find-NodesInSnapshot -Snapshot $snap -NativeId $NativeId -Role $Role -Name $Name
+        if ($VisibleOnly) {
+            $hits = @($hits | Where-Object { Test-NodeVisible $_ })
+        }
         if ($hits.Count -gt 0) {
             return $snap
         }
@@ -570,13 +584,16 @@ function Wait-ForNode {
             if (-not [string]::IsNullOrEmpty($Name)) { $fArgs.Add("--name"); $fArgs.Add($Name); $fArgs.Add("--exact") }
             $fArgs.Add("--first"); $fArgs.Add("--timeout-ms"); $fArgs.Add("10000")
             $fRes = Invoke-AD -Args $fArgs.ToArray() -AllowError
-            if ($fRes.ok -eq $true -and $null -ne (Get-PropValue $fRes.data "match")) {
-                return $snap
+            if ($fRes.ok -eq $true) {
+                $liveMatch = Get-PropValue $fRes.data "match"
+                if ($null -ne $liveMatch -and (-not $VisibleOnly -or (Test-NodeVisible $liveMatch))) {
+                    return $snap
+                }
             }
         }
         [void](Invoke-AD -Args @("wait", "300") -AllowError)
     }
-    throw "Timed out (${TimeoutSec}s) waiting for UI element (NativeId='$NativeId', Role='$Role', Name='$Name')"
+    throw "Timed out (${TimeoutSec}s) waiting for UI element (NativeId='$NativeId', Role='$Role', Name='$Name', VisibleOnly=$VisibleOnly)"
 }
 
 function Save-WindowScreenshot {
@@ -1133,24 +1150,24 @@ try {
         "QuickTestMicSkipButton",
         "QuickTestCameraSkipButton"
     )
-    $firstStepSnap = Wait-ForNode -NativeId $qtStepSkipIds[0] -TimeoutSec 25
+    $firstStepSnap = Wait-ForNode -NativeId $qtStepSkipIds[0] -VisibleOnly -TimeoutSec 25
     [void](Save-WindowScreenshot -FileName "wf-05-quicktest-step4.png")
     foreach ($skipId in $qtStepSkipIds) {
-        [void](Wait-ForNode -NativeId $skipId -TimeoutSec 15)
+        [void](Wait-ForNode -NativeId $skipId -VisibleOnly -TimeoutSec 15)
         [void](Click-Target -NativeId $skipId)
     }
-    $qtDoneSnap = Wait-ForNode -NativeId "QuickTestResetButton" -TimeoutSec 15
+    $qtDoneSnap = Wait-ForNode -NativeId "QuickTestResetButton" -VisibleOnly -TimeoutSec 15
     [void](Save-WindowScreenshot -FileName "wf-06-quicktest-summary.png")
     Record-VisitedView -ViewName "QuickTestWizard_Summary" -Snapshot $qtDoneSnap -ScreenshotFile "wf-06-quicktest-summary.png"
 
     # Also verify mid-test cancellation via QuickTestStopButton
     [void](Click-Target -NativeId "QuickTestResetButton")
-    [void](Wait-ForNode -NativeId "QuickTestStartButton" -TimeoutSec 10)
+    [void](Wait-ForNode -NativeId "QuickTestStartButton" -VisibleOnly -TimeoutSec 10)
     [void](Click-Target -NativeId "QuickTestStartButton")
-    [void](Wait-ForNode -NativeId "QuickTestStopButton" -TimeoutSec 10)
+    [void](Wait-ForNode -NativeId "QuickTestStopButton" -VisibleOnly -TimeoutSec 10)
     [void](Invoke-AD -Args @("wait", "400") -AllowError)
     [void](Click-Target -NativeId "QuickTestStopButton")
-    [void](Wait-ForNode -NativeId "QuickTestStartButton" -TimeoutSec 10)
+    [void](Wait-ForNode -NativeId "QuickTestStartButton" -VisibleOnly -TimeoutSec 10)
     Add-Info "  -> QuickTestWizard completed & StopTest cancellation verified."
 
     # =========================================================================
@@ -1225,11 +1242,11 @@ try {
     [void](Click-Target -NativeId "MainNavHome")
     [void](Wait-ForNode -NativeId "DashboardView" -TimeoutSec 10)
     [void](Click-Target -NativeId "ShellCommandPalette")
-    $cpSnap = Wait-ForNode -NativeId "CommandPaletteSearchBox" -TimeoutSec 10
-    $cpSearch = Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteSearchBox"
-    $cpList = Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteList"
+    $cpSnap = Wait-ForNode -NativeId "CommandPaletteSearchBox" -VisibleOnly -TimeoutSec 10
+    $cpSearch = @(Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteSearchBox" | Where-Object { Test-NodeVisible $_ })
+    $cpList = @(Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteList" | Where-Object { Test-NodeVisible $_ })
     if ($cpSearch.Count -ne 1 -or $cpList.Count -ne 1) {
-        Add-Failure "CommandPaletteSearchBox or CommandPaletteList missing after ShellCommandPalette click"
+        Add-Failure "CommandPaletteSearchBox or CommandPaletteList missing/offscreen after ShellCommandPalette click"
     }
     [void](Save-WindowScreenshot -FileName "10-command-palette.png")
     if ($cpSearch.Count -eq 1) {
@@ -1238,22 +1255,23 @@ try {
         $script:ActionsExecuted++
         [void](Invoke-AD -Args @("wait", "300") -AllowError)
         $cpFilteredSnap = Get-WindowSnapshot
-        $cpItems = Find-NodesInSnapshot -Snapshot $cpFilteredSnap -Role "option"
-        Add-Info "  CommandPalette filtered item count for 'Hardware': $($cpItems.Count)"
+        $cpItems = @(Find-NodesInSnapshot -Snapshot $cpFilteredSnap -Role "option" | Where-Object { Test-NodeVisible $_ })
+        Add-Info "  CommandPalette visible filtered item count for 'Hardware': $($cpItems.Count)"
     }
 
     [void](Click-Target -NativeId "CommandPaletteCloseButton")
     $cpClosed = $false
-    for ($i = 0; $i -lt 10; $i++) {
+    for ($i = 0; $i -lt 15; $i++) {
         [void](Invoke-AD -Args @("wait", "200") -AllowError)
         $postCpSnap = Get-WindowSnapshot
-        if ((Find-NodesInSnapshot -Snapshot $postCpSnap -NativeId "CommandPaletteSearchBox").Count -eq 0) {
+        $visibleCpSearch = @(Find-NodesInSnapshot -Snapshot $postCpSnap -NativeId "CommandPaletteSearchBox" | Where-Object { Test-NodeVisible $_ })
+        if ($visibleCpSearch.Count -eq 0) {
             $cpClosed = $true
             break
         }
     }
     if (-not $cpClosed) {
-        Add-Failure "CommandPaletteSearchBox still visible after clicking CommandPaletteCloseButton"
+        Add-Failure "CommandPaletteSearchBox still visible (non-offscreen) after clicking CommandPaletteCloseButton"
     }
 
     # =========================================================================
