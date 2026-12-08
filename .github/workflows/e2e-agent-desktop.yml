@@ -78,7 +78,7 @@ jobs:
           }
 
           Add-Content -Path $env:GITHUB_PATH -Value $exe.Directory.FullName
-          Write-Host "AGENT_DESKTOP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          Add-Content -Path $env:GITHUB_ENV -Value "AGENT_DESKTOP_EXE=$($exe.FullName)"
           & $exe.FullName version
 
       - name: Build LaptopTester UI (Release)
@@ -145,7 +145,7 @@ jobs:
             throw "Could not find LaptopTester*.exe inside extracted archive $zipName"
           }
 
-          Write-Host "RELEASE_EXE_PATH=$($exe.FullName)" >> $env:GITHUB_ENV
+          Add-Content -Path $env:GITHUB_ENV -Value "RELEASE_EXE_PATH=$($exe.FullName)"
           Write-Host "Extracted published release executable: $($exe.FullName)"
 
       - name: Run headless agent-desktop E2E suite
