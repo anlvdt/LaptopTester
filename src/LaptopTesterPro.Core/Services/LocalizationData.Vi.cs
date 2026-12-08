@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Chưa quét phần cứng",
             ["dashboard.scanStatusReady"] = "Đã quét phần cứng",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v392.1"] = "LaptopTester 3.9.2 (GNU GPL v3.0, mở khóa 100%) — sửa toàn diện lỗi Core/UI/XAML cho âm thanh, SMART, phần cứng, stress pin và vòng đời ViewModel",
+            ["whatsnew.v392.2"] = "Nâng cấp thanh điều hướng & tab Cài đặt tương thích chuẩn UI Automation, gắn AutomationId trên 43 màn hình và sửa lỗi cắt nút/hiển thị biểu tượng",
+            ["whatsnew.v392.3"] = "Mở rộng 40 bộ unit test Core/ViewModel, thêm test Firebase Cloud Functions và bổ sung kiểm thử giao diện E2E tự động bằng agent-desktop trên Windows",
             ["whatsnew.v391.1"] = "LaptopTester 3.9.1 (GNU GPL v3.0, mở khóa 100%) — sửa lỗi vòng lặp vô hạn và tăng RAM liên tục khi thoát test phím trong Kiểm Tra Nhanh",
             ["whatsnew.v391.2"] = "Sửa bắt sự kiện nhả phím (KeyUp) ở bước 5 Kiểm Tra Nhanh, dọn phím giữ khi dừng test và đồng bộ lock trạng thái bàn phím",
             ["whatsnew.v391.3"] = "Chống dồn frame Camera, gỡ đăng ký sự kiện khi rời Shop Checkout, dừng NAudio an toàn đa luồng và cập nhật UI Micro/Nhiệt độ mượt hơn",

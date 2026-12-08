@@ -2,6 +2,12 @@ name: E2E Desktop UI (agent-desktop)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag (e.g. v3.9.2) to download and test the published win-x64 release ZIP instead of building from source"
+        required: false
+        default: ""
+        type: string
   pull_request:
     branches: [main]
   push:
@@ -76,21 +82,91 @@ jobs:
           & $exe.FullName version
 
       - name: Build LaptopTester UI (Release)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.release_tag == '' }}
         run: dotnet build src/LaptopTesterPro.UI/LaptopTesterPro.UI.csproj -c Release
+
+      - name: Download and verify published release binary
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:RELEASE_TAG.Trim()
+          $zipName = "LaptopTester-$tag-win-x64.zip"
+          $releaseDir = Join-Path $env:RUNNER_TEMP "release-$tag"
+          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+
+          gh release download $tag `
+            --repo $env:GITHUB_REPOSITORY `
+            --pattern $zipName `
+            --pattern "SHA256SUMS.txt" `
+            --dir $releaseDir `
+            --clobber
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release download failed with exit code $LASTEXITCODE"
+          }
+
+          $zipPath = Join-Path $releaseDir $zipName
+          $sumsPath = Join-Path $releaseDir "SHA256SUMS.txt"
+          if (-not (Test-Path -LiteralPath $zipPath)) {
+            throw "Downloaded release ZIP not found: $zipPath"
+          }
+          if (-not (Test-Path -LiteralPath $sumsPath)) {
+            throw "Downloaded SHA256SUMS.txt not found: $sumsPath"
+          }
+
+          $expectedLine = ((Get-Content -LiteralPath $sumsPath -Raw) -split "\r?\n") | ForEach-Object {
+            $_.Trim([char]0xFEFF).Trim()
+          } | Where-Object {
+            $_ -match ("^([0-9a-fA-F]{64})\s+" + [regex]::Escape($zipName) + "$")
+          } | Select-Object -First 1
+
+          if (-not $expectedLine) {
+            throw "Expected SHA-256 entry for '$zipName' not found in SHA256SUMS.txt"
+          }
+          $null = $expectedLine -match "^([0-9a-fA-F]{64})\s+"
+          $expectedHash = $Matches[1].ToLowerInvariant()
+          $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $expectedHash) {
+            throw "SHA-256 verification failed for $zipName (expected=$expectedHash, actual=$actualHash)"
+          }
+          Write-Host "Verified SHA-256 for ${zipName}: $actualHash"
+
+          $extractDir = Join-Path $releaseDir "extracted"
+          New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+
+          $exe = Get-ChildItem -Path $extractDir -Recurse -Filter "LaptopTester*.exe" -File |
+            Where-Object { $_.Name -notlike "*createdump*" } |
+            Select-Object -First 1
+          if (-not $exe) {
+            throw "Could not find LaptopTester*.exe inside extracted archive $zipName"
+          }
+
+          Write-Host "RELEASE_EXE_PATH=$($exe.FullName)" >> $env:GITHUB_ENV
+          Write-Host "Extracted published release executable: $($exe.FullName)"
 
       - name: Run headless agent-desktop E2E suite
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTester*.exe" -File |
-            Where-Object { $_.Name -notlike "*createdump*" } |
-            Select-Object -First 1
-          if (-not $exe) {
-            throw "Could not find built LaptopTester*.exe under src/LaptopTesterPro.UI/bin/Release"
+          if ($env:RELEASE_EXE_PATH -and (Test-Path -LiteralPath $env:RELEASE_EXE_PATH)) {
+            $exePath = $env:RELEASE_EXE_PATH
+            Write-Host "Testing published release executable: $exePath"
+          } else {
+            $exe = Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTester*.exe" -File |
+              Where-Object { $_.Name -notlike "*createdump*" } |
+              Select-Object -First 1
+            if (-not $exe) {
+              throw "Could not find built LaptopTester*.exe under src/LaptopTesterPro.UI/bin/Release"
+            }
+            $exePath = $exe.FullName
+            Write-Host "Testing built executable: $exePath"
           }
-          Write-Host "Testing built executable: $($exe.FullName)"
           ./scripts/e2e-agent-desktop.ps1 `
-            -ExePath $exe.FullName `
+            -ExePath $exePath `
             -AgentDesktopPath $env:AGENT_DESKTOP_EXE `
             -OutputDir "e2e-artifacts"
 
