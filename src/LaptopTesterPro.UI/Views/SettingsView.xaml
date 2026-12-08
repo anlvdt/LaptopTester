@@ -32,18 +32,24 @@
                                 <TextBlock Text="{DynamicResource Settings.ThemeStyle}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton Content="{DynamicResource Settings.ThemeDarkShort}" IsChecked="{Binding IsThemeDark}" GroupName="ThemeMode"
-                                             Style="{DynamicResource TabNav}" Margin="0,0,4,0"
-                                             AutomationProperties.Name="{DynamicResource Settings.ThemeDarkShort}"
-                                             AutomationProperties.AutomationId="SettingsThemeDarkRadio"/>
-                                <RadioButton Content="{DynamicResource Settings.ThemeLightShort}" IsChecked="{Binding IsThemeLight}" GroupName="ThemeMode"
-                                             Style="{DynamicResource TabNav}" Margin="0,0,4,0"
-                                             AutomationProperties.Name="{DynamicResource Settings.ThemeLightShort}"
-                                             AutomationProperties.AutomationId="SettingsThemeLightRadio"/>
-                                <RadioButton Content="{DynamicResource Settings.ThemeSystemShort}" IsChecked="{Binding IsThemeSystem}" GroupName="ThemeMode"
-                                             Style="{DynamicResource TabNav}"
-                                             AutomationProperties.Name="{DynamicResource Settings.ThemeSystemShort}"
-                                             AutomationProperties.AutomationId="SettingsThemeSystemRadio"/>
+                                <Button Content="{DynamicResource Settings.ThemeDarkShort}"
+                                        Tag="{Binding IsThemeDark, Mode=OneWay}"
+                                        Command="{Binding SetThemeCommand}" CommandParameter="Dark"
+                                        Style="{DynamicResource TabNavButton}" Margin="0,0,4,0"
+                                        AutomationProperties.Name="{DynamicResource Settings.ThemeDarkShort}"
+                                        AutomationProperties.AutomationId="SettingsThemeDarkRadio"/>
+                                <Button Content="{DynamicResource Settings.ThemeLightShort}"
+                                        Tag="{Binding IsThemeLight, Mode=OneWay}"
+                                        Command="{Binding SetThemeCommand}" CommandParameter="Light"
+                                        Style="{DynamicResource TabNavButton}" Margin="0,0,4,0"
+                                        AutomationProperties.Name="{DynamicResource Settings.ThemeLightShort}"
+                                        AutomationProperties.AutomationId="SettingsThemeLightRadio"/>
+                                <Button Content="{DynamicResource Settings.ThemeSystemShort}"
+                                        Tag="{Binding IsThemeSystem, Mode=OneWay}"
+                                        Command="{Binding SetThemeCommand}" CommandParameter="System"
+                                        Style="{DynamicResource TabNavButton}"
+                                        AutomationProperties.Name="{DynamicResource Settings.ThemeSystemShort}"
+                                        AutomationProperties.AutomationId="SettingsThemeSystemRadio"/>
                             </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
@@ -54,10 +60,18 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Settings.Language}" Style="{DynamicResource CardTitle}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton Content="VI" IsChecked="{Binding IsVietnamese}" GroupName="Language" Style="{DynamicResource TabNav}" Margin="0,0,4,0"
-                                             AutomationProperties.Name="{DynamicResource Settings.LangVi}" AutomationProperties.AutomationId="SettingsLangViRadio"/>
-                                <RadioButton Content="EN" IsChecked="{Binding IsEnglish}" GroupName="Language" Style="{DynamicResource TabNav}"
-                                             AutomationProperties.Name="{DynamicResource Settings.LangEn}" AutomationProperties.AutomationId="SettingsLangEnRadio"/>
+                                <Button Content="VI"
+                                        Tag="{Binding IsVietnamese, Mode=OneWay}"
+                                        Command="{Binding SetLanguageCommand}" CommandParameter="vi"
+                                        Style="{DynamicResource TabNavButton}" Margin="0,0,4,0"
+                                        AutomationProperties.Name="{DynamicResource Settings.LangVi}"
+                                        AutomationProperties.AutomationId="SettingsLangViRadio"/>
+                                <Button Content="EN"
+                                        Tag="{Binding IsEnglish, Mode=OneWay}"
+                                        Command="{Binding SetLanguageCommand}" CommandParameter="en"
+                                        Style="{DynamicResource TabNavButton}"
+                                        AutomationProperties.Name="{DynamicResource Settings.LangEn}"
+                                        AutomationProperties.AutomationId="SettingsLangEnRadio"/>
                             </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>

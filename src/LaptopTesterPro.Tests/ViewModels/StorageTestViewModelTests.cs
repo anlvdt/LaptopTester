@@ -39,7 +39,7 @@ public class StorageTestViewModelTests
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
 
         using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
-        await Task.Delay(50);
+        await sut.RefreshDrivesCommand.ExecuteAsync(null);
         sut.SelectedDrive.Should().NotBeNull();
 
         var runTask = sut.RunSpeedTestCommand.ExecuteAsync(null);

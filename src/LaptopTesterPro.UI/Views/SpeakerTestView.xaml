@@ -126,9 +126,10 @@
                 <ColumnDefinition Width="*" MinWidth="200" MaxWidth="380"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0" Margin="0,0,10,0">
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,10,0">
+            <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*" MinHeight="140"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <!-- Group 1: Channel Routing & Validation -->
@@ -136,9 +137,9 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="{DynamicResource Speaker.ChannelRouting}" Style="{DynamicResource CardLabel}" Margin="0,0,0,14" Foreground="{DynamicResource AccentLight}"/>
+                        <TextBlock Grid.Row="0" Text="{DynamicResource Speaker.ChannelRouting}" Style="{DynamicResource CardLabel}" Margin="0,0,0,10" Foreground="{DynamicResource AccentLight}"/>
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -148,16 +149,16 @@
 
                             <!-- Left Channel Display -->
                             <StackPanel Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center">
-                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="40" Width="48" Height="48" Margin="0,0,0,12" HorizontalAlignment="Center">
+                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="40" Width="44" Height="44" Margin="0,0,0,8" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,12" FontWeight="SemiBold"/>
+                                <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,8" FontWeight="SemiBold"/>
 
-                                <!-- Level Meter — taller base for large screens -->
-                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="120" Width="40" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                <!-- Level Meter -->
+                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="96" Width="40" HorizontalAlignment="Center" Margin="0,0,0,8">
                                     <Border Background="{DynamicResource Success}" CornerRadius="6" VerticalAlignment="Bottom">
                                         <Border.Height>
-                                            <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="120"/>
+                                            <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="96"/>
                                         </Border.Height>
                                     </Border>
                                 </Border>
@@ -187,7 +188,7 @@
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,6,0">
                                 <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="10" Margin="0,0,0,0" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource Speaker.PlayStereo}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,12" Foreground="{DynamicResource AccentLight}"/>
+                                        <TextBlock Text="{DynamicResource Speaker.PlayStereo}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,10" Foreground="{DynamicResource AccentLight}"/>
                                         <Grid Height="40" Margin="0,0,0,8">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                                 <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="40" Margin="0,0,4,0">
@@ -218,15 +219,15 @@
 
                             <!-- Right Channel Display -->
                             <StackPanel Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="40" Width="48" Height="48" Margin="0,0,0,12" HorizontalAlignment="Center">
+                                <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="40" Width="44" Height="44" Margin="0,0,0,8" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Success}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,12" FontWeight="SemiBold"/>
+                                <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,8" FontWeight="SemiBold"/>
 
-                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="120" Width="40" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="96" Width="40" HorizontalAlignment="Center" Margin="0,0,0,8">
                                     <Border Background="{DynamicResource Success}" CornerRadius="6" VerticalAlignment="Bottom">
                                         <Border.Height>
-                                            <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="120"/>
+                                            <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="96"/>
                                         </Border.Height>
                                     </Border>
                                 </Border>
@@ -291,6 +292,7 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            </ScrollViewer>
 
             <!-- Sidebar Guidance & Warnings -->
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

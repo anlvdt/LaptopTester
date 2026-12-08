@@ -110,7 +110,7 @@
                                    Foreground="{DynamicResource TextSecondary}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0"/>
-                        <ComboBox SelectedValue="{Binding CurrentSort}" SelectedValuePath="Tag" Width="150" VerticalAlignment="Center"
+                        <ComboBox SelectedValue="{Binding CurrentSort}" SelectedValuePath="Tag" MinWidth="195" VerticalAlignment="Center"
                                   AutomationProperties.Name="{DynamicResource History.SortBy}"
                                   AutomationProperties.AutomationId="HistorySortComboBox">
                             <ComboBoxItem Content="{DynamicResource History.SortDateDesc}" Tag="DateDesc" IsSelected="True"/>
@@ -203,10 +203,13 @@
                     </StackPanel>
 
                     <!-- Clear Filters -->
-                    <Button Grid.Column="3" Content="&#xE894;" FontFamily="Segoe MDL2 Assets" Command="{Binding ClearFiltersCommand}"
+                    <Button Grid.Column="3" Command="{Binding ClearFiltersCommand}"
                             Style="{DynamicResource DarkIconButton}" Width="44" Height="44" ToolTip="{DynamicResource History.ClearFilters}"
                             AutomationProperties.Name="{DynamicResource History.ClearFilters}"
-                            AutomationProperties.AutomationId="HistoryClearFiltersButton"/>
+                            AutomationProperties.AutomationId="HistoryClearFiltersButton">
+                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Button>
                 </Grid>
 
                 <!-- Active Filters Tags -->
@@ -230,7 +233,7 @@
                                             AutomationProperties.Name="{DynamicResource Common.Close}"
                                             AutomationProperties.AutomationId="HistoryRemoveFilterButton">
                                         <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                     </Button>
                                 </StackPanel>
                             </Border>
@@ -250,26 +253,26 @@
                     <TextBlock Text="&#xE81C;" Style="{DynamicResource EmptyStateIcon}"/>
                     <TextBlock Text="{DynamicResource History.NoHistory}" Style="{DynamicResource EmptyStateTitle}"/>
                     <TextBlock Text="{DynamicResource History.NoHistoryDesc}" Style="{DynamicResource EmptyStateDescription}"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="0,0,10,0"
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                                 Command="{Binding StartShopCheckoutCommand}"
                                 AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}"
                                 AutomationProperties.AutomationId="HistoryEmptyStartCheckoutButton">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
                                 <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="{DynamicResource History.EmptyStartCheckout}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10"
+                        <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                                 Command="{Binding StartQuickTestCommand}"
                                 AutomationProperties.Name="{DynamicResource History.EmptyStartQuick}"
                                 AutomationProperties.AutomationId="HistoryEmptyStartQuickButton">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
                                 <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="{DynamicResource History.EmptyStartQuick}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -523,7 +526,9 @@
 
                                         <!-- Actions -->
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" AutomationProperties.Name="{DynamicResource History.Delete}" AutomationProperties.AutomationId="HistoryDeleteSessionButton" ToolTip="{DynamicResource History.Delete}"/>
+                                            <Button Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" AutomationProperties.Name="{DynamicResource History.Delete}" AutomationProperties.AutomationId="HistoryDeleteSessionButton" ToolTip="{DynamicResource History.Delete}">
+                                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                            </Button>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -548,7 +553,9 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,16">
                                 <TextBlock Text="{DynamicResource History.Details}" Style="{DynamicResource CardTitle}"/>
-                                <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Command="{Binding CloseDetailsCommand}" Style="{DynamicResource DarkIconButton}" HorizontalAlignment="Right" Width="44" Height="44" AutomationProperties.Name="{DynamicResource Common.Close}" AutomationProperties.AutomationId="HistoryCloseDetailsButton" ToolTip="{DynamicResource Common.Close}"/>
+                                <Button Command="{Binding CloseDetailsCommand}" Style="{DynamicResource DarkIconButton}" HorizontalAlignment="Right" Width="44" Height="44" AutomationProperties.Name="{DynamicResource Common.Close}" AutomationProperties.AutomationId="HistoryCloseDetailsButton" ToolTip="{DynamicResource Common.Close}">
+                                    <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                </Button>
                             </Grid>
 
                             <TextBlock Text="{Binding SelectedSession.MachineName}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>

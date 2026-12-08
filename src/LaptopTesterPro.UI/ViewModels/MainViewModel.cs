@@ -492,7 +492,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void NavigateTo(string page)
     {
-        if (_disposed || string.IsNullOrWhiteSpace(page) || CurrentPage == page) return;
+        if (_disposed || string.IsNullOrWhiteSpace(page)) return;
+        if (string.Equals(page, "WiFi", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(page, "Bluetooth", StringComparison.OrdinalIgnoreCase))
+        {
+            page = NavigationPages.Connectivity;
+        }
+        if (CurrentPage == page) return;
         
         CleanupCurrentView();
         

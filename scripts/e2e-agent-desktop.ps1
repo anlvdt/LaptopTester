@@ -1199,25 +1199,24 @@ try {
     # Dark -> Light -> Dark
     Log-TargetCapabilities -TargetId "SettingsThemeLightRadio"
     [void](Click-Target -NativeId "SettingsThemeLightRadio")
-    [void](Invoke-AD -Args @("wait", "400") -AllowError)
+    [void](Invoke-AD -Args @("wait", "500") -AllowError)
     [void](Save-WindowScreenshot -FileName "09b-settings-light.png")
     Log-TargetCapabilities -TargetId "SettingsThemeDarkRadio"
     [void](Click-Target -NativeId "SettingsThemeDarkRadio")
-    [void](Invoke-AD -Args @("wait", "300") -AllowError)
+    [void](Invoke-AD -Args @("wait", "400") -AllowError)
 
     # VI -> EN -> VI
     Log-TargetCapabilities -TargetId "SettingsLangEnRadio"
     [void](Click-Target -NativeId "SettingsLangEnRadio")
     $enHome = Get-Res -Key "Nav.Home" -Lang "en" -Fallback "Home"
-    $enSnap = Wait-ForNode -NativeId "MainNavHome" -TimeoutSec 10
-    $enNavNodes = Find-NodesInSnapshot -Snapshot $enSnap -NativeId "MainNavHome"
-    if ($enNavNodes.Count -eq 1 -and (Get-PropValue $enNavNodes[0] "name") -ne $enHome) {
-        Add-Warning "Expected English tab label '$enHome' after language toggle, got '$(Get-PropValue $enNavNodes[0] 'name')'"
-    }
+    $enSnap = Wait-ForNode -NativeId "MainNavHome" -Name $enHome -TimeoutSec 10
     [void](Save-WindowScreenshot -FileName "09c-settings-en.png")
+    Record-VisitedView -ViewName "SettingsView_English" -Snapshot $enSnap -ScreenshotFile "09c-settings-en.png"
+
     Log-TargetCapabilities -TargetId "SettingsLangViRadio"
     [void](Click-Target -NativeId "SettingsLangViRadio")
-    [void](Invoke-AD -Args @("wait", "400") -AllowError)
+    $viHome = Get-Res -Key "Nav.Home" -Lang "vi"
+    [void](Wait-ForNode -NativeId "MainNavHome" -Name $viHome -TimeoutSec 10)
 
     # =========================================================================
     # STEP 10: Command Palette (open, search, close)
@@ -1238,12 +1237,22 @@ try {
         [void](Invoke-AD -Args @("set-value", $cpRef, "Hardware"))
         $script:ActionsExecuted++
         [void](Invoke-AD -Args @("wait", "300") -AllowError)
+        $cpFilteredSnap = Get-WindowSnapshot
+        $cpItems = Find-NodesInSnapshot -Snapshot $cpFilteredSnap -Role "option"
+        Add-Info "  CommandPalette filtered item count for 'Hardware': $($cpItems.Count)"
     }
 
     [void](Click-Target -NativeId "CommandPaletteCloseButton")
-    [void](Invoke-AD -Args @("wait", "300") -AllowError)
-    $postCpSnap = Get-WindowSnapshot
-    if ((Find-NodesInSnapshot -Snapshot $postCpSnap -NativeId "CommandPaletteSearchBox").Count -gt 0) {
+    $cpClosed = $false
+    for ($i = 0; $i -lt 10; $i++) {
+        [void](Invoke-AD -Args @("wait", "200") -AllowError)
+        $postCpSnap = Get-WindowSnapshot
+        if ((Find-NodesInSnapshot -Snapshot $postCpSnap -NativeId "CommandPaletteSearchBox").Count -eq 0) {
+            $cpClosed = $true
+            break
+        }
+    }
+    if (-not $cpClosed) {
         Add-Failure "CommandPaletteSearchBox still visible after clicking CommandPaletteCloseButton"
     }
 

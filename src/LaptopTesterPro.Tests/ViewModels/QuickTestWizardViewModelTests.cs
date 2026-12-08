@@ -478,4 +478,25 @@ public class QuickTestWizardViewModelTests
         };
         act.Should().NotThrow();
     }
+
+    [Fact]
+    public async Task RunStep1HardwareAsync_OmitsZeroMHzAndUnknownTypeInRamInfo()
+    {
+        _hwMock.Setup(h => h.GetSystemInfoAsync()).ReturnsAsync(new SystemInfo("VM", "Host", "SN", "1.0", "Win11"));
+        _hwMock.Setup(h => h.GetCpuInfoAsync()).ReturnsAsync(new CpuInfo("Test CPU", "Intel", 4, 8, 3000, "x64"));
+        _hwMock.Setup(h => h.GetRamInfoAsync()).ReturnsAsync(new RamInfo(16L * 1024 * 1024 * 1024, 0, "Unknown", 0, "Unknown"));
+        _hwMock.Setup(h => h.GetStorageInfoAsync()).ReturnsAsync(new List<StorageInfo>());
+        _hwMock.Setup(h => h.GetGpuInfoAsync()).ReturnsAsync(new List<GpuInfo>());
+
+        using var sut = CreateSut();
+        var method = typeof(QuickTestWizardViewModel).GetMethod(
+            "RunStep1HardwareAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        method.Should().NotBeNull();
+
+        await (Task)method!.Invoke(sut, new object[] { CancellationToken.None })!;
+
+        sut.RamInfo.Should().Be("16 GB");
+        sut.RamInfo.Should().NotContain("0 MHz");
+    }
 }

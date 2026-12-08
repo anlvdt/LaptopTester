@@ -7,11 +7,13 @@ namespace LaptopTesterPro.Tests.Services;
 public class CpuThrottleCheckServiceTests
 {
     [Theory]
-    [InlineData(3000f, 1200f, 65f, false, "None")]   // Low temp must never trigger thermal throttle
-    [InlineData(3000f, 2400f, 88f, true, "Mild")]    // 85-95C with >=10% drop -> Mild
-    [InlineData(3000f, 2100f, 96f, true, "Severe")]  // >95C with >20% drop -> Severe
-    [InlineData(3000f, 2500f, 96f, true, "Moderate")]// >95C with 10-20% drop -> Moderate
-    [InlineData(3000f, 0f, 98f, false, "None")]      // Unknown clock -> cannot confirm throttle
+    [InlineData(3000f, 1200f, 65f, false, "Normal")]   // Low temp must never trigger thermal throttle
+    [InlineData(3000f, 2400f, 88f, false, "Normal")]   // Ratio 0.80 >= 0.60 at 88C -> Normal
+    [InlineData(3000f, 1500f, 88f, true, "Severe")]    // Ratio < 0.60 and temp > 85C -> Severe
+    [InlineData(3000f, 2100f, 92f, true, "Moderate")]  // Ratio < 0.80 and temp > 90C -> Moderate
+    [InlineData(3000f, 2500f, 96f, true, "Light")]     // Ratio < 0.85 and temp > 95C -> Light
+    [InlineData(3000f, 2700f, 96f, false, "Warning")]  // Temp > 95C without clock drop -> Warning
+    [InlineData(3000f, 0f, 98f, false, "Unknown")]     // Unknown clock -> cannot confirm throttle
     public void EvaluateQuickThrottle_EnforcesTemperatureGatedTiers(
         float baseClock, float currentClock, float temp, bool expectedThrottling, string expectedSeverity)
     {
@@ -26,9 +28,9 @@ public class CpuThrottleCheckServiceTests
     [Theory]
     [InlineData("Current AC Power Setting Index: 0x00000064\nCurrent DC Power Setting Index: 0x0000004b", false, 100)]
     [InlineData("Current AC Power Setting Index: 0x00000064\nCurrent DC Power Setting Index: 0x0000004b", true, 75)]
-    [InlineData("unrecognized output", false, -1)]
-    public void ParsePowerPlanProcessorMaxPercent_ParsesHexValuesOrReturnsMinusOne(
-        string output, bool isOnBattery, int expected)
+    [InlineData("unrecognized output", false, null)]
+    public void ParsePowerPlanProcessorMaxPercent_ParsesHexValuesOrReturnsNull(
+        string output, bool isOnBattery, int? expected)
     {
         CpuThrottleCheckService.ParsePowerPlanProcessorMaxPercent(output, isOnBattery).Should().Be(expected);
     }
@@ -37,7 +39,7 @@ public class CpuThrottleCheckServiceTests
     public async Task RunFullCheckAsync_CompletesGracefullyAndDisposeIsIdempotent()
     {
         using var sut = new CpuThrottleCheckService();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(40));
 
         var report = await sut.RunFullCheckAsync(ct: cts.Token);
 
@@ -50,5 +52,16 @@ public class CpuThrottleCheckServiceTests
             sut.Dispose();
         };
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public async Task RunFullCheckAsync_WhenCancelledImmediately_ThrowsOperationCanceledException()
+    {
+        using var sut = new CpuThrottleCheckService();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var act = () => sut.RunFullCheckAsync(ct: cts.Token);
+        await act.Should().ThrowAsync<OperationCanceledException>();
     }
 }

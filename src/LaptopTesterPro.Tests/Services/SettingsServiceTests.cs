@@ -19,7 +19,11 @@ public class SettingsServiceTests
     [Fact]
     public void EffectiveProperties_ResolveDefaultsAndBlankFallbacks()
     {
-        var settings = new AppSettings
+        var defaults = new AppSettings();
+        defaults.EffectiveAiProvider.Should().Be(LlmProviderCatalog.Cloudflare);
+        defaults.EffectiveAiModel.Should().BeEmpty();
+
+        var blank = new AppSettings
         {
             AiProvider = "",
             CloudflareApiToken = "",
@@ -27,12 +31,12 @@ public class SettingsServiceTests
             AiBaseUrl = ""
         };
 
-        settings.EffectiveAiProvider.Should().Be(LlmProviderCatalog.Groq);
-        settings.EffectiveAiModel.Should().BeEmpty();
+        blank.EffectiveAiProvider.Should().BeEmpty();
+        blank.EffectiveAiModel.Should().BeEmpty();
 
-        var copy = settings.CreateDiskCopy("enc-token");
+        var copy = blank.CreateDiskCopy("enc-token");
         copy.CloudflareApiToken.Should().Be("enc-token");
-        copy.Should().NotBeSameAs(settings);
+        copy.Should().NotBeSameAs(blank);
     }
 
     [Fact]

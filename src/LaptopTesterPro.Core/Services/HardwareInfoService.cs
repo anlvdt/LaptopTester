@@ -383,7 +383,7 @@ public class HwMemoryModuleInfo
     public string DeviceLocator { get; set; } = "Unknown";
     
     public string CapacityFormatted => $"{Capacity / (1024 * 1024 * 1024.0):F0} GB";
-    public string SpeedFormatted => $"{Speed} MHz";
+    public string SpeedFormatted => Speed > 0 ? $"{Speed} MHz" : "N/A";
 }
 
 public class HwMotherboardInfo

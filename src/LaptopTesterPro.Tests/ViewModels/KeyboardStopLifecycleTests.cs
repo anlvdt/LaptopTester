@@ -92,7 +92,7 @@ public class KeyboardStopLifecycleTests
     [Fact]
     public async Task ResetThenImmediateRestart_DoesNotLetCancelledFinallyClearIsTesting()
     {
-        var firstRunCanExit = new TaskCompletionSource();
+        var firstRunCanExit = new TaskCompletionSource<KeyboardTestReport>();
         var secondRunStarted = new TaskCompletionSource();
         var callCount = 0;
 
@@ -115,7 +115,7 @@ public class KeyboardStopLifecycleTests
                     return firstRunCanExit.Task;
 
                 secondRunStarted.TrySetResult();
-                var tcs2 = new TaskCompletionSource();
+                var tcs2 = new TaskCompletionSource<KeyboardTestReport>();
                 ct.Register(() => tcs2.TrySetCanceled(ct));
                 return tcs2.Task;
             });
@@ -130,7 +130,7 @@ public class KeyboardStopLifecycleTests
         await secondRunStarted.Task;
 
         // Now allow run1's continuation/finally to execute after run2 has already taken _cts
-        firstRunCanExit.SetResult();
+        firstRunCanExit.SetResult(report);
         await run1;
 
         sut.IsTesting.Should().BeTrue("run1's finally must not clobber active run2");

@@ -409,6 +409,28 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ApplyThemeMode(ThemeManager.System);
     }
 
+    [RelayCommand]
+    private void SetTheme(string? mode)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(mode)) return;
+        if (string.Equals(mode, ThemeManager.Light, StringComparison.OrdinalIgnoreCase))
+            IsThemeLight = true;
+        else if (string.Equals(mode, ThemeManager.System, StringComparison.OrdinalIgnoreCase))
+            IsThemeSystem = true;
+        else if (string.Equals(mode, ThemeManager.Dark, StringComparison.OrdinalIgnoreCase))
+            IsThemeDark = true;
+    }
+
+    [RelayCommand]
+    private void SetLanguage(string? lang)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(lang)) return;
+        if (string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase))
+            IsEnglish = true;
+        else if (string.Equals(lang, "vi", StringComparison.OrdinalIgnoreCase))
+            IsVietnamese = true;
+    }
+
     private void ApplyThemeMode(string mode)
     {
         _settingsService.Settings.Theme = mode;

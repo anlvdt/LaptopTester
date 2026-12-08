@@ -35,4 +35,42 @@ public class SettingsViewModelTests
 
         sut.Title.Should().Be(initialTitle);
     }
+
+    [Fact]
+    public void SetTheme_And_SetLanguage_UpdateBooleansSettingsAndLocalization()
+    {
+        var appSettings = new AppSettings { Theme = "Dark", Language = "vi" };
+        var settingsMock = new Mock<ISettingsService>();
+        settingsMock.Setup(s => s.Settings).Returns(appSettings);
+        var loc = new LocalizationService();
+        loc.SetLanguageWithoutNotify("vi");
+
+        using var sut = new SettingsViewModel(settingsMock.Object, loc);
+
+        sut.SetThemeCommand.Execute("Light");
+        sut.IsThemeLight.Should().BeTrue();
+        sut.IsThemeDark.Should().BeFalse();
+        sut.IsThemeSystem.Should().BeFalse();
+        appSettings.Theme.Should().Be("Light");
+
+        sut.SetThemeCommand.Execute("System");
+        sut.IsThemeSystem.Should().BeTrue();
+        appSettings.Theme.Should().Be("System");
+
+        sut.SetThemeCommand.Execute("Dark");
+        sut.IsThemeDark.Should().BeTrue();
+        appSettings.Theme.Should().Be("Dark");
+
+        sut.SetLanguageCommand.Execute("en");
+        sut.IsEnglish.Should().BeTrue();
+        sut.IsVietnamese.Should().BeFalse();
+        appSettings.Language.Should().Be("en");
+        loc.CurrentLanguage.Should().Be("en");
+
+        sut.SetLanguageCommand.Execute("vi");
+        sut.IsVietnamese.Should().BeTrue();
+        sut.IsEnglish.Should().BeFalse();
+        appSettings.Language.Should().Be("vi");
+        loc.CurrentLanguage.Should().Be("vi");
+    }
 }

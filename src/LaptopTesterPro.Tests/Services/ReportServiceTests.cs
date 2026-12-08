@@ -42,7 +42,7 @@ public class ReportServiceTests
 
             html.Should().Contain("ThinkPad T14").And.NotContain("PF998877");
             using var doc = JsonDocument.Parse(json);
-            doc.RootElement.GetProperty("System").GetProperty("SerialNumber").GetString()
+            doc.RootElement.GetProperty("system").GetProperty("serialNumber").GetString()
                 .Should().NotBe("PF998877");
         }
         finally

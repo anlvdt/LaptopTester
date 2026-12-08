@@ -99,4 +99,18 @@ public class BenchmarkViewModelTests
         sut.Dispose();
         sut.Dispose();
     }
+
+    [Fact]
+    public async Task LoadHardwareInfoAsync_OmitsUnknownTypeAndZeroSpeed()
+    {
+        var hwMock = new Mock<IHardwareService>();
+        hwMock.Setup(h => h.GetCpuInfoAsync()).ReturnsAsync(new CpuInfo("VM CPU", "QEMU", 4, 4, 2500, "x64"));
+        hwMock.Setup(h => h.GetGpuInfoAsync()).ReturnsAsync(new List<GpuInfo>());
+        hwMock.Setup(h => h.GetRamInfoAsync()).ReturnsAsync(new RamInfo(16L * 1024 * 1024 * 1024, 0, "Unknown", 0, "Unknown"));
+
+        using var sut = new BenchmarkViewModel(null, hwMock.Object, advisorService: null, localization: null);
+        await Task.Delay(100);
+
+        sut.MemoryInfo.Should().Be("16GB");
+    }
 }

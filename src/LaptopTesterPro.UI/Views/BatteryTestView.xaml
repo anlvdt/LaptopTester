@@ -526,7 +526,7 @@
                                 <!-- Config: Detected Apps + Workload in 2-column layout -->
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="135"/>
                                         <ColumnDefinition Width="8"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
@@ -554,23 +554,25 @@
                                                 <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                                 <TextBlock Text="{DynamicResource Battery.BaseLoad}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                <CheckBox IsChecked="{Binding EnableCpuLoad}" Foreground="{DynamicResource TextPrimary}" Content="CPU" Margin="0,0,10,0" AutomationProperties.AutomationId="BatteryEnableCpuCheckBox"/>
-                                                <CheckBox IsChecked="{Binding EnableMemoryLoad}" Foreground="{DynamicResource TextPrimary}" Content="RAM" Margin="0,0,8,0" AutomationProperties.AutomationId="BatteryEnableRamCheckBox"/>
-                                                <TextBlock Text="{Binding CpuLoadPercent, StringFormat={}{0}%}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                                <Slider Value="{Binding CpuLoadPercent}" Minimum="10" Maximum="100" Width="140" VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="5"
-                                                        AutomationProperties.Name="{DynamicResource Battery.BaseLoad}"
-                                                        AutomationProperties.AutomationId="BatteryCpuLoadSlider"/>
-                                            </StackPanel>
+                                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                                <CheckBox IsChecked="{Binding EnableCpuLoad}" Foreground="{DynamicResource TextPrimary}" Content="CPU" Margin="0,2,10,2" VerticalAlignment="Center" AutomationProperties.AutomationId="BatteryEnableCpuCheckBox"/>
+                                                <CheckBox IsChecked="{Binding EnableMemoryLoad}" Foreground="{DynamicResource TextPrimary}" Content="RAM" Margin="0,2,8,2" VerticalAlignment="Center" AutomationProperties.AutomationId="BatteryEnableRamCheckBox"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding CpuLoadPercent, StringFormat={}{0}%}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                                    <Slider Value="{Binding CpuLoadPercent}" Minimum="10" Maximum="100" Width="105" VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="5"
+                                                            AutomationProperties.Name="{DynamicResource Battery.BaseLoad}"
+                                                            AutomationProperties.AutomationId="BatteryCpuLoadSlider"/>
+                                                </StackPanel>
+                                            </WrapPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                                                 <TextBlock Text="&#xE771;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                                 <TextBlock Text="{DynamicResource Battery.RealWorkload}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <CheckBox IsChecked="{Binding EnableBrowserTest}" Foreground="{DynamicResource TextPrimary}" Content="Web" IsEnabled="{Binding HasBrowser}" Margin="0,0,10,0" AutomationProperties.AutomationId="BatteryEnableWebCheckBox"/>
-                                                <CheckBox IsChecked="{Binding EnableOfficeTest}" Foreground="{DynamicResource TextPrimary}" Content="Office" IsEnabled="{Binding HasOffice}" Margin="0,0,10,0" AutomationProperties.AutomationId="BatteryEnableOfficeCheckBox"/>
-                                                <CheckBox IsChecked="{Binding EnableYouTubeTest}" Foreground="{DynamicResource TextPrimary}" Content="YouTube" IsEnabled="{Binding HasBrowser}" AutomationProperties.AutomationId="BatteryEnableYouTubeCheckBox"/>
-                                            </StackPanel>
+                                            <WrapPanel Orientation="Horizontal">
+                                                <CheckBox IsChecked="{Binding EnableBrowserTest}" Foreground="{DynamicResource TextPrimary}" Content="Web" IsEnabled="{Binding HasBrowser}" Margin="0,2,10,2" AutomationProperties.AutomationId="BatteryEnableWebCheckBox"/>
+                                                <CheckBox IsChecked="{Binding EnableOfficeTest}" Foreground="{DynamicResource TextPrimary}" Content="Office" IsEnabled="{Binding HasOffice}" Margin="0,2,10,2" AutomationProperties.AutomationId="BatteryEnableOfficeCheckBox"/>
+                                                <CheckBox IsChecked="{Binding EnableYouTubeTest}" Foreground="{DynamicResource TextPrimary}" Content="YouTube" IsEnabled="{Binding HasBrowser}" Margin="0,2,0,2" AutomationProperties.AutomationId="BatteryEnableYouTubeCheckBox"/>
+                                            </WrapPanel>
                                         </StackPanel>
                                     </Border>
                                 </Grid>
@@ -608,13 +610,13 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="12,8" Margin="2,3" VerticalAlignment="Stretch">
+                                            <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="10,8" Margin="2,3" VerticalAlignment="Stretch">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <CheckBox IsChecked="{Binding IsChecked}" Foreground="{DynamicResource TextPrimary}" AutomationProperties.Name="{Binding Text}">
+                                                    <CheckBox IsChecked="{Binding IsChecked}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,6,0" AutomationProperties.Name="{Binding Text}">
                                                         <TextBlock Text="{Binding Text}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
                                                     </CheckBox>
                                                     <Border Grid.Column="1" Background="{DynamicResource WarningSubtle}" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"

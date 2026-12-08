@@ -270,7 +270,14 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         LaptopSerial = sysInfo.SerialNumber ?? "Unknown";
 
         CpuName = cpu.Name ?? L("quickTest.unknownCpu");
-        RamInfo = $"{ram.TotalCapacity / (1024.0 * 1024 * 1024):F0} GB {ram.Speed} MHz";
+        var ramGb = ram.TotalCapacity / (1024.0 * 1024 * 1024);
+        var ramType = !string.IsNullOrWhiteSpace(ram.MemoryType) &&
+                      !ram.MemoryType.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
+            ? $" {ram.MemoryType.Trim()}"
+            : "";
+        RamInfo = ram.Speed > 0
+            ? $"{ramGb:F0} GB{ramType} {ram.Speed} MHz"
+            : $"{ramGb:F0} GB{ramType}";
         GpuName = gpus.FirstOrDefault()?.Name ?? "Unknown GPU";
 
         if (storages.Any())

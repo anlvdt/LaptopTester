@@ -328,8 +328,14 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
             var ramInfo = await _hardwareService.GetRamInfoAsync();
             if (_disposed) return;
             var totalGB = ramInfo.TotalCapacity / (1024.0 * 1024 * 1024);
-            var memType = !string.IsNullOrEmpty(ramInfo.MemoryType) ? ramInfo.MemoryType : "DDR";
-            MemoryInfo = $"{totalGB:F0}GB {memType}-{ramInfo.Speed}";
+            var rawType = ramInfo.MemoryType?.Trim();
+            var hasType = !string.IsNullOrWhiteSpace(rawType) &&
+                          !rawType.Equals("Unknown", StringComparison.OrdinalIgnoreCase);
+            MemoryInfo = ramInfo.Speed > 0
+                ? $"{totalGB:F0}GB {(hasType ? rawType : "DDR")}-{ramInfo.Speed}"
+                : hasType
+                    ? $"{totalGB:F0}GB {rawType}"
+                    : $"{totalGB:F0}GB";
         }
         catch (Exception ex)
         {

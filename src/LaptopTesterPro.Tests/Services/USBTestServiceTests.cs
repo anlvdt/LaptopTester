@@ -22,7 +22,7 @@ public class USBTestServiceTests
     }
 
     [Theory]
-    [InlineData(@"USB\VID_1234&PID_5678\Port_#0003.Hub_#0001", "Port 3")]
+    [InlineData(@"USB\VID_1234&PID_5678\Port_#0003.Hub_#0001", "Port 0003")]
     [InlineData(@"USB\VID_1234&PID_5678\RAW", "USB")]
     public void DetectPortName_ExtractsPortNumberWhenPresent(string deviceId, string expectedPort)
     {

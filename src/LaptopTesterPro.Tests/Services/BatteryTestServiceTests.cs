@@ -19,15 +19,24 @@ public class BatteryTestServiceTests
     {
         using var sut = new BatteryTestService(CreateLocMock().Object);
 
-        var (wear, remainingCycles, lifespan) = sut.CalculateBatteryLifespan(
+        var (wear10, remaining10, lifespan10) = sut.CalculateBatteryLifespan(
+            designCapacityMWh: 60_000,
+            fullChargeCapacityMWh: 54_000,
+            cycleCount: 150,
+            chemistry: "Lithium-ion");
+
+        wear10.Should().BeApproximately(10.0, 0.1);
+        remaining10.Should().Be(250); // min(500 - 150, (20 - 10) / 20 * 500)
+        lifespan10.Should().NotBeNullOrWhiteSpace();
+
+        var (wear20, remaining20, _) = sut.CalculateBatteryLifespan(
             designCapacityMWh: 60_000,
             fullChargeCapacityMWh: 48_000,
             cycleCount: 150,
             chemistry: "Lithium-ion");
 
-        wear.Should().BeApproximately(20.0, 0.1);
-        remainingCycles.Should().Be(350); // 500 typical Li-ion cycles - 150
-        lifespan.Should().NotBeNullOrWhiteSpace();
+        wear20.Should().BeApproximately(20.0, 0.1);
+        remaining20.Should().Be(0); // 20% wear reaches replacement threshold
     }
 
     [Fact]
