@@ -74,6 +74,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "3.9.1" => new[]
+            {
+                L("whatsnew.v391.1",
+                    "LaptopTester 3.9.1 (GNU GPL v3.0, mở khóa 100%) — sửa lỗi vòng lặp vô hạn và tăng RAM liên tục khi thoát test phím trong Kiểm Tra Nhanh",
+                    "LaptopTester 3.9.1 (GNU GPL v3.0, 100% unlocked) — fixed infinite loop and runaway RAM spike after exiting Keyboard Test in Quick Test"),
+                L("whatsnew.v391.2",
+                    "Sửa bắt sự kiện nhả phím (KeyUp) ở bước 5 Kiểm Tra Nhanh, dọn phím giữ khi dừng test và đồng bộ lock trạng thái bàn phím",
+                    "Fixed Quick Test Step 5 KeyUp release forwarding, held-key cleanup on StopTest, and thread-safe keyboard state reset"),
+                L("whatsnew.v391.3",
+                    "Chống dồn frame Camera, gỡ đăng ký sự kiện khi rời Shop Checkout, dừng NAudio an toàn đa luồng và cập nhật UI Micro/Nhiệt độ mượt hơn",
+                    "Hardened Camera frame backpressure, ShopCheckout unsubscribe on leave, thread-safe NAudio stop/dispose, coalesced mic updates, and non-blocking Temperature UI"),
+            },
             "3.9.0" => new[]
             {
                 L("whatsnew.v390.1",

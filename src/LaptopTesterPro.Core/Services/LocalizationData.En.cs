@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Hardware not scanned",
             ["dashboard.scanStatusReady"] = "Hardware scanned",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v391.1"] = "LaptopTester 3.9.1 (GNU GPL v3.0, 100% unlocked) — fixed infinite loop and runaway RAM spike after exiting Keyboard Test in Quick Test",
+            ["whatsnew.v391.2"] = "Fixed Quick Test Step 5 KeyUp release forwarding, held-key cleanup on StopTest, and thread-safe keyboard state reset",
+            ["whatsnew.v391.3"] = "Hardened Camera frame backpressure, ShopCheckout unsubscribe on leave, thread-safe NAudio stop/dispose, coalesced mic updates, and non-blocking Temperature UI",
             ["whatsnew.v390.1"] = "LaptopTester 3.9 (GNU GPL v3.0, 100% unlocked) — comprehensive UI/UX, diagnostic engine, and reliability upgrade",
             ["whatsnew.v390.2"] = "User-mode NVMe SMART & CPU clock fallbacks, accurate Anti-Fake/Surface detection, unified scoring, and fail-closed SHA-256 updater",
             ["whatsnew.v390.3"] = "WCAG AA Light/Dark contrast, full-width ComboBox hit area, animated loading banners, lifecycle-safe ViewModels, and localized accessibility",

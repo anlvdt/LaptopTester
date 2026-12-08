@@ -78,6 +78,9 @@ internal static partial class LocalizationData
             ["dashboard.scanStatusPending"] = "Chưa quét phần cứng",
             ["dashboard.scanStatusReady"] = "Đã quét phần cứng",
             // WhatsNew bullets (localized; versioned keys)
+            ["whatsnew.v391.1"] = "LaptopTester 3.9.1 (GNU GPL v3.0, mở khóa 100%) — sửa lỗi vòng lặp vô hạn và tăng RAM liên tục khi thoát test phím trong Kiểm Tra Nhanh",
+            ["whatsnew.v391.2"] = "Sửa bắt sự kiện nhả phím (KeyUp) ở bước 5 Kiểm Tra Nhanh, dọn phím giữ khi dừng test và đồng bộ lock trạng thái bàn phím",
+            ["whatsnew.v391.3"] = "Chống dồn frame Camera, gỡ đăng ký sự kiện khi rời Shop Checkout, dừng NAudio an toàn đa luồng và cập nhật UI Micro/Nhiệt độ mượt hơn",
             ["whatsnew.v390.1"] = "LaptopTester 3.9 (GNU GPL v3.0, mở khóa 100%) — nâng cấp toàn diện giao diện UI/UX, động cơ chẩn đoán và độ ổn định",
             ["whatsnew.v390.2"] = "Cảm biến user-mode cho SMART NVMe & xung CPU, sửa báo nhầm Anti-Fake/Surface, thống nhất chấm điểm và updater SHA-256 nghiêm ngặt",
             ["whatsnew.v390.3"] = "Tương phản Sáng/Tối chuẩn WCAG AA, bấm mở toàn vùng ComboBox, hiệu ứng loading, vòng đời ViewModel an toàn và accessibility song ngữ",
