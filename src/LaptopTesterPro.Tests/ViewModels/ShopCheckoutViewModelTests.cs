@@ -192,4 +192,17 @@ public class ShopCheckoutViewModelTests
         report.TestResults.Single(r => r.TestName == "Shop Checkout Score")
             .Status.Should().Be(TestStatus.Failed);
     }
+
+    [Fact]
+    public void Deactivate_UnsubscribesFromLocalizationLanguageChanged()
+    {
+        var loc = new LocalizationService();
+        var sut = CreateSut(loc: loc);
+        var initialStatus = sut.StatusText;
+
+        sut.Deactivate();
+        loc.SetLanguage("en");
+
+        sut.StatusText.Should().Be(initialStatus);
+    }
 }

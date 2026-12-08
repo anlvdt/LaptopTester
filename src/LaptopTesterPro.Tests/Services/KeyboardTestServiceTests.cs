@@ -78,4 +78,65 @@ public class KeyboardTestServiceTests
         report.Results.Single(r => r.KeyName == "RightCtrl").Status
             .Should().Be(LaptopTesterPro.Core.Models.KeyStatus.Working);
     }
+
+    [Fact]
+    public void Stuck_keys_emit_KeyTested_once_and_do_not_loop_when_subscriber_queries_report()
+    {
+        using var sut = new KeyboardTestService();
+        _ = sut.GetCurrentReport();
+
+        sut.RecordKeyPress(0x41); // A
+        sut.RecordKeyPress(0x42); // B
+
+        var downTicks = (Dictionary<int, long>)typeof(KeyboardTestService)
+            .GetField("_keyDownTick", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(sut)!;
+        downTicks[0x41] = Environment.TickCount64 - 6000;
+        downTicks[0x42] = Environment.TickCount64 - 6000;
+
+        int stuckEvents = 0;
+        sut.KeyTested += (_, result) =>
+        {
+            if (result.Status == LaptopTesterPro.Core.Models.KeyStatus.Stuck)
+            {
+                stuckEvents++;
+                if (stuckEvents > 10)
+                {
+                    throw new InvalidOperationException("Infinite KeyTested -> GetCurrentReport loop detected.");
+                }
+                _ = sut.GetCurrentReport();
+            }
+        };
+
+        var report1 = sut.GetCurrentReport();
+        var report2 = sut.GetCurrentReport();
+        sut.StopMonitoring();
+
+        stuckEvents.Should().Be(2);
+        report1.Results.Single(r => r.KeyName == "A").Status
+            .Should().Be(LaptopTesterPro.Core.Models.KeyStatus.Stuck);
+        report1.Results.Single(r => r.KeyName == "B").Status
+            .Should().Be(LaptopTesterPro.Core.Models.KeyStatus.Stuck);
+        report2.FailedKeys.Should().Be(2);
+    }
+
+    [Fact]
+    public void StopMonitoring_clears_held_keys_so_keys_held_briefly_before_exit_are_not_marked_stuck_later()
+    {
+        using var sut = new KeyboardTestService();
+        _ = sut.GetCurrentReport();
+
+        sut.RecordKeyPress(0x41); // A
+        sut.StopMonitoring();
+
+        var heldKeys = (HashSet<int>)typeof(KeyboardTestService)
+            .GetField("_currentlyHeldKeys", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(sut)!;
+        heldKeys.Should().BeEmpty();
+
+        var report = sut.GetCurrentReport();
+        report.Results.Single(r => r.KeyName == "A").Status
+            .Should().Be(LaptopTesterPro.Core.Models.KeyStatus.Working);
+        report.FailedKeys.Should().Be(0);
+    }
 }

@@ -171,8 +171,9 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             }
 
             // Marshal to UI thread
-            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+            System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
             {
+                if (_disposed) return;
                 CpuUsage = cpuVal;
                 RamTotal = totalMem;
                 RamUsed = usedMem;
@@ -227,8 +228,10 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private void OnTemperatureUpdate(Dictionary<string, float> temps)
     {
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        if (_disposed) return;
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
         {
+            if (_disposed) return;
             Readings.Clear();
             bool hasCpuTemp = false;
             bool hasGpuTemp = false;

@@ -601,9 +601,12 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
     public void Stop()
     {
         try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
-        _waveOut?.Stop();
-        _waveOut?.Dispose();
-        _waveOut = null;
+        var waveOut = Interlocked.Exchange(ref _waveOut, null);
+        if (waveOut != null)
+        {
+            try { waveOut.Stop(); } catch { }
+            try { waveOut.Dispose(); } catch { }
+        }
         LeftLevelChanged?.Invoke(this, 0);
         RightLevelChanged?.Invoke(this, 0);
     }

@@ -31,6 +31,8 @@ public partial class QuickTestWizardViewModel : ObservableObject
     private CancellationTokenSource? _speakerToggleCts;
     private bool _hasAutoStarted;
     private TaskCompletionSource<bool>? _userInputTask;
+    private int _micLevelPending;
+    private double _latestMicLevel;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -438,6 +440,12 @@ public partial class QuickTestWizardViewModel : ObservableObject
         FnLockWarning = report.FnLockWarning;
     }
 
+    public void OnKeyReleasedInQuickTest(int virtualKeyCode)
+    {
+        if (!WaitingForKeyboardTest || _keyboardTestService == null) return;
+        _keyboardTestService.RecordKeyRelease(virtualKeyCode);
+    }
+
 
     [RelayCommand] private void ConfirmKeyboardOk()
     {
@@ -623,6 +631,34 @@ public partial class QuickTestWizardViewModel : ObservableObject
     
     private void OnMicrophoneLevelChanged(object? sender, double level)
     {
+        Volatile.Write(ref _latestMicLevel, level);
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+        {
+            if (Interlocked.CompareExchange(ref _micLevelPending, 1, 0) == 0)
+            {
+                try
+                {
+                    dispatcher.BeginInvoke(() =>
+                    {
+                        try
+                        {
+                            MicrophoneLevel = Volatile.Read(ref _latestMicLevel);
+                        }
+                        finally
+                        {
+                            Interlocked.Exchange(ref _micLevelPending, 0);
+                        }
+                    });
+                }
+                catch
+                {
+                    Interlocked.Exchange(ref _micLevelPending, 0);
+                }
+            }
+            return;
+        }
+
         MicrophoneLevel = level;
     }
 

@@ -152,6 +152,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     private void StartRealtimeMonitoring()
     {
         _realtimeTimer?.Stop();
+        _realtimeTimer?.Dispose();
         _realtimeTimer = new System.Timers.Timer(500); // Update every 500ms
         _realtimeTimer.Elapsed += (s, e) => UpdateRealtimeStats();
         _realtimeTimer.Start();

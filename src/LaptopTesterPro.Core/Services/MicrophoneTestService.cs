@@ -200,9 +200,12 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         _isRecording = false;
         try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
 
-        _waveIn?.StopRecording();
-        _waveIn?.Dispose();
-        _waveIn = null;
+        var waveIn = Interlocked.Exchange(ref _waveIn, null);
+        if (waveIn != null)
+        {
+            try { waveIn.StopRecording(); } catch { }
+            try { waveIn.Dispose(); } catch { }
+        }
 
         lock (_bufferLock)
         {
@@ -244,9 +247,12 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         }
         finally
         {
-            _waveOut?.Stop();
-            _waveOut?.Dispose();
-            _waveOut = null;
+            var waveOut = Interlocked.Exchange(ref _waveOut, null);
+            if (waveOut != null)
+            {
+                try { waveOut.Stop(); } catch { }
+                try { waveOut.Dispose(); } catch { }
+            }
         }
     }
 
@@ -257,9 +263,12 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
     public void StopPlayback()
     {
-        _waveOut?.Stop();
-        _waveOut?.Dispose();
-        _waveOut = null;
+        var waveOut = Interlocked.Exchange(ref _waveOut, null);
+        if (waveOut != null)
+        {
+            try { waveOut.Stop(); } catch { }
+            try { waveOut.Dispose(); } catch { }
+        }
     }
 
     internal static double CalculateLevel(byte[] buffer, int bytesRecorded)

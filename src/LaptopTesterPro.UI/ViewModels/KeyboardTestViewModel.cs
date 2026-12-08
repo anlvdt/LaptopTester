@@ -251,7 +251,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
             }
 
             LastKeyPressed = result.KeyName;
-            UpdateReport();
+            UpdateReport(allowRunningStatus: IsTesting);
         });
     }
 

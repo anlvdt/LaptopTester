@@ -272,6 +272,27 @@ public class QuickTestWizardViewModelTests
         _keyboardMock.Verify(k => k.RecordKeyPress(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
     }
 
+    [Fact]
+    public void OnKeyReleasedInQuickTest_WhenNotWaiting_DoesNothing()
+    {
+        var sut = CreateSut(keyboardService: _keyboardMock.Object);
+
+        sut.OnKeyReleasedInQuickTest(65); // 'A'
+
+        _keyboardMock.Verify(k => k.RecordKeyRelease(It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public void OnKeyReleasedInQuickTest_WhenWaiting_ForwardsReleaseToService()
+    {
+        var sut = CreateSut(keyboardService: _keyboardMock.Object);
+        sut.WaitingForKeyboardTest = true;
+
+        sut.OnKeyReleasedInQuickTest(65); // 'A'
+
+        _keyboardMock.Verify(k => k.RecordKeyRelease(65), Times.Once);
+    }
+
     // ──────────────────────────────────────────────
     // WizardStep Tests
     // ──────────────────────────────────────────────

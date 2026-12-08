@@ -151,20 +151,23 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
     public async Task<KeyboardTestReport> StartTestAsync(CancellationToken cancellationToken = default)
     {
-        _startTime = DateTime.Now;
-        _results.Clear();
-        _currentlyHeldKeys.Clear();
-        _maxSimultaneousKeys = 0;
-        _fnLockWarning = false;
-        _anyFKeyReceived = false;
-        _lastKeyReleaseTick.Clear();
-        _bounceCountPerKey.Clear();
-        _keyDownTick.Clear();
-
-        // Initialize all keys as not tested
-        foreach (var key in StandardKeys)
+        lock (_lock)
         {
-            _results[key.Key] = new KeyTestResult(key.Key, key.Value, KeyStatus.NotTested, null);
+            _startTime = DateTime.Now;
+            _results.Clear();
+            _currentlyHeldKeys.Clear();
+            _maxSimultaneousKeys = 0;
+            _fnLockWarning = false;
+            _anyFKeyReceived = false;
+            _lastKeyReleaseTick.Clear();
+            _bounceCountPerKey.Clear();
+            _keyDownTick.Clear();
+
+            // Initialize all keys as not tested
+            foreach (var key in StandardKeys)
+            {
+                _results[key.Key] = new KeyTestResult(key.Key, key.Value, KeyStatus.NotTested, null);
+            }
         }
 
         StartMonitoring();
@@ -188,6 +191,7 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
     public void RecordKeyPress(int virtualKeyCode, int messageTimestamp = 0)
     {
+        KeyTestResult? testedResult = null;
         lock (_lock)
         {
             // Deduplicate: skip if key already held (auto-repeat protection)
@@ -218,16 +222,18 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
             if (StandardKeys.TryGetValue(virtualKeyCode, out var keyName))
             {
-                var result = new KeyTestResult(
+                testedResult = new KeyTestResult(
                     virtualKeyCode,
                     keyName,
                     KeyStatus.Working,
                     DateTime.Now
                 );
-                _results[virtualKeyCode] = result;
-                KeyTested?.Invoke(this, result);
+                _results[virtualKeyCode] = testedResult;
             }
         }
+
+        if (testedResult != null)
+            KeyTested?.Invoke(this, testedResult);
     }
 
     public void RecordKeyRelease(int virtualKeyCode)
@@ -244,6 +250,9 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
     public KeyboardTestReport GetCurrentReport()
     {
+        List<KeyTestResult>? newlyStuck;
+        KeyboardTestReport report;
+
         lock (_lock)
         {
             // The ViewModel queries the report before the asynchronous test starts.
@@ -254,7 +263,7 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
                     _results[key.Key] = new KeyTestResult(key.Key, key.Value, KeyStatus.NotTested, null);
             }
 
-            MarkStuckKeysLocked();
+            newlyStuck = MarkStuckKeysLocked();
 
             var results = _results.Values.ToList();
             var requiredResults = results.Where(result => !OptionalKeyNames.Contains(result.KeyName)).ToList();
@@ -265,7 +274,7 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
                 .Select(kvp => StandardKeys.TryGetValue(kvp.Key, out var name) ? name : $"VK{kvp.Key}")
                 .ToList();
 
-            return new KeyboardTestReport(
+            report = new KeyboardTestReport(
                 Results: results,
                 TotalKeys: requiredResults.Count,
                 TestedKeys: requiredResults.Count(r => r.Status != KeyStatus.NotTested),
@@ -279,13 +288,18 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
                 ChatteredKeyNames: chatteredKeys.Count > 0 ? chatteredKeys : null
             );
         }
+
+        NotifyKeyTested(newlyStuck);
+        return report;
     }
 
     /// <summary>
     /// Keys still held for ≥ STUCK_THRESHOLD_MS when reporting are marked Stuck.
+    /// Emits notifications only on transition to Stuck to avoid re-entrant report loops.
     /// </summary>
-    private void MarkStuckKeysLocked()
+    private List<KeyTestResult>? MarkStuckKeysLocked()
     {
+        List<KeyTestResult>? newlyStuck = null;
         var now = Environment.TickCount64;
         foreach (var vk in _currentlyHeldKeys.ToList())
         {
@@ -295,9 +309,22 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
                 continue;
             if (!StandardKeys.TryGetValue(vk, out var keyName))
                 continue;
+            if (_results.TryGetValue(vk, out var existing) && existing.Status == KeyStatus.Stuck)
+                continue;
 
             var result = new KeyTestResult(vk, keyName, KeyStatus.Stuck, DateTime.Now);
             _results[vk] = result;
+            newlyStuck ??= new List<KeyTestResult>();
+            newlyStuck.Add(result);
+        }
+        return newlyStuck;
+    }
+
+    private void NotifyKeyTested(List<KeyTestResult>? results)
+    {
+        if (results == null) return;
+        foreach (var result in results)
+        {
             KeyTested?.Invoke(this, result);
         }
     }
@@ -348,16 +375,25 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
     private void StopTest()
     {
+        List<KeyTestResult>? newlyStuck;
+        IntPtr hookToUnhook;
+
         lock (_lock)
         {
-            MarkStuckKeysLocked();
-        }
-        _isRunning = false;
-        if (_hookId != IntPtr.Zero)
-        {
-            UnhookWindowsHookEx(_hookId);
+            newlyStuck = MarkStuckKeysLocked();
+            _currentlyHeldKeys.Clear();
+            _keyDownTick.Clear();
+            _isRunning = false;
+            hookToUnhook = _hookId;
             _hookId = IntPtr.Zero;
         }
+
+        if (hookToUnhook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(hookToUnhook);
+        }
+
+        NotifyKeyTested(newlyStuck);
     }
 
     public void Dispose()
