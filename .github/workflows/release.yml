@@ -79,8 +79,13 @@ jobs:
       - name: Restore and build
         run: dotnet build src/LaptopTesterPro.sln -c Release
 
-      - name: Run tests
-        run: dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --verbosity normal
+      - name: Run all non-UI-automation tests
+        timeout-minutes: 5
+        run: dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --verbosity normal --filter "FullyQualifiedName!~MainWindowAutomation"
+
+      - name: Run UI Automation tests
+        timeout-minutes: 5
+        run: dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --verbosity normal --filter "FullyQualifiedName~MainWindowAutomation"
 
       - name: Publish Windows app
         run: |
