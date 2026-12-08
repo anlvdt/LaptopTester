@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.9.1 (2026-12-08)
+
+- - Fix infinite KeyTested <-> GetCurrentReport feedback loop and multi-GB RAM spike after exiting Keyboard Test in Quick Test
+- - Forward KeyUp releases on Quick Test Step 5, clear held keys on StopTest, and guard StartTestAsync state reset
+- - Harden camera frame Dispatcher backpressure, ShopCheckoutViewModel localization unsubscribe on Deactivate, thread-safe NAudio disposal, coalesced mic level updates, and non-blocking TemperatureViewModel UI updates
+- - Add regression tests for keyboard stuck-key loop prevention, stop cleanup, Quick Test key release, ShopCheckout deactivation, and inactive camera frames
+
 ## v3.9.0 (2026-12-05)
 
 - - LaptopTester 3.9 milestone release — OSI-approved GNU GPL v3.0 (100% unlocked) with SignPath Code Signing Policy
