@@ -359,7 +359,8 @@ function Find-NodesInSnapshot {
         [string]$NativeId = "",
         [string]$Role = "",
         [string]$Name = "",
-        [string]$ContainsName = ""
+        [string]$ContainsName = "",
+        [switch]$VisibleOnly
     )
     $hits = [System.Collections.Generic.List[object]]::new()
     foreach ($n in $Snapshot.Nodes) {
@@ -378,6 +379,7 @@ function Find-NodesInSnapshot {
             $nName = [string](Get-PropValue $n "name")
             if ($nName.IndexOf($ContainsName, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
         }
+        if ($VisibleOnly -and -not (Test-NodeVisible $n)) { continue }
         $hits.Add($n)
     }
     return ,$hits
@@ -401,6 +403,45 @@ function Test-NodeEnabled {
     if ($states -contains "disabled") { return $false }
     if ($states -contains "offscreen") { return $false }
     return $true
+}
+
+function Resolve-LiveRef {
+    param(
+        $Node = $null,
+        [string]$NativeId = "",
+        [string]$Role = "",
+        [string]$Name = "",
+        [string]$WindowId = $script:MainWindowId,
+        [switch]$AllowMissing
+    )
+    if ($null -ne $Node) {
+        $nodeRef = [string](Get-PropValue $Node "ref_id")
+        if (-not [string]::IsNullOrWhiteSpace($nodeRef)) {
+            return $nodeRef
+        }
+    }
+    if (-not [string]::IsNullOrEmpty($NativeId) -or -not [string]::IsNullOrEmpty($Name)) {
+        $fArgs = [System.Collections.Generic.List[string]]::new()
+        $fArgs.Add("find"); $fArgs.Add("--app"); $fArgs.Add($script:AppName)
+        if (-not [string]::IsNullOrWhiteSpace($WindowId)) { $fArgs.Add("--window-id"); $fArgs.Add($WindowId) }
+        if (-not [string]::IsNullOrEmpty($NativeId)) { $fArgs.Add("--native-id"); $fArgs.Add($NativeId) }
+        if (-not [string]::IsNullOrEmpty($Role)) { $fArgs.Add("--role"); $fArgs.Add($Role) }
+        if (-not [string]::IsNullOrEmpty($Name)) { $fArgs.Add("--name"); $fArgs.Add($Name); $fArgs.Add("--exact") }
+        $fArgs.Add("--first"); $fArgs.Add("--timeout-ms"); $fArgs.Add("10000")
+        $fRes = Invoke-AD -Args $fArgs.ToArray() -AllowError
+        if ($fRes.ok -eq $true) {
+            $liveMatch = Get-PropValue $fRes.data "match"
+            if ($null -ne $liveMatch) {
+                $liveRef = [string](Get-PropValue $liveMatch "ref_id")
+                if (-not [string]::IsNullOrWhiteSpace($liveRef)) {
+                    $script:LastMatchedNode = $liveMatch
+                    return $liveRef
+                }
+            }
+        }
+    }
+    if ($AllowMissing) { return "" }
+    throw "Resolve-LiveRef failed: empty ref_id (NativeId='$NativeId', Role='$Role', Name='$Name', WindowId='$WindowId')"
 }
 
 function Inspect-WindowSurfaces {
@@ -464,10 +505,13 @@ function Invoke-ClickRef {
             Add-Warning "Ref '$currentRef' failed with $errCode ($errKind) on '$Description'; re-observing fresh snapshot"
             $fresh = Get-WindowSnapshot -WindowId $WindowId -TimeoutMs 25000
             $foundNodes = Find-NodesInSnapshot -Snapshot $fresh -NativeId $RetryNativeId -Role $RetryRole -Name $RetryName
-            if ($foundNodes.Count -eq 1 -and -not [string]::IsNullOrEmpty((Get-PropValue $foundNodes[0] "ref_id"))) {
-                $script:LastMatchedNode = $foundNodes[0]
-                $currentRef = [string](Get-PropValue $foundNodes[0] "ref_id")
-                continue
+            if ($foundNodes.Count -eq 1) {
+                $freshRef = Resolve-LiveRef -Node $foundNodes[0] -NativeId $RetryNativeId -Role $RetryRole -Name $RetryName -WindowId $WindowId -AllowMissing
+                if (-not [string]::IsNullOrWhiteSpace($freshRef)) {
+                    $script:LastMatchedNode = $foundNodes[0]
+                    $currentRef = $freshRef
+                    continue
+                }
             }
         }
 
@@ -505,8 +549,9 @@ function Click-Target {
     $snap = Get-WindowSnapshot -WindowId $WindowId
     $foundNodes = Find-NodesInSnapshot -Snapshot $snap -NativeId $NativeId -Role $Role -Name $Name -ContainsName $ContainsName
 
-    # If skeleton omitted a deep control, try targeted live find before failing
-    if ($foundNodes.Count -eq 0 -and $snap.UsedSkeleton -and (-not [string]::IsNullOrEmpty($NativeId) -or -not [string]::IsNullOrEmpty($Name))) {
+    # If skeleton omitted a deep control or returned a structural node without ref_id, run live find
+    $needsLiveFind = $snap.UsedSkeleton -and ($foundNodes.Count -eq 0 -or [string]::IsNullOrEmpty((Get-PropValue $foundNodes[0] "ref_id")))
+    if ($needsLiveFind -and (-not [string]::IsNullOrEmpty($NativeId) -or -not [string]::IsNullOrEmpty($Name))) {
         $fArgs = [System.Collections.Generic.List[string]]::new()
         $fArgs.Add("find"); $fArgs.Add("--app"); $fArgs.Add($script:AppName)
         if (-not [string]::IsNullOrWhiteSpace($WindowId)) { $fArgs.Add("--window-id"); $fArgs.Add($WindowId) }
@@ -540,7 +585,7 @@ function Click-Target {
 
     $node = $foundNodes[0]
     $script:LastMatchedNode = $node
-    $ref = Get-PropValue $node "ref_id"
+    $ref = Resolve-LiveRef -Node $node -NativeId $NativeId -Role $Role -Name $Name -WindowId $WindowId -AllowMissing:$Optional
     if ([string]::IsNullOrEmpty($ref)) {
         if ($Optional) { return $false }
         throw "Matched node has no ref_id (NativeId='$NativeId', Role='$Role', Name='$Name')"
@@ -562,20 +607,33 @@ function Wait-ForNode {
         [string]$Name = "",
         [string]$WindowId = $script:MainWindowId,
         [int]$TimeoutSec = 20,
-        [switch]$VisibleOnly
+        [switch]$VisibleOnly,
+        [switch]$InteractiveOnly
     )
 
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSec)
     while ([DateTimeOffset]::UtcNow -lt $deadline) {
-        $snap = Get-WindowSnapshot -WindowId $WindowId
-        $hits = Find-NodesInSnapshot -Snapshot $snap -NativeId $NativeId -Role $Role -Name $Name
-        if ($VisibleOnly) {
-            $hits = @($hits | Where-Object { Test-NodeVisible $_ })
-        }
+        $snap = Get-WindowSnapshot -WindowId $WindowId -InteractiveOnly:$InteractiveOnly
+        $hits = Find-NodesInSnapshot -Snapshot $snap -NativeId $NativeId -Role $Role -Name $Name -VisibleOnly:$VisibleOnly
         if ($hits.Count -gt 0) {
-            return $snap
+            # Skeleton snapshots omit states/ref_id on truncated/non-interactive nodes; confirm via -InteractiveOnly
+            if ($snap.UsedSkeleton -and ($VisibleOnly -or [string]::IsNullOrEmpty((Get-PropValue $hits[0] "ref_id")))) {
+                $iSnap = Get-WindowSnapshot -WindowId $WindowId -InteractiveOnly
+                $iHits = Find-NodesInSnapshot -Snapshot $iSnap -NativeId $NativeId -Role $Role -Name $Name -VisibleOnly:$VisibleOnly
+                if ($iHits.Count -gt 0) {
+                    return $iSnap
+                }
+            }
+            else {
+                return $snap
+            }
         }
         if ($snap.UsedSkeleton -and (-not [string]::IsNullOrEmpty($NativeId) -or -not [string]::IsNullOrEmpty($Name))) {
+            $iSnap = Get-WindowSnapshot -WindowId $WindowId -InteractiveOnly
+            $iHits = Find-NodesInSnapshot -Snapshot $iSnap -NativeId $NativeId -Role $Role -Name $Name -VisibleOnly:$VisibleOnly
+            if ($iHits.Count -gt 0) {
+                return $iSnap
+            }
             $fArgs = [System.Collections.Generic.List[string]]::new()
             $fArgs.Add("find"); $fArgs.Add("--app"); $fArgs.Add($script:AppName)
             if (-not [string]::IsNullOrWhiteSpace($WindowId)) { $fArgs.Add("--window-id"); $fArgs.Add($WindowId) }
@@ -587,7 +645,7 @@ function Wait-ForNode {
             if ($fRes.ok -eq $true) {
                 $liveMatch = Get-PropValue $fRes.data "match"
                 if ($null -ne $liveMatch -and (-not $VisibleOnly -or (Test-NodeVisible $liveMatch))) {
-                    return $snap
+                    return $iSnap
                 }
             }
         }
@@ -704,8 +762,11 @@ function Check-And-Handle-Dialogs {
             }
             else {
                 $anyBtn = Find-NodesInSnapshot -Snapshot $snap -Role "button"
-                if ($anyBtn.Count -eq 1 -and -not [string]::IsNullOrEmpty((Get-PropValue $anyBtn[0] "ref_id"))) {
-                    [void](Invoke-ClickRef -RefId ([string](Get-PropValue $anyBtn[0] "ref_id")) -Description "WhatsNewDialog fallback button" -WindowId $wid)
+                $anyBtnRef = if ($anyBtn.Count -eq 1) {
+                    Resolve-LiveRef -Node $anyBtn[0] -Role "button" -Name ([string](Get-PropValue $anyBtn[0] "name")) -WindowId $wid -AllowMissing
+                } else { "" }
+                if (-not [string]::IsNullOrWhiteSpace($anyBtnRef)) {
+                    [void](Invoke-ClickRef -RefId $anyBtnRef -Description "WhatsNewDialog fallback button" -WindowId $wid)
                 }
                 else {
                     Add-Failure "WhatsNewDialog detected (wid=$wid) but dismiss button could not be uniquely located"
@@ -816,11 +877,7 @@ try {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $onboardSnap = Wait-ForNode -NativeId "OnboardingView" -TimeoutSec 20
     $sw.Stop()
-    $backOnOnboarding = Find-NodesInSnapshot -Snapshot $onboardSnap -NativeId "ShellBackButton"
-    $visibleBackOnOnboarding = @($backOnOnboarding | Where-Object {
-        $st = @(Get-PropValue $_ "states")
-        -not ($st -contains "offscreen" -or $st -contains "hidden")
-    })
+    $visibleBackOnOnboarding = Find-NodesInSnapshot -Snapshot $onboardSnap -NativeId "ShellBackButton" -VisibleOnly
     if ($visibleBackOnOnboarding.Count -gt 0) {
         Add-Failure "ShellBackButton must NOT be present/visible during initial OnboardingView (found $($visibleBackOnOnboarding.Count))"
     }
@@ -1071,11 +1128,14 @@ try {
     Add-Info "  -> Opening Shop Checkout..."
     [void](Click-Target -NativeId "WorkflowStartShopCheckoutButton")
     $shopStep1Snap = Wait-ForNode -NativeId "ShopCheckoutView" -TimeoutSec 10
-    $noteBox = Find-NodesInSnapshot -Snapshot $shopStep1Snap -Role "textfield" -Name (Get-Res "ShopCheckout.Context.Note" "vi")
+    $noteLabel = Get-Res "ShopCheckout.Context.Note" "vi"
+    $noteBox = Find-NodesInSnapshot -Snapshot $shopStep1Snap -Role "textfield" -Name $noteLabel
     if ($noteBox.Count -ge 1) {
-        $noteRef = [string](Get-PropValue $noteBox[0] "ref_id")
-        [void](Invoke-AD -Args @("set-value", $noteRef, "E2E-TEST-001"))
-        $script:ActionsExecuted++
+        $noteRef = Resolve-LiveRef -Node $noteBox[0] -Role "textfield" -Name $noteLabel -AllowMissing
+        if (-not [string]::IsNullOrWhiteSpace($noteRef)) {
+            [void](Invoke-AD -Args @("set-value", $noteRef, "E2E-TEST-001"))
+            $script:ActionsExecuted++
+        }
     }
     [void](Save-WindowScreenshot -FileName "wf-01-shop-checkout-context.png")
     Record-VisitedView -ViewName "ShopCheckout_Context" -Snapshot $shopStep1Snap -ScreenshotFile "wf-01-shop-checkout-context.png"
@@ -1105,12 +1165,18 @@ try {
         $cancelBtn = Find-NodesInSnapshot -Snapshot $dlgSnap -Role "button" -Name "Cancel"
         if ($cancelBtn.Count -eq 0) { $cancelBtn = Find-NodesInSnapshot -Snapshot $dlgSnap -Role "button" -ContainsName "Cancel" }
         if ($cancelBtn.Count -ge 1) {
-            [void](Invoke-ClickRef -RefId ([string](Get-PropValue $cancelBtn[0] "ref_id")) -Description "SaveFileDialog Cancel" -WindowId $saveWid)
+            $cancelRef = Resolve-LiveRef -Node $cancelBtn[0] -Role "button" -Name ([string](Get-PropValue $cancelBtn[0] "name")) -WindowId $saveWid -AllowMissing
+            if (-not [string]::IsNullOrWhiteSpace($cancelRef)) {
+                [void](Invoke-ClickRef -RefId $cancelRef -Description "SaveFileDialog Cancel" -WindowId $saveWid)
+            }
         }
         else {
             $closeBtn = Find-NodesInSnapshot -Snapshot $dlgSnap -Role "button" -ContainsName "Close"
             if ($closeBtn.Count -ge 1) {
-                [void](Invoke-ClickRef -RefId ([string](Get-PropValue $closeBtn[0] "ref_id")) -Description "SaveFileDialog Close" -WindowId $saveWid)
+                $closeRef = Resolve-LiveRef -Node $closeBtn[0] -Role "button" -Name ([string](Get-PropValue $closeBtn[0] "name")) -WindowId $saveWid -AllowMissing
+                if (-not [string]::IsNullOrWhiteSpace($closeRef)) {
+                    [void](Invoke-ClickRef -RefId $closeRef -Description "SaveFileDialog Close" -WindowId $saveWid)
+                }
             }
         }
         [void](Invoke-AD -Args @("wait", "400") -AllowError)
@@ -1242,20 +1308,20 @@ try {
     [void](Click-Target -NativeId "MainNavHome")
     [void](Wait-ForNode -NativeId "DashboardView" -TimeoutSec 10)
     [void](Click-Target -NativeId "ShellCommandPalette")
-    $cpSnap = Wait-ForNode -NativeId "CommandPaletteSearchBox" -VisibleOnly -TimeoutSec 10
-    $cpSearch = @(Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteSearchBox" | Where-Object { Test-NodeVisible $_ })
-    $cpList = @(Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteList" | Where-Object { Test-NodeVisible $_ })
+    $cpSnap = Wait-ForNode -NativeId "CommandPaletteSearchBox" -VisibleOnly -InteractiveOnly -TimeoutSec 10
+    $cpSearch = Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteSearchBox" -VisibleOnly
+    $cpList = Find-NodesInSnapshot -Snapshot $cpSnap -NativeId "CommandPaletteList" -VisibleOnly
     if ($cpSearch.Count -ne 1 -or $cpList.Count -ne 1) {
-        Add-Failure "CommandPaletteSearchBox or CommandPaletteList missing/offscreen after ShellCommandPalette click"
+        Add-Failure "CommandPaletteSearchBox or CommandPaletteList missing/offscreen after ShellCommandPalette click (search=$($cpSearch.Count), list=$($cpList.Count))"
     }
     [void](Save-WindowScreenshot -FileName "10-command-palette.png")
-    if ($cpSearch.Count -eq 1) {
-        $cpRef = [string](Get-PropValue $cpSearch[0] "ref_id")
+    if ($cpSearch.Count -ge 1) {
+        $cpRef = Resolve-LiveRef -Node $cpSearch[0] -NativeId "CommandPaletteSearchBox" -Role "textfield"
         [void](Invoke-AD -Args @("set-value", $cpRef, "Hardware"))
         $script:ActionsExecuted++
         [void](Invoke-AD -Args @("wait", "300") -AllowError)
-        $cpFilteredSnap = Get-WindowSnapshot
-        $cpItems = @(Find-NodesInSnapshot -Snapshot $cpFilteredSnap -Role "option" | Where-Object { Test-NodeVisible $_ })
+        $cpFilteredSnap = Get-WindowSnapshot -InteractiveOnly
+        $cpItems = Find-NodesInSnapshot -Snapshot $cpFilteredSnap -Role "option" -VisibleOnly
         Add-Info "  CommandPalette visible filtered item count for 'Hardware': $($cpItems.Count)"
     }
 
@@ -1263,8 +1329,8 @@ try {
     $cpClosed = $false
     for ($i = 0; $i -lt 15; $i++) {
         [void](Invoke-AD -Args @("wait", "200") -AllowError)
-        $postCpSnap = Get-WindowSnapshot
-        $visibleCpSearch = @(Find-NodesInSnapshot -Snapshot $postCpSnap -NativeId "CommandPaletteSearchBox" | Where-Object { Test-NodeVisible $_ })
+        $postCpSnap = Get-WindowSnapshot -InteractiveOnly
+        $visibleCpSearch = Find-NodesInSnapshot -Snapshot $postCpSnap -NativeId "CommandPaletteSearchBox" -VisibleOnly
         if ($visibleCpSearch.Count -eq 0) {
             $cpClosed = $true
             break
