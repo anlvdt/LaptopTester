@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
@@ -199,14 +199,18 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
-            dispatcher.BeginInvoke(RefreshLocalization);
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(() => { if (!_disposed) RefreshLocalization(); });
         else
             RefreshLocalization();
     }
 
     private void RefreshLocalization()
     {
+        if (_disposed) return;
         RefreshSourceOptions();
 
         foreach (var item in TestResults)
@@ -317,8 +321,11 @@ public partial class ReportViewModel : ObservableObject, IDisposable
 
     private void OnResultUpdated(object? sender, TestResultEntry entry)
     {
+        if (_disposed) return;
+
         void Apply()
         {
+            if (_disposed) return;
             CurrentReport = null;
             if (SelectedSource.HasValue && entry.Source != SelectedSource.Value)
                 return;
@@ -328,16 +335,22 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         }
 
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
-            dispatcher.Invoke(Apply);
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(Apply);
         else
             Apply();
     }
 
     private void OnResultsCleared(object? sender, EventArgs e)
     {
+        if (_disposed) return;
+
         void Apply()
         {
+            if (_disposed) return;
             CurrentReport = null;
             HasWorkflowResults = false;
             WorkflowName = "";
@@ -346,8 +359,11 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         }
 
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
-            dispatcher.Invoke(Apply);
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(Apply);
         else
             Apply();
     }

@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.CameraTestView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.CameraTestView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.modernwpf.com/2019"
@@ -155,7 +155,9 @@
                        Visibility="{Binding HasMultipleCameras, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Camera.SelectCamera}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
-                        <ComboBox ItemsSource="{Binding AvailableCameras}" SelectedItem="{Binding SelectedCamera}" DisplayMemberPath="DeviceName" HorizontalAlignment="Stretch"/>
+                        <ComboBox ItemsSource="{Binding AvailableCameras}" SelectedItem="{Binding SelectedCamera}" DisplayMemberPath="DeviceName" HorizontalAlignment="Stretch"
+                                  AutomationProperties.Name="{DynamicResource Camera.SelectCamera}"
+                                  AutomationProperties.AutomationId="CameraSelectComboBox"/>
                     </StackPanel>
                 </Border>
 

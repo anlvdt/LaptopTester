@@ -393,31 +393,36 @@ public partial class FullScreenTestWindow : Window, INotifyPropertyChanged
         GridCanvas.Children.Add(marker);
     }
 
+    private string R(string resourceKey, string fallback) =>
+        TryFindResource(resourceKey) as string
+        ?? Application.Current?.TryFindResource(resourceKey) as string
+        ?? fallback;
+
     private string GetColorName(int index) => index switch
     {
-        0 => "Đỏ (Red)",
-        1 => "Xanh Lá (Green)",
-        2 => "Xanh Dương (Blue)",
-        3 => "Trắng (White)",
-        4 => "Đen (Black)",
-        5 => "Vàng (Yellow)",
-        6 => "Cyan",
-        7 => "Hồng (Magenta)",
-        8 => "Xám 50% (Gray)",
-        _ => "Không Xác Định"
+        0 => R("Display.Color.Red", "Red"),
+        1 => R("Display.Color.Green", "Green"),
+        2 => R("Display.Color.Blue", "Blue"),
+        3 => R("Display.Color.White", "White"),
+        4 => R("Display.Color.Black", "Black"),
+        5 => R("Display.Color.Yellow", "Yellow"),
+        6 => R("Display.Color.Cyan", "Cyan"),
+        7 => R("Display.Color.Magenta", "Magenta"),
+        8 => R("Display.Color.Gray", "50% Gray"),
+        _ => R("Display.Color.Unknown", "Unknown")
     };
 
     private string GetGradientName(int index) => index switch
     {
-        0 => "Gradient Ngang: Đen → Trắng",
-        1 => "Gradient Ngang: Đen → Đỏ",
-        2 => "Gradient Ngang: Đen → Xanh Lá",
-        3 => "Gradient Ngang: Đen → Xanh Dương",
-        4 => "Gradient Ngang: Đỏ → Xanh Dương",
-        5 => "Gradient Ngang: Đỏ → Xanh Lá",
-        6 => "Gradient Ngang: Xanh Lá → Xanh Dương",
-        7 => "Gradient Dọc: Đen → Trắng",
-        8 => "Gradient Dọc: Đỏ → Xanh Dương",
+        0 => R("Display.Gradient.HorizBlackWhite", "Horizontal Gradient: Black → White"),
+        1 => R("Display.Gradient.HorizBlackRed", "Horizontal Gradient: Black → Red"),
+        2 => R("Display.Gradient.HorizBlackGreen", "Horizontal Gradient: Black → Green"),
+        3 => R("Display.Gradient.HorizBlackBlue", "Horizontal Gradient: Black → Blue"),
+        4 => R("Display.Gradient.HorizRedBlue", "Horizontal Gradient: Red → Blue"),
+        5 => R("Display.Gradient.HorizRedGreen", "Horizontal Gradient: Red → Green"),
+        6 => R("Display.Gradient.HorizGreenBlue", "Horizontal Gradient: Green → Blue"),
+        7 => R("Display.Gradient.VertBlackWhite", "Vertical Gradient: Black → White"),
+        8 => R("Display.Gradient.VertRedBlue", "Vertical Gradient: Red → Blue"),
         _ => "Gradient"
     };
     

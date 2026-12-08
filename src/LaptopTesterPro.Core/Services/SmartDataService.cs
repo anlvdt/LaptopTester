@@ -163,37 +163,41 @@ public partial class SmartDataService
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_DiskDrive");
-            foreach (ManagementObject disk in searcher.Get())
+            using var diskResults = searcher.Get();
+            foreach (ManagementObject disk in diskResults)
             {
-                var index = Convert.ToInt32(disk["Index"] ?? -1);
-                if (index < 0) continue;
-                
-                var data = new SmartData();
-                data.Model = disk["Model"]?.ToString()?.Trim() ?? "Unknown";
-                data.SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "Unknown";
-                data.FirmwareRevision = disk["FirmwareRevision"]?.ToString()?.Trim() ?? "Unknown";
-                data.InterfaceType = disk["InterfaceType"]?.ToString() ?? "Unknown";
-                data.MediaType = disk["MediaType"]?.ToString() ?? "Unknown";
-                data.Size = Convert.ToInt64(disk["Size"] ?? 0);
-                data.DiskIndex = index;
-                data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
-                
-                // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
-                data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
-                
-                // Get SMART data
-                GetSmartAttributes(index, data);
-                if (data.IsNVMe && !string.IsNullOrEmpty(data.Model))
+                using (disk)
                 {
-                    GetNVMeDataFromLibreHardwareMonitor(data);
+                    var index = Convert.ToInt32(disk["Index"] ?? -1);
+                    if (index < 0) continue;
+                    
+                    var data = new SmartData();
+                    data.Model = disk["Model"]?.ToString()?.Trim() ?? "Unknown";
+                    data.SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "Unknown";
+                    data.FirmwareRevision = disk["FirmwareRevision"]?.ToString()?.Trim() ?? "Unknown";
+                    data.InterfaceType = disk["InterfaceType"]?.ToString() ?? "Unknown";
+                    data.MediaType = disk["MediaType"]?.ToString() ?? "Unknown";
+                    data.Size = Convert.ToInt64(disk["Size"] ?? 0);
+                    data.DiskIndex = index;
+                    data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
+                    
+                    // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
+                    data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+                    
+                    // Get SMART data
+                    GetSmartAttributes(index, data);
+                    if (data.IsNVMe && !string.IsNullOrEmpty(data.Model))
+                    {
+                        GetNVMeDataFromLibreHardwareMonitor(data);
+                    }
+                    if (data.Temperature == 0 && !string.IsNullOrEmpty(data.Model))
+                    {
+                        data.Temperature = GetStorageTemperature(data.Model);
+                    }
+                    CalculateHealthScore(data);
+                    
+                    results.Add(data);
                 }
-                if (data.Temperature == 0 && !string.IsNullOrEmpty(data.Model))
-                {
-                    data.Temperature = GetStorageTemperature(data.Model);
-                }
-                CalculateHealthScore(data);
-                
-                results.Add(data);
             }
         }
         catch {
@@ -314,20 +318,23 @@ public partial class SmartDataService
         {
             using var searcher = new ManagementObjectSearcher(
                 $"SELECT * FROM Win32_DiskDrive WHERE Index={diskIndex}");
-            
-            foreach (ManagementObject disk in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject disk in results)
             {
-                data.Model = disk["Model"]?.ToString()?.Trim() ?? "Unknown";
-                data.SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "Unknown";
-                data.FirmwareRevision = disk["FirmwareRevision"]?.ToString()?.Trim() ?? "Unknown";
-                data.InterfaceType = disk["InterfaceType"]?.ToString() ?? "Unknown";
-                data.MediaType = disk["MediaType"]?.ToString() ?? "Unknown";
-                data.Size = Convert.ToInt64(disk["Size"] ?? 0);
-                data.DiskIndex = diskIndex;
-                data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
-                
-                // Detect if NVMe based on interface or model
-                data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+                using (disk)
+                {
+                    data.Model = disk["Model"]?.ToString()?.Trim() ?? "Unknown";
+                    data.SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "Unknown";
+                    data.FirmwareRevision = disk["FirmwareRevision"]?.ToString()?.Trim() ?? "Unknown";
+                    data.InterfaceType = disk["InterfaceType"]?.ToString() ?? "Unknown";
+                    data.MediaType = disk["MediaType"]?.ToString() ?? "Unknown";
+                    data.Size = Convert.ToInt64(disk["Size"] ?? 0);
+                    data.DiskIndex = diskIndex;
+                    data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
+                    
+                    // Detect if NVMe based on interface or model
+                    data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+                }
             }
             
             // Try MSFT_PhysicalDisk for better NVMe info (FW, SN)
@@ -348,40 +355,43 @@ public partial class SmartDataService
             using var searcher = new ManagementObjectSearcher(
                 "root\\Microsoft\\Windows\\Storage",
                 "SELECT * FROM MSFT_PhysicalDisk");
-            
-            foreach (ManagementObject disk in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject disk in results)
             {
-                var deviceId = disk["DeviceId"]?.ToString() ?? "";
-                if (deviceId == diskIndex.ToString())
+                using (disk)
                 {
-                    // Get better serial number
-                    var sn = disk["SerialNumber"]?.ToString()?.Trim();
-                    if (!string.IsNullOrEmpty(sn) && sn != "Unknown")
-                        data.SerialNumber = sn;
-                    
-                    // Get firmware version
-                    var fw = disk["FirmwareVersion"]?.ToString()?.Trim();
-                    if (!string.IsNullOrEmpty(fw) && fw != "Unknown")
-                        data.FirmwareRevision = fw;
-                    
-                    // Get model if missing
-                    var model = disk["FriendlyName"]?.ToString()?.Trim();
-                    if (!string.IsNullOrEmpty(model) && data.Model == "Unknown")
-                        data.Model = model;
-                    
-                    // Bus type for interface
-                    var busType = Convert.ToInt32(disk["BusType"] ?? 0);
-                    if (busType == 17) // NVMe
+                    var deviceId = disk["DeviceId"]?.ToString() ?? "";
+                    if (deviceId == diskIndex.ToString())
                     {
-                        data.IsNVMe = true;
-                        data.InterfaceType = "NVMe";
+                        // Get better serial number
+                        var sn = disk["SerialNumber"]?.ToString()?.Trim();
+                        if (!string.IsNullOrEmpty(sn) && sn != "Unknown")
+                            data.SerialNumber = sn;
+                        
+                        // Get firmware version
+                        var fw = disk["FirmwareVersion"]?.ToString()?.Trim();
+                        if (!string.IsNullOrEmpty(fw) && fw != "Unknown")
+                            data.FirmwareRevision = fw;
+                        
+                        // Get model if missing
+                        var model = disk["FriendlyName"]?.ToString()?.Trim();
+                        if (!string.IsNullOrEmpty(model) && data.Model == "Unknown")
+                            data.Model = model;
+                        
+                        // Bus type for interface
+                        var busType = Convert.ToInt32(disk["BusType"] ?? 0);
+                        if (busType == 17) // NVMe
+                        {
+                            data.IsNVMe = true;
+                            data.InterfaceType = "NVMe";
+                        }
+                        else if (busType == 11) // SATA
+                        {
+                            data.InterfaceType = "SATA";
+                        }
+                        
+                        break;
                     }
-                    else if (busType == 11) // SATA
-                    {
-                        data.InterfaceType = "SATA";
-                    }
-                    
-                    break;
                 }
             }
         }
@@ -688,7 +698,10 @@ public partial class SmartDataService
         byte pctUsed = logPage[5];
 
         if (availSpare <= 100)
+        {
             data.AvailableSpare = availSpare;
+            data.HasAvailableSpare = true;
+        }
         if (availSpareThresh <= 100)
             data.AvailableSpareThreshold = availSpareThresh;
         data.PercentageUsed = pctUsed;
@@ -747,122 +760,7 @@ public partial class SmartDataService
                 
                 foreach (var sensor in hardware.Sensors)
                 {
-                    var sensorName = sensor.Name?.ToUpperInvariant() ?? "";
-                    
-                    // Data sensors (bytes written/read)
-                    if (sensor.SensorType == SensorType.Data)
-                    {
-                        if (sensorName.Contains("WRITTEN") || sensorName.Contains("HOST WRITE"))
-                        {
-                            // Value is in GB, convert to bytes
-                            if (sensor.Value.HasValue)
-                            {
-                                data.TotalBytesWritten = (long)(sensor.Value.Value * 1024 * 1024 * 1024);
-                                data.HasSmartData = true;
-                            }
-                        }
-                        else if (sensorName.Contains("READ") || sensorName.Contains("HOST READ"))
-                        {
-                            if (sensor.Value.HasValue)
-                            {
-                                data.TotalBytesRead = (long)(sensor.Value.Value * 1024 * 1024 * 1024);
-                                data.HasSmartData = true;
-                            }
-                        }
-                    }
-                    
-                    // Level/percentage sensors (percentage used, available spare)
-                    // Search ALL sensor types - LibreHardwareMonitor reports differently per drive
-                    
-                    // Available Spare (not threshold!) - typically 100% for healthy drives
-                    if ((sensorName.Contains("SPARE") || sensorName.Contains("RESERVE")) && 
-                        !sensorName.Contains("THRESHOLD"))
-                    {
-                        if (sensor.Value.HasValue && data.AvailableSpare == 0)
-                        {
-                            data.AvailableSpare = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                            System.Diagnostics.Debug.WriteLine($"  -> AvailableSpare = {data.AvailableSpare} from [{sensor.SensorType}] {sensor.Name}");
-                        }
-                    }
-                    
-                    // Percentage Used - NVMe attribute 0x05
-                    // Match: "Percentage Used", "Used Endurance Indicator", "Percent Used"
-                    // Don't match: "Lifetime", "Data Units Written", etc.
-                    if ((sensorName.Contains("PERCENTAGE") && sensorName.Contains("USED")) ||
-                        (sensorName.Contains("PERCENT") && sensorName.Contains("USED")) ||
-                        sensorName.Contains("ENDURANCE INDICATOR") ||
-                        sensorName == "USED")
-                    {
-                        if (sensor.Value.HasValue && data.PercentageUsed == 0)
-                        {
-                            data.PercentageUsed = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                            System.Diagnostics.Debug.WriteLine($"  -> PercentageUsed = {data.PercentageUsed} from [{sensor.SensorType}] {sensor.Name}");
-                        }
-                    }
-                    
-                    // Available Spare Threshold
-                    if (sensorName.Contains("THRESHOLD") && sensor.Value.HasValue)
-                    {
-                        data.AvailableSpareThreshold = (int)sensor.Value.Value;
-                    }
-                    
-                    // Raw sensors (power on hours, power cycles, etc.)
-                    // Check ALL sensor types - different drivers report differently
-                    if (sensorName.Contains("POWER ON") || sensorName.Contains("POWER-ON") || 
-                        sensorName.Contains("HOURS") || sensorName.Contains("POH"))
-                    {
-                        if (sensor.Value.HasValue && data.PowerOnHours == 0)
-                        {
-                            data.PowerOnHours = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                        }
-                    }
-                    
-                    if (sensorName.Contains("POWER CYCLE") || sensorName.Contains("POWER-CYCLE") ||
-                        sensorName.Contains("POWER_CYCLE") || sensorName.Contains("CYCLES"))
-                    {
-                        if (sensor.Value.HasValue && data.PowerCycleCount == 0)
-                        {
-                            data.PowerCycleCount = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                        }
-                    }
-                    
-                    if (sensorName.Contains("UNSAFE SHUTDOWN") || sensorName.Contains("UNSAFE_SHUTDOWN"))
-                    {
-                        if (sensor.Value.HasValue)
-                        {
-                            data.UnsafeShutdowns = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                        }
-                    }
-                    
-                    if (sensorName.Contains("MEDIA ERROR") || sensorName.Contains("MEDIA_ERROR"))
-                    {
-                        if (sensor.Value.HasValue)
-                        {
-                            data.MediaErrors = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                        }
-                    }
-                    
-                    // Temperature
-                    if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
-                    {
-                        if (data.Temperature == 0)
-                        {
-                            data.Temperature = (int)sensor.Value.Value;
-                            data.HasSmartData = true;
-                        }
-                        
-                        // Get warning/critical thresholds if available
-                        if (sensorName.Contains("WARNING"))
-                            data.WarningTemp = (int)sensor.Value.Value;
-                        else if (sensorName.Contains("CRITICAL"))
-                            data.CriticalTemp = (int)sensor.Value.Value;
-                    }
+                    ApplyLhmStorageSensor(data, sensor.SensorType, sensor.Name, sensor.Value);
                 }
                 
                 // Found matching drive, stop searching
@@ -870,6 +768,131 @@ public partial class SmartDataService
             }
             return true;
         }, false);
+    }
+
+    internal static void ApplyLhmStorageSensor(SmartData data, SensorType sensorType, string? name, float? value)
+    {
+        var sensorName = name?.ToUpperInvariant() ?? "";
+
+        // Data sensors (bytes written/read)
+        if (sensorType == SensorType.Data)
+        {
+            if (sensorName.Contains("WRITTEN") || sensorName.Contains("HOST WRITE"))
+            {
+                if (value.HasValue)
+                {
+                    data.TotalBytesWritten = (long)(value.Value * 1024 * 1024 * 1024);
+                    data.HasSmartData = true;
+                }
+            }
+            else if (sensorName.Contains("READ") || sensorName.Contains("HOST READ"))
+            {
+                if (value.HasValue)
+                {
+                    data.TotalBytesRead = (long)(value.Value * 1024 * 1024 * 1024);
+                    data.HasSmartData = true;
+                }
+            }
+        }
+
+        // Available Spare (not threshold!) — track explicitly because AvailableSpare defaults to 100
+        if ((sensorName.Contains("SPARE") || sensorName.Contains("RESERVE")) &&
+            !sensorName.Contains("THRESHOLD"))
+        {
+            if (value.HasValue && !data.HasAvailableSpare)
+            {
+                var spare = (int)value.Value;
+                if (spare >= 0 && spare <= 100)
+                {
+                    data.AvailableSpare = spare;
+                    data.HasAvailableSpare = true;
+                    data.HasSmartData = true;
+                    System.Diagnostics.Debug.WriteLine($"  -> AvailableSpare = {data.AvailableSpare} from [{sensorType}] {name}");
+                }
+            }
+        }
+
+        // Percentage Used - NVMe attribute 0x05
+        if ((sensorName.Contains("PERCENTAGE") && sensorName.Contains("USED")) ||
+            (sensorName.Contains("PERCENT") && sensorName.Contains("USED")) ||
+            sensorName.Contains("ENDURANCE INDICATOR") ||
+            sensorName == "USED")
+        {
+            if (value.HasValue && data.PercentageUsed == 0)
+            {
+                data.PercentageUsed = (int)value.Value;
+                data.HasSmartData = true;
+                System.Diagnostics.Debug.WriteLine($"  -> PercentageUsed = {data.PercentageUsed} from [{sensorType}] {name}");
+            }
+        }
+
+        // Available Spare Threshold — must be a spare/reserve threshold, never temperature threshold
+        if ((sensorName.Contains("SPARE") || sensorName.Contains("RESERVE")) &&
+            sensorName.Contains("THRESHOLD") &&
+            !sensorName.Contains("TEMP") &&
+            value.HasValue)
+        {
+            var thresh = (int)value.Value;
+            if (thresh >= 0 && thresh <= 100)
+                data.AvailableSpareThreshold = thresh;
+        }
+
+        // Raw sensors (power on hours, power cycles, etc.)
+        if (sensorName.Contains("POWER ON") || sensorName.Contains("POWER-ON") ||
+            sensorName.Contains("HOURS") || sensorName.Contains("POH"))
+        {
+            if (value.HasValue && data.PowerOnHours == 0)
+            {
+                data.PowerOnHours = (int)value.Value;
+                data.HasSmartData = true;
+            }
+        }
+
+        if (sensorName.Contains("POWER CYCLE") || sensorName.Contains("POWER-CYCLE") ||
+            sensorName.Contains("POWER_CYCLE") || sensorName.Contains("CYCLES"))
+        {
+            if (value.HasValue && data.PowerCycleCount == 0)
+            {
+                data.PowerCycleCount = (int)value.Value;
+                data.HasSmartData = true;
+            }
+        }
+
+        if (sensorName.Contains("UNSAFE SHUTDOWN") || sensorName.Contains("UNSAFE_SHUTDOWN"))
+        {
+            if (value.HasValue)
+            {
+                data.UnsafeShutdowns = (int)value.Value;
+                data.HasSmartData = true;
+            }
+        }
+
+        if (sensorName.Contains("MEDIA ERROR") || sensorName.Contains("MEDIA_ERROR"))
+        {
+            if (value.HasValue)
+            {
+                data.MediaErrors = (int)value.Value;
+                data.HasSmartData = true;
+            }
+        }
+
+        // Temperature (exclude warning/critical threshold sensors from overwriting current temp)
+        if (sensorType == SensorType.Temperature && value.HasValue)
+        {
+            if (sensorName.Contains("WARNING"))
+            {
+                data.WarningTemp = (int)value.Value;
+            }
+            else if (sensorName.Contains("CRITICAL"))
+            {
+                data.CriticalTemp = (int)value.Value;
+            }
+            else if (!sensorName.Contains("THRESHOLD") && data.Temperature == 0)
+            {
+                data.Temperature = (int)value.Value;
+                data.HasSmartData = true;
+            }
+        }
     }
 
     private static void GetATASmartData(int diskIndex, SmartData data)
@@ -880,83 +903,14 @@ public partial class SmartDataService
             using var searcher = new ManagementObjectSearcher(
                 "root\\WMI",
                 "SELECT * FROM MSStorageDriver_ATAPISmartData");
-            
-            var smart = FindSmartWmiInstance(searcher.Get(), data.PnpDeviceId);
+            using var results = searcher.Get();
+            using var smart = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (smart != null)
             {
                 var vendorSpecific = smart["VendorSpecific"] as byte[];
-                if (vendorSpecific != null && vendorSpecific.Length >= 362)
+                if (vendorSpecific != null)
                 {
-                    // Parse SMART attributes (CrystalDiskInfo style)
-                    // Each attribute is 12 bytes starting at offset 2
-                    for (int i = 2; i < vendorSpecific.Length - 12; i += 12)
-                    {
-                        var attrId = vendorSpecific[i];
-                        if (attrId == 0) continue;
-                        
-                        // Get current, worst, threshold values
-                        var current = vendorSpecific[i + 3];
-                        var worst = vendorSpecific[i + 4];
-                        
-                        // Get raw value (6 bytes)
-                        var rawValue = BitConverter.ToInt64(
-                            new byte[] { 
-                                vendorSpecific[i + 5], vendorSpecific[i + 6], 
-                                vendorSpecific[i + 7], vendorSpecific[i + 8],
-                                vendorSpecific[i + 9], vendorSpecific[i + 10], 0, 0 
-                            }, 0);
-                        
-                        // Store attribute for detailed view
-                        data.SmartAttributes[attrId] = new SmartAttribute
-                        {
-                            Id = attrId,
-                            Current = current,
-                            Worst = worst,
-                            RawValue = rawValue
-                        };
-                        data.HasSmartData = true;
-                        
-                        switch (attrId)
-                        {
-                            case SMART_ID_RAW_READ_ERROR_RATE:
-                                data.RawReadErrorRate = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_REALLOCATED_SECTORS_COUNT:
-                                data.ReallocatedSectors = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_POWER_ON_HOURS:
-                                data.PowerOnHours = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_POWER_CYCLE_COUNT:
-                                data.PowerCycleCount = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_TEMPERATURE_CELSIUS:
-                            case 190: // Airflow Temperature
-                                data.Temperature = (int)(rawValue & 0xFF);
-                                break;
-                            case SMART_ID_REALLOCATION_EVENT_COUNT:
-                                data.ReallocationEventCount = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_CURRENT_PENDING_SECTOR:
-                                data.PendingSectors = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_UNCORRECTABLE_SECTOR_COUNT:
-                                data.UncorrectableSectors = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_UDMA_CRC_ERROR_COUNT:
-                                data.CrcErrorCount = ClampRawToInt32(rawValue);
-                                break;
-                            case SMART_ID_TOTAL_LBA_WRITTEN:
-                                data.TotalBytesWritten = rawValue > 0 ? rawValue * 512 : 0; // Convert to bytes
-                                break;
-                            case SMART_ID_TOTAL_LBA_READ:
-                                data.TotalBytesRead = rawValue > 0 ? rawValue * 512 : 0;
-                                break;
-                            case SMART_ID_SPIN_RETRY_COUNT:
-                                data.SpinRetryCount = ClampRawToInt32(rawValue);
-                                break;
-                        }
-                    }
+                    ParseAtaVendorSpecificAttributes(vendorSpecific, data);
                 }
             }
             
@@ -970,6 +924,78 @@ public partial class SmartDataService
                     // Intentionally empty - exception swallowed
                 }
     }
+
+    internal static void ParseAtaVendorSpecificAttributes(byte[] vendorSpecific, SmartData data)
+    {
+        if (vendorSpecific.Length < 362) return;
+
+        // Parse SMART attributes (CrystalDiskInfo style): 30 slots of 12 bytes starting at offset 2
+        for (int i = 2; i + 12 <= vendorSpecific.Length; i += 12)
+        {
+            var attrId = vendorSpecific[i];
+            if (attrId == 0) continue;
+
+            var current = vendorSpecific[i + 3];
+            var worst = vendorSpecific[i + 4];
+
+            var rawValue = BitConverter.ToInt64(
+                new byte[] {
+                    vendorSpecific[i + 5], vendorSpecific[i + 6],
+                    vendorSpecific[i + 7], vendorSpecific[i + 8],
+                    vendorSpecific[i + 9], vendorSpecific[i + 10], 0, 0
+                }, 0);
+
+            data.SmartAttributes[attrId] = new SmartAttribute
+            {
+                Id = attrId,
+                Current = current,
+                Worst = worst,
+                RawValue = rawValue
+            };
+            data.HasSmartData = true;
+
+            switch (attrId)
+            {
+                case SMART_ID_RAW_READ_ERROR_RATE:
+                    data.RawReadErrorRate = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_REALLOCATED_SECTORS_COUNT:
+                    data.ReallocatedSectors = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_POWER_ON_HOURS:
+                    data.PowerOnHours = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_POWER_CYCLE_COUNT:
+                    data.PowerCycleCount = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_TEMPERATURE_CELSIUS:
+                case 190: // Airflow Temperature
+                    data.Temperature = (int)(rawValue & 0xFF);
+                    break;
+                case SMART_ID_REALLOCATION_EVENT_COUNT:
+                    data.ReallocationEventCount = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_CURRENT_PENDING_SECTOR:
+                    data.PendingSectors = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_UNCORRECTABLE_SECTOR_COUNT:
+                    data.UncorrectableSectors = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_UDMA_CRC_ERROR_COUNT:
+                    data.CrcErrorCount = ClampRawToInt32(rawValue);
+                    break;
+                case SMART_ID_TOTAL_LBA_WRITTEN:
+                    data.TotalBytesWritten = rawValue > 0 ? rawValue * 512 : 0;
+                    break;
+                case SMART_ID_TOTAL_LBA_READ:
+                    data.TotalBytesRead = rawValue > 0 ? rawValue * 512 : 0;
+                    break;
+                case SMART_ID_SPIN_RETRY_COUNT:
+                    data.SpinRetryCount = ClampRawToInt32(rawValue);
+                    break;
+            }
+        }
+    }
     
     private static void GetSmartThresholds(int diskIndex, SmartData data)
     {
@@ -978,15 +1004,15 @@ public partial class SmartDataService
             using var thresholdSearcher = new ManagementObjectSearcher(
                 "root\\WMI",
                 "SELECT * FROM MSStorageDriver_FailurePredictThresholds");
-            
-            var threshold = FindSmartWmiInstance(thresholdSearcher.Get(), data.PnpDeviceId);
+            using var results = thresholdSearcher.Get();
+            using var threshold = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (threshold != null)
             {
                 var thresholdData = threshold["VendorSpecific"] as byte[];
                 if (thresholdData != null && thresholdData.Length >= 362)
                 {
-                    // Parse thresholds - each is 12 bytes
-                    for (int i = 2; i < thresholdData.Length - 12; i += 12)
+                    // Parse thresholds - 30 slots of 12 bytes starting at offset 2
+                    for (int i = 2; i + 12 <= thresholdData.Length; i += 12)
                     {
                         var attrId = thresholdData[i];
                         if (attrId == 0) continue;
@@ -1019,8 +1045,8 @@ public partial class SmartDataService
             using var statusSearcher = new ManagementObjectSearcher(
                 "root\\WMI",
                 "SELECT * FROM MSStorageDriver_FailurePredictStatus");
-            
-            var status = FindSmartWmiInstance(statusSearcher.Get(), data.PnpDeviceId);
+            using var results = statusSearcher.Get();
+            using var status = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (status != null)
             {
                 var predictFailure = Convert.ToBoolean(status["PredictFailure"] ?? false);
@@ -1071,9 +1097,22 @@ public partial class SmartDataService
         foreach (ManagementObject obj in collection)
         {
             count++;
-            only = obj;
             if (SmartInstanceMatchesDisk(obj["InstanceName"]?.ToString(), pnpDeviceId))
+            {
+                if (only != null && !ReferenceEquals(only, obj))
+                    only.Dispose();
                 return obj;
+            }
+            if (count == 1)
+            {
+                only = obj;
+            }
+            else
+            {
+                only?.Dispose();
+                only = null;
+                obj.Dispose();
+            }
         }
         return count == 1 ? only : null;
     }

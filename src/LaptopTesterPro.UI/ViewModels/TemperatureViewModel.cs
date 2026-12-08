@@ -18,9 +18,39 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     private DateTime _monitoringStartTime;
     private System.Timers.Timer? _usageTimer;
     private bool _wasPollingUsage = true;
+    private int _fanLoadingBusy;
+    private int _isStartingStress;
+    private volatile bool _deactivated;
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) action();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            action();
+        }
+    }
 
     [ObservableProperty]
     private bool _isMonitoring;
@@ -134,8 +164,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private void UpdateUsage()
     {
-        // Skip tick if previous WMI query still running (avoid pile-up / UI lag)
-        if (System.Threading.Interlocked.CompareExchange(ref _usageBusy, 1, 0) != 0) return;
+        // Skip tick if disposed or previous WMI query still running (avoid pile-up / UI lag)
+        if (_disposed || System.Threading.Interlocked.CompareExchange(ref _usageBusy, 1, 0) != 0) return;
 
         try
         {
@@ -171,9 +201,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             }
 
             // Marshal to UI thread
-            System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+            RunOnUi(() =>
             {
-                if (_disposed) return;
                 CpuUsage = cpuVal;
                 RamTotal = totalMem;
                 RamUsed = usedMem;
@@ -192,8 +221,9 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task StartMonitoringAsync()
     {
-        if (IsMonitoring) return;
+        if (_disposed || IsMonitoring) return;
 
+        _deactivated = false;
         IsMonitoring = true;
         MonitoringStatus = L("temperature.monitoring");
         _monitoringStartTime = DateTime.Now;
@@ -201,8 +231,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         MaxGpuTemp = 0;
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
 
         try
         {
@@ -219,17 +248,17 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsMonitoring = false;
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+                IsMonitoring = false;
         }
     }
 
     private void OnTemperatureUpdate(Dictionary<string, float> temps)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+        RunOnUi(() =>
         {
             if (_disposed) return;
             Readings.Clear();
@@ -292,28 +321,34 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private async Task LoadFanAndThrottlingDataAsync()
     {
+        if (_disposed || Interlocked.CompareExchange(ref _fanLoadingBusy, 1, 0) != 0)
+            return;
+
         try
         {
             // Fan RPM
             var fans = await _temperatureService.GetFanSpeedsAsync();
-            if (fans.Count > 0)
-            {
-                HasFanData = true;
-                var fanStrings = fans.Select(f => f.Value > 0
+            if (_disposed) return;
+
+            var hasFan = fans.Count > 0;
+            var fanText = hasFan
+                ? string.Join(" | ", fans.Select(f => f.Value > 0
                     ? $"{f.Key}: {f.Value:F0} RPM"
-                    : $"{f.Key}: ⚠ {L("temperature.fanNotSpinning")}");
-                FanSpeedInfo = string.Join(" | ", fanStrings);
-            }
-            else
+                    : $"{f.Key}: ⚠ {L("temperature.fanNotSpinning")}"))
+                : L("common.noFanData");
+
+            RunOnUi(() =>
             {
-                HasFanData = false;
-                FanSpeedInfo = L("common.noFanData");
-            }
+                HasFanData = hasFan;
+                FanSpeedInfo = fanText;
+            });
             
             // Thermal throttling (only during stress test)
             if (IsStressTesting && MaxCpuTemp > 0)
             {
                 var clocks = await _temperatureService.GetCpuClockSpeedsAsync();
+                if (_disposed) return;
+
                 if (clocks.Count > 0)
                 {
                     // Get the highest "Bus Speed" or base clock
@@ -331,8 +366,11 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
                         var (isThrottling, severity, warning) = ExpertAdvisorService.DetectThermalThrottling(
                             baseClock, avgClock, (float)MaxCpuTemp);
                         
-                        IsThrottling = isThrottling;
-                        ThrottlingWarning = warning ?? "";
+                        RunOnUi(() =>
+                        {
+                            IsThrottling = isThrottling;
+                            ThrottlingWarning = warning ?? "";
+                        });
                     }
                 }
             }
@@ -341,12 +379,16 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         {
             Serilog.Log.Debug(ex, "[Temperature] Fan/throttling data failed");
         }
+        finally
+        {
+            Interlocked.Exchange(ref _fanLoadingBusy, 0);
+        }
     }
 
     [RelayCommand]
     private void StopMonitoring()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
         MonitoringStatus = L("temperature.stopped");
         
         // Update TestResultsStore — detect sensor unavailability
@@ -370,6 +412,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private async Task GetAiAdviceAsync()
     {
+        if (_disposed) return;
         if (_aiAdvisor == null)
         {
             AiAdvice = L("temperature.aiNotAvailable");
@@ -402,6 +445,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
                 MaxCpuTemp, MaxGpuTemp, ssdTemp,
                 CpuUsage, RamUsage,
                 IsStressTesting, MonitoringDuration);
+            if (_disposed) return;
 
             if (result.Success)
             {
@@ -441,8 +485,10 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RefreshOnceAsync()
     {
+        if (_disposed) return;
         MonitoringStatus = L("temperature.reading");
         var temps = await _temperatureService.GetTemperaturesAsync();
+        if (_disposed) return;
         OnTemperatureUpdate(temps);
         MonitoringStatus = L("temperature.updated");
         
@@ -453,64 +499,75 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task StartStressTestAsync()
     {
-        if (IsStressTesting) return;
+        if (_disposed || IsStressTesting || Interlocked.CompareExchange(ref _isStartingStress, 1, 0) != 0)
+            return;
 
-        var owner = System.Windows.Application.Current?.MainWindow;
-        var confirmed = ConfirmDialog.ShowConfirm(
-            L("temperature.stressConfirmTitle"),
-            L("temperature.stressConfirmMessage"),
-            L("temperature.stressConfirmStart"),
-            L("dialog.no"),
-            owner);
-        if (!confirmed) return;
+        _deactivated = false;
 
-        IsStressTesting = true;
-        MonitoringStatus = L("temperature.stressRunning");
-        var stressCts = new CancellationTokenSource();
-        var oldStressCts = Interlocked.Exchange(ref _stressCts, stressCts);
-        oldStressCts?.Cancel();
-        oldStressCts?.Dispose();
-
-        // Start monitoring if not already
-        if (!IsMonitoring)
-        {
-            _ = StartMonitoringAsync();
-        }
-
-        // Run CPU stress test
-        var tasks = new List<Task>();
-        int threadCount = Environment.ProcessorCount;
-
-        for (int i = 0; i < threadCount; i++)
-        {
-            tasks.Add(Task.Run(() => StressWorker(stressCts.Token), stressCts.Token));
-        }
-
-        var wasCancelled = false;
         try
         {
-            await Task.WhenAll(tasks);
-        }
-        catch (OperationCanceledException)
-        {
-            wasCancelled = true;
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Warning(ex, "[Temperature] Stress test failed");
-            MonitoringStatus = $"{L("common.error")}: {ex.Message}";
+            var mainWindow = System.Windows.Application.Current?.MainWindow;
+            var owner = mainWindow is { IsLoaded: true } ? mainWindow : null;
+            var confirmed = ConfirmDialog.ShowConfirm(
+                L("temperature.stressConfirmTitle"),
+                L("temperature.stressConfirmMessage"),
+                L("temperature.stressConfirmStart"),
+                L("dialog.no"),
+                owner);
+            if (!confirmed || _disposed || _deactivated) return;
+
+            IsStressTesting = true;
+            MonitoringStatus = L("temperature.stressRunning");
+            var stressCts = new CancellationTokenSource();
+            var oldStressCts = Interlocked.Exchange(ref _stressCts, stressCts);
+            CancelSafe(oldStressCts);
+
+            // Start monitoring if not already
+            if (!IsMonitoring)
+            {
+                _ = StartMonitoringAsync();
+            }
+
+            // Run CPU stress test
+            var tasks = new List<Task>();
+            int threadCount = Environment.ProcessorCount;
+
+            for (int i = 0; i < threadCount; i++)
+            {
+                tasks.Add(Task.Run(() => StressWorker(stressCts.Token), stressCts.Token));
+            }
+
+            var wasCancelled = false;
+            try
+            {
+                await Task.WhenAll(tasks);
+            }
+            catch (OperationCanceledException)
+            {
+                wasCancelled = true;
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "[Temperature] Stress test failed");
+                MonitoringStatus = $"{L("common.error")}: {ex.Message}";
+            }
+            finally
+            {
+                var cleared = Interlocked.CompareExchange(ref _stressCts, null, stressCts) == stressCts;
+                var cancelled = wasCancelled || stressCts.IsCancellationRequested;
+                stressCts.Dispose();
+                if (cleared)
+                {
+                    IsStressTesting = false;
+                    MonitoringStatus = cancelled
+                        ? L("temperature.stressStopped")
+                        : L("temperature.stressComplete");
+                }
+            }
         }
         finally
         {
-            IsStressTesting = false;
-            if (wasCancelled || stressCts.IsCancellationRequested)
-                MonitoringStatus = L("temperature.stressStopped");
-            else
-                MonitoringStatus = L("temperature.stressComplete");
-
-            if (ReferenceEquals(_stressCts, stressCts))
-                _stressCts = null;
-            stressCts.Dispose();
+            Interlocked.Exchange(ref _isStartingStress, 0);
         }
     }
 
@@ -520,7 +577,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         {
             // CPU intensive work
             double result = 0;
-            for (int i = 0; i < 1000000; i++)
+            for (int i = 0; i < 1000000 && !ct.IsCancellationRequested; i++)
             {
                 result += Math.Sqrt(i) * Math.Sin(i) * Math.Cos(i);
             }
@@ -530,7 +587,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StopStressTest()
     {
-        _stressCts?.Cancel();
+        CancelSafe(Volatile.Read(ref _stressCts));
         MonitoringStatus = L("temperature.stressStopped");
     }
 
@@ -560,19 +617,21 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     /// <summary>Pauses 1s polling timer and stops active monitoring/CPU stress when leaving the tab.</summary>
     public void Deactivate()
     {
+        _deactivated = true;
         if (_usageTimer != null)
         {
             _wasPollingUsage = _usageTimer.Enabled;
             _usageTimer.Stop();
         }
-        _cts?.Cancel();
-        _stressCts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
+        CancelSafe(Volatile.Read(ref _stressCts));
     }
 
     /// <summary>Resumes 1s usage polling when returning to the Temperature tab if it was previously active.</summary>
     public void Activate()
     {
         if (_disposed) return;
+        _deactivated = false;
         if (_usageTimer != null && _wasPollingUsage && !_usageTimer.Enabled)
         {
             _usageTimer.Start();
@@ -583,15 +642,13 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _usageTimer?.Stop();
-        _usageTimer?.Dispose();
-        _usageTimer = null;
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
-        _stressCts?.Cancel();
-        _stressCts?.Dispose();
-        _stressCts = null;
+        _deactivated = true;
+        var timer = Interlocked.Exchange(ref _usageTimer, null);
+        timer?.Stop();
+        timer?.Dispose();
+        CancelSafe(Interlocked.Exchange(ref _cts, null));
+        CancelSafe(Interlocked.Exchange(ref _stressCts, null));
+        GC.SuppressFinalize(this);
     }
 }
 

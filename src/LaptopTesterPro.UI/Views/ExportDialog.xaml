@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Window x:Class="LaptopTesterPro.UI.Views.ExportDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -35,19 +35,22 @@
             <StackPanel Grid.Row="1" Margin="0,0,0,16">
                 <TextBlock Text="{DynamicResource Export.Format}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8"/>
                 <UniformGrid Columns="3" Margin="0,0,0,4">
-                    <RadioButton x:Name="PdfRadio" GroupName="Format" IsChecked="True" Style="{DynamicResource FormatRadioButton}" Margin="0,0,4,0">
+                    <RadioButton x:Name="PdfRadio" GroupName="Format" IsChecked="True" Style="{DynamicResource FormatRadioButton}" Margin="0,0,4,0"
+                                 AutomationProperties.Name="PDF" AutomationProperties.AutomationId="ExportPdfRadio">
                         <StackPanel>
                             <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="PDF" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton x:Name="HtmlRadio" GroupName="Format" Style="{DynamicResource FormatRadioButton}" Margin="2,0">
+                    <RadioButton x:Name="HtmlRadio" GroupName="Format" Style="{DynamicResource FormatRadioButton}" Margin="2,0"
+                                 AutomationProperties.Name="HTML" AutomationProperties.AutomationId="ExportHtmlRadio">
                         <StackPanel>
                             <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="HTML" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton x:Name="JsonRadio" GroupName="Format" Style="{DynamicResource FormatRadioButton}" Margin="4,0,0,0">
+                    <RadioButton x:Name="JsonRadio" GroupName="Format" Style="{DynamicResource FormatRadioButton}" Margin="4,0,0,0"
+                                 AutomationProperties.Name="JSON" AutomationProperties.AutomationId="ExportJsonRadio">
                         <StackPanel>
                             <TextBlock Text="&#xE943;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="JSON" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
@@ -61,10 +64,10 @@
                 <TextBlock Text="{DynamicResource Export.Options}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8"/>
                 <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12,8">
                     <StackPanel>
-                        <CheckBox x:Name="BWCheckBox" Content="{DynamicResource Export.BlackWhite}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="NotesCheckBox" Content="{DynamicResource Export.IncludeNotes}" IsChecked="True" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="HardwareCheckBox" Content="{DynamicResource Export.IncludeHardware}" IsChecked="True" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="MaskSensitiveCheckBox" Content="{DynamicResource Export.MaskSensitiveData}" Foreground="{DynamicResource TextSecondary}"/>
+                        <CheckBox x:Name="BWCheckBox" Content="{DynamicResource Export.BlackWhite}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" AutomationProperties.AutomationId="ExportBWCheckBox"/>
+                        <CheckBox x:Name="NotesCheckBox" Content="{DynamicResource Export.IncludeNotes}" IsChecked="True" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" AutomationProperties.AutomationId="ExportNotesCheckBox"/>
+                        <CheckBox x:Name="HardwareCheckBox" Content="{DynamicResource Export.IncludeHardware}" IsChecked="True" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" AutomationProperties.AutomationId="ExportHardwareCheckBox"/>
+                        <CheckBox x:Name="MaskSensitiveCheckBox" Content="{DynamicResource Export.MaskSensitiveData}" Foreground="{DynamicResource TextSecondary}" AutomationProperties.AutomationId="ExportMaskSensitiveCheckBox"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -78,7 +81,9 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="OutputPathTextBox" Grid.Column="0" Background="{DynamicResource Surface}" Foreground="{DynamicResource TextPrimary}"
-                             BorderBrush="{DynamicResource BorderBrush}" Padding="10,8" FontSize="{DynamicResource SmallFontSize}" IsReadOnly="True"/>
+                             BorderBrush="{DynamicResource BorderBrush}" Padding="10,8" FontSize="{DynamicResource SmallFontSize}" IsReadOnly="True"
+                             AutomationProperties.Name="{DynamicResource Export.SaveTo}"
+                             AutomationProperties.AutomationId="ExportOutputPathTextBox"/>
                     <Button AutomationProperties.Name="{DynamicResource Export.Browse}" AutomationProperties.AutomationId="ExportBrowseButton" x:Name="BrowseButton" Grid.Column="1" Content="{DynamicResource Export.Browse}" Style="{DynamicResource SecondaryButton}" Padding="12,8" Margin="8,0,0,0" Click="BrowseButton_Click"/>
                 </Grid>
             </StackPanel>

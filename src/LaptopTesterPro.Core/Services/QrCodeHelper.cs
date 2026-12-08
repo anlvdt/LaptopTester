@@ -19,9 +19,10 @@ public static class QrCodeHelper
     /// </summary>
     public static string GenerateVerificationString(FullTestReport report, bool maskSensitiveData = false)
     {
-        var passRate = report.TotalTests > 0
-            ? (double)report.PassedTests / report.TotalTests * 100
-            : 0;
+        var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
+        var passRate = testedCount > 0
+            ? (double)report.PassedTests / testedCount * 100
+            : (report.TotalTests > 0 ? (double)report.PassedTests / report.TotalTests * 100 : 0);
 
         var sn = report.System.SerialNumber ?? "N/A";
         if (maskSensitiveData)

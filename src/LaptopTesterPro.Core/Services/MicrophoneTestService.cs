@@ -10,10 +10,13 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private WaveFileWriter? _writer;
     private WaveOutEvent? _waveOut;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _playbackCts;
     private string? _recordingPath;
     private readonly List<byte> _recordingBuffer = new();
     private readonly object _bufferLock = new();
-    private bool _isRecording;
+    private readonly object _stateLock = new();
+    private volatile bool _isRecording;
+    private volatile bool _disposed;
     private byte[]? _recordedData;
     public byte[]? LastRecordedData => _recordedData;
 
@@ -58,14 +61,17 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                             "OR Name LIKE '%Mic Array%' OR Name LIKE '%Recording%'");
                         
                         var shortName = caps.ProductName.TrimEnd();
-                        foreach (var device in searcher.Get().Cast<ManagementObject>())
+                        foreach (ManagementObject device in searcher.Get())
                         {
-                            var name = device["Name"]?.ToString() ?? "";
-                            // Check if WMI name starts with NAudio's truncated name
-                            if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
+                            using (device)
                             {
-                                fullName = name;
-                                break;
+                                var name = device["Name"]?.ToString() ?? "";
+                                // Check if WMI name starts with NAudio's truncated name
+                                if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
+                                {
+                                    fullName = name;
+                                    break;
+                                }
                             }
                         }
                         
@@ -74,13 +80,16 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         {
                             using var searcher2 = new ManagementObjectSearcher(
                                 "SELECT * FROM Win32_SoundDevice");
-                            foreach (var device in searcher2.Get().Cast<ManagementObject>())
+                            foreach (ManagementObject device in searcher2.Get())
                             {
-                                var name = device["Name"]?.ToString() ?? "";
-                                if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
+                                using (device)
                                 {
-                                    fullName = name;
-                                    break;
+                                    var name = device["Name"]?.ToString() ?? "";
+                                    if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        fullName = name;
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -99,19 +108,22 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                 using var searcher3 = new ManagementObjectSearcher(
                     "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
 
-                foreach (var device in searcher3.Get().Cast<ManagementObject>())
+                foreach (ManagementObject device in searcher3.Get())
                 {
-                    var name = device["Name"]?.ToString() ?? "Unknown";
-                    var nameUpper = name.ToUpperInvariant();
-                    
-                    // Match any audio device that could be a microphone
-                    if (nameUpper.Contains("MICROPHONE") ||
-                        nameUpper.Contains("RECORDING") ||
-                        nameUpper.Contains("MIC ARRAY") ||
-                        nameUpper.Contains("AUDIO INPUT") ||
-                        nameUpper.Contains("CAPTURE"))
+                    using (device)
                     {
-                        return new MicrophoneInfo(name, 44100, 1, true);
+                        var name = device["Name"]?.ToString() ?? "Unknown";
+                        var nameUpper = name.ToUpperInvariant();
+                        
+                        // Match any audio device that could be a microphone
+                        if (nameUpper.Contains("MICROPHONE") ||
+                            nameUpper.Contains("RECORDING") ||
+                            nameUpper.Contains("MIC ARRAY") ||
+                            nameUpper.Contains("AUDIO INPUT") ||
+                            nameUpper.Contains("CAPTURE"))
+                        {
+                            return new MicrophoneInfo(name, 44100, 1, true);
+                        }
                     }
                 }
 
@@ -128,10 +140,19 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
     public async Task StartRecordingAsync(CancellationToken ct = default)
     {
-        if (_isRecording) return;
+        CancellationTokenSource? cts = null;
+        CancellationTokenSource? oldCts = null;
+        lock (_stateLock)
+        {
+            if (_disposed || _isRecording) return;
+            _isRecording = true;
+            oldCts = _cts;
+            cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _cts = cts;
+        }
+        try { oldCts?.Dispose(); } catch { }
 
-        _cts?.Dispose();
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var token = cts.Token;
         lock (_bufferLock)
         {
             _recordingBuffer.Clear();
@@ -140,17 +161,22 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
         try
         {
-            _recordingPath = Path.Combine(Path.GetTempPath(), $"mic_test_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid():N}.wav");
+            var path = Path.Combine(Path.GetTempPath(), $"mic_test_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid():N}.wav");
+            _recordingPath = path;
 
-            _waveIn = new WaveInEvent
+            var waveIn = new WaveInEvent
             {
                 WaveFormat = new WaveFormat(44100, 16, 1),
                 BufferMilliseconds = 100
             };
 
-            _writer = new WaveFileWriter(_recordingPath, _waveIn.WaveFormat);
+            var writer = new WaveFileWriter(path, waveIn.WaveFormat);
+            lock (_bufferLock)
+            {
+                _writer = writer;
+            }
 
-            _waveIn.DataAvailable += (s, e) =>
+            waveIn.DataAvailable += (s, e) =>
             {
                 double? levelToNotify = null;
                 lock (_bufferLock)
@@ -169,22 +195,31 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                     InputLevelChanged?.Invoke(this, level);
             };
 
-            _waveIn.StartRecording();
-            _isRecording = true;
+            lock (_stateLock)
+            {
+                if (_disposed || token.IsCancellationRequested || !_isRecording)
+                {
+                    waveIn.Dispose();
+                    return;
+                }
+                _waveIn = waveIn;
+            }
+
+            waveIn.StartRecording();
 
             // Wait for cancellation or max duration
             var maxDuration = TimeSpan.FromSeconds(30);
             var startTime = DateTime.Now;
 
-            while (!_cts.Token.IsCancellationRequested && 
+            while (!token.IsCancellationRequested && 
                    DateTime.Now - startTime < maxDuration)
             {
-                await Task.Delay(100, _cts.Token);
+                await Task.Delay(100, token);
             }
         }
         catch (OperationCanceledException) {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - cancellation exits recording loop cleanly
+        }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Recording error: {ex.Message}");
@@ -192,13 +227,22 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         finally
         {
             StopRecording();
+            lock (_stateLock)
+            {
+                if (ReferenceEquals(_cts, cts))
+                    _cts = null;
+            }
+            try { cts.Dispose(); } catch { }
         }
     }
 
     public void StopRecording()
     {
-        _isRecording = false;
-        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        lock (_stateLock)
+        {
+            _isRecording = false;
+            try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        }
 
         var waveIn = Interlocked.Exchange(ref _waveIn, null);
         if (waveIn != null)
@@ -221,38 +265,71 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
     public async Task PlayRecordingAsync(CancellationToken ct = default)
     {
-        if (string.IsNullOrEmpty(_recordingPath) || !File.Exists(_recordingPath))
+        var path = _recordingPath;
+        if (_disposed || string.IsNullOrEmpty(path) || !File.Exists(path))
         {
             return;
         }
 
+        StopPlayback();
+
+        CancellationTokenSource? playbackCts = null;
+        CancellationTokenSource? oldPlaybackCts = null;
+        lock (_stateLock)
+        {
+            if (_disposed || ct.IsCancellationRequested) return;
+            oldPlaybackCts = _playbackCts;
+            playbackCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _playbackCts = playbackCts;
+        }
+        try { oldPlaybackCts?.Dispose(); } catch { }
+
+        var token = playbackCts.Token;
+        WaveOutEvent? waveOut = null;
         try
         {
-            using var audioFile = new AudioFileReader(_recordingPath);
-            _waveOut = new WaveOutEvent();
-            _waveOut.Init(audioFile);
-            _waveOut.Play();
+            using var audioFile = new AudioFileReader(path);
+            waveOut = new WaveOutEvent();
+            waveOut.Init(audioFile);
 
-            while (_waveOut.PlaybackState == PlaybackState.Playing && !ct.IsCancellationRequested)
+            lock (_stateLock)
             {
-                await Task.Delay(100, ct);
+                if (_disposed || token.IsCancellationRequested || !ReferenceEquals(_playbackCts, playbackCts))
+                {
+                    waveOut.Dispose();
+                    waveOut = null;
+                    return;
+                }
+                _waveOut = waveOut;
+            }
+
+            waveOut.Play();
+
+            while (waveOut.PlaybackState == PlaybackState.Playing && !token.IsCancellationRequested)
+            {
+                await Task.Delay(100, token);
             }
         }
         catch (OperationCanceledException) {
-                    // Intentionally empty - exception swallowed
-                }
+            // Intentionally empty - cancellation stops playback cleanly
+        }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Playback error: {ex.Message}");
         }
         finally
         {
-            var waveOut = Interlocked.Exchange(ref _waveOut, null);
-            if (waveOut != null)
+            lock (_stateLock)
+            {
+                if (ReferenceEquals(_playbackCts, playbackCts))
+                    _playbackCts = null;
+            }
+            if (waveOut != null && ReferenceEquals(Interlocked.CompareExchange(ref _waveOut, null, waveOut), waveOut))
             {
                 try { waveOut.Stop(); } catch { }
                 try { waveOut.Dispose(); } catch { }
             }
+            try { playbackCts.Dispose(); } catch { }
         }
     }
 
@@ -263,6 +340,11 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
     public void StopPlayback()
     {
+        lock (_stateLock)
+        {
+            try { _playbackCts?.Cancel(); } catch (ObjectDisposedException) { }
+        }
+
         var waveOut = Interlocked.Exchange(ref _waveOut, null);
         if (waveOut != null)
         {
@@ -295,7 +377,9 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     /// </summary>
     public async Task<(double NoiseRms, double NoiseFloorDb)> MeasureNoiseFloorAsync(CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var noiseBuffer = new List<byte>();
+        var noiseLock = new object();
         try
         {
             using var waveIn = new WaveInEvent
@@ -306,28 +390,49 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
             waveIn.DataAvailable += (s, e) =>
             {
-                noiseBuffer.AddRange(e.Buffer.Take(e.BytesRecorded));
+                if (e.BytesRecorded <= 0) return;
+                lock (noiseLock)
+                {
+                    for (int i = 0; i < e.BytesRecorded; i++)
+                        noiseBuffer.Add(e.Buffer[i]);
+                }
             };
 
             waveIn.StartRecording();
-            await Task.Delay(2000, ct); // Record 2 seconds of ambient noise
-            waveIn.StopRecording();
+            try
+            {
+                await Task.Delay(2000, ct); // Record 2 seconds of ambient noise
+            }
+            finally
+            {
+                try { waveIn.StopRecording(); } catch { }
+            }
 
-            if (noiseBuffer.Count < 4) return (0, -60);
+            byte[] samples;
+            lock (noiseLock)
+            {
+                samples = noiseBuffer.ToArray();
+            }
+
+            if (samples.Length < 4) return (0, -60);
 
             // Calculate noise RMS
             double sum = 0;
-            int sampleCount = noiseBuffer.Count / 2;
+            int sampleCount = samples.Length / 2;
             if (sampleCount <= 0) return (0, -60);
-            for (int i = 0; i < noiseBuffer.Count - 1; i += 2)
+            for (int i = 0; i < samples.Length - 1; i += 2)
             {
-                short sample = (short)(noiseBuffer[i] | (noiseBuffer[i + 1] << 8));
+                short sample = (short)(samples[i] | (samples[i + 1] << 8));
                 sum += sample * sample;
             }
             double noiseRms = Math.Sqrt(sum / sampleCount);
             double noiseDb = noiseRms > 0 ? 20 * Math.Log10(noiseRms / 32768.0) : -96;
 
             return (noiseRms / 32768.0, Math.Round(noiseDb, 1));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
@@ -372,10 +477,26 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
     public void Dispose()
     {
+        lock (_stateLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
+
         StopRecording();
         StopPlayback();
-        _cts?.Dispose();
-        _cts = null;
+
+        CancellationTokenSource? recCts;
+        CancellationTokenSource? playCts;
+        lock (_stateLock)
+        {
+            recCts = _cts;
+            _cts = null;
+            playCts = _playbackCts;
+            _playbackCts = null;
+        }
+        try { recCts?.Dispose(); } catch { }
+        try { playCts?.Dispose(); } catch { }
 
         // Clean up temp file
         DeleteTempRecordingFile();

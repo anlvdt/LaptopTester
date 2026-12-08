@@ -819,4 +819,19 @@ public class BatteryStressUserSimulationTests
         cts.IsCancellationRequested.Should().BeTrue(
             "test should have been cancelled by the 3s timeout, not hung indefinitely");
     }
+
+    [Fact]
+    public async Task BatteryStressHelper_StopsPromptlyOnCancellation()
+    {
+        var helper = new BatteryStressHelper();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(120));
+
+        helper.StartCpuStress(50, cts.Token);
+        helper.IsRunning.Should().BeTrue();
+
+        await Task.Delay(300);
+        helper.StopAll();
+
+        helper.IsRunning.Should().BeFalse();
+    }
 }

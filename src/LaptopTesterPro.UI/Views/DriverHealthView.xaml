@@ -5,7 +5,7 @@
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="DriverHealthView">
 
-    <Grid Style="{StaticResource AnimatedFadeIn}" Margin="{DynamicResource PageRootMargin}">
+    <Grid Style="{DynamicResource AnimatedFadeIn}" Margin="{DynamicResource PageRootMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -30,12 +30,14 @@
                         Style="{DynamicResource TestPrimaryAction}"
                         Margin="0,0,8,0"
                         AutomationProperties.Name="{DynamicResource DriverHealth.Scan}"
+                        AutomationProperties.AutomationId="DriverHealthScanButton"
                         Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibility}}"/>
                 <Button Content="{DynamicResource DriverHealth.Cancel}"
                         Command="{Binding CancelCommand}"
                         Style="{DynamicResource DangerButton}"
                         MinHeight="44"
                         AutomationProperties.Name="{DynamicResource DriverHealth.Cancel}"
+                        AutomationProperties.AutomationId="DriverHealthCancelButton"
                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
             </StackPanel>
         </Grid>

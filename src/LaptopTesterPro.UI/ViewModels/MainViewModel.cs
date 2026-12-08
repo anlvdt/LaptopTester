@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
@@ -12,8 +12,10 @@ using LaptopTesterPro.UI;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class MainViewModel : ObservableObject
+public partial class MainViewModel : ObservableObject, IDisposable
 {
+    private bool _disposed;
+
     [ObservableProperty]
     private object? _currentView;
 
@@ -56,7 +58,7 @@ public partial class MainViewModel : ObservableObject
         {
             try
             {
-                var settings = _serviceProvider.GetService<ISettingsService>();
+                var settings = _serviceProvider?.GetService<ISettingsService>();
                 if (settings?.Settings.ShowPageUsageHints == false)
                     return false;
             }
@@ -70,7 +72,7 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            var settings = _serviceProvider.GetService<ISettingsService>();
+            var settings = _serviceProvider?.GetService<ISettingsService>();
             if (settings == null) return;
             settings.Settings.ShowPageUsageHints = false;
             settings.Save();
@@ -108,7 +110,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>When true, non-essential shell chrome is hidden to preserve navigation space.</summary>
     [ObservableProperty] private bool _isNarrowViewport;
 
-    private readonly IServiceProvider _serviceProvider;
+    private readonly IServiceProvider? _serviceProvider;
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private readonly Stack<string> _navigationHistory = new();
@@ -116,11 +118,14 @@ public partial class MainViewModel : ObservableObject
     // Save QuickTestWizardViewModel when in quick test mode
     private QuickTestWizardViewModel? _activeQuickTestWizard;
 
-    public MainViewModel()
+    [ActivatorUtilitiesConstructor]
+    public MainViewModel() : this(null) { }
+
+    public MainViewModel(IServiceProvider? serviceProvider)
     {
-        _serviceProvider = App.Services;
-        _localization = _serviceProvider.GetService<ILocalizationService>();
-        _quickTestNav = _serviceProvider.GetService<IQuickTestNavigationService>();
+        _serviceProvider = serviceProvider ?? App.Services;
+        _localization = _serviceProvider?.GetService<ILocalizationService>();
+        _quickTestNav = _serviceProvider?.GetService<IQuickTestNavigationService>();
         
         if (_localization != null)
         {
@@ -136,7 +141,7 @@ public partial class MainViewModel : ObservableObject
         }
         
         CurrentPage = NavigationPages.Dashboard;
-        CurrentView = _serviceProvider.GetService<DashboardViewModel>();
+        CurrentView = _serviceProvider?.GetService<DashboardViewModel>();
         CanGoBack = false;
         RebuildCommandCatalog();
         FilterCommands();
@@ -158,8 +163,8 @@ public partial class MainViewModel : ObservableObject
 
     private void OnNavigateBackToWizardRequested(object? sender, EventArgs e)
     {
-        // Cleanup current test view
-        CleanupCurrentView();
+        // Cleanup current test view without cancelling the parent QuickTest wizard
+        CleanupCurrentView(isQuickTestSubNavigation: true);
         
         // Return to QuickTest wizard
         CurrentPage = NavigationPages.QuickTest;
@@ -171,25 +176,45 @@ public partial class MainViewModel : ObservableObject
         }
         else
         {
-            CurrentView = _serviceProvider.GetService<QuickTestWizardViewModel>();
+            CurrentView = _serviceProvider?.GetService<QuickTestWizardViewModel>();
+            if (CurrentView is QuickTestWizardViewModel wizard)
+                _activeQuickTestWizard = wizard;
         }
     }
 
     private void UpdateTabLabels()
     {
-        if (_localization == null) return;
-        TabHome = _localization.Get("nav.home");
-        TabWorkflow = _localization.Get("nav.workflow");
-        TabHardware = _localization.Get("nav.hardware");
-        TabDevices = _localization.Get("nav.devices");
-        TabReport = _localization.Get("nav.report");
-        TabHistory = _localization.Get("nav.history");
-        OnPropertyChanged(nameof(CurrentPageTitle));
-        OnPropertyChanged(nameof(BreadcrumbText));
-        OnPropertyChanged(nameof(PageUsageHint));
-        OnPropertyChanged(nameof(HasPageUsageHint));
-        RebuildCommandCatalog();
-        FilterCommands();
+        if (_disposed || _localization == null) return;
+
+        void Apply()
+        {
+            if (_disposed || _localization == null) return;
+            TabHome = _localization.Get("nav.home");
+            TabWorkflow = _localization.Get("nav.workflow");
+            TabHardware = _localization.Get("nav.hardware");
+            TabDevices = _localization.Get("nav.devices");
+            TabReport = _localization.Get("nav.report");
+            TabHistory = _localization.Get("nav.history");
+            OnPropertyChanged(nameof(CurrentPageTitle));
+            OnPropertyChanged(nameof(BreadcrumbText));
+            OnPropertyChanged(nameof(PageUsageHint));
+            OnPropertyChanged(nameof(HasPageUsageHint));
+            RebuildCommandCatalog();
+            FilterCommands();
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else
+        {
+            Apply();
+        }
     }
 
     private string ResolvePageUsage(string page)
@@ -369,7 +394,7 @@ public partial class MainViewModel : ObservableObject
         else
         {
             // Empty query: recent destinations first, then catalog
-            var recent = _serviceProvider.GetService<ISettingsService>()?.Settings.RecentPages
+            var recent = _serviceProvider?.GetService<ISettingsService>()?.Settings.RecentPages
                          ?? new List<string>();
             var recentItems = new List<CommandPaletteItem>();
             foreach (var page in recent)
@@ -456,12 +481,19 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void NavigateTo(string page)
     {
-        if (CurrentPage == page) return;
+        if (_disposed || string.IsNullOrWhiteSpace(page) || CurrentPage == page) return;
         
         CleanupCurrentView();
         
-        _navigationHistory.Push(CurrentPage);
-        CanGoBack = true;
+        if (CurrentPage == NavigationPages.Onboarding)
+        {
+            _navigationHistory.Clear();
+        }
+        else
+        {
+            _navigationHistory.Push(CurrentPage);
+        }
+        CanGoBack = _navigationHistory.Count > 0;
         CurrentPage = page;
         
         CurrentView = GetViewModelForPage(page);
@@ -478,7 +510,7 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            var settings = _serviceProvider.GetService<ISettingsService>();
+            var settings = _serviceProvider?.GetService<ISettingsService>();
             if (settings == null) return;
             settings.Settings.RecentPages ??= new List<string>();
             settings.Settings.RecentPages.RemoveAll(p =>
@@ -504,6 +536,10 @@ public partial class MainViewModel : ObservableObject
             var previousPage = _navigationHistory.Pop();
             CurrentPage = previousPage;
             CurrentView = GetViewModelForPage(previousPage);
+            if (previousPage == NavigationPages.QuickTest && CurrentView is QuickTestWizardViewModel wizard)
+            {
+                _activeQuickTestWizard = wizard;
+            }
             CanGoBack = _navigationHistory.Count > 0;
         }
     }
@@ -519,7 +555,7 @@ public partial class MainViewModel : ObservableObject
 
         _navigationHistory.Clear();
         CurrentPage = NavigationPages.Dashboard;
-        CurrentView = _serviceProvider.GetService<DashboardViewModel>();
+        CurrentView = _serviceProvider?.GetService<DashboardViewModel>();
         CanGoBack = false;
     }
 
@@ -531,11 +567,11 @@ public partial class MainViewModel : ObservableObject
     {
         if (CurrentView is CameraTestViewModel cameraVm)
         {
-            _ = cameraVm.DeactivateAsync();
+            TaskHelpers.SafeFireAndForget(cameraVm.DeactivateAsync(), "MainViewModel.CameraDeactivate");
         }
         else if (CurrentView is SpeakerTestViewModel speakerVm)
         {
-            _ = speakerVm.StopAsync();
+            TaskHelpers.SafeFireAndForget(speakerVm.StopAsync(), "MainViewModel.SpeakerStop");
         }
         else if (CurrentView is MicrophoneTestViewModel micVm)
         {
@@ -547,6 +583,11 @@ public partial class MainViewModel : ObservableObject
             // Unloaded immediately. End the capture session explicitly so the
             // shared report can never remain in the Running state.
             keyboardVm.StopTestCommand.Execute(null);
+        }
+        else if (CurrentView is TouchpadTestViewModel touchpadVm)
+        {
+            if (touchpadVm.IsTesting)
+                touchpadVm.StopTestCommand.Execute(null);
         }
         else if (CurrentView is TemperatureViewModel tempVm)
         {
@@ -571,6 +612,14 @@ public partial class MainViewModel : ObservableObject
         else if (CurrentView is ConnectivityViewModel connVm)
         {
             connVm.Deactivate();
+        }
+        else if (CurrentView is DriverHealthViewModel driverVm)
+        {
+            driverVm.CancelCommand.Execute(null);
+        }
+        else if (CurrentView is StartupAuditViewModel startupVm)
+        {
+            startupVm.CancelCommand.Execute(null);
         }
         else if (CurrentView is ShopCheckoutViewModel checkoutVm)
         {
@@ -607,40 +656,40 @@ public partial class MainViewModel : ObservableObject
     {
         return page switch
         {
-            "Dashboard" => _serviceProvider.GetService<DashboardViewModel>(),
-            "Hardware" => _serviceProvider.GetService<HardwareViewModel>(),
-            "AntiFake" => _serviceProvider.GetService<AntiFakeViewModel>(),
-            "License" => _serviceProvider.GetService<LicenseCheckViewModel>(),
-            "Physical" => _serviceProvider.GetService<PhysicalInspectionViewModel>(),
-            "BIOS" => _serviceProvider.GetService<BIOSCheckViewModel>(),
-            "Keyboard" => ActivateKeyboard(_serviceProvider.GetService<KeyboardTestViewModel>()),
-            "Temperature" => ActivateTemperature(_serviceProvider.GetService<TemperatureViewModel>()),
-            "Display" => _serviceProvider.GetService<DisplayTestViewModel>(),
-            "Speaker" => _serviceProvider.GetService<SpeakerTestViewModel>(),
-            "Microphone" => _serviceProvider.GetService<MicrophoneTestViewModel>(),
-            "Camera" => _serviceProvider.GetService<CameraTestViewModel>(),
-            "Touchpad" => _serviceProvider.GetService<TouchpadTestViewModel>(),
-            "USB" => _serviceProvider.GetService<USBTestViewModel>(),
-            "Storage" => _serviceProvider.GetService<StorageTestViewModel>(),
-            "Battery" => _serviceProvider.GetService<BatteryTestViewModel>(),
-            "ChargerTest" => ActivateCharger(_serviceProvider.GetService<ChargerTestViewModel>()),
-            "Benchmark" => _serviceProvider.GetService<BenchmarkViewModel>(),
-            "Report" => _serviceProvider.GetService<ReportViewModel>(),
-            "Connectivity" => _serviceProvider.GetService<ConnectivityViewModel>(),
-            "WorkflowSelection" => _serviceProvider.GetService<WorkflowSelectionViewModel>(),
-            "HardwareHub" => _serviceProvider.GetService<HardwareHubViewModel>(),
-            "DeviceHub" => _serviceProvider.GetService<DeviceHubViewModel>(),
-            "ActiveWorkflow" => _serviceProvider.GetService<ActiveWorkflowViewModel>(),
-            "GameCompatibility" => _serviceProvider.GetService<GameCompatibilityViewModel>(),
-            "DriverHealth" => _serviceProvider.GetService<DriverHealthViewModel>(),
-            "StartupAudit" => _serviceProvider.GetService<StartupAuditViewModel>(),
-            "Settings" => _serviceProvider.GetService<SettingsViewModel>(),
-            "History" => _serviceProvider.GetService<HistoryViewModel>(),
-            "Compare" => _serviceProvider.GetService<CompareViewModel>(),
-            "Onboarding" => _serviceProvider.GetService<OnboardingViewModel>(),
-            "QuickTest" => _activeQuickTestWizard ?? _serviceProvider.GetService<QuickTestWizardViewModel>(),
-            "ShopCheckout" => _serviceProvider.GetService<ShopCheckoutViewModel>(),
-            _ => _serviceProvider.GetService<DashboardViewModel>()
+            "Dashboard" => _serviceProvider?.GetService<DashboardViewModel>(),
+            "Hardware" => _serviceProvider?.GetService<HardwareViewModel>(),
+            "AntiFake" => _serviceProvider?.GetService<AntiFakeViewModel>(),
+            "License" => _serviceProvider?.GetService<LicenseCheckViewModel>(),
+            "Physical" => _serviceProvider?.GetService<PhysicalInspectionViewModel>(),
+            "BIOS" => _serviceProvider?.GetService<BIOSCheckViewModel>(),
+            "Keyboard" => ActivateKeyboard(_serviceProvider?.GetService<KeyboardTestViewModel>()),
+            "Temperature" => ActivateTemperature(_serviceProvider?.GetService<TemperatureViewModel>()),
+            "Display" => _serviceProvider?.GetService<DisplayTestViewModel>(),
+            "Speaker" => _serviceProvider?.GetService<SpeakerTestViewModel>(),
+            "Microphone" => _serviceProvider?.GetService<MicrophoneTestViewModel>(),
+            "Camera" => _serviceProvider?.GetService<CameraTestViewModel>(),
+            "Touchpad" => _serviceProvider?.GetService<TouchpadTestViewModel>(),
+            "USB" => _serviceProvider?.GetService<USBTestViewModel>(),
+            "Storage" => _serviceProvider?.GetService<StorageTestViewModel>(),
+            "Battery" => _serviceProvider?.GetService<BatteryTestViewModel>(),
+            "ChargerTest" => ActivateCharger(_serviceProvider?.GetService<ChargerTestViewModel>()),
+            "Benchmark" => _serviceProvider?.GetService<BenchmarkViewModel>(),
+            "Report" => _serviceProvider?.GetService<ReportViewModel>(),
+            "Connectivity" or "WiFi" or "Bluetooth" => _serviceProvider?.GetService<ConnectivityViewModel>(),
+            "WorkflowSelection" => _serviceProvider?.GetService<WorkflowSelectionViewModel>(),
+            "HardwareHub" => _serviceProvider?.GetService<HardwareHubViewModel>(),
+            "DeviceHub" => _serviceProvider?.GetService<DeviceHubViewModel>(),
+            "ActiveWorkflow" => _serviceProvider?.GetService<ActiveWorkflowViewModel>(),
+            "GameCompatibility" => _serviceProvider?.GetService<GameCompatibilityViewModel>(),
+            "DriverHealth" => _serviceProvider?.GetService<DriverHealthViewModel>(),
+            "StartupAudit" => _serviceProvider?.GetService<StartupAuditViewModel>(),
+            "Settings" => _serviceProvider?.GetService<SettingsViewModel>(),
+            "History" => _serviceProvider?.GetService<HistoryViewModel>(),
+            "Compare" => _serviceProvider?.GetService<CompareViewModel>(),
+            "Onboarding" => _serviceProvider?.GetService<OnboardingViewModel>(),
+            "QuickTest" => _activeQuickTestWizard ?? _serviceProvider?.GetService<QuickTestWizardViewModel>(),
+            "ShopCheckout" => _serviceProvider?.GetService<ShopCheckoutViewModel>(),
+            _ => _serviceProvider?.GetService<DashboardViewModel>()
         };
     }
 
@@ -660,5 +709,19 @@ public partial class MainViewModel : ObservableObject
     {
         vm?.Activate();
         return vm;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_localization != null)
+            _localization.LanguageChanged -= UpdateTabLabels;
+        if (_quickTestNav != null)
+        {
+            _quickTestNav.NavigateToTestRequested -= OnNavigateToTestRequested;
+            _quickTestNav.NavigateBackToWizardRequested -= OnNavigateBackToWizardRequested;
+        }
+        GC.SuppressFinalize(this);
     }
 }

@@ -574,4 +574,23 @@ public class ScoringReportsUpdaterAuditFixTests
         var storageUnavailable = sut.AnalyzeStorage("TestSSD", 512L * 1024 * 1024 * 1024, "NVMe SSD", 3000, 2000, healthPercent: -1);
         storageUnavailable.ShouldReplace.Should().BeFalse();
     }
+
+    [Fact]
+    public void QrCodeHelper_GenerateVerificationString_ExcludesSkippedTestsFromPassRate()
+    {
+        var report = new FullTestReport(
+            new DateTime(2026, 6, 1, 12, 0, 0),
+            new SystemInfo("Dell", "Latitude", "SN123456", "1.0", "Win11"),
+            new List<TestResult>(),
+            TotalTests: 9,
+            PassedTests: 4,
+            FailedTests: 0,
+            WarningTests: 1);
+
+        var verification = QrCodeHelper.GenerateVerificationString(report, maskSensitiveData: true);
+
+        // Tested = 4 + 0 + 1 = 5 -> 4/5 = 80%, matching ReportService.CalculatePassRate
+        verification.Should().Contain("|80%|");
+        verification.Should().NotContain("SN123456");
+    }
 }

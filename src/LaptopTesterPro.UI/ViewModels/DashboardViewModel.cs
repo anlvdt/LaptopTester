@@ -7,7 +7,7 @@ using Serilog;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class DashboardViewModel : ObservableObject
+public partial class DashboardViewModel : ObservableObject, IDisposable
 {
     // Navigation page constants
     private const string PageQuickTest = "QuickTest";
@@ -26,6 +26,8 @@ public partial class DashboardViewModel : ObservableObject
     private readonly IServiceProvider? _services;
     private readonly IUsageMetricsService? _usageMetrics;
     private bool _deferredScanScheduled;
+    private bool _subscribedHardware;
+    private bool _disposed;
 
     [ObservableProperty]
     private string _systemModel = "";
@@ -85,10 +87,7 @@ public partial class DashboardViewModel : ObservableObject
         _services = services;
         _usageMetrics = usageMetrics;
         
-        _localization.LanguageChanged += () => 
-        {
-            System.Windows.Application.Current?.Dispatcher?.Invoke(UpdateLabels);
-        };
+        _localization.LanguageChanged += OnLanguageChanged;
         
         UpdateLabels();
         
@@ -96,16 +95,38 @@ public partial class DashboardViewModel : ObservableObject
         TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
     }
 
+    private void OnLanguageChanged() => RunOnUi(UpdateLabels);
+
+    private void RunOnUi(Action action)
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) action();
+            });
+        }
+        else
+        {
+            action();
+        }
+    }
+
     private async Task LoadCommunityUsageAsync()
     {
-        if (_usageMetrics == null) return;
+        if (_usageMetrics == null || _disposed) return;
         try
         {
             var sessionIds = await Task.Run(() => _services?.GetService<ITestHistoryService>()
                 ?.GetAllSessions().Select(session => session.Id).ToArray() ?? Array.Empty<string>());
             var metrics = await _usageMetrics.SyncAsync("free", sessionIds);
-            if (metrics == null) return;
-            await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+            if (metrics == null || _disposed) return;
+            RunOnUi(() =>
             {
                 CommunityUsersText = metrics.TotalUsers.ToString("N0");
                 CommunityMachinesText = metrics.TotalMachinesTested.ToString("N0");
@@ -117,6 +138,7 @@ public partial class DashboardViewModel : ObservableObject
 
     private void UpdateLabels()
     {
+        if (_disposed) return;
         LoadingText = _localization.Get("dashboard.loading");
         ChargingText = _localization.Get("dashboard.charging");
         BatteryText = _localization.Get("dashboard.battery");
@@ -161,14 +183,15 @@ public partial class DashboardViewModel : ObservableObject
         await Task.Run(LoadBasicSystemInfo);
 
         // Defer full scan until UI is idle — keeps Home responsive on shop PCs
-        if (_hardwareViewModel != null && !_deferredScanScheduled)
+        if (_hardwareViewModel != null && !_deferredScanScheduled && !_disposed)
         {
             _deferredScanScheduled = true;
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher != null)
+            if (dispatcher != null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
             {
                 _ = dispatcher.BeginInvoke(async () =>
                 {
+                    if (_disposed) return;
                     try
                     {
                         await ScheduleDeferredHardwareScanAsync();
@@ -184,14 +207,18 @@ public partial class DashboardViewModel : ObservableObject
 
     private async Task ScheduleDeferredHardwareScanAsync()
     {
-        if (_hardwareViewModel == null) return;
+        if (_hardwareViewModel == null || _disposed) return;
         if (_hardwareViewModel.Report != null)
         {
             await Task.Run(() => LoadFromHardwareViewModel());
             return;
         }
 
-        _hardwareViewModel.PropertyChanged += OnHardwarePropertyChangedForDashboard;
+        if (!_subscribedHardware)
+        {
+            _subscribedHardware = true;
+            _hardwareViewModel.PropertyChanged += OnHardwarePropertyChangedForDashboard;
+        }
 
         if (!_hardwareViewModel.IsLoading && _hardwareViewModel.Report == null)
         {
@@ -201,7 +228,7 @@ public partial class DashboardViewModel : ObservableObject
 
     private void OnHardwarePropertyChangedForDashboard(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (_hardwareViewModel == null) return;
+        if (_disposed || _hardwareViewModel == null) return;
         if (e.PropertyName == nameof(HardwareViewModel.IsLoading) &&
             !_hardwareViewModel.IsLoading &&
             _hardwareViewModel.Report != null)
@@ -218,7 +245,7 @@ public partial class DashboardViewModel : ObservableObject
     /// </summary>
     private void LoadFromHardwareViewModel()
     {
-        if (_hardwareViewModel?.Report == null) return;
+        if (_disposed || _hardwareViewModel?.Report == null) return;
         
         var report = _hardwareViewModel.Report;
         
@@ -303,7 +330,7 @@ public partial class DashboardViewModel : ObservableObject
         catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] OS query error"); }
         
         // Update UI on dispatcher thread
-        System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+        RunOnUi(() =>
         {
             SystemModel = systemModel;
             CpuName = cpuName;
@@ -324,6 +351,7 @@ public partial class DashboardViewModel : ObservableObject
     /// </summary>
     private void LoadBasicSystemInfo()
     {
+        if (_disposed) return;
         try
         {
             string displayInfo = "";
@@ -347,7 +375,7 @@ public partial class DashboardViewModel : ObservableObject
             string batteryInfo = QueryBatteryInfo();
             
             // Update UI on dispatcher thread
-            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+            RunOnUi(() =>
             {
                 SystemModel = _localization.Get("dashboard.windowsPc");
                 CpuName = _localization.Get("hardware.notScanned");
@@ -364,7 +392,7 @@ public partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             Log.Error(ex, "[DashboardViewModel] LoadBasicSystemInfo failed");
-            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+            RunOnUi(() =>
             {
                 SystemModel = _localization.Get("dashboard.windowsPc");
                 IsLoading = false;
@@ -376,7 +404,7 @@ public partial class DashboardViewModel : ObservableObject
 
     private void NavigateTo(string page)
     {
-        var mainWindow = System.Windows.Application.Current.MainWindow;
+        var mainWindow = System.Windows.Application.Current?.MainWindow;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             mainVm.NavigateToCommand.Execute(page);
@@ -462,5 +490,18 @@ public partial class DashboardViewModel : ObservableObject
         }
         catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Battery query error"); }
         return "";
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _localization.LanguageChanged -= OnLanguageChanged;
+        if (_subscribedHardware && _hardwareViewModel != null)
+        {
+            _hardwareViewModel.PropertyChanged -= OnHardwarePropertyChangedForDashboard;
+            _subscribedHardware = false;
+        }
+        GC.SuppressFinalize(this);
     }
 }

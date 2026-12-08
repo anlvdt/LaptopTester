@@ -319,4 +319,63 @@ public class HardwareServiceTests
             new() { { "Product", baseboardProduct } }
         });
     }
+
+    [Fact]
+    public async Task GetCpuInfoAsync_DoesNotAppendDiagnosticProseToShortIntelName()
+    {
+        SetupQueryContains("Win32_Processor", new List<Dictionary<string, object?>>
+        {
+            new()
+            {
+                ["Name"] = "Intel(R) Core(TM) i5",
+                ["Manufacturer"] = "GenuineIntel",
+                ["NumberOfCores"] = 10,
+                ["NumberOfLogicalProcessors"] = 12,
+                ["MaxClockSpeed"] = 1300,
+                ["Architecture"] = 9
+            }
+        });
+
+        var cpu = await _hardwareService.GetCpuInfoAsync();
+        cpu.Name.Should().Be("Intel Core i5");
+        cpu.Name.Should().NotContain("Detection may be limited");
+    }
+
+    [Fact]
+    public async Task GetRamInfoAsync_SkipsEmptySlotEntriesWhenResolvingSpeedAndType()
+    {
+        _wmiServiceMock.Setup(x => x.QueryAsync(It.Is<string>(q =>
+                q.Contains("Win32_PhysicalMemory") && !q.Contains("Array"))))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new() { ["Capacity"] = 0L, ["Speed"] = 0, ["ConfiguredClockSpeed"] = 0, ["SMBIOSMemoryType"] = 0 },
+                new() { ["Capacity"] = 16L * 1024 * 1024 * 1024, ["Speed"] = 5600, ["ConfiguredClockSpeed"] = 5200, ["Manufacturer"] = "SK Hynix", ["SMBIOSMemoryType"] = 34 }
+            });
+        _wmiServiceMock.Setup(x => x.QueryAsync(It.Is<string>(q => q.Contains("PhysicalMemoryArray"))))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new() { ["MemoryDevices"] = 2 }
+            });
+
+        var ram = await _hardwareService.GetRamInfoAsync();
+        ram.UsedSlotCount.Should().Be(1);
+        ram.Speed.Should().Be(5200);
+        ram.MemoryType.Should().Be("DDR5");
+    }
+
+    [Fact]
+    public async Task GetRamInfoAsync_CalledStandaloneOnVm_MasksVirtualMemorySpecs()
+    {
+        SetupSystemInfoMocks(manufacturer: "VMware, Inc.", model: "VMware Virtual Platform");
+        _wmiServiceMock.Setup(x => x.QueryAsync(It.Is<string>(q =>
+                q.Contains("Win32_PhysicalMemory") && !q.Contains("Array"))))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new() { ["Capacity"] = 8L * 1024 * 1024 * 1024, ["Speed"] = 4800, ["SMBIOSMemoryType"] = 34 }
+            });
+
+        var ram = await _hardwareService.GetRamInfoAsync();
+        ram.SlotCount.Should().Be(0);
+        ram.Manufacturer.Should().Be("Virtual (VMware)");
+    }
 }

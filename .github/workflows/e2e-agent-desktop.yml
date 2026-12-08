@@ -1,0 +1,103 @@
+name: E2E Desktop UI (agent-desktop)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - 'fix/**'
+      - 'test/**'
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Download and verify agent-desktop v1.4.0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "v1.4.0"
+          $archive = "agent-desktop-v1.4.0-x86_64-pc-windows-msvc.tar.gz"
+          $baseUrl = "https://github.com/vercel-labs/agent-desktop/releases/download/$version"
+
+          $toolDir = Join-Path $env:RUNNER_TEMP "agent-desktop"
+          New-Item -ItemType Directory -Path $toolDir -Force | Out-Null
+
+          $archivePath = Join-Path $toolDir $archive
+          $sumsPath = Join-Path $toolDir "checksums.txt"
+
+          Invoke-WebRequest -Uri "$baseUrl/$archive" -OutFile $archivePath -UseBasicParsing
+          Invoke-WebRequest -Uri "$baseUrl/checksums.txt" -OutFile $sumsPath -UseBasicParsing
+
+          $expectedLine = Get-Content -LiteralPath $sumsPath | Where-Object {
+            $_.Trim() -match ("^([0-9a-fA-F]{64})\s+" + [regex]::Escape($archive) + "$")
+          } | Select-Object -First 1
+
+          if (-not $expectedLine) {
+            throw "Expected SHA-256 entry for '$archive' not found in checksums.txt"
+          }
+          $null = $expectedLine.Trim() -match "^([0-9a-fA-F]{64})\s+"
+          $expectedHash = $Matches[1].ToLowerInvariant()
+          $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          if ($actualHash -ne $expectedHash) {
+            throw "SHA-256 verification failed for $archive (expected=$expectedHash, actual=$actualHash)"
+          }
+          Write-Host "Verified SHA-256 for ${archive}: $actualHash"
+
+          $extractDir = Join-Path $toolDir "bin"
+          New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+          tar -xzf $archivePath -C $extractDir
+          if ($LASTEXITCODE -ne 0) {
+            throw "tar extraction failed with exit code $LASTEXITCODE"
+          }
+
+          $exe = Get-ChildItem -Path $extractDir -Recurse -Filter "agent-desktop.exe" -File | Select-Object -First 1
+          if (-not $exe) {
+            throw "agent-desktop.exe not found inside extracted archive"
+          }
+
+          Add-Content -Path $env:GITHUB_PATH -Value $exe.Directory.FullName
+          Write-Host "AGENT_DESKTOP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          & $exe.FullName version
+
+      - name: Build LaptopTester UI (Release)
+        run: dotnet build src/LaptopTesterPro.UI/LaptopTesterPro.UI.csproj -c Release
+
+      - name: Run headless agent-desktop E2E suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Get-ChildItem -Path "src/LaptopTesterPro.UI/bin/Release" -Recurse -Filter "LaptopTester*.exe" -File |
+            Where-Object { $_.Name -notlike "*createdump*" } |
+            Select-Object -First 1
+          if (-not $exe) {
+            throw "Could not find built LaptopTester*.exe under src/LaptopTesterPro.UI/bin/Release"
+          }
+          Write-Host "Testing built executable: $($exe.FullName)"
+          ./scripts/e2e-agent-desktop.ps1 `
+            -ExePath $exe.FullName `
+            -AgentDesktopPath $env:AGENT_DESKTOP_EXE `
+            -OutputDir "e2e-artifacts"
+
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-agent-desktop-artifacts
+          path: e2e-artifacts/**
+          retention-days: 14

@@ -67,4 +67,31 @@ public class BuyerChecklistServiceTests
         var checklist = new BuyerChecklistService().GenerateChecklist(EmptyReport(), antiFake);
         checklist.Items.Should().Contain(i => i.Name.Contains("Panel") && i.Passed == false);
     }
+
+    [Fact]
+    public void ConnectivityAndMultimediaItems_FailWhenBluetoothOrMicrophoneFailsDespiteWiFiOrSpeakerPassing()
+    {
+        var report = new FullTestReport(
+            GeneratedAt: DateTime.UtcNow,
+            System: new SystemInfo("Dell", "Latitude", "SN123", "1.0", "Win11"),
+            TestResults: new List<TestResult>
+            {
+                new("WiFi", TestStatus.Passed, "Connected", null, null, null),
+                new("Bluetooth", TestStatus.Failed, "Adapter error", null, null, null),
+                new("Speaker", TestStatus.Passed, "OK", null, null, null),
+                new("Microphone", TestStatus.Failed, "No input", null, null, null)
+            },
+            TotalTests: 4,
+            PassedTests: 2,
+            FailedTests: 2,
+            WarningTests: 0);
+
+        var checklist = new BuyerChecklistService().GenerateChecklist(report);
+
+        var connectivity = checklist.Items.Single(i => i.Name.Contains("WiFi/Bluetooth/USB"));
+        var multimedia = checklist.Items.Single(i => i.Name.Contains("Camera/Mic/Loa"));
+
+        connectivity.Passed.Should().BeFalse();
+        multimedia.Passed.Should().BeFalse();
+    }
 }

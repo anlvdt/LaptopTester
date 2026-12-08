@@ -63,10 +63,13 @@ public partial class BatteryTestView : UserControl
 
         if (sender is not BatteryTestViewModel vm) return;
 
-        Dispatcher.Invoke(() =>
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+
+        _ = Dispatcher.BeginInvoke(() =>
         {
             try
             {
+                if (!IsLoaded) return;
                 if (vm.IsStressWidgetVisible)
                 {
                     _stressWidget ??= new BatteryStressWidget();

@@ -26,8 +26,8 @@ public partial class QuickTestWizardView : UserControl
     public QuickTestWizardView()
     {
         InitializeComponent();
-        _speakerService = App.Services.GetService<ISpeakerTestService>();
-        _localization = App.Services.GetService<ILocalizationService>();
+        _speakerService = App.Services?.GetService<ISpeakerTestService>();
+        _localization = App.Services?.GetService<ILocalizationService>();
         this.PreviewKeyDown += OnKeyboardTestKeyDown;
         this.PreviewKeyUp += OnKeyboardTestKeyUp;
         
@@ -52,6 +52,11 @@ public partial class QuickTestWizardView : UserControl
         if (_viewModel != null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+        if (_activeModal != null)
+        {
+            try { _activeModal.Close(); } catch { /* ignore */ }
+            _activeModal = null;
         }
     }
 
@@ -244,7 +249,7 @@ public partial class QuickTestWizardView : UserControl
         if (DataContext is QuickTestWizardViewModel vm)
         {
             var keyboardView = new KeyboardTestView();
-            var keyboardViewModel = App.Services.GetService<KeyboardTestViewModel>();
+            var keyboardViewModel = App.Services?.GetService<KeyboardTestViewModel>();
             if (keyboardViewModel != null)
             {
                 keyboardView.DataContext = keyboardViewModel;
@@ -268,7 +273,7 @@ public partial class QuickTestWizardView : UserControl
         if (DataContext is QuickTestWizardViewModel vm)
         {
             var touchpadView = new TouchpadTestView();
-            var touchpadViewModel = App.Services.GetService<TouchpadTestViewModel>();
+            var touchpadViewModel = App.Services?.GetService<TouchpadTestViewModel>();
             if (touchpadViewModel != null)
             {
                 touchpadView.DataContext = touchpadViewModel;
@@ -284,7 +289,7 @@ public partial class QuickTestWizardView : UserControl
         if (DataContext is QuickTestWizardViewModel vm)
         {
             var speakerView = new SpeakerTestView();
-            var speakerViewModel = App.Services.GetService<SpeakerTestViewModel>();
+            var speakerViewModel = App.Services?.GetService<SpeakerTestViewModel>();
             if (speakerViewModel != null)
             {
                 speakerView.DataContext = speakerViewModel;
@@ -310,7 +315,7 @@ public partial class QuickTestWizardView : UserControl
             // Tạo CameraTestView với ViewModel đã được inject từ DI container
             // để đảm bảo camera service hoạt động đúng
             var cameraView = new CameraTestView();
-            var cameraViewModel = App.Services.GetService<CameraTestViewModel>();
+            var cameraViewModel = App.Services?.GetService<CameraTestViewModel>();
             if (cameraViewModel != null)
             {
                 cameraView.DataContext = cameraViewModel;
@@ -388,20 +393,21 @@ public partial class QuickTestWizardView : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        closeIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
 
         var closeLabel = Application.Current?.TryFindResource("Btn.Close") as string ?? "Close";
         var closeBtn = new Button
         {
             Width = 44,
-            Height = 40,
+            Height = 44,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Content = closeIcon,
             ToolTip = closeLabel,
             Cursor = Cursors.Hand
         };
+        closeBtn.SetResourceReference(Control.ForegroundProperty, "TextMuted");
         System.Windows.Automation.AutomationProperties.SetName(closeBtn, closeLabel);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(closeBtn, "QuickTestModalCloseButton");
         closeBtn.Click += (s, e) => window.Close();
         
         // Simple hover for close button
@@ -420,7 +426,7 @@ public partial class QuickTestWizardView : UserControl
         var closeHoverFg = Application.Current?.TryFindResource("TextOnAccent") as Brush ?? new SolidColorBrush(Color.FromRgb(255, 255, 255));
         var closeTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
         closeTrigger.Setters.Add(new Setter(Border.BackgroundProperty, closeHoverBrush, "Border"));
-        closeTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, closeHoverFg));
+        closeTrigger.Setters.Add(new Setter(Control.ForegroundProperty, closeHoverFg));
         
         closeTemplate.Triggers.Add(closeTrigger);
         closeStyle.Setters.Add(new Setter(Button.TemplateProperty, closeTemplate));
@@ -447,21 +453,21 @@ public partial class QuickTestWizardView : UserControl
 
         var choice = TestResult.Pending;
 
-        var btnPass = CreateModalButton(L("quickTest.modal.passed"), "SuccessButton");
+        var btnPass = CreateModalButton(L("quickTest.modal.passed"), "SuccessButton", "QuickTestModalPassButton");
         btnPass.Click += (s, e) => { 
             choice = TestResult.Pass;
             window.DialogResult = true; 
         };
         btnPass.Margin = new Thickness(10, 6, 10, 6);
 
-        var btnFail = CreateModalButton(L("quickTest.modal.failed"), "DangerButton");
+        var btnFail = CreateModalButton(L("quickTest.modal.failed"), "DangerButton", "QuickTestModalFailButton");
         btnFail.Click += (s, e) => { 
             choice = TestResult.Fail;
             window.DialogResult = true; 
         };
         btnFail.Margin = new Thickness(10, 6, 10, 6);
 
-        var btnSkip = CreateModalButton(L("quickTest.modal.skip"), "SecondaryButton");
+        var btnSkip = CreateModalButton(L("quickTest.modal.skip"), "SecondaryButton", "QuickTestModalSkipButton");
         btnSkip.Click += (s, e) => { 
             choice = TestResult.Skip;
             window.DialogResult = true; 
@@ -507,17 +513,20 @@ public partial class QuickTestWizardView : UserControl
         }
     }
 
-    private Button CreateModalButton(string text, string styleKey)
+    private Button CreateModalButton(string text, string styleKey, string automationId)
     {
-        return new Button
+        var btn = new Button
         {
             Content = text,
-            Style = TryFindResource(styleKey) as Style ?? Application.Current.TryFindResource(styleKey) as Style,
+            Style = TryFindResource(styleKey) as Style ?? Application.Current?.TryFindResource(styleKey) as Style,
             MinWidth = 160,
             MinHeight = 48,
             Padding = new Thickness(36, 16, 36, 16),
             FontSize = 15,
             Cursor = Cursors.Hand
         };
+        System.Windows.Automation.AutomationProperties.SetName(btn, text);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(btn, automationId);
+        return btn;
     }
 }

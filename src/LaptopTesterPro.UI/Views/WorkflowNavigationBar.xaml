@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.WorkflowNavigationBar"
+<UserControl x:Class="LaptopTesterPro.UI.Views.WorkflowNavigationBar"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="WorkflowNavBar"
@@ -59,7 +59,8 @@
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Click="OnPreviousTest" Style="{DynamicResource SecondaryButton}" Padding="6,4" ToolTip="{DynamicResource Workflow.PreviousTest}" Margin="0,2,4,2"
                             IsEnabled="{Binding CanGoPrevious, ElementName=WorkflowNavBar}"
-                            AutomationProperties.Name="{DynamicResource Workflow.PreviousTest}">
+                            AutomationProperties.Name="{DynamicResource Workflow.PreviousTest}"
+                            AutomationProperties.AutomationId="WorkflowNavPrevButton">
                         <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                     </Button>
                     <Button AutomationProperties.Name="{DynamicResource Workflow.BackToWorkflow}" AutomationProperties.AutomationId="WorkflowNavBackButton" Click="OnBackToWorkflow" Style="{DynamicResource SecondaryButton}" Padding="6,4" ToolTip="{DynamicResource Workflow.BackToWorkflow}" Margin="0,2,4,2">
@@ -67,12 +68,19 @@
                     </Button>
                     <Button Click="OnNextTest" Style="{DynamicResource SecondaryButton}" Padding="6,4" ToolTip="{DynamicResource Workflow.NextTest}" Margin="0,2,8,2"
                             IsEnabled="{Binding CanGoNext, ElementName=WorkflowNavBar}"
-                            AutomationProperties.Name="{DynamicResource Workflow.NextTest}">
+                            AutomationProperties.Name="{DynamicResource Workflow.NextTest}"
+                            AutomationProperties.AutomationId="WorkflowNavNextButton">
                         <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                     </Button>
-                    <Button Content="{DynamicResource Workflow.Passed}" Click="OnMarkPassed" Style="{DynamicResource SuccessButton}" Padding="10,5" Margin="0,2,4,2" FontSize="{DynamicResource SmallFontSize}"/>
-                    <Button Content="{DynamicResource Workflow.Failed}" Click="OnMarkFailed" Style="{DynamicResource DangerButton}" Padding="10,5" Margin="0,2,4,2" FontSize="{DynamicResource SmallFontSize}"/>
-                    <Button Content="{DynamicResource Workflow.Skip}" Click="OnSkip" Style="{DynamicResource SecondaryButton}" Padding="8,5" Margin="0,2,0,2" FontSize="{DynamicResource SmallFontSize}"/>
+                    <Button Content="{DynamicResource Workflow.Passed}" Click="OnMarkPassed" Style="{DynamicResource SuccessButton}" Padding="10,5" Margin="0,2,4,2" FontSize="{DynamicResource SmallFontSize}"
+                            AutomationProperties.Name="{DynamicResource Workflow.Passed}"
+                            AutomationProperties.AutomationId="WorkflowNavMarkPassedButton"/>
+                    <Button Content="{DynamicResource Workflow.Failed}" Click="OnMarkFailed" Style="{DynamicResource DangerButton}" Padding="10,5" Margin="0,2,4,2" FontSize="{DynamicResource SmallFontSize}"
+                            AutomationProperties.Name="{DynamicResource Workflow.Failed}"
+                            AutomationProperties.AutomationId="WorkflowNavMarkFailedButton"/>
+                    <Button Content="{DynamicResource Workflow.Skip}" Click="OnSkip" Style="{DynamicResource SecondaryButton}" Padding="8,5" Margin="0,2,0,2" FontSize="{DynamicResource SmallFontSize}"
+                            AutomationProperties.Name="{DynamicResource Workflow.Skip}"
+                            AutomationProperties.AutomationId="WorkflowNavSkipStepButton"/>
                 </WrapPanel>
             </Grid>
         </Border>

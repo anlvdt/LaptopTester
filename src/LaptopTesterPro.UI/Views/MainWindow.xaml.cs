@@ -239,6 +239,22 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void CommandPaletteClose_Click(object sender, RoutedEventArgs e)
+    {
+        _mainVm?.CloseCommandPaletteCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void MainNavTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { CommandParameter: string page }
+            && DataContext is MainViewModel vm
+            && !string.Equals(vm.CurrentPage, page, StringComparison.Ordinal))
+        {
+            vm.NavigateToCommand.Execute(page);
+        }
+    }
+
     private void CommandPaletteSearch_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (_mainVm == null) return;

@@ -80,10 +80,20 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             if (_disposed) return;
 
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher != null && !dispatcher.CheckAccess())
-                await dispatcher.InvokeAsync(() => ApplyPowerStatus(power));
-            else
+            if (dispatcher != null &&
+                !dispatcher.HasShutdownStarted &&
+                !dispatcher.HasShutdownFinished &&
+                !dispatcher.CheckAccess())
+            {
+                await dispatcher.InvokeAsync(() =>
+                {
+                    if (!_disposed) ApplyPowerStatus(power);
+                });
+            }
+            else if (dispatcher == null || dispatcher.CheckAccess())
+            {
                 ApplyPowerStatus(power);
+            }
         }
         catch (Exception ex)
         {

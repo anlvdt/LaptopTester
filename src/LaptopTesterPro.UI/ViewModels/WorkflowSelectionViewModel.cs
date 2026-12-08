@@ -87,9 +87,12 @@ public partial class WorkflowSelectionViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
-            dispatcher.BeginInvoke(UpdateLabels);
-        else
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(() => { if (!_disposed) UpdateLabels(); });
+        else if (dispatcher == null || dispatcher.CheckAccess())
             UpdateLabels();
     }
 
@@ -98,13 +101,17 @@ public partial class WorkflowSelectionViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         void Clear()
         {
+            if (_disposed) return;
             HasActiveWorkflow = false;
             ActiveProgress = null;
         }
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
             dispatcher.BeginInvoke(Clear);
-        else
+        else if (dispatcher == null || dispatcher.CheckAccess())
             Clear();
     }
 

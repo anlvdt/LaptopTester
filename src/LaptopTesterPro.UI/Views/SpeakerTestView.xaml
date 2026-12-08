@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.SpeakerTestView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.SpeakerTestView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
@@ -167,7 +167,7 @@
                                 </Button>
                                 <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerLeftOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkLeftOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
-                                        Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
+                                        MinHeight="44" Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -206,7 +206,7 @@
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
-                                        <Button AutomationProperties.Name="{DynamicResource Speaker.PlayBoth}" AutomationProperties.AutomationId="SpeakerBothButton" Command="{Binding PlayBothChannelsCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" MinHeight="40">
+                                        <Button AutomationProperties.Name="{DynamicResource Speaker.PlayBoth}" AutomationProperties.AutomationId="SpeakerBothButton" Command="{Binding PlayBothChannelsCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" MinHeight="44">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding BothButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{DynamicResource Speaker.Start}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" FontWeight="SemiBold"/>
@@ -236,7 +236,7 @@
                                 </Button>
                                 <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerRightOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkRightOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
-                                        Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
+                                        MinHeight="44" Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -266,7 +266,7 @@
                                     <TextBlock Text="{Binding DemoButtonText}" FontWeight="SemiBold" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding PlayStereoTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,6" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
+                            <Button AutomationProperties.Name="{Binding StereoButtonText}" AutomationProperties.AutomationId="SpeakerStereoTestButton" Command="{Binding PlayStereoTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,6" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                    ToolTip="{DynamicResource Speaker.Stereo.Tip}">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding StereoButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
@@ -280,7 +280,7 @@
                                     <TextBlock Text="{Binding SweepButtonText}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding PlayPinkNoiseCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
+                            <Button AutomationProperties.Name="{Binding PinkNoiseButtonText}" AutomationProperties.AutomationId="SpeakerPinkNoiseButton" Command="{Binding PlayPinkNoiseCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                    ToolTip="{DynamicResource Speaker.PinkNoise.Tip}">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding PinkNoiseButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Error}" VerticalAlignment="Center"/>

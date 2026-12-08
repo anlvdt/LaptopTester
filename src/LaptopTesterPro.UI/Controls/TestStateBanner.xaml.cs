@@ -122,38 +122,21 @@ public partial class TestStateBanner : UserControl
             app?.TryFindResource(key) as Brush
             ?? Brushes.Gray;
 
-        switch ((Kind ?? "Empty").Trim().ToLowerInvariant())
+        var (loading, glyph, bgKey, fgKey) = (Kind ?? "Empty").Trim().ToLowerInvariant() switch
         {
-            case "loading":
-                IsLoading = true;
-                IconGlyph = "\uE895";
-                IconBackground = Brush("AccentSubtle");
-                IconForeground = Brush("AccentLight");
-                break;
-            case "error":
-                IsLoading = false;
-                IconGlyph = "\uE783";
-                IconBackground = Brush("ErrorSubtle");
-                IconForeground = Brush("ErrorOnSubtle");
-                break;
-            case "warning":
-                IsLoading = false;
-                IconGlyph = "\uE7BA";
-                IconBackground = Brush("WarningSubtle");
-                IconForeground = Brush("Warning");
-                break;
-            case "success":
-                IsLoading = false;
-                IconGlyph = "\uE73E";
-                IconBackground = Brush("SuccessSubtle");
-                IconForeground = Brush("Success");
-                break;
-            default: // Empty
-                IsLoading = false;
-                IconGlyph = "\uE946";
-                IconBackground = Brush("Surface");
-                IconForeground = Brush("TextMuted");
-                break;
-        }
+            "loading" => (true, "\uE895", "AccentSubtle", "AccentLight"),
+            "error"   => (false, "\uE783", "ErrorSubtle", "ErrorOnSubtle"),
+            "warning" => (false, "\uE7BA", "WarningSubtle", "Warning"),
+            "success" => (false, "\uE73E", "SuccessSubtle", "Success"),
+            _         => (false, "\uE946", "Surface", "TextMuted")
+        };
+
+        IsLoading = loading;
+        IconGlyph = glyph;
+        IconBackground = Brush(bgKey);
+        IconForeground = Brush(fgKey);
+        IconBorder?.SetResourceReference(Border.BackgroundProperty, bgKey);
+        IconGlyphText?.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
+        SpinnerPath?.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, fgKey);
     }
 }

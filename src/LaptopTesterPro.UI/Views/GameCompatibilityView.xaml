@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.GameCompatibilityView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.GameCompatibilityView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource AppBackground}"
@@ -87,7 +87,9 @@
                        VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource TextMuted}"/>
 
             <ComboBox Grid.Column="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
-                      Width="150" VerticalAlignment="Center"/>
+                      Width="150" VerticalAlignment="Center"
+                      AutomationProperties.Name="{DynamicResource Game.Title}"
+                      AutomationProperties.AutomationId="GameCategoryComboBox"/>
         </Grid>
 
         <!-- Game List & AI Advice -->

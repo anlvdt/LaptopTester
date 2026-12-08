@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.USBTestView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.USBTestView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
@@ -28,13 +28,17 @@
                 <TextBlock Text="{Binding StatusMessage}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button Command="{Binding ScanPortsCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0">
+                <Button Command="{Binding ScanPortsCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
+                        AutomationProperties.Name="{DynamicResource USB.ScanPorts}"
+                        AutomationProperties.AutomationId="UsbScanPortsButton">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBlock Text="{DynamicResource USB.ScanPorts}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Command="{Binding ResetTestCommand}" Style="{DynamicResource SecondaryButton}">
+                <Button Command="{Binding ResetTestCommand}" Style="{DynamicResource SecondaryButton}"
+                        AutomationProperties.Name="{DynamicResource Usb.Reset}"
+                        AutomationProperties.AutomationId="UsbResetButton">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBlock Text="{DynamicResource Usb.Reset}" VerticalAlignment="Center"/>

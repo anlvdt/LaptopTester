@@ -205,4 +205,42 @@ public class ShopCheckoutViewModelTests
 
         sut.StatusText.Should().Be(initialStatus);
     }
+
+    [Fact]
+    public async Task StartSuiteAsync_WhenDeactivatedBeforeCompletion_DoesNotApplySession()
+    {
+        var tcs = new TaskCompletionSource<ShopCheckoutSession>();
+        var mock = new Mock<IShopCheckoutService>();
+        mock.Setup(s => s.RunAsync(
+                It.IsAny<ShopCheckoutRequest>(),
+                It.IsAny<IProgress<ShopCheckoutProgress>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(tcs.Task);
+
+        using var sut = CreateSut(mock);
+
+        var runTask = sut.StartSuiteCommand.ExecuteAsync(null);
+        sut.IsRunning.Should().BeTrue();
+        sut.CurrentStep.Should().Be(2);
+
+        sut.Deactivate();
+        tcs.SetResult(MakeSession(90, "Healthy"));
+        await runTask;
+
+        sut.IsRunning.Should().BeFalse();
+        sut.HasSession.Should().BeFalse();
+        sut.CurrentStep.Should().Be(2);
+    }
+
+    [Fact]
+    public void Dispose_IsIdempotent()
+    {
+        var sut = CreateSut();
+        var act = () =>
+        {
+            sut.Dispose();
+            sut.Dispose();
+        };
+        act.Should().NotThrow();
+    }
 }

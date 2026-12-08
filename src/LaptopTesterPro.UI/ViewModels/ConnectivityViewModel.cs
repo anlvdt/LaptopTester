@@ -211,15 +211,61 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         _ = ScanAllAsync();
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return Task.CompletedTask;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
+        }
+
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) action();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            action();
+        }
+    }
+
     [RelayCommand]
     private async Task ScanAllAsync()
     {
-        if (IsScanning || IsSpeedTesting) return;
+        if (_disposed || IsScanning || IsSpeedTesting) return;
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _scanCts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsScanning = true;
         StatusMessage = L("connectivity.scanning");
 
@@ -227,12 +273,12 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         {
             // Run all scans in parallel
             var ethernetTask = LoadEthernetInfoAsync();
-            var wifiTask = LoadWiFiInfoAsync();
+            var wifiTask = LoadWiFiInfoAsync(cts.Token);
             var btTask = LoadBluetoothInfoAsync(cts.Token);
 
             await Task.WhenAll(ethernetTask, wifiTask, btTask);
 
-            if (cts.IsCancellationRequested)
+            if (cts.IsCancellationRequested || _disposed)
             {
                 StatusMessage = L("connectivity.testStopped");
                 return;
@@ -241,7 +287,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             // Detect card type after all loaded
             DetectCardType();
             StatusMessage = L("connectivity.scanComplete");
-            UpdateTestResults();
+            await RunOnUiAsync(UpdateTestResults);
         }
         catch (OperationCanceledException)
         {
@@ -253,10 +299,10 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsScanning = false;
-            if (ReferenceEquals(_scanCts, cts))
-                _scanCts = null;
+            var cleared = Interlocked.CompareExchange(ref _scanCts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+                IsScanning = false;
         }
     }
 
@@ -338,67 +384,70 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             }
         }
 
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
-            await dispatcher.InvokeAsync(Apply);
-        else
-            Apply();
+        await RunOnUiAsync(Apply);
     }
 
-    private async Task LoadWiFiInfoAsync()
+    private async Task LoadWiFiInfoAsync(CancellationToken ct = default)
     {
-        AvailableNetworks.Clear();
+        await RunOnUiAsync(() => AvailableNetworks.Clear());
 
         try
         {
+            ct.ThrowIfCancellationRequested();
             // Always try to detect WiFi adapter from system first
             var wifiAdapter = await Task.Run(() =>
             {
                 return NetworkInterface.GetAllNetworkInterfaces()
                     .FirstOrDefault(ni => ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
-            });
+            }, ct);
+
+            ct.ThrowIfCancellationRequested();
 
             if (wifiAdapter != null)
             {
-                HasWiFi = true;
-                WifiAdapterName = wifiAdapter.Description;
-                WifiStandard = DetectWiFiStandard(wifiAdapter.Description);
-                WifiSupportedBands = DetectSupportedBands(wifiAdapter.Description);
+                var adapterName = wifiAdapter.Description;
+                var wifiStandard = DetectWiFiStandard(adapterName);
+                var wifiBands = DetectSupportedBands(adapterName);
+                var isUp = wifiAdapter.OperationalStatus == OperationalStatus.Up;
+                string ipAddress = "N/A";
+                int linkSpeed = 0;
+                string connectedNetwork;
+                int signalStrength = 0;
+                string signalQuality = "N/A";
 
                 // Get connection info
-                if (wifiAdapter.OperationalStatus == OperationalStatus.Up)
+                if (isUp)
                 {
                     var props = wifiAdapter.GetIPProperties();
                     var ipv4 = props.UnicastAddresses
                         .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
-                    WifiIpAddress = ipv4?.Address.ToString() ?? "N/A";
-                    WifiLinkSpeed = (int)(wifiAdapter.Speed / 1_000_000);
+                    ipAddress = ipv4?.Address.ToString() ?? "N/A";
+                    linkSpeed = (int)(wifiAdapter.Speed / 1_000_000);
                     
                     // Try to get SSID using netsh
-                    var ssid = await GetConnectedSsidAsync();
-                    ConnectedNetwork = !string.IsNullOrEmpty(ssid) ? ssid : L("connectivity.connected");
-                    IsWiFiConnected = true;
+                    var ssid = await GetConnectedSsidAsync(ct);
+                    connectedNetwork = !string.IsNullOrEmpty(ssid) ? ssid : L("connectivity.connected");
                     
                     // Estimate signal from link speed
-                    WifiSignalStrength = EstimateSignalFromSpeed(WifiLinkSpeed);
-                    WifiSignalQuality = GetSignalQuality(WifiSignalStrength);
+                    signalStrength = EstimateSignalFromSpeed(linkSpeed);
+                    signalQuality = GetSignalQuality(signalStrength);
                 }
                 else
                 {
-                    ConnectedNetwork = L("connectivity.disconnected");
-                    IsWiFiConnected = false;
-                    WifiSignalQuality = "N/A";
-                    WifiIpAddress = "N/A";
-                    WifiLinkSpeed = 0;
+                    connectedNetwork = L("connectivity.disconnected");
                 }
 
+                ct.ThrowIfCancellationRequested();
+
+                var scannedDisplays = new List<WiFiNetworkDisplay>();
                 // Use service for network scanning if available
                 if (_wifiService != null)
                 {
                     var networks = await _wifiService.ScanNetworksAsync();
+                    ct.ThrowIfCancellationRequested();
                     foreach (var network in networks)
                     {
-                        AvailableNetworks.Add(new WiFiNetworkDisplay(
+                        scannedDisplays.Add(new WiFiNetworkDisplay(
                             network.Ssid, network.SignalStrength, network.Security, network.IsConnected
                         ));
                     }
@@ -406,31 +455,54 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 else
                 {
                     // Try netsh to get available networks
-                    var networks = await ScanNetworksWithNetshAsync();
-                    foreach (var network in networks)
-                    {
-                        AvailableNetworks.Add(network);
-                    }
+                    scannedDisplays = await ScanNetworksWithNetshAsync(ct);
                 }
+
+                await RunOnUiAsync(() =>
+                {
+                    HasWiFi = true;
+                    WifiAdapterName = adapterName;
+                    WifiStandard = wifiStandard;
+                    WifiSupportedBands = wifiBands;
+                    WifiIpAddress = ipAddress;
+                    WifiLinkSpeed = linkSpeed;
+                    ConnectedNetwork = connectedNetwork;
+                    IsWiFiConnected = isUp;
+                    WifiSignalStrength = signalStrength;
+                    WifiSignalQuality = signalQuality;
+                    AvailableNetworks.Clear();
+                    foreach (var network in scannedDisplays)
+                        AvailableNetworks.Add(network);
+                });
             }
             else
             {
-                HasWiFi = false;
-                WifiAdapterName = L("connectivity.noWiFiAdapter");
-                WifiStandard = "";
-                WifiSupportedBands = "";
-                ConnectedNetwork = L("connectivity.notConnectedWifi");
-                IsWiFiConnected = false;
+                await RunOnUiAsync(() =>
+                {
+                    HasWiFi = false;
+                    WifiAdapterName = L("connectivity.noWiFiAdapter");
+                    WifiStandard = "";
+                    WifiSupportedBands = "";
+                    ConnectedNetwork = L("connectivity.notConnectedWifi");
+                    IsWiFiConnected = false;
+                });
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            WifiAdapterName = $"Error: {ex.Message}";
-            HasWiFi = false;
+            await RunOnUiAsync(() =>
+            {
+                WifiAdapterName = $"Error: {ex.Message}";
+                HasWiFi = false;
+            });
         }
     }
 
-    private static async Task<string> GetConnectedSsidAsync()
+    private static async Task<string> GetConnectedSsidAsync(CancellationToken ct = default)
     {
         try
         {
@@ -446,8 +518,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             using var process = System.Diagnostics.Process.Start(psi);
             if (process == null) return "";
             
-            var output = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            var output = await process.StandardOutput.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
             
             // Parse SSID from output
             foreach (var line in output.Split('\n'))
@@ -463,11 +535,12 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 }
             }
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex) { Serilog.Log.Debug(ex, "[Connectivity] GetConnectedSsid failed"); }
         return "";
     }
 
-    private static async Task<List<WiFiNetworkDisplay>> ScanNetworksWithNetshAsync()
+    private static async Task<List<WiFiNetworkDisplay>> ScanNetworksWithNetshAsync(CancellationToken ct = default)
     {
         var networks = new List<WiFiNetworkDisplay>();
         try
@@ -484,8 +557,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             using var process = System.Diagnostics.Process.Start(psi);
             if (process == null) return networks;
             
-            var output = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            var output = await process.StandardOutput.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
             
             string? currentSsid = null;
             string? currentAuth = null;
@@ -543,6 +616,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 networks.Add(new WiFiNetworkDisplay(currentSsid, currentSignal, currentAuth ?? "Open", false, currentBand ?? "", currentChannel));
             }
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex) { Serilog.Log.Debug(ex, "[Connectivity] ScanNetworksWithNetsh failed"); }
         
         return networks.DistinctBy(n => n.Name).OrderByDescending(n => n.SignalStrength).ToList();
@@ -560,65 +634,88 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
 
     private async Task LoadBluetoothInfoAsync(CancellationToken ct = default)
     {
-        PairedDevices.Clear();
-        NearbyDevices.Clear();
+        await RunOnUiAsync(() =>
+        {
+            PairedDevices.Clear();
+            NearbyDevices.Clear();
+        });
 
         try
         {
-            // Always try to detect Bluetooth adapter from system first
-            var btAdapter = await Task.Run(() =>
-            {
-                return NetworkInterface.GetAllNetworkInterfaces()
-                    .FirstOrDefault(ni => ni.NetworkInterfaceType == NetworkInterfaceType.Ppp ||
-                                          ni.Description.ToLower().Contains("bluetooth"));
-            });
-
-            // Also check via registry/WMI for Bluetooth
+            ct.ThrowIfCancellationRequested();
+            // Check via registry/WMI for Bluetooth
             var hasBtAdapter = await DetectBluetoothAdapterAsync();
+            ct.ThrowIfCancellationRequested();
 
             if (hasBtAdapter.hasAdapter)
             {
-                HasBluetooth = true;
-                BluetoothAdapterName = hasBtAdapter.adapterName;
-                BluetoothVersionLabel = hasBtAdapter.version;
-                BluetoothEnabled = hasBtAdapter.isEnabled;
-                BluetoothProfiles = "A2DP, HFP, AVRCP, HID, PAN";
+                var pairedDisplays = new List<BluetoothDeviceDisplay>();
+                var nearbyDisplays = new List<BluetoothDeviceDisplay>();
 
                 // Use service for paired devices if available
                 if (_bluetoothService != null)
                 {
                     var paired = await _bluetoothService.GetPairedDevicesAsync();
+                    ct.ThrowIfCancellationRequested();
                     foreach (var device in paired)
                     {
-                        PairedDevices.Add(new BluetoothDeviceDisplay(
-                            device.Name, device.DeviceType, device.IsConnected, device.SignalStrength
+                        pairedDisplays.Add(new BluetoothDeviceDisplay(
+                            device.Name, device.DeviceType, device.IsConnected, device.SignalStrength, _localization
                         ));
                     }
 
-                    if (BluetoothEnabled)
+                    if (hasBtAdapter.isEnabled)
                     {
                         var nearby = await _bluetoothService.ScanNearbyDevicesAsync(5, ct);
+                        ct.ThrowIfCancellationRequested();
                         foreach (var device in nearby)
                         {
-                            NearbyDevices.Add(new BluetoothDeviceDisplay(
-                                device.Name, device.DeviceType, device.IsConnected, device.SignalStrength
+                            nearbyDisplays.Add(new BluetoothDeviceDisplay(
+                                device.Name, device.DeviceType, device.IsConnected, device.SignalStrength, _localization
                             ));
                         }
                     }
                 }
+
+                await RunOnUiAsync(() =>
+                {
+                    HasBluetooth = true;
+                    BluetoothAdapterName = hasBtAdapter.adapterName;
+                    BluetoothVersionLabel = hasBtAdapter.version;
+                    BluetoothEnabled = hasBtAdapter.isEnabled;
+                    BluetoothProfiles = "A2DP, HFP, AVRCP, HID, PAN";
+
+                    PairedDevices.Clear();
+                    foreach (var item in pairedDisplays)
+                        PairedDevices.Add(item);
+
+                    NearbyDevices.Clear();
+                    foreach (var item in nearbyDisplays)
+                        NearbyDevices.Add(item);
+                });
             }
             else
             {
-                HasBluetooth = false;
-                BluetoothAdapterName = L("connectivity.noBluetoothAdapter");
-                BluetoothVersionLabel = "";
-                BluetoothEnabled = false;
+                await RunOnUiAsync(() =>
+                {
+                    HasBluetooth = false;
+                    BluetoothAdapterName = L("connectivity.noBluetoothAdapter");
+                    BluetoothVersionLabel = "";
+                    BluetoothEnabled = false;
+                });
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            BluetoothAdapterName = $"Error: {ex.Message}";
-            HasBluetooth = false;
+            await RunOnUiAsync(() =>
+            {
+                BluetoothAdapterName = $"Error: {ex.Message}";
+                HasBluetooth = false;
+            });
         }
     }
 
@@ -793,7 +890,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RunSpeedTestAsync()
     {
-        if (IsScanning || IsSpeedTesting) return;
+        if (_disposed || IsScanning || IsSpeedTesting) return;
 
         // Can test speed on either WiFi or Ethernet
         if (!IsWiFiConnected && !IsEthernetConnected)
@@ -810,8 +907,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _speedCts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsSpeedTesting = true;
         SpeedTestProgress = 0;
         DownloadSpeed = 0;
@@ -823,6 +919,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         {
             SpeedTestProgress = 10;
             var result = await _wifiService.RunSpeedTestAsync(cts.Token);
+            if (_disposed) return;
             SpeedTestProgress = 50;
             Ping = result.PingMs;
             DownloadSpeed = result.DownloadMbps;
@@ -831,7 +928,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             SpeedTestProgress = 100;
 
             StatusMessage = $"↓{DownloadSpeed:F1} ↑{UploadSpeed:F1} Mbps | {Ping}ms";
-            UpdateTestResults();
+            await RunOnUiAsync(UpdateTestResults);
         }
         catch (OperationCanceledException)
         {
@@ -843,24 +940,24 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsSpeedTesting = false;
-            if (ReferenceEquals(_speedCts, cts))
-                _speedCts = null;
+            var cleared = Interlocked.CompareExchange(ref _speedCts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+                IsSpeedTesting = false;
         }
     }
 
     [RelayCommand]
     private void StopTest()
     {
-        _scanCts?.Cancel();
-        _speedCts?.Cancel();
+        CancelSafe(Volatile.Read(ref _scanCts));
+        CancelSafe(Volatile.Read(ref _speedCts));
     }
 
     public void Deactivate()
     {
-        _scanCts?.Cancel();
-        _speedCts?.Cancel();
+        CancelSafe(Volatile.Read(ref _scanCts));
+        CancelSafe(Volatile.Read(ref _speedCts));
     }
 
     public void Dispose()
@@ -868,28 +965,26 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         var scanCts = Interlocked.Exchange(ref _scanCts, null);
-        scanCts?.Cancel();
-        scanCts?.Dispose();
+        CancelSafe(scanCts);
         var speedCts = Interlocked.Exchange(ref _speedCts, null);
-        speedCts?.Cancel();
-        speedCts?.Dispose();
+        CancelSafe(speedCts);
         GC.SuppressFinalize(this);
     }
 
     private void UpdateTestResults()
     {
-        ExpertAdviceList.Clear();
+        var advice = new List<string>();
         bool hasIssue = false;
         bool hasCriticalIssue = false;
 
         // Ethernet evaluation - optional, just info
         if (HasEthernet && IsEthernetConnected)
         {
-            ExpertAdviceList.Add(L("connectivity.advice.ethernetGood"));
+            advice.Add(L("connectivity.advice.ethernetGood"));
         }
         else if (HasEthernet)
         {
-            ExpertAdviceList.Add(L("connectivity.advice.ethernetDisconnected"));
+            advice.Add(L("connectivity.advice.ethernetDisconnected"));
         }
 
         if (IsVirtualMachine)
@@ -902,9 +997,14 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 TestNames.Bluetooth,
                 HasBluetooth ? TestStatus.Passed : TestStatus.Skipped,
                 HasBluetooth ? BluetoothAdapterName : L("connectivity.vmPhysicalUnavailable"));
-            ExpertAdviceList.Add(L("connectivity.advice.vmPhysical"));
-            OverallStatus = "Warning";
-            OverallStatusText = L("connectivity.result.vmLimited");
+            advice.Add(L("connectivity.advice.vmPhysical"));
+            RunOnUi(() =>
+            {
+                ExpertAdviceList.Clear();
+                foreach (var line in advice) ExpertAdviceList.Add(line);
+                OverallStatus = "Warning";
+                OverallStatusText = L("connectivity.result.vmLimited");
+            });
             return;
         }
 
@@ -913,8 +1013,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         if (HasWiFi)
         {
             var isWifiConnected = IsWiFiConnected;
-            var hasGoodAdapter = WifiStandard.Contains("WiFi 6") || WifiStandard.Contains("WiFi 7") || WifiStandard.Contains("WiFi 5");
-            
+
             // WiFi adapter exists and works = PASSED (connection status is separate)
             var wifiStatus = TestStatus.Passed;
             
@@ -927,25 +1026,25 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
 
             // WiFi advice
             if (WifiStandard.Contains("WiFi 6") || WifiStandard.Contains("WiFi 7"))
-                ExpertAdviceList.Add(L("connectivity.advice.wifiModern"));
+                advice.Add(L("connectivity.advice.wifiModern"));
             else if (WifiStandard.Contains("WiFi 5"))
-                ExpertAdviceList.Add(L("connectivity.advice.wifi5"));
+                advice.Add(L("connectivity.advice.wifi5"));
             else if (!string.IsNullOrEmpty(WifiStandard))
-                ExpertAdviceList.Add(L("connectivity.advice.wifiOld"));
+                advice.Add(L("connectivity.advice.wifiOld"));
 
             // Speed advice only if tested
             if (DownloadSpeed > 100)
-                ExpertAdviceList.Add(L("connectivity.advice.speedExcellent"));
+                advice.Add(L("connectivity.advice.speedExcellent"));
             else if (DownloadSpeed > 30)
-                ExpertAdviceList.Add(L("connectivity.advice.speedGood"));
+                advice.Add(L("connectivity.advice.speedGood"));
             else if (DownloadSpeed > 0)
-                ExpertAdviceList.Add(L("connectivity.advice.speedSlow"));
+                advice.Add(L("connectivity.advice.speedSlow"));
         }
         else
         {
             hasCriticalIssue = true;
             TestResultsStore.Instance.UpdateResult(TestNames.WiFi, TestStatus.Failed, L("connectivity.noWiFiAdapter"));
-            ExpertAdviceList.Add(L("connectivity.advice.noWifi"));
+            advice.Add(L("connectivity.advice.noWifi"));
         }
 
         // Bluetooth result
@@ -967,37 +1066,43 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
 
             // Bluetooth advice
             if (BluetoothVersionLabel.Contains("5."))
-                ExpertAdviceList.Add(L("connectivity.advice.btModern"));
+                advice.Add(L("connectivity.advice.btModern"));
             else if (!string.IsNullOrEmpty(BluetoothVersionLabel))
-                ExpertAdviceList.Add(L("connectivity.advice.btOld"));
+                advice.Add(L("connectivity.advice.btOld"));
         }
         else
         {
             hasCriticalIssue = true;
             TestResultsStore.Instance.UpdateResult(TestNames.Bluetooth, TestStatus.Failed, L("connectivity.noBluetoothAdapter"));
-            ExpertAdviceList.Add(L("connectivity.advice.noBluetooth"));
+            advice.Add(L("connectivity.advice.noBluetooth"));
         }
 
         // Card type advice
         if (IsIntegratedCard)
-            ExpertAdviceList.Add(L("connectivity.advice.integrated"));
+            advice.Add(L("connectivity.advice.integrated"));
 
         // Overall status
-        if (hasCriticalIssue)
+        RunOnUi(() =>
         {
-            OverallStatus = "Failed";
-            OverallStatusText = L("connectivity.result.failed");
-        }
-        else if (hasIssue)
-        {
-            OverallStatus = "Warning";
-            OverallStatusText = L("connectivity.result.warning");
-        }
-        else
-        {
-            OverallStatus = "Passed";
-            OverallStatusText = L("connectivity.result.passed");
-        }
+            ExpertAdviceList.Clear();
+            foreach (var line in advice) ExpertAdviceList.Add(line);
+
+            if (hasCriticalIssue)
+            {
+                OverallStatus = "Failed";
+                OverallStatusText = L("connectivity.result.failed");
+            }
+            else if (hasIssue)
+            {
+                OverallStatus = "Warning";
+                OverallStatusText = L("connectivity.result.warning");
+            }
+            else
+            {
+                OverallStatus = "Passed";
+                OverallStatusText = L("connectivity.result.passed");
+            }
+        });
     }
 
     // Helper methods
@@ -1073,6 +1178,7 @@ public partial class BluetoothDeviceDisplay : ObservableObject
     public string DeviceType { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
     private bool _isConnected;
 
     public int SignalStrength { get; }

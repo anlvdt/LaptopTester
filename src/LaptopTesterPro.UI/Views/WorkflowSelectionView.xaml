@@ -38,8 +38,12 @@
                         <TextBlock Text="{Binding ActiveProgress.TotalSteps, Mode=OneWay}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                     </StackPanel>
                 </StackPanel>
-                <Button Grid.Column="2" Content="{Binding ContinueBtn}" Command="{Binding ContinueWorkflowCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"/>
-                <Button Grid.Column="3" Content="{Binding CancelBtn}" Command="{Binding CancelWorkflowCommand}" Style="{DynamicResource SecondaryButton}"/>
+                <Button Grid.Column="2" Content="{Binding ContinueBtn}" Command="{Binding ContinueWorkflowCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
+                        AutomationProperties.Name="{Binding ContinueBtn}"
+                        AutomationProperties.AutomationId="WorkflowContinueButton"/>
+                <Button Grid.Column="3" Content="{Binding CancelBtn}" Command="{Binding CancelWorkflowCommand}" Style="{DynamicResource SecondaryButton}"
+                        AutomationProperties.Name="{Binding CancelBtn}"
+                        AutomationProperties.AutomationId="WorkflowCancelActiveButton"/>
             </Grid>
         </Border>
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -67,7 +71,9 @@
                             </StackPanel>
                             <TextBlock Text="{Binding BuyUsedFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.UsedLaptopBuying}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"/>
+                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.UsedLaptopBuying}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
+                                AutomationProperties.Name="{Binding BuyUsedTitle}"
+                                AutomationProperties.AutomationId="WorkflowStartBuyUsedButton"/>
                     </Grid>
                 </Border>
                 <Border Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
@@ -93,7 +99,9 @@
                             </StackPanel>
                             <TextBlock Text="{Binding PeriodicFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.PeriodicMaintenance}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"/>
+                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.PeriodicMaintenance}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
+                                AutomationProperties.Name="{Binding PeriodicTitle}"
+                                AutomationProperties.AutomationId="WorkflowStartPeriodicButton"/>
                     </Grid>
                 </Border>
                 <Border Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
@@ -119,7 +127,9 @@
                             </StackPanel>
                             <TextBlock Text="{Binding FullFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.FullTest}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"/>
+                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.FullTest}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
+                                AutomationProperties.Name="{Binding FullTitle}"
+                                AutomationProperties.AutomationId="WorkflowStartFullButton"/>
                     </Grid>
                 </Border>
 
@@ -150,7 +160,8 @@
                         <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}"
                                 Command="{Binding StartShopCheckoutCommand}"
                                 VerticalAlignment="Center" MinHeight="44" MinWidth="100"
-                                AutomationProperties.Name="{Binding ShopCheckoutTitle}"/>
+                                AutomationProperties.Name="{Binding ShopCheckoutTitle}"
+                                AutomationProperties.AutomationId="WorkflowStartShopCheckoutButton"/>
                     </Grid>
                 </Border>
             </StackPanel>

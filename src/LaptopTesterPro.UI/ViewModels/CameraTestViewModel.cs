@@ -16,7 +16,11 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private CancellationTokenSource? _cts;
+    private readonly SemaphoreSlim _detectLock = new(1, 1);
     private int _frameRenderPending;
+    private int _isStarting;
+    private int _isRunningFullTest;
+    private volatile bool _deactivated;
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
@@ -125,14 +129,40 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsInQuickTestMode));
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return Task.CompletedTask;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
+        }
+
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
+    }
+
     private void OnObstructionDetected(object? sender, bool isObstructed)
     {
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher == null) return;
+        if (_disposed || !IsCameraActive) return;
 
-        dispatcher.BeginInvoke(() =>
+        void Apply()
         {
-            if (!IsCameraActive) return;
+            if (_disposed || !IsCameraActive) return;
             ObstructionDetected = isObstructed;
             if (isObstructed)
             {
@@ -142,12 +172,26 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 StatusMessage = $"⚠ {L("camera.cameraBlocked")}";
                 ShowTestResult = true;
             }
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
     }
 
     private async Task InitializeAsync()
     {
         await Task.Delay(100); // Small delay to let UI render first
+        if (_disposed) return;
         await DetectCamerasAsync();
     }
 
@@ -155,7 +199,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     {
         if (_disposed || !IsCameraActive) return;
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher == null) return;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) return;
         if (Interlocked.CompareExchange(ref _frameRenderPending, 1, 0) != 0) return;
 
         try
@@ -194,6 +238,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     
     private async Task AutoCheckObstructionAsync(byte[] frameData)
     {
+        if (_disposed || !IsCameraActive) return;
         // Only check every 2 seconds to avoid spam
         if ((DateTime.Now - _lastObstructionCheck).TotalSeconds < 2) return;
         _lastObstructionCheck = DateTime.Now;
@@ -203,6 +248,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             if (_cameraService != null)
             {
                 var isObstructed = await _cameraService.AnalyzeFrameForObstructionAsync(frameData);
+                if (_disposed || !IsCameraActive) return;
                 
                 if (isObstructed != ObstructionDetected || !_hasCheckedObstruction)
                 {
@@ -243,10 +289,18 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
     private async Task DetectCamerasAsync()
     {
+        if (_disposed) return;
+        try { await _detectLock.WaitAsync(); }
+        catch (ObjectDisposedException) { return; }
+
         try
         {
-            AvailableCameras.Clear();
-            StatusMessage = L("camera.searching");
+            if (_disposed) return;
+            await RunOnUiAsync(() =>
+            {
+                AvailableCameras.Clear();
+                StatusMessage = L("camera.searching");
+            });
 
             if (_cameraService == null)
             {
@@ -257,7 +311,8 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             }
 
             // Run with timeout to prevent hanging
-            var detectTask = _cameraService.GetCamerasAsync();
+            using var timeoutCts = new CancellationTokenSource();
+            var detectTask = _cameraService.GetCamerasAsync(timeoutCts.Token);
             var completed = await Task.WhenAny(detectTask, Task.Delay(5000));
             
             List<CameraInfo> cameras;
@@ -267,48 +322,64 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             }
             else
             {
+                timeoutCts.Cancel();
+                _ = detectTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
                 // Timeout - add default camera
                 cameras = new List<CameraInfo> { new CameraInfo(L("common.defaultCamera"), "0", true) };
             }
-            
-            foreach (var camera in cameras)
-            {
-                AvailableCameras.Add(camera);
-            }
 
-            if (cameras.Count > 0)
+            if (_disposed) return;
+            
+            await RunOnUiAsync(() =>
             {
-                SelectedCamera = cameras[0];
-                CameraDetected = true;
-                CameraName = cameras[0].DeviceName;
-                HasMultipleCameras = cameras.Count > 1;
-                StatusMessage = string.Format(L("camera.foundCameras"), cameras.Count);
-            }
-            else
-            {
-                CameraDetected = false;
-                CameraName = L("camera.noCameraFound");
-                StatusMessage = $"⚠ {L("camera.noCameraWarning")}";
-            }
+                AvailableCameras.Clear();
+                foreach (var camera in cameras)
+                {
+                    AvailableCameras.Add(camera);
+                }
+
+                if (cameras.Count > 0)
+                {
+                    SelectedCamera = cameras[0];
+                    CameraDetected = true;
+                    CameraName = cameras[0].DeviceName;
+                    HasMultipleCameras = cameras.Count > 1;
+                    StatusMessage = string.Format(L("camera.foundCameras"), cameras.Count);
+                }
+                else
+                {
+                    CameraDetected = false;
+                    CameraName = L("camera.noCameraFound");
+                    StatusMessage = $"⚠ {L("camera.noCameraWarning")}";
+                }
+            });
         }
         catch (Exception ex)
         {
-            StatusMessage = $"{L("common.error")}: {ex.Message}";
-            CameraDetected = false;
-            // Add default camera anyway
-            if (AvailableCameras.Count == 0)
+            await RunOnUiAsync(() =>
             {
-                AvailableCameras.Add(new CameraInfo(L("common.defaultCamera"), "0", true));
-                SelectedCamera = AvailableCameras[0];
-                CameraDetected = true;
-                CameraName = L("common.defaultCamera");
-            }
+                StatusMessage = $"{L("common.error")}: {ex.Message}";
+                CameraDetected = false;
+                // Add default camera anyway
+                if (AvailableCameras.Count == 0)
+                {
+                    AvailableCameras.Add(new CameraInfo(L("common.defaultCamera"), "0", true));
+                    SelectedCamera = AvailableCameras[0];
+                    CameraDetected = true;
+                    CameraName = L("common.defaultCamera");
+                }
+            });
+        }
+        finally
+        {
+            try { _detectLock.Release(); } catch (ObjectDisposedException) { }
         }
     }
 
     [RelayCommand]
     private async Task StartCameraAsync()
     {
+        if (_disposed) return;
         if (!CameraDetected)
         {
             StatusMessage = $"⚠ {L("camera.noCameraFound")}!";
@@ -321,11 +392,14 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (IsCameraActive || Interlocked.CompareExchange(ref _isStarting, 1, 0) != 0)
+            return;
+
+        _deactivated = false;
         StatusMessage = L("camera.starting");
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
 
         try
         {
@@ -342,9 +416,17 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             {
                 success = await startTask;
             }
-            
-            if (success && !cts.IsCancellationRequested)
+            else
             {
+                cts.Cancel();
+                _ = startTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                try { await _cameraService.StopPreviewAsync(); } catch { }
+            }
+            
+            if (success && !cts.IsCancellationRequested && !_deactivated && !_disposed)
+            {
+                _lastObstructionCheck = DateTime.MinValue;
+                _hasCheckedObstruction = false;
                 IsCameraActive = true;
                 CameraButtonText = L("camera.stopBtn");
                 
@@ -355,7 +437,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 CameraInterface = DetectCameraInterface(CameraName);
                 StatusMessage = L("camera.active");
             }
-            else if (!cts.IsCancellationRequested)
+            else if (!cts.IsCancellationRequested && !_deactivated && !_disposed)
             {
                 StatusMessage = $"⚠ {L("camera.cannotOpen")}";
             }
@@ -368,14 +450,19 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         {
             StatusMessage = $"{L("common.error")}: {ex.Message}";
         }
+        finally
+        {
+            Interlocked.Exchange(ref _isStarting, 0);
+            Interlocked.CompareExchange(ref _cts, null, cts);
+            cts.Dispose();
+        }
     }
 
     [RelayCommand]
     private async Task StopCameraAsync()
     {
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
         
         if (_cameraService != null)
         {
@@ -403,9 +490,9 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task DeactivateAsync()
     {
+        _deactivated = true;
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
 
         if (_cameraService != null)
         {
@@ -419,19 +506,13 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             }
         }
 
-        void ResetUi()
+        await RunOnUiAsync(() =>
         {
             IsCameraActive = false;
             PreviewImage = null;
             CameraButtonText = L("camera.startBtn");
             StatusMessage = L("camera.stopped");
-        }
-
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
-            await dispatcher.InvokeAsync(ResetUi);
-        else
-            ResetUi();
+        });
     }
 
     [RelayCommand]
@@ -524,61 +605,83 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RunFullTestAsync()
     {
-        if (!CameraDetected)
+        if (_disposed || !CameraDetected)
         {
             StatusMessage = $"⚠ {L("camera.noCameraToTest")}";
             return;
         }
 
-        StatusMessage = L("camera.runningFullTest");
+        if (Interlocked.CompareExchange(ref _isRunningFullTest, 1, 0) != 0)
+            return;
 
-        // Start camera if not active
-        if (!IsCameraActive)
+        _deactivated = false;
+
+        try
         {
-            await StartCameraAsync();
-            await Task.Delay(500);
-        }
+            StatusMessage = L("camera.runningFullTest");
 
-        // Check obstruction
-        await CheckObstructionAsync();
-        await Task.Delay(500);
-
-        // Capture test image
-        await CaptureImageAsync();
-
-        // Analyze frame quality
-        if (_cameraService is CameraTestService camService)
-        {
-            try
+            // Start camera if not active
+            if (!IsCameraActive)
             {
-                var frameData = await _cameraService!.CaptureFrameAsync();
-                if (frameData != null)
-                {
-                    var (noise, sharpness, brightness) = await camService.AnalyzeFrameQualityAsync(frameData);
-                    FrameNoise = noise;
-                    FrameSharpness = sharpness;
-                    Brightness = brightness;
-                }
+                await StartCameraAsync();
+                if (_deactivated || _disposed || !IsCameraActive) return;
+                await Task.Delay(500);
             }
-            catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Quality analysis failed"); }
-        }
 
-        if (ObstructionDetected)
-        {
-            StatusMessage = $"⚠ {L("camera.hasIssueObstruction")}";
-            TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Failed, L("camera.obstructionDetected"));
+            if (_deactivated || _disposed || !IsCameraActive) return;
+
+            // Check obstruction
+            await CheckObstructionAsync();
+            if (_deactivated || _disposed || !IsCameraActive) return;
+            await Task.Delay(500);
+
+            if (_deactivated || _disposed || !IsCameraActive) return;
+
+            // Capture test image
+            await CaptureImageAsync();
+            if (_deactivated || _disposed || !IsCameraActive) return;
+
+            // Analyze frame quality
+            if (_cameraService is CameraTestService camService)
+            {
+                try
+                {
+                    var frameData = await _cameraService!.CaptureFrameAsync();
+                    if (_deactivated || _disposed) return;
+                    if (frameData != null)
+                    {
+                        var (noise, sharpness, brightness) = await camService.AnalyzeFrameQualityAsync(frameData);
+                        FrameNoise = noise;
+                        FrameSharpness = sharpness;
+                        Brightness = brightness;
+                    }
+                }
+                catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Quality analysis failed"); }
+            }
+
+            if (_deactivated || _disposed) return;
+
+            if (ObstructionDetected)
+            {
+                StatusMessage = $"⚠ {L("camera.hasIssueObstruction")}";
+                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Failed, L("camera.obstructionDetected"));
+            }
+            else if (Brightness < 0.3)
+            {
+                StatusMessage = $"⚠ {L("camera.hasIssueDark")}";
+                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Warning, L("camera.imageTooDark"));
+            }
+            else
+            {
+                StatusMessage = $"✓ {L("camera.working")}";
+                var qualityInfo = FrameSharpness > 0 ? $" | Sharp: {FrameSharpness:F0}" : "";
+                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Passed,
+                    $"{CameraResolution} | {CameraFps}{qualityInfo}");
+            }
         }
-        else if (Brightness < 0.3)
+        finally
         {
-            StatusMessage = $"⚠ {L("camera.hasIssueDark")}";
-            TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Warning, L("camera.imageTooDark"));
-        }
-        else
-        {
-            StatusMessage = $"✓ {L("camera.working")}";
-            var qualityInfo = FrameSharpness > 0 ? $" | Sharp: {FrameSharpness:F0}" : "";
-            TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Passed, 
-                $"{CameraResolution} | {CameraFps}{qualityInfo}");
+            Interlocked.Exchange(ref _isRunningFullTest, 0);
         }
     }
 
@@ -664,10 +767,11 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _deactivated = true;
 
         var cts = Interlocked.Exchange(ref _cts, null);
-        cts?.Cancel();
-        cts?.Dispose();
+        CancelSafe(cts);
+        _detectLock.Dispose();
         
         if (_cameraService != null)
         {

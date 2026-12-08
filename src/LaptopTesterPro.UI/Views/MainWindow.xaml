@@ -43,7 +43,8 @@
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"
                         Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" Margin="0,0,12,0"
                         ToolTip="{DynamicResource MainWindow.BackTooltip}"
-                        AutomationProperties.Name="{DynamicResource MainWindow.BackTooltip}">
+                        AutomationProperties.Name="{DynamicResource MainWindow.BackTooltip}"
+                        AutomationProperties.AutomationId="ShellBackButton">
                     <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                 </Button>
 
@@ -61,6 +62,7 @@
                     <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="5" HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="TabDashboard" GroupName="MainNav" IsChecked="{Binding IsDashboard, Mode=OneWay}" Style="{DynamicResource TabNavLarge}" Command="{Binding NavigateToCommand}" CommandParameter="Dashboard"
+                                     Checked="MainNavTab_Checked"
                                      ToolTip="{DynamicResource MainWindow.NavDashboardTooltip}"
                                      AutomationProperties.Name="{DynamicResource Nav.Home}" AutomationProperties.AutomationId="MainNavHome">
                             <StackPanel Orientation="Horizontal">
@@ -70,6 +72,7 @@
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="MainNav" IsChecked="{Binding IsWorkflowSelection, Mode=OneWay}" Style="{DynamicResource TabNavLarge}" Command="{Binding NavigateToCommand}" CommandParameter="WorkflowSelection"
+                                     Checked="MainNavTab_Checked"
                                      ToolTip="{DynamicResource MainWindow.NavWorkflowTooltip}"
                                      AutomationProperties.Name="{DynamicResource Nav.Workflow}" AutomationProperties.AutomationId="MainNavWorkflow">
                             <StackPanel Orientation="Horizontal">
@@ -79,6 +82,7 @@
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="MainNav" IsChecked="{Binding IsHardwareHub, Mode=OneWay}" Style="{DynamicResource TabNavLarge}" Command="{Binding NavigateToCommand}" CommandParameter="HardwareHub"
+                                     Checked="MainNavTab_Checked"
                                      ToolTip="{DynamicResource MainWindow.NavHardwareTooltip}"
                                      AutomationProperties.Name="{DynamicResource Nav.Hardware}" AutomationProperties.AutomationId="MainNavHardware">
                             <StackPanel Orientation="Horizontal">
@@ -88,6 +92,7 @@
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="MainNav" IsChecked="{Binding IsDeviceHub, Mode=OneWay}" Style="{DynamicResource TabNavLarge}" Command="{Binding NavigateToCommand}" CommandParameter="DeviceHub"
+                                     Checked="MainNavTab_Checked"
                                      ToolTip="{DynamicResource MainWindow.NavDevicesTooltip}"
                                      AutomationProperties.Name="{DynamicResource Nav.Devices}" AutomationProperties.AutomationId="MainNavDevices">
                             <StackPanel Orientation="Horizontal">
@@ -97,6 +102,7 @@
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="MainNav" IsChecked="{Binding IsReport, Mode=OneWay}" Style="{DynamicResource TabNavLarge}" Command="{Binding NavigateToCommand}" CommandParameter="Report"
+                                     Checked="MainNavTab_Checked"
                                      ToolTip="{DynamicResource MainWindow.NavReportTooltip}"
                                      AutomationProperties.Name="{DynamicResource Nav.Report}" AutomationProperties.AutomationId="MainNavReport">
                             <StackPanel Orientation="Horizontal">
@@ -106,6 +112,7 @@
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="MainNav" IsChecked="{Binding IsHistory, Mode=OneWay}" Style="{DynamicResource TabNavLarge}" Command="{Binding NavigateToCommand}" CommandParameter="History"
+                                     Checked="MainNavTab_Checked"
                                      ToolTip="{DynamicResource MainWindow.NavHistoryTooltip}"
                                      AutomationProperties.Name="{DynamicResource Nav.History}" AutomationProperties.AutomationId="MainNavHistory">
                             <StackPanel Orientation="Horizontal">
@@ -192,7 +199,8 @@
                                 Margin="8,0,0,0" VerticalAlignment="Center"
                                 Command="{Binding DismissPageUsageHintCommand}"
                                 ToolTip="{DynamicResource PageUsage.Dismiss}"
-                                AutomationProperties.Name="{DynamicResource PageUsage.Dismiss}">
+                                AutomationProperties.Name="{DynamicResource PageUsage.Dismiss}"
+                                AutomationProperties.AutomationId="PageUsageDismissButton">
                             <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
                                        Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
@@ -253,14 +261,16 @@
                     <TextBlock Text="·" Style="{DynamicResource StatusBarText}" Margin="0,0,6,0"/>
                     <TextBlock Text="{Binding BreadcrumbText}" Style="{DynamicResource StatusBarText}"
                                FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"
-                               TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+                               TextTrimming="CharacterEllipsis" MaxWidth="420"
+                               AutomationProperties.AutomationId="ShellBreadcrumb"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal"
                             Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                     <Button Background="{DynamicResource Surface}" Padding="8,3" Margin="0,0,10,0"
                             Command="{Binding OpenCommandPaletteCommand}"
                             ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}"
-                            AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}"
+                            AutomationProperties.Name="{DynamicResource MainWindow.CommandPaletteHint}"
+                            AutomationProperties.AutomationId="StatusCommandPaletteButton"
                             Cursor="Hand" BorderThickness="0" FocusVisualStyle="{DynamicResource FocusVisual}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
@@ -285,6 +295,7 @@
               KeyboardNavigation.TabNavigation="Cycle"
               KeyboardNavigation.DirectionalNavigation="Contained"
               FocusManager.IsFocusScope="True"
+              AutomationProperties.AutomationId="CommandPaletteOverlay"
               Visibility="{Binding IsCommandPaletteOpen, Converter={StaticResource BoolToVisibilityConverter}}">
             <Border Background="{DynamicResource OverlayDark}" MouseLeftButtonDown="CommandPaletteBackdrop_Click"/>
             <Border Style="{DynamicResource CommandPalettePanel}" VerticalAlignment="Top" HorizontalAlignment="Center"
@@ -299,6 +310,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
                                    Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -306,6 +318,7 @@
                                  Text="{Binding CommandPaletteQuery, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{DynamicResource CommandPaletteSearchBox}"
                                  AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}"
+                                 AutomationProperties.AutomationId="CommandPaletteSearchBox"
                                  PreviewKeyDown="CommandPaletteSearch_PreviewKeyDown"/>
                         <TextBlock Grid.Column="1"
                                    Text="{DynamicResource MainWindow.CommandPaletteSearchHint}"
@@ -328,11 +341,21 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                        <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" Margin="8,0,0,0"
+                                Click="CommandPaletteClose_Click"
+                                ToolTip="{DynamicResource Btn.Close}"
+                                AutomationProperties.Name="{DynamicResource Btn.Close}"
+                                AutomationProperties.AutomationId="CommandPaletteCloseButton">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                                       Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Button>
                     </Grid>
                     <ListBox Grid.Row="1" x:Name="CommandPaletteList"
                              ItemsSource="{Binding FilteredCommands}"
                              SelectedItem="{Binding SelectedCommand}"
                              Style="{DynamicResource CommandPaletteList}"
+                             AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}"
+                             AutomationProperties.AutomationId="CommandPaletteList"
                              MouseLeftButtonUp="CommandPaletteList_MouseLeftButtonUp"
                              MouseDoubleClick="CommandPaletteList_MouseDoubleClick"
                              PreviewKeyDown="CommandPaletteList_PreviewKeyDown"

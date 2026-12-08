@@ -15,7 +15,8 @@ public class CameraTestService : ICameraService, IDisposable
     private (int Width, int Height) _resolution = (0, 0);
     private ISpeakerTestService? _speakerService;
     private readonly object _lock = new();
-    private bool _isDisposing = false;
+    private volatile bool _isDisposing = false;
+    private long _previewGeneration;
 
     // FPS counter
     private readonly Stopwatch _fpsStopwatch = new();
@@ -100,48 +101,52 @@ public class CameraTestService : ICameraService, IDisposable
                 hr = MFEnumDeviceSources(pAttributes, out var ppDevices, out var count);
                 if (hr < 0 || count == 0) return cameras;
 
+                var activates = new IntPtr[count];
+                for (uint i = 0; i < count; i++)
+                {
+                    activates[i] = Marshal.ReadIntPtr(ppDevices, (int)(i * IntPtr.Size));
+                }
+
                 try
                 {
                     for (uint i = 0; i < count; i++)
                     {
-                        var pActivate = Marshal.ReadIntPtr(ppDevices, (int)(i * IntPtr.Size));
+                        var pActivate = activates[i];
                         if (pActivate == IntPtr.Zero) continue;
 
-                        try
+                        // Get friendly name
+                        var getName = GetVtableDelegate<GetAllocatedStringDelegate>(pActivate, 31);
+                        var nameKey = MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME;
+                        string name = "Camera " + i;
+                        
+                        hr = getName(pActivate, ref nameKey, out var pName, out _);
+                        if (hr >= 0 && pName != IntPtr.Zero)
                         {
-                            // Get friendly name
-                            var getName = GetVtableDelegate<GetAllocatedStringDelegate>(pActivate, 31);
-                            var nameKey = MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME;
-                            string name = "Camera " + i;
-                            
-                            hr = getName(pActivate, ref nameKey, out var pName, out _);
-                            if (hr >= 0 && pName != IntPtr.Zero)
-                            {
-                                name = Marshal.PtrToStringUni(pName) ?? name;
-                                Marshal.FreeCoTaskMem(pName);
-                            }
-
-                            // Get symbolic link (device ID)
-                            var linkKey = MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK;
-                            string deviceId = i.ToString();
-                            
-                            hr = getName(pActivate, ref linkKey, out var pLink, out _);
-                            if (hr >= 0 && pLink != IntPtr.Zero)
-                            {
-                                deviceId = Marshal.PtrToStringUni(pLink) ?? deviceId;
-                                Marshal.FreeCoTaskMem(pLink);
-                            }
-
-                            cameras.Add(new CameraInfo(name, deviceId, true));
+                            name = Marshal.PtrToStringUni(pName) ?? name;
+                            Marshal.FreeCoTaskMem(pName);
                         }
-                        finally
+
+                        // Get symbolic link (device ID)
+                        var linkKey = MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK;
+                        string deviceId = i.ToString();
+                        
+                        hr = getName(pActivate, ref linkKey, out var pLink, out _);
+                        if (hr >= 0 && pLink != IntPtr.Zero)
                         {
-                            Marshal.Release(pActivate);
+                            deviceId = Marshal.PtrToStringUni(pLink) ?? deviceId;
+                            Marshal.FreeCoTaskMem(pLink);
                         }
+
+                        cameras.Add(new CameraInfo(name, deviceId, true));
                     }
                 }
                 finally
                 {
+                    for (uint i = 0; i < count; i++)
+                    {
+                        if (activates[i] != IntPtr.Zero)
+                            Marshal.Release(activates[i]);
+                    }
                     Marshal.FreeCoTaskMem(ppDevices);
                 }
             }
@@ -303,10 +308,16 @@ public class CameraTestService : ICameraService, IDisposable
     {
         await StopPreviewAsync();
 
-        if (!_openCvAvailable || _isDisposing) return false;
+        long sessionGen;
+        lock (_lock)
+        {
+            if (!_openCvAvailable || _isDisposing || ct.IsCancellationRequested)
+                return false;
+            sessionGen = ++_previewGeneration;
+        }
 
         // Run camera initialization with timeout
-        var initTask = Task.Run(() => InitializeCameraInternal(cameraIndex), ct);
+        var initTask = Task.Run(() => InitializeCameraInternal(cameraIndex, sessionGen), ct);
         
         try
         {
@@ -314,38 +325,77 @@ public class CameraTestService : ICameraService, IDisposable
             
             if (completed != initTask)
             {
-                // Timeout - OpenCV is hanging
+                // Timeout - invalidate session so late init releases any opened VideoCapture
+                lock (_lock)
+                {
+                    if (_previewGeneration == sessionGen)
+                        _previewGeneration++;
+                }
+                _ = initTask.ContinueWith(
+                    t => _ = t.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
                 _openCvAvailable = false;
                 return false;
             }
 
             var success = await initTask;
-            
-            if (success)
+            if (!success)
+                return false;
+
+            CancellationTokenSource? previewCts;
+            lock (_lock)
             {
+                if (_isDisposing || _previewGeneration != sessionGen || ct.IsCancellationRequested)
+                {
+                    if (_capture is OpenCvSharp.VideoCapture stale)
+                    {
+                        try { stale.Release(); } catch { }
+                        try { stale.Dispose(); } catch { }
+                        _capture = null;
+                    }
+                    return false;
+                }
+
                 _currentCameraIndex = cameraIndex;
-                _previewCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                _previewTask = Task.Run(() => PreviewLoopInternal(_previewCts.Token));
+                previewCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var token = previewCts.Token;
+                var oldCts = Interlocked.Exchange(ref _previewCts, previewCts);
+                try { oldCts?.Cancel(); oldCts?.Dispose(); } catch { }
+                _previewTask = Task.Run(() => PreviewLoopInternal(token));
             }
             
-            return success;
+            return true;
         }
         catch
         {
+            lock (_lock)
+            {
+                if (_previewGeneration == sessionGen)
+                    _previewGeneration++;
+            }
+            _ = initTask.ContinueWith(
+                t => _ = t.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
             return false;
         }
     }
 
-    private bool InitializeCameraInternal(int cameraIndex)
+    private bool InitializeCameraInternal(int cameraIndex, long sessionGen)
     {
+        OpenCvSharp.VideoCapture? capture = null;
         try
         {
             // Try to create VideoCapture - this is where OpenCvSharp gets loaded
-            var capture = new OpenCvSharp.VideoCapture(cameraIndex);
+            capture = new OpenCvSharp.VideoCapture(cameraIndex);
             
             if (!capture.IsOpened())
             {
                 capture.Dispose();
+                capture = null;
                 
                 // Try other indices
                 for (int i = 0; i <= 2; i++)
@@ -354,28 +404,44 @@ public class CameraTestService : ICameraService, IDisposable
                     capture = new OpenCvSharp.VideoCapture(i);
                     if (capture.IsOpened()) break;
                     capture.Dispose();
-                    capture = null!;
+                    capture = null;
                 }
             }
 
             if (capture == null || !capture.IsOpened())
             {
                 capture?.Dispose();
-                _capture = null;
+                lock (_lock)
+                {
+                    if (_previewGeneration == sessionGen)
+                        _capture = null;
+                }
                 return false;
             }
 
             capture.Set(OpenCvSharp.VideoCaptureProperties.FrameWidth, 640);
             capture.Set(OpenCvSharp.VideoCaptureProperties.FrameHeight, 480);
             
-            _resolution = ((int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameWidth),
-                          (int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameHeight));
-            
-            _capture = capture;
+            var resolution = ((int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameWidth),
+                              (int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameHeight));
+
+            lock (_lock)
+            {
+                if (_isDisposing || _previewGeneration != sessionGen)
+                {
+                    capture.Release();
+                    capture.Dispose();
+                    return false;
+                }
+                _resolution = resolution;
+                _capture = capture;
+                capture = null;
+            }
             return true;
         }
         catch
         {
+            capture?.Dispose();
             _openCvAvailable = false;
             return false;
         }
@@ -441,10 +507,13 @@ public class CameraTestService : ICameraService, IDisposable
     public async Task StopPreviewAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        lock (_lock)
+        {
+            _previewGeneration++;
+        }
+
         // Cancel preview loop first
-        var cts = _previewCts;
-        _previewCts = null;
-        
+        var cts = Interlocked.Exchange(ref _previewCts, null);
         if (cts != null)
         {
             try
@@ -455,9 +524,7 @@ public class CameraTestService : ICameraService, IDisposable
         }
 
         // Wait for preview loop to finish (with timeout)
-        var task = _previewTask;
-        _previewTask = null;
-        
+        var task = Interlocked.Exchange(ref _previewTask, null);
         if (task != null)
         {
             try
@@ -492,7 +559,8 @@ public class CameraTestService : ICameraService, IDisposable
         _currentCameraIndex = -1;
         _resolution = (0, 0);
         
-        cts?.Dispose();
+        try { cts?.Dispose(); }
+        catch (ObjectDisposedException) { /* Already disposed */ }
     }
 
     public async Task<byte[]?> CaptureFrameAsync(CancellationToken cancellationToken = default)
@@ -778,15 +846,18 @@ public class CameraTestService : ICameraService, IDisposable
 
     public void Dispose()
     {
-        _isDisposing = true;
+        lock (_lock)
+        {
+            if (_isDisposing) return;
+            _isDisposing = true;
+            _previewGeneration++;
+        }
         
-        var cts = _previewCts;
-        _previewCts = null;
+        var cts = Interlocked.Exchange(ref _previewCts, null);
         try { cts?.Cancel(); }
         catch (ObjectDisposedException) { /* Already disposed */ }
 
-        var task = _previewTask;
-        _previewTask = null;
+        var task = Interlocked.Exchange(ref _previewTask, null);
         if (task != null)
         {
             try { task.Wait(500); } catch { /* Best-effort drain before native release */ }

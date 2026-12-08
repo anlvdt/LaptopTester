@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
@@ -12,7 +12,7 @@ using System.Windows;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class QuickTestWizardViewModel : ObservableObject
+public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 {
     private readonly IHardwareService _hardwareService;
     private readonly IBatteryTestService _batteryService;
@@ -28,8 +28,12 @@ public partial class QuickTestWizardViewModel : ObservableObject
     private readonly TestResultsStore _resultsStore;
     private readonly IQuickTestScoreEngine _scoreEngine;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _autoStartCts;
     private CancellationTokenSource? _speakerToggleCts;
     private bool _hasAutoStarted;
+    private bool _stopped;
+    private bool _resetRequested;
+    private bool _disposed;
     private TaskCompletionSource<bool>? _userInputTask;
     private int _micLevelPending;
     private double _latestMicLevel;
@@ -117,12 +121,38 @@ public partial class QuickTestWizardViewModel : ObservableObject
         SpeakerButtonText = L("quickTest.speaker.play");
         InitializeSteps();
     }
+
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
     
     public async Task AutoStartAsync()
     {
-        if (_hasAutoStarted || IsRunning) return;
+        if (_disposed || _stopped || _hasAutoStarted || IsRunning) return;
         _hasAutoStarted = true;
-        await Task.Delay(500);
+
+        var autoCts = new CancellationTokenSource();
+        var oldAutoCts = Interlocked.Exchange(ref _autoStartCts, autoCts);
+        CancelSafe(oldAutoCts);
+
+        try
+        {
+            await Task.Delay(500, autoCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _autoStartCts, null, autoCts);
+            autoCts.Dispose();
+        }
+
+        if (_disposed || _stopped || IsRunning) return;
         await StartTestAsync();
     }
 
@@ -143,12 +173,14 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand]
     private async Task StartTestAsync()
     {
-        if (IsRunning) return;
+        if (_disposed || IsRunning) return;
+        _stopped = false;
+        _resetRequested = false;
         IsRunning = true;
         IsComplete = false;
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
+        CancelSafe(oldCts);
         var ct = cts.Token;
 
         // Start quick test mode
@@ -181,26 +213,31 @@ public partial class QuickTestWizardViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            StatusText = L("quickTest.stopped");
+            if (!_resetRequested)
+                StatusText = L("quickTest.stopped");
         }
         catch (Exception ex) { StatusText = $"{L("quickTest.error")}{ex.Message}"; }
         finally
         {
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
-            IsRunning = false;
-            _quickTestNav?.EndQuickTestMode();
-            WaitingForDisplayConfirm = WaitingForKeyboardTest = WaitingForTouchpadConfirm = WaitingForSpeakerConfirm = WaitingForMicrophoneConfirm = WaitingForCameraConfirm = false;
+            if (cleared)
+            {
+                IsRunning = false;
+                _quickTestNav?.EndQuickTestMode();
+                WaitingForDisplayConfirm = WaitingForKeyboardTest = WaitingForTouchpadConfirm = WaitingForSpeakerConfirm = WaitingForMicrophoneConfirm = WaitingForCameraConfirm = false;
+            }
         }
     }
 
     [RelayCommand]
     private void StopTest()
     {
-        _cts?.Cancel();
-        _keyboardCts?.Cancel();
-        _speakerToggleCts?.Cancel();
+        _stopped = true;
+        CancelSafe(Volatile.Read(ref _autoStartCts));
+        CancelSafe(Volatile.Read(ref _cts));
+        CancelSafe(Volatile.Read(ref _keyboardCts));
+        CancelSafe(Volatile.Read(ref _speakerToggleCts));
         _userInputTask?.TrySetCanceled();
         _speakerService?.Stop();
         _microphoneService?.StopRecording();
@@ -631,9 +668,13 @@ public partial class QuickTestWizardViewModel : ObservableObject
     
     private void OnMicrophoneLevelChanged(object? sender, double level)
     {
+        if (_disposed) return;
         Volatile.Write(ref _latestMicLevel, level);
         var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess())
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
         {
             if (Interlocked.CompareExchange(ref _micLevelPending, 1, 0) == 0)
             {
@@ -643,7 +684,8 @@ public partial class QuickTestWizardViewModel : ObservableObject
                     {
                         try
                         {
-                            MicrophoneLevel = Volatile.Read(ref _latestMicLevel);
+                            if (!_disposed)
+                                MicrophoneLevel = Volatile.Read(ref _latestMicLevel);
                         }
                         finally
                         {
@@ -659,7 +701,8 @@ public partial class QuickTestWizardViewModel : ObservableObject
             return;
         }
 
-        MicrophoneLevel = level;
+        if (dispatcher == null || dispatcher.CheckAccess())
+            MicrophoneLevel = level;
     }
 
     [RelayCommand] private void ConfirmMicrophoneOk()
@@ -876,23 +919,34 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand]
     private void Reset()
     {
+        _resetRequested = true;
+        _stopped = false;
+        _hasAutoStarted = false;
         _userInputTask?.TrySetCanceled();
-        _keyboardCts?.Cancel();
-        _speakerToggleCts?.Cancel();
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _autoStartCts));
+        CancelSafe(Volatile.Read(ref _keyboardCts));
+        CancelSafe(Volatile.Read(ref _speakerToggleCts));
+        CancelSafe(Volatile.Read(ref _cts));
         _speakerService?.Stop();
         _microphoneService?.StopRecording();
         CurrentStep = 0; IsComplete = false; ProgressPercent = 0;
-        StatusText = L("quickTest.ready"); _hasAutoStarted = false;
+        StatusText = L("quickTest.ready");
         RunningScore = 0; VerdictColor = VerdictBands.ColorGood;
         ScoreDeductions.Clear();
         HardwareStatus = BatteryStatus = DisplayStatus = KeyboardStatus = TouchpadStatus = SpeakerStatus = MicrophoneStatus = CameraStatus = StorageStatus = OverallStatus = "Pending";
         HardwareResult = BatteryResult = DisplayResult = KeyboardResult = TouchpadResult = SpeakerResult = MicrophoneResult = CameraResult = StorageResult = OverallResult = "";
         CpuName = RamInfo = StorageInfo = StorageType = StorageHealthStatus = GpuName = BatteryCapacity = OverallVerdict = "";
+        LaptopManufacturer = LaptopModel = LaptopSerial = "";
         StorageHealth = BatteryHealth = OverallScore = 0;
+        HasBattery = true;
+        KeysTestedCount = 0;
+        MicrophoneLevel = 0;
         DisplayConfirmed = false;
         FnLockWarning = false; MaxSimultaneousKeys = 0;
         MicrophoneSNR = 0;
+        IsSpeakerPlaying = false;
+        SpeakerButtonIcon = "\xE768";
+        SpeakerButtonText = L("quickTest.speaker.play");
         foreach (var step in Steps) step.Status = "Pending";
     }
     
@@ -912,11 +966,11 @@ public partial class QuickTestWizardViewModel : ObservableObject
     [RelayCommand]
     private Task ToggleSpeakerTest()
     {
-        if (_speakerService == null) return Task.CompletedTask;
+        if (_disposed || _speakerService == null) return Task.CompletedTask;
 
         if (IsSpeakerPlaying)
         {
-            _speakerToggleCts?.Cancel();
+            CancelSafe(Volatile.Read(ref _speakerToggleCts));
             _speakerService.Stop();
             IsSpeakerPlaying = false;
             SpeakerButtonIcon = "\xE768"; // Play
@@ -930,7 +984,7 @@ public partial class QuickTestWizardViewModel : ObservableObject
 
             var toggleCts = new CancellationTokenSource();
             var oldToggleCts = Interlocked.Exchange(ref _speakerToggleCts, toggleCts);
-            oldToggleCts?.Cancel();
+            CancelSafe(oldToggleCts);
             var ct = toggleCts.Token;
 
             _ = Task.Run(async () =>
@@ -946,20 +1000,33 @@ public partial class QuickTestWizardViewModel : ObservableObject
                 }
                 finally
                 {
-                    if (ReferenceEquals(_speakerToggleCts, toggleCts))
-                        _speakerToggleCts = null;
+                    Interlocked.CompareExchange(ref _speakerToggleCts, null, toggleCts);
                     toggleCts.Dispose();
 
                     // Update UI back to Play state if stopped externally or naturally
-                    System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                    void ResetButton()
                     {
+                        if (_disposed) return;
                         if (IsSpeakerPlaying)
                         {
                             IsSpeakerPlaying = false;
                             SpeakerButtonIcon = "\xE768";
                             SpeakerButtonText = L("quickTest.speaker.playAgain");
                         }
-                    });
+                    }
+
+                    var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                    if (dispatcher != null &&
+                        !dispatcher.HasShutdownStarted &&
+                        !dispatcher.HasShutdownFinished &&
+                        !dispatcher.CheckAccess())
+                    {
+                        _ = dispatcher.BeginInvoke(ResetButton);
+                    }
+                    else if (dispatcher == null || dispatcher.CheckAccess())
+                    {
+                        ResetButton();
+                    }
                 }
             });
         }
@@ -1108,6 +1175,28 @@ public partial class QuickTestWizardViewModel : ObservableObject
     }
 
     #endregion
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _stopped = true;
+        _userInputTask?.TrySetCanceled();
+        var autoCts = Interlocked.Exchange(ref _autoStartCts, null);
+        CancelSafe(autoCts);
+        autoCts?.Dispose();
+        var cts = Interlocked.Exchange(ref _cts, null);
+        CancelSafe(cts);
+        var kbCts = Interlocked.Exchange(ref _keyboardCts, null);
+        CancelSafe(kbCts);
+        var spkCts = Interlocked.Exchange(ref _speakerToggleCts, null);
+        CancelSafe(spkCts);
+        _speakerService?.Stop();
+        _microphoneService?.StopRecording();
+        if (_microphoneService != null)
+            _microphoneService.InputLevelChanged -= OnMicrophoneLevelChanged;
+        GC.SuppressFinalize(this);
+    }
 }
 
 public partial class WizardStep : ObservableObject

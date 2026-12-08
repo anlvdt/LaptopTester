@@ -9,7 +9,7 @@ using SmartDataService = LaptopTesterPro.Core.Services.SmartDataService;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class StorageTestViewModel : ObservableObject
+public partial class StorageTestViewModel : ObservableObject, IDisposable
 {
     private readonly IStorageTestService? _storageService;
     private readonly IExpertAdvisorService? _expertAdvisor;
@@ -17,10 +17,38 @@ public partial class StorageTestViewModel : ObservableObject
     private readonly IAIAdvisorService? _aiAdvisor;
     private bool _lastSpeedTestSucceeded;
     private bool _lastSpeedTestSlow;
+    private bool _disposed;
 
     private CancellationTokenSource? _cts;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return Task.CompletedTask;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            return dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            }).Task;
+        }
+
+        if (dispatcher == null || dispatcher.CheckAccess())
+            action();
+        return Task.CompletedTask;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBusy))]
@@ -222,16 +250,8 @@ public partial class StorageTestViewModel : ObservableObject
                 return;
             }
 
-            // Update UI - check if we're on UI thread
-            var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher != null && !dispatcher.CheckAccess())
-            {
-                _ = dispatcher.BeginInvoke(new Action(() => UpdateDrivesUI(driveList)));
-            }
-            else
-            {
-                UpdateDrivesUI(driveList);
-            }
+            // Update UI - await marshalling before clearing IsLoading
+            await RunOnUiAsync(() => UpdateDrivesUI(driveList));
         }
         catch (Exception ex)
         {
@@ -273,13 +293,13 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RunFullTestAsync()
     {
-        if (IsTesting || IsLoading) return;
+        if (_disposed || IsTesting || IsLoading) return;
 
         // Run speed test first
         await RunSpeedTestAsync();
 
         // Abort if speed test was cancelled/failed or drive deselected
-        if (!_lastSpeedTestSucceeded || SelectedDrive == null)
+        if (_disposed || !_lastSpeedTestSucceeded || SelectedDrive == null)
             return;
 
         // Then run health check
@@ -289,7 +309,7 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RunSpeedTestAsync()
     {
-        if (IsTesting || IsLoading) return;
+        if (_disposed || IsTesting || IsLoading) return;
 
         _lastSpeedTestSucceeded = false;
         _lastSpeedTestSlow = false;
@@ -308,8 +328,7 @@ public partial class StorageTestViewModel : ObservableObject
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
         IsTesting = true;
         TestProgress = 0;
         ReadSpeed = 0;
@@ -323,6 +342,7 @@ public partial class StorageTestViewModel : ObservableObject
             // Progress indicator while actual test runs
             _ = UpdateProgressAsync(cts.Token);
             var result = await _storageService.RunSpeedTestAsync(SelectedDrive.Letter, cts.Token);
+            if (_disposed || cts.IsCancellationRequested) return;
             cts.Cancel(); // Stop progress indicator
 
             ReadSpeed = result.ReadMBps;
@@ -358,10 +378,10 @@ public partial class StorageTestViewModel : ObservableObject
         }
         finally
         {
-            IsTesting = false;
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+                IsTesting = false;
         }
     }
 
@@ -383,7 +403,11 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private async Task CheckHealthAsync()
     {
-        if (SelectedDrive == null || IsTesting || IsLoading) return;
+        if (_disposed || SelectedDrive == null || IsTesting || IsLoading) return;
+
+        var cts = new CancellationTokenSource();
+        var oldCts = Interlocked.Exchange(ref _cts, cts);
+        CancelSafe(oldCts);
 
         IsTesting = true;
         StatusMessage = L("storage.readingSmart");
@@ -396,7 +420,10 @@ public partial class StorageTestViewModel : ObservableObject
             IsHDD = SelectedDrive.Type.Contains("HDD");
 
             // Read real SMART data using SmartDataService
-            await ReadRealSMARTDataAsync();
+            await ReadRealSMARTDataAsync(cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            if (_disposed) return;
+
             HasSMARTData = true;
 
             // Generate Expert Assessment
@@ -422,13 +449,20 @@ public partial class StorageTestViewModel : ObservableObject
             // Get AI Advice asynchronously
             _ = GetAiAdviceAsync();
         }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = L("storage.testStopped");
+        }
         catch (Exception ex)
         {
             StatusMessage = string.Format(L("common.errorFormat"), ex.Message);
         }
         finally
         {
-            IsTesting = false;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
+            cts.Dispose();
+            if (cleared)
+                IsTesting = false;
         }
     }
 
@@ -472,12 +506,16 @@ public partial class StorageTestViewModel : ObservableObject
         TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, $"{speedPart}{healthPart}");
     }
 
-    private async Task ReadRealSMARTDataAsync()
+    private async Task ReadRealSMARTDataAsync(CancellationToken ct = default)
     {
         if (SelectedDrive == null) return;
+        ct.ThrowIfCancellationRequested();
+        var driveLetter = SelectedDrive.Letter;
         
         // Use WMI-based SmartDataService (no third-party install required)
-        var smartData = await Task.Run(() => SmartDataService.GetSmartData(SelectedDrive.Letter));
+        var smartData = await Task.Run(() => SmartDataService.GetSmartData(driveLetter), ct);
+        ct.ThrowIfCancellationRequested();
+        if (_disposed) return;
         
         if (smartData != null)
         {
@@ -606,7 +644,7 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private void StopTest()
     {
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
     }
 
     private async Task GetAiAdviceAsync()
@@ -679,7 +717,7 @@ public partial class StorageTestViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshDrivesAsync()
     {
-        if (IsLoading) return; // Prevent multiple loads
+        if (_disposed || IsLoading) return; // Prevent multiple loads
         
         try
         {
@@ -690,6 +728,15 @@ public partial class StorageTestViewModel : ObservableObject
             StatusMessage = string.Format(L("storage.scanError"), ex.Message);
             IsLoading = false;
         }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        var cts = Interlocked.Exchange(ref _cts, null);
+        CancelSafe(cts);
+        GC.SuppressFinalize(this);
     }
 }
 

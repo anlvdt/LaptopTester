@@ -157,15 +157,19 @@ public class DisplayTestService : IDisplayTestService
                 if (displays.Count == 0)
                 {
                     using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController");
-                    foreach (var video in searcher.Get().Cast<ManagementObject>())
+                    using var videoResults = searcher.Get();
+                    foreach (ManagementObject video in videoResults)
                     {
-                        var name = video["Name"]?.ToString() ?? "Unknown";
-                        var width = Convert.ToInt32(video["CurrentHorizontalResolution"] ?? 0);
-                        var height = Convert.ToInt32(video["CurrentVerticalResolution"] ?? 0);
-                        var refresh = Convert.ToInt32(video["CurrentRefreshRate"] ?? 60);
-                        var bits = Convert.ToInt32(video["CurrentBitsPerPixel"] ?? 32);
+                        using (video)
+                        {
+                            var name = video["Name"]?.ToString() ?? "Unknown";
+                            var width = Convert.ToInt32(video["CurrentHorizontalResolution"] ?? 0);
+                            var height = Convert.ToInt32(video["CurrentVerticalResolution"] ?? 0);
+                            var refresh = Convert.ToInt32(video["CurrentRefreshRate"] ?? 60);
+                            var bits = Convert.ToInt32(video["CurrentBitsPerPixel"] ?? 32);
 
-                        displays.Add(new DisplayInfo(name, width, height, refresh, bits, displays.Count == 0));
+                            displays.Add(new DisplayInfo(name, width, height, refresh, bits, displays.Count == 0));
+                        }
                     }
                 }
 

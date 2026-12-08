@@ -156,7 +156,9 @@ public class TestHistoryService : ITestHistoryService
 
             Directory.CreateDirectory(_historyFolder);
             var json = JsonSerializer.Serialize(session, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(filePath, json);
+            var tempPath = filePath + ".tmp";
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, filePath, overwrite: true);
             lock (_cacheLock)
             {
                 _cachedSessions = null; // Invalidate cache

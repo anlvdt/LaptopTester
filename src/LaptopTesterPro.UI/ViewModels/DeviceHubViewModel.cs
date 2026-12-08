@@ -3,9 +3,10 @@ using LaptopTesterPro.Core.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class DeviceHubViewModel : ObservableObject
+public partial class DeviceHubViewModel : ObservableObject, IDisposable
 {
     private readonly ILocalizationService _localization;
+    private bool _disposed;
 
     // Localized labels - Page header
     [ObservableProperty] private string _title = "";
@@ -54,16 +55,31 @@ public partial class DeviceHubViewModel : ObservableObject
     {
         _localization = localization;
         
-        _localization.LanguageChanged += () => 
-        {
-            System.Windows.Application.Current?.Dispatcher?.Invoke(UpdateLabels);
-        };
+        _localization.LanguageChanged += OnLanguageChanged;
         
         UpdateLabels();
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(UpdateLabels);
+        }
+        else
+        {
+            UpdateLabels();
+        }
     }
     
     private void UpdateLabels()
     {
+        if (_disposed) return;
         // Page header
         Title = _localization.Get("device.title");
         Subtitle = _localization.Get("device.subtitle");
@@ -106,5 +122,13 @@ public partial class DeviceHubViewModel : ObservableObject
         BiosDesc = _localization.Get("deviceHub.biosDescFull");
         PhysicalTitle = _localization.Get("deviceHub.physical");
         PhysicalDesc = _localization.Get("deviceHub.physicalDesc");
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _localization.LanguageChanged -= OnLanguageChanged;
+        GC.SuppressFinalize(this);
     }
 }

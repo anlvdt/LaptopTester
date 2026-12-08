@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using LaptopTesterPro.Core.Services;
@@ -51,6 +51,8 @@ public partial class App : Application
 
     private static Mutex? _mutex;
     private const string MutexName = "LaptopTesterPro_SingleInstance_Mutex";
+    private ILocalizationService? _localization;
+    private readonly CancellationTokenSource _shutdownCts = new();
 
     /// <summary>
     /// Release single-instance mutex early (e.g. before update restart) so the new
@@ -158,6 +160,7 @@ public partial class App : Application
         
         // Subscribe to language changes to update XAML resources
         var localization = Services.GetRequiredService<ILocalizationService>();
+        _localization = localization;
         localization.LanguageChangedWithCode += OnLanguageChanged;
         
         // Set initial language
@@ -242,7 +245,7 @@ public partial class App : Application
             mainWindow.Activate();
             
             // Check for updates after window shows (fire-and-forget with error handling)
-            _ = CheckForUpdatesAsync().ContinueWith(t =>
+            _ = CheckForUpdatesAsync(_shutdownCts.Token).ContinueWith(t =>
             {
                 if (t.IsFaulted)
                 {
@@ -278,6 +281,24 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        try
+        {
+            _shutdownCts.Cancel();
+        }
+        catch { /* ignore */ }
+
+        try
+        {
+            if (_localization != null)
+            {
+                _localization.LanguageChangedWithCode -= OnLanguageChanged;
+                _localization = null;
+            }
+        }
+        catch { /* ignore */ }
+
+        ThemeManager.DetachSystemEvents();
+
         // Dispose all IDisposable singleton services to release hardware handles,
         // WMI watchers, keyboard hooks, LibreHardwareMonitor connections, etc.
         try
@@ -295,6 +316,8 @@ public partial class App : Application
         {
             Log.Error(ex, "OnExit dispose failed");
         }
+
+        try { _shutdownCts.Dispose(); } catch { /* ignore */ }
 
         try
         {
@@ -556,11 +579,18 @@ public partial class App : Application
 
     private void OnLanguageChanged(string langCode)
     {
-        Current.Dispatcher.Invoke(() =>
+        var dispatcher = Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        void Apply()
         {
             CultureFallback.ApplyLocale(langCode);
             LoadLanguageResources(langCode);
-        });
+        }
+
+        if (dispatcher.CheckAccess()) Apply();
+        else dispatcher.BeginInvoke(Apply);
     }
 
     private void LoadLanguageResources(string langCode)
@@ -632,14 +662,17 @@ public partial class App : Application
             });
     }
 
-    private static async Task CheckForUpdatesAsync()
+    private static async Task CheckForUpdatesAsync(CancellationToken ct)
     {
         try
         {
-            await Task.Delay(2500); // Let main UI settle before update check
+            await Task.Delay(2500, ct); // Let main UI settle before update check
+            ct.ThrowIfCancellationRequested();
 
             var updateService = new UpdateService();
             var result = await updateService.CheckForUpdateAsync();
+            if (ct.IsCancellationRequested)
+                return;
 
             Log.Information("Update check: HasUpdate={HasUpdate}, Force={Force}, Error={Error}",
                 result.HasUpdate, result.ForceUpdate, result.ErrorMessage ?? "none");
@@ -650,14 +683,25 @@ public partial class App : Application
             Log.Information("Update available: {Version} ({VersionCode}) — starting auto-apply",
                 result.LatestVersion.Version, result.LatestVersion.VersionCode);
 
+            var dispatcher = Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+                return;
+
             // Show update confirmation dialog; user confirms before downloading/applying.
-            Current.Dispatcher.Invoke(() =>
+            await dispatcher.InvokeAsync(() =>
             {
+                if (ct.IsCancellationRequested || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+                    return;
+
                 try
                 {
+                    var mainWindow = Current?.MainWindow;
+                    if (mainWindow is not { IsLoaded: true })
+                        return;
+
                     var dialog = new Views.UpdateDialog(result.LatestVersion, forceUpdate: result.ForceUpdate)
                     {
-                        Owner = Current.MainWindow,
+                        Owner = mainWindow,
                         Topmost = true
                     };
                     dialog.ShowDialog();
@@ -667,6 +711,10 @@ public partial class App : Application
                     Log.Error(dialogEx, "Auto-update dialog error");
                 }
             });
+        }
+        catch (OperationCanceledException)
+        {
+            // App exiting while startup update check was pending
         }
         catch (Exception ex)
         {

@@ -18,52 +18,68 @@ public partial class InfoDialog : Window
         SetButtons(buttons);
     }
 
+    private Brush ResolveBrush(string key, Brush fallback) =>
+        TryFindResource(key) as Brush
+        ?? Application.Current?.TryFindResource(key) as Brush
+        ?? fallback;
+
+    private string ResolveLabel(string key, string fallback) =>
+        TryFindResource(key) as string
+        ?? Application.Current?.TryFindResource(key) as string
+        ?? fallback;
+
     private void SetIcon(MessageBoxImage icon)
     {
         switch (icon)
         {
             case MessageBoxImage.Error: // Also Hand, Stop
                 IconText.Text = "\uE783"; // ErrorBadge
-                IconText.Foreground = (Brush)FindResource("Error");
+                IconText.Foreground = ResolveBrush("Error", Brushes.Red);
                 break;
             case MessageBoxImage.Question:
                 IconText.Text = "\uE9CE"; // Unknown
-                IconText.Foreground = (Brush)FindResource("Accent");
+                IconText.Foreground = ResolveBrush("Accent", Brushes.Green);
                 break;
             case MessageBoxImage.Warning: // Also Exclamation
                 IconText.Text = "\uE7BA"; // Warning
-                IconText.Foreground = (Brush)FindResource("Warning");
+                IconText.Foreground = ResolveBrush("Warning", Brushes.Orange);
                 break;
             case MessageBoxImage.Information: // Also Asterisk
             default:
                 IconText.Text = "\uE946"; // Info
-                IconText.Foreground = (Brush)FindResource("Info");
+                IconText.Foreground = ResolveBrush("Info", Brushes.DodgerBlue);
                 break;
         }
     }
 
     private void SetButtons(MessageBoxButton buttons)
     {
+        var okText = ResolveLabel("Common.Ok", "OK");
+        var cancelText = ResolveLabel("Export.Cancel", "Cancel");
+        var yesText = ResolveLabel("Confirm.Yes", "Yes");
+        var noText = ResolveLabel("Confirm.No", "No");
+
         switch (buttons)
         {
             case MessageBoxButton.OK:
                 CancelButton.Visibility = Visibility.Collapsed;
-                OkButton.Content = "OK";
+                OkButton.Content = okText;
+                System.Windows.Automation.AutomationProperties.SetName(OkButton, okText);
                 break;
             case MessageBoxButton.OKCancel:
                 CancelButton.Visibility = Visibility.Visible;
-                CancelButton.Content = "Cancel";
-                OkButton.Content = "OK";
+                CancelButton.Content = cancelText;
+                OkButton.Content = okText;
+                System.Windows.Automation.AutomationProperties.SetName(CancelButton, cancelText);
+                System.Windows.Automation.AutomationProperties.SetName(OkButton, okText);
                 break;
             case MessageBoxButton.YesNo:
-                CancelButton.Visibility = Visibility.Visible;
-                CancelButton.Content = "No";
-                OkButton.Content = "Yes";
-                break;
             case MessageBoxButton.YesNoCancel:
                 CancelButton.Visibility = Visibility.Visible;
-                CancelButton.Content = "No";
-                OkButton.Content = "Yes";
+                CancelButton.Content = noText;
+                OkButton.Content = yesText;
+                System.Windows.Automation.AutomationProperties.SetName(CancelButton, noText);
+                System.Windows.Automation.AutomationProperties.SetName(OkButton, yesText);
                 break;
         }
     }
@@ -90,7 +106,9 @@ public partial class InfoDialog : Window
     public static bool? ShowDialog(string title, string message, MessageBoxImage icon = MessageBoxImage.Information, Window? owner = null, MessageBoxButton buttons = MessageBoxButton.OK)
     {
         var dialog = new InfoDialog(title, message, icon, buttons);
-        if (owner != null) dialog.Owner = owner;
+        var resolvedOwner = owner ?? Application.Current?.MainWindow;
+        if (resolvedOwner is { IsLoaded: true })
+            dialog.Owner = resolvedOwner;
         return dialog.ShowDialog();
     }
 }

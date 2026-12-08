@@ -357,7 +357,9 @@
                             <TextBlock Text="{Binding TestResultSummary, FallbackValue='--'}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
                         </Border>
                         <Button Command="{Binding ExportStressTestReportCommand}" Style="{DynamicResource SecondaryButton}"
-                                Padding="12,6" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Right">
+                                Padding="12,6" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Right"
+                                AutomationProperties.Name="{DynamicResource Battery.ExportReport}"
+                                AutomationProperties.AutomationId="BatteryExportReportButton">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <TextBlock Text="{DynamicResource Battery.ExportReport}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
@@ -553,19 +555,21 @@
                                                 <TextBlock Text="{DynamicResource Battery.BaseLoad}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                <CheckBox IsChecked="{Binding EnableCpuLoad}" Foreground="{DynamicResource TextPrimary}" Content="CPU" Margin="0,0,10,0"/>
-                                                <CheckBox IsChecked="{Binding EnableMemoryLoad}" Foreground="{DynamicResource TextPrimary}" Content="RAM" Margin="0,0,8,0"/>
+                                                <CheckBox IsChecked="{Binding EnableCpuLoad}" Foreground="{DynamicResource TextPrimary}" Content="CPU" Margin="0,0,10,0" AutomationProperties.AutomationId="BatteryEnableCpuCheckBox"/>
+                                                <CheckBox IsChecked="{Binding EnableMemoryLoad}" Foreground="{DynamicResource TextPrimary}" Content="RAM" Margin="0,0,8,0" AutomationProperties.AutomationId="BatteryEnableRamCheckBox"/>
                                                 <TextBlock Text="{Binding CpuLoadPercent, StringFormat={}{0}%}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                                <Slider Value="{Binding CpuLoadPercent}" Minimum="10" Maximum="100" Width="140" VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="5"/>
+                                                <Slider Value="{Binding CpuLoadPercent}" Minimum="10" Maximum="100" Width="140" VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="5"
+                                                        AutomationProperties.Name="{DynamicResource Battery.BaseLoad}"
+                                                        AutomationProperties.AutomationId="BatteryCpuLoadSlider"/>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                                                 <TextBlock Text="&#xE771;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                                 <TextBlock Text="{DynamicResource Battery.RealWorkload}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal">
-                                                <CheckBox IsChecked="{Binding EnableBrowserTest}" Foreground="{DynamicResource TextPrimary}" Content="Web" IsEnabled="{Binding HasBrowser}" Margin="0,0,10,0"/>
-                                                <CheckBox IsChecked="{Binding EnableOfficeTest}" Foreground="{DynamicResource TextPrimary}" Content="Office" IsEnabled="{Binding HasOffice}" Margin="0,0,10,0"/>
-                                                <CheckBox IsChecked="{Binding EnableYouTubeTest}" Foreground="{DynamicResource TextPrimary}" Content="YouTube" IsEnabled="{Binding HasBrowser}"/>
+                                                <CheckBox IsChecked="{Binding EnableBrowserTest}" Foreground="{DynamicResource TextPrimary}" Content="Web" IsEnabled="{Binding HasBrowser}" Margin="0,0,10,0" AutomationProperties.AutomationId="BatteryEnableWebCheckBox"/>
+                                                <CheckBox IsChecked="{Binding EnableOfficeTest}" Foreground="{DynamicResource TextPrimary}" Content="Office" IsEnabled="{Binding HasOffice}" Margin="0,0,10,0" AutomationProperties.AutomationId="BatteryEnableOfficeCheckBox"/>
+                                                <CheckBox IsChecked="{Binding EnableYouTubeTest}" Foreground="{DynamicResource TextPrimary}" Content="YouTube" IsEnabled="{Binding HasBrowser}" AutomationProperties.AutomationId="BatteryEnableYouTubeCheckBox"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -584,13 +588,17 @@
                                         <TextBlock Text="{DynamicResource Battery.Checklist}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <Button Grid.Column="2" Command="{Binding AutoConfigureCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,0"
-                                            IsEnabled="{Binding IsAutoConfiguring, Converter={StaticResource InverseBoolConverter}}" Padding="10,6">
+                                            IsEnabled="{Binding IsAutoConfiguring, Converter={StaticResource InverseBoolConverter}}" Padding="10,6"
+                                            AutomationProperties.Name="{DynamicResource Battery.AutoConfig}"
+                                            AutomationProperties.AutomationId="BatteryAutoConfigButton">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                             <TextBlock Text="{DynamicResource Battery.AutoConfig}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Grid.Column="3" Content="{DynamicResource Battery.SelectAll}" Command="{Binding CheckAllItemsCommand}" Style="{DynamicResource SecondaryButton}" Padding="10,6" FontSize="{DynamicResource SmallFontSize}"/>
+                                    <Button Grid.Column="3" Content="{DynamicResource Battery.SelectAll}" Command="{Binding CheckAllItemsCommand}" Style="{DynamicResource SecondaryButton}" Padding="10,6" FontSize="{DynamicResource SmallFontSize}"
+                                            AutomationProperties.Name="{DynamicResource Battery.SelectAll}"
+                                            AutomationProperties.AutomationId="BatterySelectAllButton"/>
                                 </Grid>
                                 <ItemsControl ItemsSource="{Binding ChecklistItems}">
                                     <ItemsControl.ItemsPanel>
@@ -606,7 +614,7 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <CheckBox IsChecked="{Binding IsChecked}" Foreground="{DynamicResource TextPrimary}">
+                                                    <CheckBox IsChecked="{Binding IsChecked}" Foreground="{DynamicResource TextPrimary}" AutomationProperties.Name="{Binding Text}">
                                                         <TextBlock Text="{Binding Text}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
                                                     </CheckBox>
                                                     <Border Grid.Column="1" Background="{DynamicResource WarningSubtle}" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"

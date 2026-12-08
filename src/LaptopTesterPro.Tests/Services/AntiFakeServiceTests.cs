@@ -87,4 +87,51 @@ public class AntiFakeServiceTests
 
         result.Should().BeNull("tier labels do not establish an exact SKU topology");
     }
+
+    [Theory]
+    [InlineData("Intel Core i5", "12th Gen Intel(R) Core(TM) i5-1235U", true)]
+    [InlineData("Intel Core i5 (Detection may be limited by Windows)", "12th Gen Intel(R) Core(TM) i5-1235U", true)]
+    [InlineData("AMD Ryzen 7 5800H", "12th Gen Intel(R) Core(TM) i5-1235U", false)]
+    public void CompareCpuNames_HandlesShortAndDiagnosticSuffixedNames(
+        string wmiName, string truthName, bool expectedMatch)
+    {
+        var method = typeof(AntiFakeService).GetMethod(
+            "CompareCpuNames", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        ((bool)method.Invoke(_service, new object[] { wmiName, truthName })!).Should().Be(expectedMatch);
+    }
+
+    [Fact]
+    public void HardwareTruthSource_ParseSmbios_SupportsType4Length0x1A()
+    {
+        // SMBIOS header (8 bytes) + Type 4 structure (length 0x1A) + 2 strings + end terminator
+        var s1 = System.Text.Encoding.ASCII.GetBytes("GenuineIntel\0");
+        var s2 = System.Text.Encoding.ASCII.GetBytes("Intel(R) Core(TM) i5-8250U\0");
+        var raw = new List<byte>
+        {
+            0, 2, 3, 0, // header metadata
+            0, 0, 0, 0  // table length placeholder
+        };
+
+        var type4 = new byte[0x1A];
+        type4[0] = 4;    // Type 4: Processor Information
+        type4[1] = 0x1A; // SMBIOS 2.1-2.3 formatted length
+        type4[0x07] = 1; // Manufacturer string index
+        type4[0x10] = 2; // Processor Version string index
+        raw.AddRange(type4);
+        raw.AddRange(s1);
+        raw.AddRange(s2);
+        raw.Add(0); // end of string-set
+
+        // End of table (Type 127)
+        raw.AddRange(new byte[] { 127, 4, 0, 0, 0, 0 });
+
+        var tableLen = BitConverter.GetBytes((uint)(raw.Count - 8));
+        var bytes = raw.ToArray();
+        Array.Copy(tableLen, 0, bytes, 4, 4);
+
+        var parsed = HardwareTruthSource.ParseSmbios(bytes);
+        parsed.ProcessorManufacturer.Should().Be("GenuineIntel");
+        parsed.ProcessorVersion.Should().Be("Intel(R) Core(TM) i5-8250U");
+    }
 }

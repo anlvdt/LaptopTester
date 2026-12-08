@@ -32,6 +32,7 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
     private readonly object _lock = new();
     private DateTime _startTime;
     private bool _isRunning;
+    private long _activeSessionGeneration;
 
     // N-key rollover tracking
     private readonly HashSet<int> _currentlyHeldKeys = new();
@@ -151,8 +152,10 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
     public async Task<KeyboardTestReport> StartTestAsync(CancellationToken cancellationToken = default)
     {
+        long sessionGen;
         lock (_lock)
         {
+            sessionGen = ++_activeSessionGeneration;
             _startTime = DateTime.Now;
             _results.Clear();
             _currentlyHeldKeys.Clear();
@@ -183,7 +186,7 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
         }
         finally
         {
-            StopTest();
+            StopTestIfGenerationMatches(sessionGen);
         }
 
         return GetCurrentReport();
@@ -350,15 +353,18 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
             if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
             {
-                // Fn lock detection: if media key received and no F-key yet → Fn lock is OFF
-                if (MediaKeyVkCodes.Contains(vkCode) && !_anyFKeyReceived)
+                // Fn lock detection: synchronize shared flags with StartTestAsync/GetCurrentReport
+                lock (_lock)
                 {
-                    _fnLockWarning = true;
-                }
-                else if (FunctionKeyVkCodes.Contains(vkCode))
-                {
-                    _anyFKeyReceived = true;
-                    _fnLockWarning = false;
+                    if (MediaKeyVkCodes.Contains(vkCode) && !_anyFKeyReceived)
+                    {
+                        _fnLockWarning = true;
+                    }
+                    else if (FunctionKeyVkCodes.Contains(vkCode))
+                    {
+                        _anyFKeyReceived = true;
+                        _fnLockWarning = false;
+                    }
                 }
 
                 RecordKeyPress(vkCode);
@@ -370,7 +376,23 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
                 OnKeyUp?.Invoke(this, vkCode);
             }
         }
-        return CallNextHookEx(_hookId, nCode, wParam, lParam);
+
+        IntPtr hookId;
+        lock (_lock)
+        {
+            hookId = _hookId;
+        }
+        return CallNextHookEx(hookId, nCode, wParam, lParam);
+    }
+
+    private void StopTestIfGenerationMatches(long sessionGen)
+    {
+        lock (_lock)
+        {
+            if (_activeSessionGeneration != sessionGen)
+                return;
+        }
+        StopTest();
     }
 
     private void StopTest()
@@ -380,6 +402,7 @@ public class KeyboardTestService : IKeyboardTestService, IDisposable
 
         lock (_lock)
         {
+            _activeSessionGeneration++;
             newlyStuck = MarkStuckKeysLocked();
             _currentlyHeldKeys.Clear();
             _keyDownTick.Clear();

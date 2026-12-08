@@ -34,13 +34,16 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <RadioButton Content="{DynamicResource Settings.ThemeDarkShort}" IsChecked="{Binding IsThemeDark}" GroupName="ThemeMode"
                                              Style="{DynamicResource TabNav}" Margin="0,0,4,0"
-                                             AutomationProperties.Name="{DynamicResource Settings.ThemeDarkShort}"/>
+                                             AutomationProperties.Name="{DynamicResource Settings.ThemeDarkShort}"
+                                             AutomationProperties.AutomationId="SettingsThemeDarkRadio"/>
                                 <RadioButton Content="{DynamicResource Settings.ThemeLightShort}" IsChecked="{Binding IsThemeLight}" GroupName="ThemeMode"
                                              Style="{DynamicResource TabNav}" Margin="0,0,4,0"
-                                             AutomationProperties.Name="{DynamicResource Settings.ThemeLightShort}"/>
+                                             AutomationProperties.Name="{DynamicResource Settings.ThemeLightShort}"
+                                             AutomationProperties.AutomationId="SettingsThemeLightRadio"/>
                                 <RadioButton Content="{DynamicResource Settings.ThemeSystemShort}" IsChecked="{Binding IsThemeSystem}" GroupName="ThemeMode"
                                              Style="{DynamicResource TabNav}"
-                                             AutomationProperties.Name="{DynamicResource Settings.ThemeSystemShort}"/>
+                                             AutomationProperties.Name="{DynamicResource Settings.ThemeSystemShort}"
+                                             AutomationProperties.AutomationId="SettingsThemeSystemRadio"/>
                             </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
@@ -51,8 +54,10 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Settings.Language}" Style="{DynamicResource CardTitle}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton Content="VI" IsChecked="{Binding IsVietnamese}" GroupName="Language" Style="{DynamicResource TabNav}" Margin="0,0,4,0"/>
-                                <RadioButton Content="EN" IsChecked="{Binding IsEnglish}" GroupName="Language" Style="{DynamicResource TabNav}"/>
+                                <RadioButton Content="VI" IsChecked="{Binding IsVietnamese}" GroupName="Language" Style="{DynamicResource TabNav}" Margin="0,0,4,0"
+                                             AutomationProperties.Name="VI" AutomationProperties.AutomationId="SettingsLangViRadio"/>
+                                <RadioButton Content="EN" IsChecked="{Binding IsEnglish}" GroupName="Language" Style="{DynamicResource TabNav}"
+                                             AutomationProperties.Name="EN" AutomationProperties.AutomationId="SettingsLangEnRadio"/>
                             </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
@@ -65,7 +70,9 @@
                                 <TextBlock Text="{DynamicResource Settings.Onboarding}" Style="{DynamicResource CardTitle}"/>
                                 <TextBlock Text="{DynamicResource Settings.OnboardingDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Content="{DynamicResource Settings.ViewOnboarding}" Command="{Binding OpenOnboardingCommand}" Style="{DynamicResource SecondaryButton}" Padding="10,6" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Settings.ViewOnboarding}" Command="{Binding OpenOnboardingCommand}" Style="{DynamicResource SecondaryButton}" Padding="10,6" VerticalAlignment="Center"
+                                    AutomationProperties.Name="{DynamicResource Settings.ViewOnboarding}"
+                                    AutomationProperties.AutomationId="SettingsOpenOnboardingButton"/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -78,7 +85,9 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Settings.EnableShortcuts}" Style="{DynamicResource CardTitle}"/>
-                            <ToggleButton Grid.Column="1" IsChecked="{Binding EnableKeyboardShortcuts}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"/>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding EnableKeyboardShortcuts}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{DynamicResource Settings.EnableShortcuts}"
+                                          AutomationProperties.AutomationId="SettingsShortcutsToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <UniformGrid Columns="2">
@@ -115,22 +124,30 @@
                                           DisplayMemberPath="DisplayName"
                                           SelectedValuePath="Id"
                                           SelectedValue="{Binding FeedbackCategory, Mode=TwoWay}"
-                                          Style="{DynamicResource DarkComboBox}" MinHeight="34"/>
+                                          Style="{DynamicResource DarkComboBox}" MinHeight="44"
+                                          AutomationProperties.Name="{DynamicResource Settings.FeedbackCategory}"
+                                          AutomationProperties.AutomationId="SettingsFeedbackCategoryComboBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{DynamicResource Settings.FeedbackReplyTo}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
                                 <TextBox Text="{Binding FeedbackReplyToEmail, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="254"/>
+                                         Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="254"
+                                         AutomationProperties.Name="{DynamicResource Settings.FeedbackReplyTo}"
+                                         AutomationProperties.AutomationId="SettingsFeedbackReplyToTextBox"/>
                             </StackPanel>
                         </Grid>
                         <TextBlock Text="{DynamicResource Settings.FeedbackSubject}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
                         <TextBox Text="{Binding FeedbackSubject, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="120" Margin="0,0,0,8"/>
+                                 Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="120" Margin="0,0,0,8"
+                                 AutomationProperties.Name="{DynamicResource Settings.FeedbackSubject}"
+                                 AutomationProperties.AutomationId="SettingsFeedbackSubjectTextBox"/>
                         <TextBlock Text="{DynamicResource Settings.FeedbackMessage}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"/>
                         <TextBox Text="{Binding FeedbackMessage, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{DynamicResource KiroTextBox}" Padding="10,8" MaxLength="5000"
                                  AcceptsReturn="True" TextWrapping="Wrap" Height="92"
-                                 VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                 VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"
+                                 AutomationProperties.Name="{DynamicResource Settings.FeedbackMessage}"
+                                 AutomationProperties.AutomationId="SettingsFeedbackMessageTextBox"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -142,7 +159,9 @@
                             <Button Grid.Column="1" Content="{DynamicResource Settings.FeedbackSend}"
                                     Command="{Binding SendFeedbackCommand}"
                                     Style="{DynamicResource PrimaryButton}" Padding="14,8"
-                                    IsEnabled="{Binding IsSendingFeedback, Converter={StaticResource InverseBoolConverter}}"/>
+                                    IsEnabled="{Binding IsSendingFeedback, Converter={StaticResource InverseBoolConverter}}"
+                                    AutomationProperties.Name="{DynamicResource Settings.FeedbackSend}"
+                                    AutomationProperties.AutomationId="SettingsFeedbackSendButton"/>
                         </Grid>
                         <TextBlock Text="{DynamicResource Settings.FeedbackPrivacy}" Style="{DynamicResource SmallText}"
                                    Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
@@ -163,7 +182,8 @@
                                            Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ToggleButton Grid.Column="1" IsChecked="{Binding EnableAiAdvice}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
-                                          AutomationProperties.Name="{DynamicResource Settings.AiEnable}"/>
+                                          AutomationProperties.Name="{DynamicResource Settings.AiEnable}"
+                                          AutomationProperties.AutomationId="SettingsAiEnableToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10"/>
 
@@ -180,8 +200,9 @@
                                           SelectedValuePath="Id"
                                           SelectedValue="{Binding AiProvider, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Style="{DynamicResource DarkComboBox}"
-                                          MinHeight="34"
-                                          AutomationProperties.Name="{DynamicResource Settings.AiProvider}">
+                                          MinHeight="44"
+                                          AutomationProperties.Name="{DynamicResource Settings.AiProvider}"
+                                          AutomationProperties.AutomationId="SettingsAiProviderComboBox">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding DisplayName}"
@@ -298,7 +319,8 @@
                                     Style="{DynamicResource SecondaryButton}"
                                     Padding="10,5" Margin="0,10,0,0" HorizontalAlignment="Left"
                                     IsEnabled="{Binding IsCheckingUpdate, Converter={StaticResource InverseBoolConverter}}"
-                                    AutomationProperties.Name="{DynamicResource Settings.CheckForUpdate}"/>
+                                    AutomationProperties.Name="{DynamicResource Settings.CheckForUpdate}"
+                                    AutomationProperties.AutomationId="SettingsCheckUpdateButton"/>
                             <TextBlock Text="{Binding UpdateCheckStatus}" Style="{DynamicResource SmallText}"
                                        Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,6,0,0"
                                        Visibility="{Binding UpdateCheckStatus, Converter={StaticResource StringToVisibilityConverter}}"/>
@@ -353,7 +375,9 @@
                                 <TextBlock Text="{DynamicResource Settings.MaskSensitiveData}" Style="{DynamicResource CardTitle}"/>
                                 <TextBlock Text="{DynamicResource Settings.MaskSensitiveDataDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <ToggleButton Grid.Column="1" IsChecked="{Binding MaskSensitiveData}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"/>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding MaskSensitiveData}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{DynamicResource Settings.MaskSensitiveData}"
+                                          AutomationProperties.AutomationId="SettingsMaskSensitiveToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <Grid Margin="0,0,0,8">
@@ -366,7 +390,8 @@
                                 <TextBlock Text="{DynamicResource Settings.ShowPageUsageHintsDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ToggleButton Grid.Column="1" IsChecked="{Binding ShowPageUsageHints}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
-                                          AutomationProperties.Name="{DynamicResource Settings.ShowPageUsageHints}"/>
+                                          AutomationProperties.Name="{DynamicResource Settings.ShowPageUsageHints}"
+                                          AutomationProperties.AutomationId="SettingsPageHintsToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <Grid Margin="0,0,0,8">
@@ -379,12 +404,17 @@
                                 <TextBlock Text="{DynamicResource Settings.UsageMetricsDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ToggleButton Grid.Column="1" IsChecked="{Binding EnableAnonymousUsageMetrics}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
-                                          AutomationProperties.Name="{DynamicResource Settings.UsageMetrics}"/>
+                                          AutomationProperties.Name="{DynamicResource Settings.UsageMetrics}"
+                                          AutomationProperties.AutomationId="SettingsUsageMetricsToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="{DynamicResource Settings.OpenFolder}" Command="{Binding OpenDataFolderCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6"/>
-                            <Button Content="{DynamicResource Settings.ClearHistory}" Command="{Binding ClearHistoryCommand}" Style="{DynamicResource DangerButton}" Padding="10,6"/>
+                            <Button Content="{DynamicResource Settings.OpenFolder}" Command="{Binding OpenDataFolderCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6"
+                                    AutomationProperties.Name="{DynamicResource Settings.OpenFolder}"
+                                    AutomationProperties.AutomationId="SettingsOpenFolderButton"/>
+                            <Button Content="{DynamicResource Settings.ClearHistory}" Command="{Binding ClearHistoryCommand}" Style="{DynamicResource DangerButton}" Padding="10,6"
+                                    AutomationProperties.Name="{DynamicResource Settings.ClearHistory}"
+                                    AutomationProperties.AutomationId="SettingsClearHistoryButton"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

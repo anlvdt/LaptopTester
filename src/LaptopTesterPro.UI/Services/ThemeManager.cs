@@ -128,7 +128,7 @@ public static class ThemeManager
         }
 
         var app = Application.Current;
-        if (app?.Dispatcher == null || app.Dispatcher.HasShutdownStarted)
+        if (app?.Dispatcher == null || app.Dispatcher.HasShutdownStarted || app.Dispatcher.HasShutdownFinished)
             return;
 
         app.Dispatcher.BeginInvoke(() =>

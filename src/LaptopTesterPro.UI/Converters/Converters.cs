@@ -190,8 +190,8 @@ public class BoolToColorConverter : IValueConverter
         }
 
         // Default: Use themed Success/Surface
-        return b ? (Application.Current.TryFindResource("Success") as Brush ?? Brushes.Green) 
-                 : (Application.Current.TryFindResource("Surface") as Brush ?? Brushes.Gray);
+        return b ? (Application.Current?.TryFindResource("Success") as Brush ?? Brushes.Green) 
+                 : (Application.Current?.TryFindResource("Surface") as Brush ?? Brushes.Gray);
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -213,8 +213,8 @@ public class HealthToColorConverter : IValueConverter
             _ => "Error"
         };
 
-        return Application.Current.TryFindResource(resourceKey) as Brush
-            ?? Application.Current.TryFindResource(percent >= 60 ? "Warning" : "Error") as Brush
+        return Application.Current?.TryFindResource(resourceKey) as Brush
+            ?? Application.Current?.TryFindResource(percent >= 60 ? "Warning" : "Error") as Brush
             ?? Brushes.Gray;
     }
 
@@ -235,7 +235,7 @@ public class StatusToColorConverter : IValueConverter
             _ => "TextMuted"
         };
 
-        return Application.Current.TryFindResource(resourceKey) as Brush ?? Brushes.Gray;
+        return Application.Current?.TryFindResource(resourceKey) as Brush ?? Brushes.Gray;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -247,7 +247,7 @@ public class PercentToHeightConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is not double percent) return 0.0;
-        var maxHeight = parameter is string s && double.TryParse(s, out var h) ? h : 100.0;
+        var maxHeight = parameter is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var h) ? h : 100.0;
         return percent * maxHeight;
     }
 
@@ -268,7 +268,7 @@ public class TempToWidthConverter : IMultiValueConverter
         double maxWidth = 100;
         if (values[1] is int w) maxWidth = w;
         else if (values[1] is double dw) maxWidth = dw;
-        else if (values[1] is string s && double.TryParse(s, out var sw)) maxWidth = sw;
+        else if (values[1] is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var sw)) maxWidth = sw;
         
         return Math.Min(maxWidth, Math.Max(0, temp / 100.0 * maxWidth));
     }
@@ -292,7 +292,7 @@ public class HealthToBackgroundConverter : IValueConverter
             _ => "ErrorSubtle"
         };
 
-        return Application.Current.TryFindResource(resourceKey) as Brush ?? Brushes.Transparent;
+        return Application.Current?.TryFindResource(resourceKey) as Brush ?? Brushes.Transparent;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -316,7 +316,7 @@ public class StatusToBackgroundConverter : IValueConverter
         // Special case for skipped to use a gray/neutral background
         if (status == "skipped" || status == "bỏ qua") resourceKey = "BorderActiveBrush";
 
-        return Application.Current.TryFindResource(resourceKey) as Brush ?? Brushes.Transparent;
+        return Application.Current?.TryFindResource(resourceKey) as Brush ?? Brushes.Transparent;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -337,7 +337,7 @@ public class StepToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        if (value is int currentStep && parameter is string stepStr && int.TryParse(stepStr, out int targetStep))
+        if (value is int currentStep && parameter is string stepStr && int.TryParse(stepStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int targetStep))
         {
             return currentStep == targetStep ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -352,11 +352,11 @@ public class GreaterThanConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        if (value is int intValue && parameter is string paramStr && int.TryParse(paramStr, out int threshold))
+        if (value is int intValue && parameter is string paramStr && int.TryParse(paramStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int threshold))
         {
             return intValue > threshold;
         }
-        if (value is double doubleValue && parameter is string paramStr2 && double.TryParse(paramStr2, out double threshold2))
+        if (value is double doubleValue && parameter is string paramStr2 && double.TryParse(paramStr2, NumberStyles.Float, CultureInfo.InvariantCulture, out double threshold2))
         {
             return doubleValue > threshold2;
         }
@@ -424,7 +424,7 @@ public class TempToColorConverter : IValueConverter
             _ => "Error"
         };
 
-        return Application.Current.TryFindResource(resourceKey) as Brush ?? Brushes.Gray;
+        return Application.Current?.TryFindResource(resourceKey) as Brush ?? Brushes.Gray;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -505,7 +505,7 @@ public class ResourceKeyToBrushConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is not string resourceKey || string.IsNullOrEmpty(resourceKey))
-            return Application.Current.TryFindResource("TextMuted") as Brush ?? Brushes.Gray;
+            return Application.Current?.TryFindResource("TextMuted") as Brush ?? Brushes.Gray;
 
         resourceKey = resourceKey switch
         {
@@ -517,7 +517,7 @@ public class ResourceKeyToBrushConverter : IValueConverter
             _ => resourceKey
         };
 
-        return Application.Current.TryFindResource(resourceKey) as Brush ?? Brushes.Gray;
+        return Application.Current?.TryFindResource(resourceKey) as Brush ?? Brushes.Gray;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -545,8 +545,8 @@ public class PercentToArcConverter : IValueConverter
         if (parameter is string s)
         {
             var parts = s.Split(';');
-            if (parts.Length >= 1 && double.TryParse(parts[0], out var r)) radius = r;
-            if (parts.Length >= 2 && double.TryParse(parts[1], out var c)) center = c;
+            if (parts.Length >= 1 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var r)) radius = r;
+            if (parts.Length >= 2 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var c)) center = c;
             else center = radius;
         }
         

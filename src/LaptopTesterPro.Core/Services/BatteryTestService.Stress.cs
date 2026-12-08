@@ -45,74 +45,71 @@ public partial class BatteryTestService
                 throw new InvalidOperationException($"Battery too low ({startCharge}%). Need at least 30% for accurate stress test results.");
             }
 
-            // Save and configure system settings via SystemSettingsManager
-            _settingsManager.SaveSystemSettings();
-            _settingsManager.RunPowercfgQuery("/setactive 381b4222-f694-41f0-9685-ff5bb260df2e");
-            _settingsManager.RunPowercfgQuery("/change standby-timeout-dc 0");
-            _settingsManager.RunPowercfgQuery("/change monitor-timeout-dc 0");
-            
-            try
-            {
-                using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
-                foreach (ManagementObject queryObj in searcher.Get())
-                {
-                    queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, 75 });
-                    break;
-                }
-            }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Set brightness 75% failed: {ex.Message}"); }
-
-            _settingsManager.MuteSystemVolume();
-
-            _isStressTestRunning = true;
-            // Force fresh WMI samples at stress start
-            _lastDischargeWmiUtc = DateTime.MinValue;
-            _lastFullChargeWmiUtc = DateTime.MinValue;
-            _cachedFullChargeMWh = 0;
-            while (_workloadService.WorkloadMessages.TryDequeue(out _)) { }
-            var currentTask = _localization.Get("battery.starting");
-            
-            // Start stress threads based on config
-            if (config.EnableCpuLoad)
-            {
-                _stressHelper.StartCpuStress(config.CpuLoadPercent, ct);
-                currentTask = "CPU Load";
-            }
-            if (config.EnableMemoryLoad)
-            {
-                _stressHelper.StartMemoryStress(ct);
-                currentTask = "Memory Load";
-            }
-
-            // Start real app workloads — SEQUENTIAL, matching Duy Luân's original:
-            //   while True:
-            //     run_browser_test()
-            //     run_office_test()
-            //     run_youtube_test()
             var workloadTasks = new List<Task>();
-            
-            // Log which workloads are enabled
-            _workloadService.WorkloadMessages.Enqueue($"[Config] Browser={config.EnableBrowserTest}, Office={config.EnableOfficeTest}, YouTube={config.EnableYouTubeTest}, CPU={config.EnableCpuLoad}, Memory={config.EnableMemoryLoad}");
-            
-            // Debug: log active workloads
-            System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Browser={config.EnableBrowserTest}, Office={config.EnableOfficeTest}, YouTube={config.EnableYouTubeTest}");
-            
-            // Run workloads sequentially in a single task (Browser → Office → YouTube → repeat)
-            // This matches the original Python implementation's execution model
-            workloadTasks.Add(_workloadService.RunSequentialWorkloadLoopAsync(config, () => _isStressTestRunning, ct));
-            currentTask = "Workload";
-
-            var taskNames = new List<string>();
-            if (config.EnableCpuLoad) taskNames.Add("CPU");
-            if (config.EnableMemoryLoad) taskNames.Add("RAM");
-            if (config.EnableBrowserTest) taskNames.Add("Browser");
-            if (config.EnableOfficeTest) taskNames.Add("Office");
-            if (config.EnableYouTubeTest) taskNames.Add("YouTube");
-            
-            var taskIndex = 0;
+            var lastEstimatedTotal = TimeSpan.Zero;
 
             try
             {
+                // Save and configure system settings via SystemSettingsManager
+                _settingsManager.SaveSystemSettings();
+                _settingsManager.RunPowercfgQuery("/setactive 381b4222-f694-41f0-9685-ff5bb260df2e");
+                _settingsManager.RunPowercfgQuery("/change standby-timeout-dc 0");
+                _settingsManager.RunPowercfgQuery("/change monitor-timeout-dc 0");
+                
+                try
+                {
+                    using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
+                    using var brightnessResults = searcher.Get();
+                    foreach (ManagementObject queryObj in brightnessResults)
+                    {
+                        using (queryObj)
+                        {
+                            queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, 75 });
+                            break;
+                        }
+                    }
+                }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Set brightness 75% failed: {ex.Message}"); }
+
+                _settingsManager.MuteSystemVolume();
+
+                _isStressTestRunning = true;
+                // Force fresh WMI samples at stress start
+                _lastDischargeWmiUtc = DateTime.MinValue;
+                _lastFullChargeWmiUtc = DateTime.MinValue;
+                _cachedFullChargeMWh = 0;
+                while (_workloadService.WorkloadMessages.TryDequeue(out _)) { }
+                var currentTask = _localization.Get("battery.starting");
+                
+                // Start stress threads based on config
+                if (config.EnableCpuLoad)
+                {
+                    _stressHelper.StartCpuStress(config.CpuLoadPercent, ct);
+                    currentTask = "CPU Load";
+                }
+                if (config.EnableMemoryLoad)
+                {
+                    _stressHelper.StartMemoryStress(ct);
+                    currentTask = "Memory Load";
+                }
+
+                // Log which workloads are enabled
+                _workloadService.WorkloadMessages.Enqueue($"[Config] Browser={config.EnableBrowserTest}, Office={config.EnableOfficeTest}, YouTube={config.EnableYouTubeTest}, CPU={config.EnableCpuLoad}, Memory={config.EnableMemoryLoad}");
+                System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Browser={config.EnableBrowserTest}, Office={config.EnableOfficeTest}, YouTube={config.EnableYouTubeTest}");
+                
+                // Run workloads sequentially in a single task (Browser → Office → YouTube → repeat)
+                workloadTasks.Add(_workloadService.RunSequentialWorkloadLoopAsync(config, () => _isStressTestRunning, ct));
+                currentTask = "Workload";
+
+                var taskNames = new List<string>();
+                if (config.EnableCpuLoad) taskNames.Add("CPU");
+                if (config.EnableMemoryLoad) taskNames.Add("RAM");
+                if (config.EnableBrowserTest) taskNames.Add("Browser");
+                if (config.EnableOfficeTest) taskNames.Add("Office");
+                if (config.EnableYouTubeTest) taskNames.Add("YouTube");
+                
+                var taskIndex = 0;
+
                 // Send initial progress immediately so UI updates from "Đang tính..." right away
                 {
                     GetSystemPowerStatus(out var initStatus);
@@ -126,16 +123,21 @@ public partial class BatteryTestService
                     try
                     {
                         using var qs = new ManagementObjectSearcher("SELECT FullChargeCapacity FROM Win32_Battery");
-                        foreach (var d in qs.Get().Cast<ManagementObject>())
+                        using var qResults = qs.Get();
+                        foreach (ManagementObject d in qResults)
                         {
-                            var v = Convert.ToDouble(d["FullChargeCapacity"] ?? 0);
-                            if (v > 0) { quickCapMWh = v; quickCapKnown = true; }
+                            using (d)
+                            {
+                                var v = Convert.ToDouble(d["FullChargeCapacity"] ?? 0);
+                                if (v > 0) { quickCapMWh = v; quickCapKnown = true; }
+                            }
                         }
                     }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Quick FullChargeCapacity query failed: {ex.Message}"); }
                     var quickWh = quickCapMWh / 1000.0;
                     var quickTotal = TimeSpan.FromHours(quickWh / 17.5);
                     var quickRemaining = TimeSpan.FromHours(quickWh * initCharge / 100.0 / 17.5);
+                    lastEstimatedTotal = quickTotal;
 
                     var initProgress = new BatteryStressTestProgress(
                         startTime, DateTime.Now, TimeSpan.Zero, startCharge, initCharge, 0,
@@ -202,10 +204,6 @@ public partial class BatteryTestService
                     var logEntry = new BatteryStressLogEntry(currentTime, currentCharge, wattage, currentTask);
                     log.Add(logEntry);
 
-                    // Calculate estimated runtime — multiple strategies, best wins
-                    // Strategy inspired by laptop_battery_test (Duy Luân): the original repo
-                    // only logs battery % + timestamp, then calculates runtime from the log.
-                    // We do the same but in real-time.
                     TimeSpan estimatedTotal = TimeSpan.Zero;
                     TimeSpan estimatedRemaining = TimeSpan.Zero;
                     
@@ -249,40 +247,35 @@ public partial class BatteryTestService
                     }
                     
                     // Strategy 4 (last resort): capacity-based rough estimate
-                    // Many laptops don't report wattage via WMI and BatteryLifeTime may be
-                    // unavailable early on. Use known capacity + typical power draw to give
-                    // the user *something* instead of "Đang tính..." forever.
                     bool roughEstimate = false;
                     if (estimatedTotal == TimeSpan.Zero)
                     {
                         double capacityMWh = 0;
-
-                        // Try root\wmi first (more accurate)
                         capacityMWh = await GetBatteryFullChargedCapacityMWhAsync(ct).ConfigureAwait(false);
 
-                        // Fallback: try Win32_Battery (standard WMI, always available)
                         if (capacityMWh <= 0)
                         {
                             try
                             {
                                 using var batSearcher = new ManagementObjectSearcher("SELECT FullChargeCapacity FROM Win32_Battery");
-                                foreach (var data in batSearcher.Get().Cast<ManagementObject>())
+                                using var batResults = batSearcher.Get();
+                                foreach (ManagementObject data in batResults)
                                 {
-                                    capacityMWh = Convert.ToDouble(data["FullChargeCapacity"] ?? 0);
+                                    using (data)
+                                    {
+                                        capacityMWh = Convert.ToDouble(data["FullChargeCapacity"] ?? 0);
+                                    }
                                 }
                             }
                             catch (Exception ex) { Debug.WriteLine($"[BatteryTestService] Win32_Battery FullChargeCapacity query failed: {ex.Message}"); }
                         }
 
-                        // Last resort: assume typical 50Wh laptop battery — flagged so
-                        // the UI shows this as an assumption, not a measurement.
                         if (capacityMWh <= 0)
                         {
                             capacityMWh = 50000; // 50Wh in mWh
                             roughEstimate = true;
                         }
                         
-                        // Typical laptop power draw under mixed workload: ~15-20W
                         const double typicalPowerW = 17.5;
                         var capacityWh = capacityMWh / 1000.0;
                         var runtimeHours = capacityWh / typicalPowerW;
@@ -295,14 +288,15 @@ public partial class BatteryTestService
                     }
 
                     // SAFETY NET: if all strategies failed, force a rough estimate
-                    // This should never happen after Strategy 4, but just in case
                     if (estimatedTotal == TimeSpan.Zero && currentCharge > 0)
                     {
-                        // Assume 50Wh battery, 17.5W typical draw → ~2.86h total
                         roughEstimate = true;
                         estimatedTotal = TimeSpan.FromHours(2.86);
                         estimatedRemaining = TimeSpan.FromHours(2.86 * currentCharge / 100.0);
                     }
+
+                    if (estimatedTotal > TimeSpan.Zero)
+                        lastEstimatedTotal = estimatedTotal;
 
                     var progress = new BatteryStressTestProgress(
                         startTime,
@@ -335,7 +329,7 @@ public partial class BatteryTestService
                         break;
                     }
 
-                    await Task.Delay(config.IntervalSeconds * 1000, ct);
+                    await Task.Delay(Math.Max(100, config.IntervalSeconds * 1000), ct);
                 }
             }
             finally
@@ -343,7 +337,7 @@ public partial class BatteryTestService
                 _isStressTestRunning = false;
                 StopStressThreads();
 
-                // Final save with completed status
+                // Final save with completed status (preserve last measured/estimated runtime when < 1% drained)
                 GetSystemPowerStatus(out var finalStatus);
                 var finalCharge = BatteryHealthMath.SanitizeChargePercent(finalStatus.BatteryLifePercent);
                 if (finalCharge < 0) finalCharge = startCharge;
@@ -356,6 +350,9 @@ public partial class BatteryTestService
                     var rate = finalDrained / finalElapsed.TotalMinutes;
                     if (rate > 0) finalEstTotal = TimeSpan.FromMinutes(100 / rate);
                 }
+                if (finalEstTotal == TimeSpan.Zero)
+                    finalEstTotal = lastEstimatedTotal;
+
                 try
                 {
                     var finalProgress = new BatteryStressTestProgress(

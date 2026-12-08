@@ -638,6 +638,10 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
     public void Dispose()
     {
+        _isStressTestRunning = false;
+        _stressHelper.StopAll();
+        _workloadService.Dispose();
+        _settingsManager.RestoreSystemSettings();
         _testLock.Dispose();
         GC.SuppressFinalize(this);
     }

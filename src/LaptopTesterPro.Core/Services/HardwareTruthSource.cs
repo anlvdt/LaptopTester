@@ -128,13 +128,13 @@ public static class HardwareTruthSource
                 return null;
 
             var size = GetSystemFirmwareTable(RsmbSignature, 0, IntPtr.Zero, 0);
-            if (size == 0) return null;
+            if (size == 0 || size > int.MaxValue) return null;
 
             var buffer = Marshal.AllocHGlobal((int)size);
             try
             {
                 var written = GetSystemFirmwareTable(RsmbSignature, 0, buffer, size);
-                if (written == 0) return null;
+                if (written == 0 || written > size) return null;
 
                 var data = new byte[written];
                 Marshal.Copy(buffer, data, 0, (int)written);
@@ -166,9 +166,9 @@ public static class HardwareTruthSource
         if (raw.Length < 8)
             return new SmbiosIdentity(null, null, null, null, null, null, null, null);
 
-        int tableLen = BitConverter.ToInt32(raw, 4);
+        uint tableLen = BitConverter.ToUInt32(raw, 4);
         int offset = 8;
-        int end = Math.Min(raw.Length, 8 + tableLen);
+        int end = (int)Math.Min(raw.Length, 8L + tableLen);
 
         string? biosVersion = null, biosVendor = null, biosDate = null;
         string? sysMfg = null, sysProduct = null, sysSerial = null, sysUuid = null;
@@ -212,7 +212,7 @@ public static class HardwareTruthSource
                 // 0x04 manufacturer, 0x05 product
                 boardProduct = GetString(strings, raw[offset + 0x05]);
             }
-            else if (type == 4 && length >= 0x21 && procVersion == null) // Processor (first socket)
+            else if (type == 4 && length >= 0x1A && procVersion == null) // Processor (SMBIOS 2.0+ Type 4 >= 0x1A)
             {
                 // 0x07 Manufacturer (string), 0x10 Processor Version (string)
                 procMfg = GetString(strings, raw[offset + 0x07]);

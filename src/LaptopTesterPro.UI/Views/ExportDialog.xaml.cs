@@ -78,7 +78,9 @@ public partial class ExportDialog : Window
         if (IncludeNotes) size += 2;
         if (IsBlackAndWhite && SelectedFormat == ExportFormat.PDF) size -= 10;
         
-        EstimatedSizeText.Text = $"Estimated size: ~{Math.Max(5, size)} KB";
+        var kb = Math.Max(5, size);
+        var fmt = TryFindResource("Export.EstimatedSizeFormat") as string ?? "Estimated size: ~{0} KB";
+        EstimatedSizeText.Text = string.Format(fmt, kb);
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)

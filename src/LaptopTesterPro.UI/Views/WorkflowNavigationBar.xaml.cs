@@ -322,10 +322,12 @@ public partial class WorkflowNavigationBar : UserControl
 
             await Task.Delay(50).ConfigureAwait(true);
 
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
             var vm = _mainViewModel;
             _ = Dispatcher.BeginInvoke(new Action(() =>
             {
-                vm.NavigateToCommand.Execute(target);
+                if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                    vm.NavigateToCommand.Execute(target);
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception ex)
@@ -372,10 +374,12 @@ public partial class WorkflowNavigationBar : UserControl
 
             await Task.Delay(50).ConfigureAwait(true);
 
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
             var vm = _mainViewModel;
             _ = Dispatcher.BeginInvoke(new Action(() =>
             {
-                vm.NavigateToCommand.Execute(target);
+                if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                    vm.NavigateToCommand.Execute(target);
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception ex)
@@ -422,10 +426,12 @@ public partial class WorkflowNavigationBar : UserControl
 
             await Task.Delay(50).ConfigureAwait(true);
 
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
             var vm = _mainViewModel;
             _ = Dispatcher.BeginInvoke(new Action(() =>
             {
-                vm.NavigateToCommand.Execute(target);
+                if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                    vm.NavigateToCommand.Execute(target);
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception ex)
@@ -448,9 +454,10 @@ public partial class WorkflowNavigationBar : UserControl
     {
         try
         {
-            var title = _localization?.Get("app.errorTitle");
-            if (string.IsNullOrEmpty(title) || title == "app.errorTitle") title = "Error";
-            MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+            var title = TryFindResource("Common.ErrorTitle") as string
+                ?? _localization?.Get("Common.ErrorTitle");
+            if (string.IsNullOrEmpty(title) || title == "Common.ErrorTitle") title = "Error";
+            InfoDialog.ShowDialog(title, ex.Message, MessageBoxImage.Error, Window.GetWindow(this), MessageBoxButton.OK);
         }
         catch
         {

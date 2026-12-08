@@ -167,18 +167,33 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
     private void OnDeviceConnected(object? sender, USBDeviceInfo device)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+
+        void Apply()
         {
             if (_disposed) return;
             ConnectedDevices.Add(new USBDeviceDisplay(device.Name, device.PortName, device.Speed, device.Manufacturer));
             StatusMessage = string.Format(L("usb.newDevice"), device.Name);
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
     }
 
     private void OnDeviceDisconnected(object? sender, USBDeviceInfo device)
     {
         if (_disposed) return;
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+
+        void Apply()
         {
             if (_disposed) return;
             var existing = ConnectedDevices.FirstOrDefault(d => d.Name == device.Name);
@@ -187,7 +202,20 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
                 ConnectedDevices.Remove(existing);
             }
             StatusMessage = string.Format(L("usb.disconnected"), device.Name);
-        });
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
     }
 
     public void Dispose()

@@ -88,7 +88,7 @@ public partial class SmartDataService
         }
         
         // === NVMe: AvailableSpare vs Threshold (CRITICAL indicator) ===
-        if (data.IsNVMe && data.AvailableSpare > 0 && data.AvailableSpareThreshold > 0)
+        if (data.IsNVMe && data.AvailableSpare >= 0 && data.AvailableSpareThreshold > 0)
         {
             if (data.AvailableSpare <= data.AvailableSpareThreshold)
             {
@@ -239,6 +239,7 @@ public class SmartData
     
     // NVMe specific
     public int AvailableSpare { get; set; } = 100;
+    internal bool HasAvailableSpare { get; set; }
     public int AvailableSpareThreshold { get; set; } = 10;
     public int PercentageUsed { get; set; }
     public int WarningTemp { get; set; } = 70;

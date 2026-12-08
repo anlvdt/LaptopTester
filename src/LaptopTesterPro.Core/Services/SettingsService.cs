@@ -162,19 +162,22 @@ public class SettingsService : ISettingsService
 
     public void Load()
     {
-        try
+        lock (_saveLock)
         {
-            if (File.Exists(_settingsPath))
+            try
             {
-                var json = File.ReadAllText(_settingsPath);
-                Settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
-                Settings.CloudflareApiToken = UnprotectToken(Settings.CloudflareApiToken);
+                if (File.Exists(_settingsPath))
+                {
+                    var json = File.ReadAllText(_settingsPath);
+                    Settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                    Settings.CloudflareApiToken = UnprotectToken(Settings.CloudflareApiToken);
+                }
             }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] Load failed: {ex.Message}");
-            Settings = new AppSettings();
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[SettingsService] Load failed: {ex.Message}");
+                Settings = new AppSettings();
+            }
         }
     }
     
@@ -185,29 +188,32 @@ public class SettingsService : ISettingsService
     public void RefreshFromEnvironment()
     {
         var changed = false;
-        
-        void Apply(string? envValue, Action<string> set, Func<string> get)
-        {
-            if (!string.IsNullOrEmpty(envValue) && get() != envValue)
-            {
-                set(envValue);
-                changed = true;
-            }
-        }
 
-        Apply(Environment.GetEnvironmentVariable("AI_PROVIDER") ?? Environment.GetEnvironmentVariable("LTP_AI_PROVIDER"),
-            v => Settings.AiProvider = v, () => Settings.AiProvider);
-        Apply(Environment.GetEnvironmentVariable("AI_MODEL") ?? Environment.GetEnvironmentVariable("LTP_AI_MODEL"),
-            v => Settings.AiModel = v, () => Settings.AiModel);
-        Apply(Environment.GetEnvironmentVariable("AI_BASE_URL") ?? Environment.GetEnvironmentVariable("LTP_AI_BASE_URL"),
-            v => Settings.AiBaseUrl = v, () => Settings.AiBaseUrl);
-        Apply(Environment.GetEnvironmentVariable("CF_ACCOUNT_ID"),
-            v => Settings.CloudflareAccountId = v, () => Settings.CloudflareAccountId);
-        Apply(
-            Environment.GetEnvironmentVariable("AI_API_KEY")
-            ?? Environment.GetEnvironmentVariable("LTP_AI_API_KEY")
-            ?? Environment.GetEnvironmentVariable("CF_API_TOKEN"),
-            v => Settings.CloudflareApiToken = v, () => Settings.CloudflareApiToken);
+        lock (_saveLock)
+        {
+            void Apply(string? envValue, Action<string> set, Func<string> get)
+            {
+                if (!string.IsNullOrEmpty(envValue) && get() != envValue)
+                {
+                    set(envValue);
+                    changed = true;
+                }
+            }
+
+            Apply(Environment.GetEnvironmentVariable("AI_PROVIDER") ?? Environment.GetEnvironmentVariable("LTP_AI_PROVIDER"),
+                v => Settings.AiProvider = v, () => Settings.AiProvider);
+            Apply(Environment.GetEnvironmentVariable("AI_MODEL") ?? Environment.GetEnvironmentVariable("LTP_AI_MODEL"),
+                v => Settings.AiModel = v, () => Settings.AiModel);
+            Apply(Environment.GetEnvironmentVariable("AI_BASE_URL") ?? Environment.GetEnvironmentVariable("LTP_AI_BASE_URL"),
+                v => Settings.AiBaseUrl = v, () => Settings.AiBaseUrl);
+            Apply(Environment.GetEnvironmentVariable("CF_ACCOUNT_ID"),
+                v => Settings.CloudflareAccountId = v, () => Settings.CloudflareAccountId);
+            Apply(
+                Environment.GetEnvironmentVariable("AI_API_KEY")
+                ?? Environment.GetEnvironmentVariable("LTP_AI_API_KEY")
+                ?? Environment.GetEnvironmentVariable("CF_API_TOKEN"),
+                v => Settings.CloudflareApiToken = v, () => Settings.CloudflareApiToken);
+        }
         
         if (changed)
         {

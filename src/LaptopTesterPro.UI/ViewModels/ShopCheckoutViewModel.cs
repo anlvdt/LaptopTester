@@ -105,18 +105,18 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
     private void OnLanguageChanged()
     {
-        if (_disposed) return;
+        if (_disposed || _isDeactivated) return;
         if (_dispatcher.CheckAccess())
         {
             if (!IsRunning)
                 StatusText = L("shopCheckout.ready");
             RefreshModuleTitles();
         }
-        else
+        else if (!_dispatcher.HasShutdownStarted && !_dispatcher.HasShutdownFinished)
         {
             _dispatcher.BeginInvoke(() =>
             {
-                if (_disposed) return;
+                if (_disposed || _isDeactivated) return;
                 if (!IsRunning)
                     StatusText = L("shopCheckout.ready");
                 RefreshModuleTitles();
@@ -174,10 +174,17 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         if (value) IsSellMode = false;
     }
 
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     [RelayCommand]
     private async Task StartSuiteAsync()
     {
-        if (IsRunning) return;
+        if (_disposed || IsRunning) return;
 
         _isDeactivated = false;
         CurrentStep = 2;
@@ -193,8 +200,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        CancelSafe(oldCts);
 
         var request = new ShopCheckoutRequest(
             Mode: IsBuyMode ? ShopCheckoutMode.Buy : ShopCheckoutMode.Sell,
@@ -208,6 +214,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             var session = await _checkoutService.RunAsync(request, progress, cts.Token)
                 .ConfigureAwait(true);
 
+            if (_isDeactivated || _disposed)
+                return;
+
             ApplySession(session);
             CurrentStep = 3;
             StatusText = L("shopCheckout.verdictReady");
@@ -215,6 +224,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException)
         {
             // Service returns partial session when ≥1 module done; pure cancel (0 modules) throws.
+            if (_isDeactivated || _disposed)
+                return;
             StatusText = L("shopCheckout.cancelled");
             if (!HasSession)
                 CurrentStep = 1;
@@ -233,17 +244,20 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsRunning = false;
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
+            var cleared = Interlocked.CompareExchange(ref _cts, null, cts) == cts;
             cts.Dispose();
+            if (cleared)
+                IsRunning = false;
         }
     }
 
     private void OnProgress(ShopCheckoutProgress p)
     {
+        if (_disposed || _isDeactivated) return;
+
         void Apply()
         {
+            if (_disposed || _isDeactivated) return;
             ProgressPercent = Math.Clamp(p.PercentComplete, 0, 100);
             StatusText = MapProgressMessage(p.ModuleKey, p.Message);
 
@@ -272,7 +286,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         }
 
         if (_dispatcher.CheckAccess()) Apply();
-        else _dispatcher.Invoke(Apply);
+        else if (!_dispatcher.HasShutdownStarted && !_dispatcher.HasShutdownFinished)
+            _dispatcher.BeginInvoke(Apply);
     }
 
     private string MapProgressMessage(string moduleKey, string fallback) => moduleKey switch
@@ -402,8 +417,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             L("shopCheckout.cancelNo"),
             Application.Current?.MainWindow);
 
-        if (!confirmed) return;
-        _cts?.Cancel();
+        if (!confirmed || !IsRunning || _isDeactivated || _disposed) return;
+        CancelSafe(Volatile.Read(ref _cts));
         StatusText = L("shopCheckout.cancelling");
     }
 
@@ -786,7 +801,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     public void Deactivate()
     {
         _isDeactivated = true;
-        _cts?.Cancel();
+        CancelSafe(Volatile.Read(ref _cts));
         if (_localization != null)
             _localization.LanguageChanged -= OnLanguageChanged;
     }
@@ -796,7 +811,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _isDeactivated = true;
-        _cts?.Cancel();
+        var cts = Interlocked.Exchange(ref _cts, null);
+        CancelSafe(cts);
         if (_localization != null)
             _localization.LanguageChanged -= OnLanguageChanged;
         GC.SuppressFinalize(this);

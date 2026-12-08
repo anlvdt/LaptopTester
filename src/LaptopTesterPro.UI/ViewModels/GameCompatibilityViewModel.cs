@@ -7,14 +7,16 @@ using System.Collections.ObjectModel;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
-public partial class GameCompatibilityViewModel : ObservableObject
+public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
 {
-    private readonly IGameCompatibilityService _gameService;
+    private readonly IGameCompatibilityService? _gameService;
     private readonly IHardwareService? _hardwareService;
     private readonly ILocalizationService? _localization;
     private readonly IAIAdvisorService? _aiAdvisor;
     private bool _hardwareInfoLoaded = false;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
+    private int _isEvaluating;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -100,39 +102,142 @@ public partial class GameCompatibilityViewModel : ObservableObject
 
     private async Task LoadHardwareInfoAsync()
     {
+        if (_disposed) return;
         // Prevent multiple simultaneous loads
-        await _loadLock.WaitAsync();
+        try { await _loadLock.WaitAsync(); }
+        catch (ObjectDisposedException) { return; }
+
         try
         {
-            if (_hardwareInfoLoaded) return;
+            if (_disposed || _hardwareInfoLoaded) return;
 
             IsLoading = true;
             StatusMessage = L("gamecompat.loadingHardware");
+            await LoadHardwareInfoCoreAsync();
+        }
+        finally
+        {
+            IsLoading = false;
+            try { _loadLock.Release(); } catch (ObjectDisposedException) { }
+        }
+    }
+
+    private async Task LoadHardwareInfoCoreAsync()
+    {
+        if (_disposed || _hardwareInfoLoaded) return;
+        try
+        {
+            if (_hardwareService == null)
+            {
+                StatusMessage = string.Format(L("common.serviceUnavailable"), "Hardware");
+                return;
+            }
+
+            var cpuInfo = await _hardwareService.GetCpuInfoAsync();
+            var gpuList = await _hardwareService.GetGpuInfoAsync();
+            var ramInfo = await _hardwareService.GetRamInfoAsync();
+            if (_disposed) return;
+            
+            CpuName = cpuInfo.Name;
+            GpuName = gpuList.FirstOrDefault()?.Name ?? "Unknown GPU";
+            RamGB = (int)(ramInfo.TotalCapacity / 1024 / 1024 / 1024);
+            StorageGB = 500; // Default, user can adjust
+
+            // Estimate scores
+            if (_gameService != null)
+            {
+                CpuScore = _gameService.EstimateCpuScore(CpuName);
+                GpuScore = _gameService.EstimateGpuScore(GpuName);
+            }
+
+            _hardwareInfoLoaded = true;
+            StatusMessage = string.Format(L("gamecompat.scoreInfo"), CpuScore.ToString("N0"), GpuScore.ToString("N0"));
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task EvaluateGamesAsync()
+    {
+        if (_disposed) return;
+        if (_gameService == null)
+        {
+            StatusMessage = string.Format(L("common.serviceUnavailable"), "GameCompatibility");
+            return;
+        }
+        if (Interlocked.CompareExchange(ref _isEvaluating, 1, 0) != 0)
+            return;
+
+        try
+        {
+            try { await _loadLock.WaitAsync(); }
+            catch (ObjectDisposedException) { return; }
 
             try
             {
-                if (_hardwareService == null)
+                if (_disposed) return;
+                IsLoading = true;
+                StatusMessage = L("gamecompat.evaluating");
+
+                // Ensure hardware info is loaded and scores are calculated
+                if (!_hardwareInfoLoaded && (CpuScore == 0 || GpuScore == 0))
                 {
-                    StatusMessage = string.Format(L("common.serviceUnavailable"), "Hardware");
-                    IsLoading = false;
-                    return;
+                    StatusMessage = L("gamecompat.readingHardware");
+                    await LoadHardwareInfoCoreAsync();
                 }
 
-                var cpuInfo = await _hardwareService.GetCpuInfoAsync();
-                var gpuList = await _hardwareService.GetGpuInfoAsync();
-                var ramInfo = await _hardwareService.GetRamInfoAsync();
-                
-                CpuName = cpuInfo.Name;
-                GpuName = gpuList.FirstOrDefault()?.Name ?? "Unknown GPU";
-                RamGB = (int)(ramInfo.TotalCapacity / 1024 / 1024 / 1024);
-                StorageGB = 500; // Default, user can adjust
+                // Double-check scores are valid
+                if (CpuScore == 0)
+                {
+                    CpuScore = _gameService.EstimateCpuScore(CpuName);
+                }
+                if (GpuScore == 0)
+                {
+                    GpuScore = _gameService.EstimateGpuScore(GpuName);
+                }
 
-                // Estimate scores
-                CpuScore = _gameService.EstimateCpuScore(CpuName);
-                GpuScore = _gameService.EstimateGpuScore(GpuName);
+                StatusMessage = L("gamecompat.evaluating");
 
-                _hardwareInfoLoaded = true;
-                StatusMessage = string.Format(L("gamecompat.scoreInfo"), CpuScore.ToString("N0"), GpuScore.ToString("N0"));
+                var cpuScore = CpuScore;
+                var gpuScore = GpuScore;
+                var ramGb = RamGB;
+                var storageGb = StorageGB;
+                var results = await Task.Run(() => _gameService.EvaluateAllGames(cpuScore, gpuScore, ramGb, storageGb));
+                if (_disposed) return;
+
+                void ApplyResults()
+                {
+                    if (_disposed) return;
+                    AllResults.Clear();
+                    foreach (var result in results)
+                    {
+                        AllResults.Add(result);
+                    }
+
+                    PlayableCount = results.Count(r => r.Playability >= GamePlayability.Playable);
+                    ApplyFilter();
+                }
+
+                var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                if (dispatcher != null &&
+                    !dispatcher.HasShutdownStarted &&
+                    !dispatcher.HasShutdownFinished &&
+                    !dispatcher.CheckAccess())
+                {
+                    await dispatcher.InvokeAsync(ApplyResults);
+                }
+                else
+                {
+                    ApplyResults();
+                }
+
+                StatusMessage = string.Format(L("gamecompat.canPlay"), PlayableCount, TotalGames);
+
+                // Get AI Advice asynchronously
+                _ = GetAiAdviceAsync();
             }
             catch (Exception ex)
             {
@@ -141,70 +246,12 @@ public partial class GameCompatibilityViewModel : ObservableObject
             finally
             {
                 IsLoading = false;
+                try { _loadLock.Release(); } catch (ObjectDisposedException) { }
             }
         }
         finally
         {
-            _loadLock.Release();
-        }
-    }
-
-    [RelayCommand]
-    private async Task EvaluateGamesAsync()
-    {
-        IsLoading = true;
-        StatusMessage = L("gamecompat.evaluating");
-
-        try
-        {
-            // Ensure hardware info is loaded and scores are calculated
-            if (CpuScore == 0 || GpuScore == 0)
-            {
-                StatusMessage = L("gamecompat.readingHardware");
-                await LoadHardwareInfoAsync();
-            }
-
-            // Double-check scores are valid
-            if (CpuScore == 0)
-            {
-                CpuScore = _gameService.EstimateCpuScore(CpuName);
-            }
-            if (GpuScore == 0)
-            {
-                GpuScore = _gameService.EstimateGpuScore(GpuName);
-            }
-
-            StatusMessage = L("gamecompat.evaluating");
-
-            await Task.Run(() =>
-            {
-                var results = _gameService.EvaluateAllGames(CpuScore, GpuScore, RamGB, StorageGB);
-                
-                System.Windows.Application.Current?.Dispatcher.Invoke(() =>
-                {
-                    AllResults.Clear();
-                    foreach (var result in results)
-                    {
-                        AllResults.Add(result);
-                    }
-                    
-                    PlayableCount = results.Count(r => r.Playability >= GamePlayability.Playable);
-                    ApplyFilter();
-                });
-            });
-
-            StatusMessage = string.Format(L("gamecompat.canPlay"), PlayableCount, TotalGames);
-            
-            // Get AI Advice asynchronously
-            _ = GetAiAdviceAsync();
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Error: {ex.Message}";
-        }
-        finally
-        {
-            IsLoading = false;
+            Interlocked.Exchange(ref _isEvaluating, 0);
         }
     }
 
@@ -367,6 +414,7 @@ public partial class GameCompatibilityViewModel : ObservableObject
     [RelayCommand]
     private void RefreshScores()
     {
+        if (_gameService == null) return;
         CpuScore = _gameService.EstimateCpuScore(CpuName);
         GpuScore = _gameService.EstimateGpuScore(GpuName);
         StatusMessage = $"CPU: {CpuScore:N0} pts | GPU: {GpuScore:N0} pts";
@@ -375,5 +423,13 @@ public partial class GameCompatibilityViewModel : ObservableObject
     partial void OnSelectedCategoryChanged(string value)
     {
         ApplyFilter();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _loadLock.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

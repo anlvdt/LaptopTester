@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="LaptopTesterPro.UI.Views.CompareView"
+<UserControl x:Class="LaptopTesterPro.UI.Views.CompareView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource AppBackground}"
@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Button Content="&#xE72B;" FontFamily="Segoe MDL2 Assets" Command="{Binding GoBackCommand}" Style="{DynamicResource DarkIconButton}" Width="40" Height="40" Margin="0,0,16,0" ToolTip="{DynamicResource Compare.Back}" AutomationProperties.Name="{DynamicResource Compare.Back}"/>
+            <Button Content="&#xE72B;" FontFamily="Segoe MDL2 Assets" Command="{Binding GoBackCommand}" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" Margin="0,0,16,0" ToolTip="{DynamicResource Compare.Back}" AutomationProperties.Name="{DynamicResource Compare.Back}" AutomationProperties.AutomationId="CompareBackButton"/>
 
             <StackPanel Grid.Column="1">
                 <TextBlock Text="{DynamicResource Compare.Title}" Style="{DynamicResource PageTitle}"/>

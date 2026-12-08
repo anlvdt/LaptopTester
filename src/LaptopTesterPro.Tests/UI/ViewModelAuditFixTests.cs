@@ -10,9 +10,13 @@ using System.Reflection;
 
 namespace LaptopTesterPro.Tests.UI;
 
+[CollectionDefinition("TestResultsStore", DisableParallelization = true)]
+public sealed class TestResultsStoreCollectionDefinition { }
+
 /// <summary>
 /// Regression and unit tests for the P0/P1/P2/P3 ViewModel, State, Lifecycle & Binding audit fixes.
 /// </summary>
+[Collection("TestResultsStore")]
 public class ViewModelAuditFixTests
 {
     private static readonly string SourceRoot = AuditHelper.GetSourceRoot();
@@ -299,6 +303,65 @@ public class ViewModelAuditFixTests
         {
             en.Should().Contain($"[\"{key}\"]");
             vi.Should().Contain($"[\"{key}\"]");
+        }
+    }
+
+    [Fact]
+    public void ViewModels_ImplementIDisposable_AndAvoidBlockingDispatcherInvoke()
+    {
+        var disposableViewModels = new[]
+        {
+            typeof(MainViewModel),
+            typeof(DashboardViewModel),
+            typeof(GameCompatibilityViewModel),
+            typeof(QuickTestWizardViewModel),
+            typeof(StorageTestViewModel),
+            typeof(ActiveWorkflowViewModel),
+            typeof(DisplayTestViewModel),
+            typeof(SettingsViewModel),
+            typeof(TemperatureViewModel),
+            typeof(BenchmarkViewModel),
+            typeof(ConnectivityViewModel),
+            typeof(BatteryTestViewModel),
+            typeof(CameraTestViewModel),
+            typeof(KeyboardTestViewModel),
+            typeof(SpeakerTestViewModel),
+            typeof(MicrophoneTestViewModel),
+            typeof(TouchpadTestViewModel),
+            typeof(USBTestViewModel),
+            typeof(ChargerTestViewModel),
+            typeof(DriverHealthViewModel),
+            typeof(StartupAuditViewModel),
+            typeof(HistoryViewModel),
+            typeof(ReportViewModel),
+            typeof(ShopCheckoutViewModel),
+            typeof(WorkflowSelectionViewModel)
+        };
+
+        foreach (var vmType in disposableViewModels)
+        {
+            typeof(IDisposable).IsAssignableFrom(vmType)
+                .Should().BeTrue($"{vmType.Name} holds subscriptions, timers, locks, or CTS and must implement IDisposable");
+        }
+
+        var vmDir = Path.Combine(SourceRoot, "LaptopTesterPro.UI", "ViewModels");
+        var filesWithNoSyncInvoke = new[]
+        {
+            "DashboardViewModel.cs",
+            "ReportViewModel.cs",
+            "QuickTestWizardViewModel.cs",
+            "ShopCheckoutViewModel.cs",
+            "BenchmarkViewModel.cs",
+            "TemperatureViewModel.cs",
+            "ConnectivityViewModel.cs",
+            "MainViewModel.cs"
+        };
+
+        foreach (var file in filesWithNoSyncInvoke)
+        {
+            var src = File.ReadAllText(Path.Combine(vmDir, file));
+            src.Should().NotContain(".Dispatcher.Invoke(", $"{file} must not block calling thread with synchronous Dispatcher.Invoke");
+            src.Should().NotContain(".Dispatcher?.Invoke(", $"{file} must not block calling thread with synchronous Dispatcher?.Invoke");
         }
     }
 }

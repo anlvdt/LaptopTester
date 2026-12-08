@@ -10,17 +10,29 @@ public class DialogService : IDialogService
 {
     public void ShowInfoDialog(string title, string message, MessageBoxImage icon = MessageBoxImage.Information)
     {
-        Application.Current?.Dispatcher.Invoke(() =>
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        void Show()
         {
-            var owner = Application.Current.MainWindow;
+            var mainWindow = Application.Current?.MainWindow;
+            var owner = mainWindow is { IsLoaded: true } ? mainWindow : null;
             Views.InfoDialog.ShowDialog(title, message, icon, owner);
-        });
+        }
+
+        if (dispatcher.CheckAccess()) Show();
+        else dispatcher.Invoke(Show);
     }
 
     public string? ShowSaveFileDialog(string title, string defaultFileName, string filter, string defaultExt)
     {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return null;
+
         string? result = null;
-        Application.Current?.Dispatcher.Invoke(() =>
+        void Show()
         {
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
@@ -31,7 +43,10 @@ public class DialogService : IDialogService
             };
             if (dlg.ShowDialog() == true)
                 result = dlg.FileName;
-        });
+        }
+
+        if (dispatcher.CheckAccess()) Show();
+        else dispatcher.Invoke(Show);
         return result;
     }
 
@@ -50,12 +65,20 @@ public class DialogService : IDialogService
 
     public bool ShowConfirmDialog(string title, string message)
     {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return false;
+
         bool result = false;
-        Application.Current?.Dispatcher.Invoke(() =>
+        void Show()
         {
-            var owner = Application.Current.MainWindow;
+            var mainWindow = Application.Current?.MainWindow;
+            var owner = mainWindow is { IsLoaded: true } ? mainWindow : null;
             result = Views.ConfirmDialog.ShowConfirm(title, message, owner: owner);
-        });
+        }
+
+        if (dispatcher.CheckAccess()) Show();
+        else dispatcher.Invoke(Show);
         return result;
     }
 }

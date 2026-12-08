@@ -7,6 +7,7 @@ namespace LaptopTesterPro.Core.Services;
 public class BatteryStressHelper
 {
     private readonly List<Thread> _stressThreads = new();
+    private readonly object _threadsLock = new();
     private volatile bool _isRunning;
 
     /// <summary>
@@ -20,6 +21,7 @@ public class BatteryStressHelper
     /// </summary>
     public void StartCpuStress(int loadPercent, CancellationToken ct)
     {
+        if (ct.IsCancellationRequested) return;
         _isRunning = true;
         var coreCount = Environment.ProcessorCount;
         var targetLoad = Math.Clamp(loadPercent, 10, 100);
@@ -34,35 +36,44 @@ public class BatteryStressHelper
                 try { Thread.BeginThreadAffinity(); }
                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryStressHelper] BeginThreadAffinity failed: {ex.Message}"); }
 
-                while (_isRunning && !ct.IsCancellationRequested)
+                try
                 {
-                    // Busy phase: spin for busyMs
-                    var busyEnd = Environment.TickCount64 + busyMs;
-                    while (Environment.TickCount64 < busyEnd && _isRunning)
+                    while (_isRunning && !ct.IsCancellationRequested)
                     {
-                        var result = 0.0;
-                        for (int j = 0; j < 10000; j++)
+                        // Busy phase: spin for busyMs
+                        var busyEnd = Environment.TickCount64 + busyMs;
+                        while (Environment.TickCount64 < busyEnd && _isRunning && !ct.IsCancellationRequested)
                         {
-                            result += Math.Sqrt(j) * Math.Sin(j);
+                            var result = 0.0;
+                            for (int j = 0; j < 10000; j++)
+                            {
+                                result += Math.Sqrt(j) * Math.Sin(j);
+                            }
+                        }
+
+                        // Sleep phase: yield CPU for sleepMs (wake promptly on cancellation)
+                        if (sleepMs > 0 && _isRunning && !ct.IsCancellationRequested)
+                        {
+                            try { ct.WaitHandle.WaitOne(sleepMs); }
+                            catch (ObjectDisposedException) { break; }
                         }
                     }
-
-                    // Sleep phase: yield CPU for sleepMs
-                    if (sleepMs > 0 && _isRunning)
-                    {
-                        Thread.Sleep(sleepMs);
-                    }
                 }
-
-                try { Thread.EndThreadAffinity(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryStressHelper] EndThreadAffinity failed: {ex.Message}"); }
+                finally
+                {
+                    try { Thread.EndThreadAffinity(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryStressHelper] EndThreadAffinity failed: {ex.Message}"); }
+                }
             })
             {
                 IsBackground = true,
                 Priority = ThreadPriority.BelowNormal
             };
             thread.Start();
-            _stressThreads.Add(thread);
+            lock (_threadsLock)
+            {
+                _stressThreads.Add(thread);
+            }
         }
     }
 
@@ -71,6 +82,7 @@ public class BatteryStressHelper
     /// </summary>
     public void StartMemoryStress(CancellationToken ct)
     {
+        if (ct.IsCancellationRequested) return;
         _isRunning = true;
         var thread = new Thread(() =>
         {
@@ -95,7 +107,7 @@ public class BatteryStressHelper
                 var chunkSize = 50 * 1024 * 1024; // 50MB chunks
                 var chunkCount = (int)Math.Max(2, targetBytes / chunkSize);
 
-                for (int i = 0; i < chunkCount && _isRunning; i++)
+                for (int i = 0; i < chunkCount && _isRunning && !ct.IsCancellationRequested; i++)
                 {
                     try
                     {
@@ -110,14 +122,16 @@ public class BatteryStressHelper
                 {
                     foreach (var buffer in buffers)
                     {
-                        if (!_isRunning) break;
+                        if (!_isRunning || ct.IsCancellationRequested) break;
                         for (int i = 0; i < 5000; i++)
                         {
                             var idx = random.Next(buffer.Length);
                             buffer[idx] = (byte)(buffer[idx] + 1);
                         }
                     }
-                    Thread.Sleep(50);
+                    if (!_isRunning || ct.IsCancellationRequested) break;
+                    try { ct.WaitHandle.WaitOne(50); }
+                    catch (ObjectDisposedException) { break; }
                 }
             }
             finally
@@ -130,7 +144,10 @@ public class BatteryStressHelper
             Priority = ThreadPriority.BelowNormal
         };
         thread.Start();
-        _stressThreads.Add(thread);
+        lock (_threadsLock)
+        {
+            _stressThreads.Add(thread);
+        }
     }
 
     /// <summary>
@@ -140,11 +157,17 @@ public class BatteryStressHelper
     {
         _isRunning = false;
 
-        foreach (var thread in _stressThreads)
+        List<Thread> threads;
+        lock (_threadsLock)
+        {
+            threads = new List<Thread>(_stressThreads);
+            _stressThreads.Clear();
+        }
+
+        foreach (var thread in threads)
         {
             try { thread.Join(1000); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryStressHelper] Thread.Join failed: {ex.Message}"); }
         }
-        _stressThreads.Clear();
     }
 }

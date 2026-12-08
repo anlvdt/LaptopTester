@@ -12,7 +12,7 @@ public partial class HardwareViewModel : ObservableObject
 {
     private async Task GetAiAdviceAsync()
     {
-        if (_aiAdvisor == null || !_aiAdvisor.IsConfigured || Report == null) return;
+        if (_aiAdvisor == null || !_aiAdvisor.IsConfigured || Report == null || IsAiAnalyzing) return;
 
         try
         {
@@ -29,7 +29,11 @@ public partial class HardwareViewModel : ObservableObject
             var ramGB = (Report.Ram?.TotalCapacity ?? 0) / 1024.0 / 1024.0 / 1024.0;
             var ramSpeed = Report.Ram?.Speed ?? 0;
             var ramSlots = Report.Ram?.SlotCount ?? -1;
-            var ramType = ramSpeed >= 4800 ? "DDR5" : "DDR4";
+            var reportedType = Report.Ram?.MemoryType?.Trim();
+            var ramType = !string.IsNullOrWhiteSpace(reportedType) &&
+                          !reportedType.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
+                ? reportedType
+                : (ramSpeed >= 4800 ? "DDR5" : "DDR4");
             
             // GPU details
             var gpu = Report.Gpus?.FirstOrDefault();
@@ -293,15 +297,15 @@ public partial class HardwareViewModel : ObservableObject
             RamUpgradeStatus = ram.SlotCount > ram.UsedSlotCount ? "upgradeable" : "limited";
             var freeSlots = Math.Max(0, ram.SlotCount - RamSlotsUsed);
             RamUpgradeInfo = RamMaxCapacity > 0
-                ? string.Format(L("hardware.ramDetectedDetails"), RamSlotsUsed, ram.SlotCount, RamMaxCapacity)
-                : string.Format(L("hardware.ramDetectedUnknownMax"), RamSlotsUsed, ram.SlotCount);
+                ? string.Format(L("Hardware.RamDetectedDetails"), RamSlotsUsed, ram.SlotCount, RamMaxCapacity)
+                : string.Format(L("Hardware.RamDetectedUnknownMax"), RamSlotsUsed, ram.SlotCount);
             if (freeSlots > 0)
                 RamUpgradeInfo += $" • {string.Format(L("hardware.ramFreeSlots"), freeSlots)}";
         }
         else
         {
             RamUpgradeStatus = "unknown";
-            RamUpgradeInfo = L("hardware.ramSlotsUnknown");
+            RamUpgradeInfo = L("Hardware.RamSlotsUnknown");
         }
     }
 
@@ -337,17 +341,17 @@ public partial class HardwareViewModel : ObservableObject
         if (interfaceType.Contains("NVMe"))
         {
             StorageUpgradeStatus = "upgradeable";
-            StorageUpgradeInfo = string.Format(L("hardware.storageDetectedUpgradeable"), detected);
+            StorageUpgradeInfo = string.Format(L("Hardware.StorageDetectedUpgradeable"), detected);
         }
         else if (interfaceType.Contains("SATA SSD"))
         {
             StorageUpgradeStatus = "upgradeable";
-            StorageUpgradeInfo = string.Format(L("hardware.storageDetectedUpgradeable"), detected);
+            StorageUpgradeInfo = string.Format(L("Hardware.StorageDetectedUpgradeable"), detected);
         }
         else if (interfaceType.Contains("SATA HDD"))
         {
             StorageUpgradeStatus = "upgradeable";
-            StorageUpgradeInfo = string.Format(L("hardware.storageHddUpgrade"), detected);
+            StorageUpgradeInfo = string.Format(L("Hardware.StorageHddUpgrade"), detected);
         }
         else if (interfaceType.Contains("eMMC") || interfaceType.Contains("UFS"))
         {
@@ -357,7 +361,7 @@ public partial class HardwareViewModel : ObservableObject
         else
         {
             StorageUpgradeStatus = "unknown";
-            StorageUpgradeInfo = string.Format(L("hardware.storageDetectedUnknown"), detected);
+            StorageUpgradeInfo = string.Format(L("Hardware.StorageDetectedUnknown"), detected);
         }
     }
 
