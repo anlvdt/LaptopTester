@@ -16,6 +16,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
     private CancellationTokenSource? _cts;
+    private int _frameRenderPending;
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
@@ -152,30 +153,40 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
     private void OnFrameCaptured(object? sender, byte[] frameData)
     {
+        if (_disposed || !IsCameraActive) return;
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher == null) return;
+        if (Interlocked.CompareExchange(ref _frameRenderPending, 1, 0) != 0) return;
 
-        dispatcher.BeginInvoke(() =>
+        try
         {
-            if (!IsCameraActive) return;
-            try
+            dispatcher.BeginInvoke(() =>
             {
-                PreviewImage = BytesToBitmapImage(frameData);
+                try
+                {
+                    if (_disposed || !IsCameraActive) return;
+                    PreviewImage = BytesToBitmapImage(frameData);
 
-                // Update live FPS from service
-                if (_cameraService is CameraTestService cts && cts.CurrentFps > 0)
-                {
-                    CameraFps = $"{cts.CurrentFps:F0} FPS";
+                    // Update live FPS from service
+                    if (_cameraService is CameraTestService cts && cts.CurrentFps > 0)
+                    {
+                        CameraFps = $"{cts.CurrentFps:F0} FPS";
+                    }
+                    
+                    // Auto-detect obstruction every frame
+                    if (IsCameraActive && _cameraService != null)
+                    {
+                        _ = AutoCheckObstructionAsync(frameData);
+                    }
                 }
-                
-                // Auto-detect obstruction every frame
-                if (IsCameraActive && _cameraService != null)
-                {
-                    _ = AutoCheckObstructionAsync(frameData);
-                }
-            }
-            catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Frame processing failed"); }
-        });
+                catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Frame processing failed"); }
+                finally { Interlocked.Exchange(ref _frameRenderPending, 0); }
+            });
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _frameRenderPending, 0);
+        }
     }
 
     private DateTime _lastObstructionCheck = DateTime.MinValue;

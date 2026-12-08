@@ -787,6 +787,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     {
         _isDeactivated = true;
         _cts?.Cancel();
+        if (_localization != null)
+            _localization.LanguageChanged -= OnLanguageChanged;
     }
 
     public void Dispose()

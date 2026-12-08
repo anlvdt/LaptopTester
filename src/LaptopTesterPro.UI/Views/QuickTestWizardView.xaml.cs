@@ -33,6 +33,7 @@ public partial class QuickTestWizardView : UserControl
         
         this.DataContextChanged += OnDataContextChanged;
         this.Loaded += OnViewLoaded;
+        this.Unloaded += OnViewUnloaded;
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -44,6 +45,14 @@ public partial class QuickTestWizardView : UserControl
 
         if (_viewModel != null)
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+    }
+
+    private void OnViewUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel != null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -114,15 +123,17 @@ public partial class QuickTestWizardView : UserControl
     {
         if (DataContext is QuickTestWizardViewModel vm && vm.WaitingForKeyboardTest)
         {
+            var actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
+
             // Count unique keys only once
-            if (!_pressedKeys.Contains(e.Key))
+            if (!_pressedKeys.Contains(actualKey))
             {
-                _pressedKeys.Add(e.Key);
+                _pressedKeys.Add(actualKey);
                 vm.KeysTestedCount++;
             }
 
             // Feed to ViewModel for live N-key/response/FnLock metrics
-            int vkCode = KeyInterop.VirtualKeyFromKey(e.Key);
+            int vkCode = KeyInterop.VirtualKeyFromKey(actualKey);
             vm.OnKeyPressedInQuickTest(vkCode);
 
             e.Handled = true;
@@ -133,6 +144,9 @@ public partial class QuickTestWizardView : UserControl
     {
         if (DataContext is QuickTestWizardViewModel vm && vm.WaitingForKeyboardTest)
         {
+            var actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
+            int vkCode = KeyInterop.VirtualKeyFromKey(actualKey);
+            vm.OnKeyReleasedInQuickTest(vkCode);
             e.Handled = true;
         }
     }

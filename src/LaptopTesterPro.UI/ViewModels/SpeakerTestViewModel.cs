@@ -14,6 +14,7 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
     private long _playbackGeneration;
     private string? _activeChannelKey;
+    private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -136,12 +137,22 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
 
     private void OnLeftLevelChanged(object? sender, double level)
     {
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() => LeftLevel = level);
+        if (_disposed) return;
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            LeftLevel = level;
+        });
     }
 
     private void OnRightLevelChanged(object? sender, double level)
     {
-        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() => RightLevel = level);
+        if (_disposed) return;
+        System.Windows.Application.Current?.Dispatcher?.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            RightLevel = level;
+        });
     }
 
     private void ResetButtonLabels()
@@ -503,6 +514,8 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         Interlocked.Increment(ref _playbackGeneration);
         _activeChannelKey = null;
         var cts = Interlocked.Exchange(ref _cts, null);
