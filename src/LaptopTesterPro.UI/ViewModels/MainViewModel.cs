@@ -478,6 +478,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsNarrowViewport = narrow;
     }
 
+    public void StartInitialOnboarding()
+    {
+        if (_disposed) return;
+
+        CleanupCurrentView();
+        _navigationHistory.Clear();
+        CanGoBack = false;
+        CurrentPage = NavigationPages.Onboarding;
+        CurrentView = GetViewModelForPage(NavigationPages.Onboarding);
+    }
+
     [RelayCommand]
     private void NavigateTo(string page)
     {

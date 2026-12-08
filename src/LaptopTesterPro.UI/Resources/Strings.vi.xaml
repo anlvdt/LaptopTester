@@ -3092,5 +3092,10 @@
     <system:String x:Key="Display.Gradient.HorizGreenBlue">Gradient ngang: Xanh lá → Xanh dương</system:String>
     <system:String x:Key="Display.Gradient.VertBlackWhite">Gradient dọc: Đen → Trắng</system:String>
     <system:String x:Key="Display.Gradient.VertRedBlue">Gradient dọc: Đỏ → Xanh dương</system:String>
+    <system:String x:Key="Export.FormatPdf">PDF</system:String>
+    <system:String x:Key="Export.FormatHtml">HTML</system:String>
+    <system:String x:Key="Export.FormatJson">JSON</system:String>
+    <system:String x:Key="Settings.LangVi">Tiếng Việt</system:String>
+    <system:String x:Key="Settings.LangEn">Tiếng Anh</system:String>
 
 </ResourceDictionary>

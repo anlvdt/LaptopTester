@@ -27,7 +27,7 @@
                 <UniformGrid x:Name="HubGrid1" Columns="3" Margin="0,0,0,24">
                     <!-- Hardware -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Hardware" AutomationProperties.AutomationId="HardwareHubHardwareTile" AutomationProperties.Name="{DynamicResource HardwareHub.Hardware}" Click="OnHubTileClick">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -46,7 +46,7 @@
 
                     <!-- Anti-Fake -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="4,0,4,0" Tag="AntiFake" AutomationProperties.AutomationId="HardwareHubAntiFakeTile" AutomationProperties.Name="{DynamicResource HardwareHub.AntiFake}" Click="OnHubTileClick">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -65,7 +65,7 @@
 
                     <!-- BIOS -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="8,0,0,0" Tag="BIOS" AutomationProperties.AutomationId="HardwareHubBiosTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.BIOS}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -84,7 +84,7 @@
 
                     <!-- Driver Health -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,8,8,0" Tag="DriverHealth" AutomationProperties.AutomationId="HardwareHubDriverHealthTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.DriverHealth}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -103,7 +103,7 @@
 
                     <!-- Startup Audit -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="4,8,4,0" Tag="StartupAudit" AutomationProperties.AutomationId="HardwareHubStartupAuditTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.StartupAudit}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -126,7 +126,7 @@
                 <UniformGrid x:Name="HubGrid2" Columns="3" Margin="0,0,0,24">
                     <!-- Benchmark -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Benchmark" AutomationProperties.AutomationId="HardwareHubBenchmarkTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Benchmark}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -145,7 +145,7 @@
 
                     <!-- Temperature -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="4,0,4,0" Tag="Temperature" AutomationProperties.AutomationId="HardwareHubTemperatureTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Temperature}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -164,7 +164,7 @@
 
                     <!-- Game Compatibility -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="8,0,0,0" Tag="GameCompatibility" AutomationProperties.AutomationId="HardwareHubGameCompatTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.GameCompat}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -187,7 +187,7 @@
                 <UniformGrid x:Name="HubGrid3" Columns="3">
                     <!-- Storage -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Storage" AutomationProperties.AutomationId="HardwareHubStorageTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Storage}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -206,7 +206,7 @@
 
                     <!-- Battery -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="4,0,4,0" Tag="Battery" AutomationProperties.AutomationId="HardwareHubBatteryTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Battery}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -225,7 +225,7 @@
 
                     <!-- Charger -->
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="8,0,0,0" Tag="ChargerTest" AutomationProperties.AutomationId="HardwareHubChargerTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.Charger}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>

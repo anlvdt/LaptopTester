@@ -53,7 +53,7 @@ public partial class MainWindow : Window
             // Check if should show onboarding
             if (_settingsService?.Settings.ShowOnboarding == true)
             {
-                _mainVm.NavigateToCommand.Execute("Onboarding");
+                _mainVm.StartInitialOnboarding();
             }
         }
         catch (Exception ex)
@@ -243,16 +243,6 @@ public partial class MainWindow : Window
     {
         _mainVm?.CloseCommandPaletteCommand.Execute(null);
         e.Handled = true;
-    }
-
-    private void MainNavTab_Checked(object sender, RoutedEventArgs e)
-    {
-        if (sender is RadioButton { CommandParameter: string page }
-            && DataContext is MainViewModel vm
-            && !string.Equals(vm.CurrentPage, page, StringComparison.Ordinal))
-        {
-            vm.NavigateToCommand.Execute(page);
-        }
     }
 
     private void CommandPaletteSearch_PreviewKeyDown(object sender, KeyEventArgs e)

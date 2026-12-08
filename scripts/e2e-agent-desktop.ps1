@@ -43,9 +43,11 @@ if (-not (Test-Path -LiteralPath $ExePath)) {
 $ExePath = (Resolve-Path -LiteralPath $ExePath).Path
 $OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
 $ScreensDir = Join-Path $OutputDir "screenshots"
+$SnapshotsDir = Join-Path $OutputDir "snapshots"
 $LogsArchiveDir = Join-Path $OutputDir "app-logs"
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 New-Item -ItemType Directory -Path $ScreensDir -Force | Out-Null
+New-Item -ItemType Directory -Path $SnapshotsDir -Force | Out-Null
 New-Item -ItemType Directory -Path $LogsArchiveDir -Force | Out-Null
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -75,6 +77,9 @@ $script:SessionId = $null
 $script:AppName = $null
 $script:AppPid = $null
 $script:MainWindowId = $null
+$script:LastSnapshotData = $null
+$script:LastMatchedNode = $null
+$script:LastFailureDiagSaved = $false
 
 # ---------------------------------------------------------------------------
 # Load EN/VI strings dynamically from XAML (keeps .ps1 pure ASCII & PS5.1-safe)
@@ -197,11 +202,18 @@ function Invoke-AD {
     }
 
     if (-not $AllowError -and $parsed.ok -ne $true) {
-        $errCode = $parsed.error.code
-        $errMsg = $parsed.error.message
-        $errKind = $parsed.error.details.kind
-        $disp = $parsed.error.disposition.delivery
-        throw "agent-desktop $($Args[0]) failed [$errCode/$errKind, delivery=$disp]: $errMsg"
+        $errObj = Get-PropValue $parsed "error"
+        $errCode = [string](Get-PropValue $errObj "code")
+        $errMsg = [string](Get-PropValue $errObj "message")
+        $errDetails = Get-PropValue $errObj "details"
+        $errKind = [string](Get-PropValue $errDetails "kind")
+        $errDisp = Get-PropValue $errObj "disposition"
+        $disp = [string](Get-PropValue $errDisp "delivery")
+        $errSuggestion = [string](Get-PropValue $errObj "suggestion")
+        $fullErrJson = if ($null -ne $errObj) { $errObj | ConvertTo-Json -Compress -Depth 8 } else { "{}" }
+        Write-Host "[E2E][AD_ERR] cmd='$($Args[0])' error=$fullErrJson" -ForegroundColor Red
+        $detailsJson = if ($null -ne $errDetails) { $errDetails | ConvertTo-Json -Compress -Depth 6 } else { "{}" }
+        throw "agent-desktop $($Args[0]) failed [$errCode/$errKind, delivery=$disp]: $errMsg | details=$detailsJson | suggestion=$errSuggestion"
     }
 
     return $parsed
@@ -216,6 +228,54 @@ function Get-PropValue {
     $prop = $Obj.PSObject.Properties[$PropName]
     if ($null -eq $prop) { return $null }
     return $prop.Value
+}
+
+function Save-SnapshotJson {
+    param(
+        [Parameter(Mandatory = $true)][string]$Label,
+        $SnapshotData
+    )
+    if ($null -eq $SnapshotData) { return $null }
+    try {
+        $safeLabel = ($Label -replace '[^A-Za-z0-9_.-]+', '-').Trim('-')
+        if ([string]::IsNullOrWhiteSpace($safeLabel)) { $safeLabel = "snapshot" }
+        $snapPath = Join-Path $SnapshotsDir "$safeLabel.json"
+        [System.IO.File]::WriteAllText($snapPath, ($SnapshotData | ConvertTo-Json -Depth 16), [System.Text.UTF8Encoding]::new($false))
+        Add-Info "Saved snapshot JSON -> $snapPath"
+        return $snapPath
+    }
+    catch {
+        Add-Warning "Could not write snapshot JSON '$Label': $($_.Exception.Message)"
+        return $null
+    }
+}
+
+function Save-FailedSnapshotDiagnostics {
+    param(
+        [string]$Target = "",
+        $ErrorDetails = $null,
+        [string]$ErrorMessage = ""
+    )
+    try {
+        if ($null -ne $script:LastSnapshotData) {
+            [void](Save-SnapshotJson -Label "failure-$Target" -SnapshotData $script:LastSnapshotData)
+        }
+        $diagPath = Join-Path $OutputDir "last-failed-snapshot.json"
+        $payload = [ordered]@{
+            timestamp    = [DateTimeOffset]::UtcNow.ToString("o")
+            target       = $Target
+            errorMessage = $ErrorMessage
+            errorDetails = $ErrorDetails
+            matchedNode  = $script:LastMatchedNode
+            snapshot     = $script:LastSnapshotData
+        }
+        [System.IO.File]::WriteAllText($diagPath, ($payload | ConvertTo-Json -Depth 16), [System.Text.UTF8Encoding]::new($false))
+        $script:LastFailureDiagSaved = $true
+        Add-Info "Saved failure diagnostics -> $diagPath"
+    }
+    catch {
+        Add-Warning "Could not write last-failed-snapshot.json: $($_.Exception.Message)"
+    }
 }
 
 function Flatten-TreeNodes {
@@ -265,9 +325,12 @@ function Get-WindowSnapshot {
     }
 
     if ($res.ok -ne $true) {
-        $errCode = Get-PropValue (Get-PropValue $res "error") "code"
-        $errMsg = Get-PropValue (Get-PropValue $res "error") "message"
-        throw "snapshot failed [$errCode]: $errMsg"
+        $errObj = Get-PropValue $res "error"
+        $errCode = [string](Get-PropValue $errObj "code")
+        $errMsg = [string](Get-PropValue $errObj "message")
+        $errDetails = Get-PropValue $errObj "details"
+        $detailsJson = if ($null -ne $errDetails) { $errDetails | ConvertTo-Json -Compress -Depth 6 } else { "{}" }
+        throw "snapshot failed [$errCode]: $errMsg | details=$detailsJson"
     }
 
     $isComplete = (Get-PropValue $res.data "complete") -eq $true
@@ -277,8 +340,9 @@ function Get-WindowSnapshot {
         return Get-WindowSnapshot -WindowId $WindowId -InteractiveOnly:$InteractiveOnly -TimeoutMs 25000 -MaxDepth $MaxDepth
     }
 
+    $script:LastSnapshotData = $res.data
     $nodes = [System.Collections.Generic.List[object]]::new()
-    Flatten-TreeNodes -Node $res.data.tree -Acc $nodes
+    Flatten-TreeNodes -Node (Get-PropValue $res.data "tree") -Acc $nodes
 
     return [pscustomobject]@{
         Data         = $res.data
@@ -376,22 +440,44 @@ function Invoke-ClickRef {
             return $res
         }
 
-        $errCode = Get-PropValue (Get-PropValue $res "error") "code"
-        $errKind = Get-PropValue (Get-PropValue (Get-PropValue $res "error") "details") "kind"
-        $retryMode = Get-PropValue (Get-PropValue (Get-PropValue $res "error") "disposition") "retry"
-        $errMsg = Get-PropValue (Get-PropValue $res "error") "message"
+        $errObj = Get-PropValue $res "error"
+        $errCode = [string](Get-PropValue $errObj "code")
+        $errDetails = Get-PropValue $errObj "details"
+        $errKind = [string](Get-PropValue $errDetails "kind")
+        $retryMode = [string](Get-PropValue (Get-PropValue $errObj "disposition") "retry")
+        $errMsg = [string](Get-PropValue $errObj "message")
+        $errSuggestion = [string](Get-PropValue $errObj "suggestion")
+        $detailsJson = if ($null -ne $errDetails) { $errDetails | ConvertTo-Json -Compress -Depth 8 } else { "{}" }
+        $fullErrJson = if ($null -ne $errObj) { $errObj | ConvertTo-Json -Compress -Depth 8 } else { "{}" }
 
         if ($attempt -eq 1 -and $retryMode -eq "safe" -and ($errCode -eq "STALE_REF" -or ($errCode -eq "AMBIGUOUS_TARGET" -and $errKind -eq "identity_unproven")) -and (-not [string]::IsNullOrEmpty($RetryNativeId) -or -not [string]::IsNullOrEmpty($RetryName))) {
             Add-Warning "Ref '$currentRef' failed with $errCode ($errKind) on '$Description'; re-observing fresh snapshot"
             $fresh = Get-WindowSnapshot -WindowId $WindowId -TimeoutMs 25000
             $foundNodes = Find-NodesInSnapshot -Snapshot $fresh -NativeId $RetryNativeId -Role $RetryRole -Name $RetryName
             if ($foundNodes.Count -eq 1 -and -not [string]::IsNullOrEmpty((Get-PropValue $foundNodes[0] "ref_id"))) {
+                $script:LastMatchedNode = $foundNodes[0]
                 $currentRef = [string](Get-PropValue $foundNodes[0] "ref_id")
                 continue
             }
         }
 
-        throw "Click '$Description' ($currentRef) failed [$errCode/$errKind, retry=$retryMode]: $errMsg"
+        $nodeDiag = if ($null -ne $script:LastMatchedNode) {
+            ([ordered]@{
+                ref_id            = Get-PropValue $script:LastMatchedNode "ref_id"
+                role              = Get-PropValue $script:LastMatchedNode "role"
+                name              = Get-PropValue $script:LastMatchedNode "name"
+                native_id         = Get-PropValue $script:LastMatchedNode "native_id"
+                states            = Get-PropValue $script:LastMatchedNode "states"
+                bounds            = Get-PropValue $script:LastMatchedNode "bounds"
+                available_actions = Get-PropValue $script:LastMatchedNode "available_actions"
+            } | ConvertTo-Json -Compress -Depth 6)
+        } else { "null" }
+        Write-Host "[E2E][CLICK_ERR] target='$Description' ref='$currentRef' error=$fullErrJson" -ForegroundColor Red
+        Write-Host "[E2E][NODE_DIAG] target='$Description' node=$nodeDiag" -ForegroundColor Yellow
+
+        $fullMsg = "Click '$Description' ($currentRef) failed [$errCode/$errKind, retry=$retryMode]: $errMsg | details=$detailsJson | suggestion=$errSuggestion"
+        Save-FailedSnapshotDiagnostics -Target $Description -ErrorDetails $errObj -ErrorMessage $fullMsg
+        throw $fullMsg
     }
 }
 
@@ -443,6 +529,7 @@ function Click-Target {
     }
 
     $node = $foundNodes[0]
+    $script:LastMatchedNode = $node
     $ref = Get-PropValue $node "ref_id"
     if ([string]::IsNullOrEmpty($ref)) {
         if ($Optional) { return $false }
@@ -712,6 +799,14 @@ try {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $onboardSnap = Wait-ForNode -NativeId "OnboardingView" -TimeoutSec 20
     $sw.Stop()
+    $backOnOnboarding = Find-NodesInSnapshot -Snapshot $onboardSnap -NativeId "ShellBackButton"
+    $visibleBackOnOnboarding = @($backOnOnboarding | Where-Object {
+        $st = @(Get-PropValue $_ "states")
+        -not ($st -contains "offscreen" -or $st -contains "hidden")
+    })
+    if ($visibleBackOnOnboarding.Count -gt 0) {
+        Add-Failure "ShellBackButton must NOT be present/visible during initial OnboardingView (found $($visibleBackOnOnboarding.Count))"
+    }
     [void](Save-WindowScreenshot -FileName "01-onboarding-step0.png")
     Record-VisitedView -ViewName "OnboardingView_Step0" -Snapshot $onboardSnap -ScreenshotFile "01-onboarding-step0.png" -ElapsedMs $sw.ElapsedMilliseconds
 
@@ -729,6 +824,7 @@ try {
     [void](Invoke-AD -Args @("wait", "3200") -AllowError)
     Check-And-Handle-Dialogs -FailOnUnexpectedErrorDialog
     $dashSnap = Wait-ForNode -NativeId "DashboardView" -TimeoutSec 10
+    [void](Save-SnapshotJson -Label "dashboard-initial" -SnapshotData $dashSnap.Data)
     [void](Save-WindowScreenshot -FileName "03-dashboard.png")
     Record-VisitedView -ViewName "DashboardView" -Snapshot $dashSnap -ScreenshotFile "03-dashboard.png"
 
@@ -1084,14 +1180,33 @@ try {
     [void](Click-Target -NativeId "ShellSettings")
     [void](Wait-ForNode -NativeId "SettingsView" -TimeoutSec 10)
 
+    function Log-TargetCapabilities {
+        param([string]$TargetId)
+        $s = Get-WindowSnapshot
+        $hits = Find-NodesInSnapshot -Snapshot $s -NativeId $TargetId
+        if ($hits.Count -ge 1) {
+            $n = $hits[0]
+            $nAvail = @(Get-PropValue $n "available_actions") -join ","
+            $nStates = @(Get-PropValue $n "states") -join ","
+            $nRole = [string](Get-PropValue $n "role")
+            Add-Info "  Settings target '$TargetId': role=$nRole available_actions=[$nAvail] states=[$nStates]"
+        }
+        else {
+            Add-Warning "  Settings target '$TargetId' not found in snapshot before click"
+        }
+    }
+
     # Dark -> Light -> Dark
+    Log-TargetCapabilities -TargetId "SettingsThemeLightRadio"
     [void](Click-Target -NativeId "SettingsThemeLightRadio")
     [void](Invoke-AD -Args @("wait", "400") -AllowError)
     [void](Save-WindowScreenshot -FileName "09b-settings-light.png")
+    Log-TargetCapabilities -TargetId "SettingsThemeDarkRadio"
     [void](Click-Target -NativeId "SettingsThemeDarkRadio")
     [void](Invoke-AD -Args @("wait", "300") -AllowError)
 
     # VI -> EN -> VI
+    Log-TargetCapabilities -TargetId "SettingsLangEnRadio"
     [void](Click-Target -NativeId "SettingsLangEnRadio")
     $enHome = Get-Res -Key "Nav.Home" -Lang "en" -Fallback "Home"
     $enSnap = Wait-ForNode -NativeId "MainNavHome" -TimeoutSec 10
@@ -1100,6 +1215,7 @@ try {
         Add-Warning "Expected English tab label '$enHome' after language toggle, got '$(Get-PropValue $enNavNodes[0] 'name')'"
     }
     [void](Save-WindowScreenshot -FileName "09c-settings-en.png")
+    Log-TargetCapabilities -TargetId "SettingsLangViRadio"
     [void](Click-Target -NativeId "SettingsLangViRadio")
     [void](Invoke-AD -Args @("wait", "400") -AllowError)
 
@@ -1160,7 +1276,11 @@ try {
     }
 }
 catch {
-    Add-Failure "Unhandled E2E runner exception: $($_.Exception.Message)"
+    $msg = $_.Exception.Message
+    if (-not $script:LastFailureDiagSaved) {
+        Save-FailedSnapshotDiagnostics -Target "catch" -ErrorMessage $msg
+    }
+    Add-Failure "Unhandled E2E runner exception: $msg"
 }
 finally {
     # Ensure session ends and no stray process leaks if run aborted early

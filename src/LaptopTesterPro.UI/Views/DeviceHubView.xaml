@@ -30,7 +30,7 @@
                     <TextBlock Text="{DynamicResource DeviceHub.InputSection}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Keyboard" AutomationProperties.AutomationId="DeviceHubKeyboardTile" AutomationProperties.Name="{DynamicResource DeviceHub.Keyboard}" Click="OnHubTileClick">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -48,7 +48,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Touchpad" AutomationProperties.AutomationId="DeviceHubTouchpadTile" AutomationProperties.Name="{DynamicResource DeviceHub.Touchpad}" Click="OnHubTileClick">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -66,7 +66,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Camera" AutomationProperties.AutomationId="DeviceHubCameraTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Webcam}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -84,7 +84,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Microphone" AutomationProperties.AutomationId="DeviceHubMicrophoneTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Microphone}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -107,7 +107,7 @@
                     <TextBlock Text="{DynamicResource DeviceHub.DisplayAudio}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Display" AutomationProperties.AutomationId="DeviceHubDisplayTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Display}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -125,7 +125,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Speaker" AutomationProperties.AutomationId="DeviceHubSpeakerTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Speaker}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -145,7 +145,7 @@
                     <TextBlock Text="{DynamicResource DeviceHub.Connectivity}" Style="{DynamicResource SectionHeader}" Margin="0,12,0,8"/>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Connectivity" AutomationProperties.AutomationId="DeviceHubConnectivityTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Connectivity}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -163,7 +163,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="USB" AutomationProperties.AutomationId="DeviceHubUsbTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.USB}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -186,7 +186,7 @@
                     <TextBlock Text="{DynamicResource DeviceHub.Security}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="AntiFake" AutomationProperties.AutomationId="DeviceHubAntiFakeTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.AntiFake}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -204,7 +204,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="License" AutomationProperties.AutomationId="DeviceHubLicenseTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource Nav.License}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -222,7 +222,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="BIOS" AutomationProperties.AutomationId="DeviceHubBiosTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource HardwareHub.BIOS}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -240,7 +240,7 @@
                     </Button>
 
                     <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Physical" AutomationProperties.AutomationId="DeviceHubPhysicalTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Physical}">
-                        <Grid>
+                        <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>

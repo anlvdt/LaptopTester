@@ -55,9 +55,9 @@
                             <TextBlock Text="{DynamicResource Settings.Language}" Style="{DynamicResource CardTitle}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <RadioButton Content="VI" IsChecked="{Binding IsVietnamese}" GroupName="Language" Style="{DynamicResource TabNav}" Margin="0,0,4,0"
-                                             AutomationProperties.Name="VI" AutomationProperties.AutomationId="SettingsLangViRadio"/>
+                                             AutomationProperties.Name="{DynamicResource Settings.LangVi}" AutomationProperties.AutomationId="SettingsLangViRadio"/>
                                 <RadioButton Content="EN" IsChecked="{Binding IsEnglish}" GroupName="Language" Style="{DynamicResource TabNav}"
-                                             AutomationProperties.Name="EN" AutomationProperties.AutomationId="SettingsLangEnRadio"/>
+                                             AutomationProperties.Name="{DynamicResource Settings.LangEn}" AutomationProperties.AutomationId="SettingsLangEnRadio"/>
                             </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>

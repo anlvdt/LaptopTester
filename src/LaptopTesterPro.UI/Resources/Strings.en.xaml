@@ -3076,5 +3076,10 @@
     <system:String x:Key="Display.Gradient.HorizGreenBlue">Horizontal Gradient: Green → Blue</system:String>
     <system:String x:Key="Display.Gradient.VertBlackWhite">Vertical Gradient: Black → White</system:String>
     <system:String x:Key="Display.Gradient.VertRedBlue">Vertical Gradient: Red → Blue</system:String>
+    <system:String x:Key="Export.FormatPdf">PDF</system:String>
+    <system:String x:Key="Export.FormatHtml">HTML</system:String>
+    <system:String x:Key="Export.FormatJson">JSON</system:String>
+    <system:String x:Key="Settings.LangVi">Vietnamese</system:String>
+    <system:String x:Key="Settings.LangEn">English</system:String>
 
 </ResourceDictionary>

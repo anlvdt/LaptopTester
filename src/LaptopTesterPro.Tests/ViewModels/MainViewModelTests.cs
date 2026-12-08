@@ -10,17 +10,18 @@ namespace LaptopTesterPro.Tests.ViewModels;
 
 public class MainViewModelTests
 {
-    private static ServiceProvider CreateServiceProvider(bool showHints = true)
+    private static ServiceProvider CreateServiceProvider(bool showHints = true, AppSettings? settings = null)
     {
         var services = new ServiceCollection();
         var loc = new LocalizationService();
         loc.SetLanguageWithoutNotify("en");
-        var settingsMock = new Mock<ISettingsService>();
-        settingsMock.Setup(s => s.Settings).Returns(new AppSettings
+        var appSettings = settings ?? new AppSettings
         {
             ShowPageUsageHints = showHints,
             RecentPages = new List<string>()
-        });
+        };
+        var settingsMock = new Mock<ISettingsService>();
+        settingsMock.Setup(s => s.Settings).Returns(appSettings);
 
         services.AddSingleton<ILocalizationService>(loc);
         services.AddSingleton<IQuickTestNavigationService>(new QuickTestNavigationService());
@@ -28,6 +29,8 @@ public class MainViewModelTests
         services.AddSingleton(new DashboardViewModel(loc));
         services.AddSingleton(new ConnectivityViewModel());
         services.AddSingleton(new BatteryTestViewModel());
+        services.AddSingleton(new OnboardingViewModel(settingsMock.Object, loc));
+        services.AddSingleton(new SettingsViewModel(settingsMock.Object, loc));
         return services.BuildServiceProvider();
     }
 
@@ -97,6 +100,43 @@ public class MainViewModelTests
         sut.DismissPageUsageHintCommand.Execute(null);
 
         sut.HasPageUsageHint.Should().BeFalse();
+    }
+
+    [Fact]
+    public void StartInitialOnboarding_SwitchesToOnboardingWithoutHistoryOrRecentPages()
+    {
+        var settings = new AppSettings
+        {
+            ShowOnboarding = true,
+            RecentPages = new List<string>()
+        };
+        using var sp = CreateServiceProvider(settings: settings);
+        using var sut = new MainViewModel(sp);
+
+        sut.StartInitialOnboarding();
+
+        sut.CurrentPage.Should().Be("Onboarding");
+        sut.CurrentView.Should().BeOfType<OnboardingViewModel>();
+        sut.CanGoBack.Should().BeFalse();
+        settings.RecentPages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NavigateTo_OnboardingFromSettings_KeepsCanGoBackTrue()
+    {
+        using var sp = CreateServiceProvider();
+        using var sut = new MainViewModel(sp);
+
+        sut.NavigateToCommand.Execute("Settings");
+        sut.CurrentPage.Should().Be("Settings");
+        sut.CanGoBack.Should().BeTrue();
+
+        sut.NavigateToCommand.Execute("Onboarding");
+        sut.CurrentPage.Should().Be("Onboarding");
+        sut.CanGoBack.Should().BeTrue();
+
+        sut.GoBackCommand.Execute(null);
+        sut.CurrentPage.Should().Be("Settings");
     }
 
     [Fact]

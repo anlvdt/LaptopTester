@@ -238,7 +238,7 @@
                     <Button Command="{Binding ToggleSpeakerTestCommand}" HorizontalAlignment="Center" Style="{DynamicResource PrimaryButton}" Margin="0,0,0,28" Cursor="Hand"
                             AutomationProperties.Name="{Binding SpeakerButtonText}"
                             AutomationProperties.AutomationId="QuickTestToggleSpeakerButton">
-                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                         <StackPanel IsHitTestVisible="False" Orientation="Horizontal" HorizontalAlignment="Center">
                             <TextBlock Text="{Binding SpeakerButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
                             <TextBlock Text="{Binding SpeakerButtonText}" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -522,14 +522,14 @@
                         <!-- Export Buttons - visible when complete -->
                         <Button Command="{Binding ExportQuickReportPdfCommand}" Style="{DynamicResource PrimaryButton}" Margin="8,6" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand"
                                 AutomationProperties.Name="{DynamicResource QuickTest.ExportPDF}" AutomationProperties.AutomationId="QuickTestExportPdfButton">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                 <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock Text="{DynamicResource QuickTest.ExportPDF}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button Command="{Binding ExportQuickReportHtmlCommand}" Style="{DynamicResource SecondaryButton}" Margin="8,6" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibility}}" Cursor="Hand"
                                 AutomationProperties.Name="{DynamicResource QuickTest.ExportHTML}" AutomationProperties.AutomationId="QuickTestExportHtmlButton">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                 <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock Text="{DynamicResource QuickTest.ExportHTML}" VerticalAlignment="Center"/>
                             </StackPanel>

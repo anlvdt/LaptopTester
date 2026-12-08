@@ -310,7 +310,7 @@
                             <Button Command="{Binding ExportPdfCommand}" Style="{DynamicResource ActionButtonAccent}" Margin="4" Padding="12,10"
                                     AutomationProperties.Name="{DynamicResource Report.ExportPDFBtn}"
                                     AutomationProperties.AutomationId="ReportExportPdfButton">
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportPDFBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
@@ -318,7 +318,7 @@
                             <Button Command="{Binding ExportHtmlCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
                                     AutomationProperties.Name="{DynamicResource Report.ExportHTMLBtn}"
                                     AutomationProperties.AutomationId="ReportExportHtmlButton">
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportHTMLBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
@@ -326,7 +326,7 @@
                             <Button Command="{Binding ExportBuyerSummaryCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
                                     AutomationProperties.Name="{DynamicResource Report.ExportBuyerSummaryBtn}"
                                     AutomationProperties.AutomationId="ReportExportBuyerSummaryButton">
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportBuyerSummaryBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
@@ -334,7 +334,7 @@
                             <Button Command="{Binding ExportJsonCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
                                     AutomationProperties.Name="{DynamicResource Report.ExportJSONBtn}"
                                     AutomationProperties.AutomationId="ReportExportJsonButton">
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE943;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.ExportJSONBtn}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
@@ -342,7 +342,7 @@
                             <Button Command="{Binding PrintReportCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
                                     AutomationProperties.Name="{DynamicResource Report.Print}"
                                     AutomationProperties.AutomationId="ReportPrintButton">
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
                                     <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{DynamicResource Report.Print}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>

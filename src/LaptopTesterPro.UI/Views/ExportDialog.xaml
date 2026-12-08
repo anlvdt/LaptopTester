@@ -36,22 +36,22 @@
                 <TextBlock Text="{DynamicResource Export.Format}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8"/>
                 <UniformGrid Columns="3" Margin="0,0,0,4">
                     <RadioButton x:Name="PdfRadio" GroupName="Format" IsChecked="True" Style="{DynamicResource FormatRadioButton}" Margin="0,0,4,0"
-                                 AutomationProperties.Name="PDF" AutomationProperties.AutomationId="ExportPdfRadio">
-                        <StackPanel>
+                                 AutomationProperties.Name="{DynamicResource Export.FormatPdf}" AutomationProperties.AutomationId="ExportPdfRadio">
+                        <StackPanel IsHitTestVisible="False">
                             <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="PDF" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="HtmlRadio" GroupName="Format" Style="{DynamicResource FormatRadioButton}" Margin="2,0"
-                                 AutomationProperties.Name="HTML" AutomationProperties.AutomationId="ExportHtmlRadio">
-                        <StackPanel>
+                                 AutomationProperties.Name="{DynamicResource Export.FormatHtml}" AutomationProperties.AutomationId="ExportHtmlRadio">
+                        <StackPanel IsHitTestVisible="False">
                             <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="HTML" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="JsonRadio" GroupName="Format" Style="{DynamicResource FormatRadioButton}" Margin="4,0,0,0"
-                                 AutomationProperties.Name="JSON" AutomationProperties.AutomationId="ExportJsonRadio">
-                        <StackPanel>
+                                 AutomationProperties.Name="{DynamicResource Export.FormatJson}" AutomationProperties.AutomationId="ExportJsonRadio">
+                        <StackPanel IsHitTestVisible="False">
                             <TextBlock Text="&#xE943;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="JSON" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
