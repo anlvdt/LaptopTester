@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.9.2 (2026-12-08)
+
+- - Fix Core service concurrency, SMART parsing, hardware/Anti-Fake accuracy, battery stress restoration, and duplicate localization keys
+- - Upgrade MainWindow navigation and Settings tabs to UIA-native Buttons, standardize AutomationIds across 43 views, and fix UI layout clipping and icon glyphs
+- - Harden ViewModel lifecycles, Quick Test cancellation/reset, onboarding navigation, and shutdown guards
+- - Replace 40 smoke test stubs with comprehensive Core/ViewModel unit tests, add Firebase Cloud Functions tests, and add headless agent-desktop Windows E2E CI
+
 ## v3.9.1 (2026-12-08)
 
 - - Fix infinite KeyTested <-> GetCurrentReport feedback loop and multi-GB RAM spike after exiting Keyboard Test in Quick Test
