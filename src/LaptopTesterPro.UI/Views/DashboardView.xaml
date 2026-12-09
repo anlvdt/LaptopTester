@@ -121,7 +121,7 @@
                 </Button>
                 <Button Style="{DynamicResource SecondaryButton}"
                         Command="{Binding NavigateToQuickTestCommand}"
-                        MinHeight="44" Padding="18,10" Margin="0,0,0,6"
+                        MinHeight="44" Padding="16,10" Margin="0,0,8,6"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickTest}"
                         AutomationProperties.AutomationId="DashboardQuickTestButton">
                     <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
@@ -129,78 +129,62 @@
                         <TextBlock Text="{DynamicResource Dashboard.QuickTest}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button Style="{DynamicResource SecondaryButton}"
+                        Command="{Binding NavigateToHardwareCommand}"
+                        MinHeight="44" Padding="16,10" Margin="0,0,0,6"
+                        AutomationProperties.Name="{DynamicResource Dashboard.ScanHardwareAction}"
+                        AutomationProperties.AutomationId="DashboardScanHardwareButton">
+                    <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
+                        <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource Dashboard.ScanHardwareAction}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
             </WrapPanel>
         </Grid>
 
-        <!-- Row 1: Recommended next steps (job-first, UX-02) -->
-        <Border Grid.Row="1" Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
-            <StackPanel>
-                <TextBlock Text="{DynamicResource Dashboard.RecommendedPath}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextMuted}" Margin="0,0,0,12"/>
-                <UniformGrid x:Name="RecommendedGrid" Columns="3">
-                    <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
-                            Command="{Binding NavigateToShopCheckoutCommand}"
-                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendCheckoutTitle}"
-                            AutomationProperties.AutomationId="DashboardRecommendCheckoutButton">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
-                                <TextBlock Text="&#xE7BF;" Style="{DynamicResource BrandIconGlyph}"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Dashboard.RecommendCheckoutTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimary}"/>
-                                <TextBlock Text="{DynamicResource Dashboard.RecommendCheckoutDesc}" FontSize="{DynamicResource SmallFontSize}"
-                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-                    <Button Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
-                            Command="{Binding NavigateToQuickTestCommand}"
-                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendQuickTitle}"
-                            AutomationProperties.AutomationId="DashboardRecommendQuickButton">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
-                                <TextBlock Text="&#xE768;" Style="{DynamicResource BrandIconGlyph}"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Dashboard.RecommendQuickTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimary}"/>
-                                <TextBlock Text="{DynamicResource Dashboard.RecommendQuickDesc}" FontSize="{DynamicResource SmallFontSize}"
-                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-                    <Button Style="{DynamicResource RecommendCard}"
-                            Command="{Binding NavigateToWorkflowCommand}"
-                            AutomationProperties.Name="{DynamicResource Dashboard.RecommendWorkflowTitle}"
-                            AutomationProperties.AutomationId="DashboardRecommendWorkflowButton">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
-                                <TextBlock Text="&#xE9D5;" Style="{DynamicResource BrandIconGlyph}"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Dashboard.RecommendWorkflowTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimary}"/>
-                                <TextBlock Text="{DynamicResource Dashboard.RecommendWorkflowDesc}" FontSize="{DynamicResource SmallFontSize}"
-                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-                </UniformGrid>
-            </StackPanel>
-        </Border>
+        <!-- Row 1: Live test summary + guided workflows (no duplicate ShopCheckout/QuickTest CTAs) -->
+        <UniformGrid x:Name="RecommendedGrid" Grid.Row="1" Columns="2" Margin="{DynamicResource SectionGap}">
+            <Button x:Name="LiveSummaryCardButton" Style="{DynamicResource RecommendCard}" Margin="0,0,8,0"
+                    Command="{Binding NavigateToReportCommand}"
+                    AutomationProperties.Name="{DynamicResource Dashboard.LiveSummaryTitle}"
+                    AutomationProperties.AutomationId="DashboardLiveSummaryButton">
+                <Grid IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
+                        <TextBlock Text="&#xE9F9;" Style="{DynamicResource BrandIconGlyph}"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Dashboard.LiveSummaryTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock Text="{Binding TestSummaryText}" FontSize="{DynamicResource SmallFontSize}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Button>
+            <Button x:Name="WorkflowCardButton" Style="{DynamicResource RecommendCard}" Margin="8,0,0,0"
+                    Command="{Binding NavigateToWorkflowCommand}"
+                    AutomationProperties.Name="{DynamicResource Dashboard.RecommendWorkflowTitle}"
+                    AutomationProperties.AutomationId="DashboardRecommendWorkflowButton">
+                <Grid IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{DynamicResource BrandIconTile}" Margin="0,0,12,0">
+                        <TextBlock Text="&#xE9D5;" Style="{DynamicResource BrandIconGlyph}"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Dashboard.RecommendWorkflowTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock Text="{DynamicResource Dashboard.RecommendWorkflowDesc}" FontSize="{DynamicResource SmallFontSize}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </UniformGrid>
 
         <!-- Row 2: System information + concise app introduction -->
         <Grid x:Name="SystemIntroGrid" Grid.Row="2" Margin="{DynamicResource SectionGap}">
@@ -320,14 +304,14 @@
                 </StackPanel>
             </Border>
 
-            <Border x:Name="AppIntroCard" Grid.Column="1" Style="{DynamicResource Card}" Padding="18" Margin="8,0,0,0">
+            <Border x:Name="AppIntroCard" Grid.Column="1" Style="{DynamicResource Card}" Padding="16" Margin="8,0,0,0" VerticalAlignment="Top">
                 <StackPanel>
-                    <Grid Margin="0,0,0,14">
+                    <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <controls:AppLogoMark Width="44" Height="44" Margin="0,0,12,0" VerticalAlignment="Top"/>
+                        <controls:AppLogoMark Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Top"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding AppVersion}" FontSize="{DynamicResource IconFontSize}"
                                        FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
@@ -340,66 +324,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="{DynamicResource Dashboard.AppDesc}"
-                               FontSize="{DynamicResource SmallFontSize}"
-                               Foreground="{DynamicResource TextSecondary}"
-                               TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,14"/>
-
-                    <UniformGrid Columns="2">
-                        <StackPanel Margin="0,0,8,0">
-                            <TextBlock Text="{DynamicResource Dashboard.ForWho}" FontSize="{DynamicResource SmallFontSize}"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,2,6,0" VerticalAlignment="Top"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.ForBuyers}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,2,6,0" VerticalAlignment="Top"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.ForShops}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,2,6,0" VerticalAlignment="Top"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.ForTechs}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                            </Grid>
-                        </StackPanel>
-                        <StackPanel Margin="8,0,0,0">
-                            <TextBlock Text="{DynamicResource Dashboard.Advantages}" FontSize="{DynamicResource SmallFontSize}"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,2,6,0" VerticalAlignment="Top"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.SmartSuggestions}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,2,6,0" VerticalAlignment="Top"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.FakeDetection}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" Margin="0,2,6,0" VerticalAlignment="Top"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.DetailedReport}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                            </Grid>
-                        </StackPanel>
-                    </UniformGrid>
-
-                    <Border Style="{DynamicResource AlertInfo}" Margin="0,14,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets"
-                                       Foreground="{DynamicResource InfoLight}" Margin="0,2,10,0" VerticalAlignment="Top"/>
-                            <TextBlock Grid.Column="1" Text="{DynamicResource Dashboard.Tip}" Style="{DynamicResource AlertInfoBody}"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
-
-                    <UniformGrid Columns="3" Margin="0,14,0,0">
+                    <UniformGrid Columns="3" Margin="0,2,0,0">
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="0,0,6,0">
                             <StackPanel>
                                 <TextBlock Text="30+" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>

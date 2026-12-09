@@ -3153,4 +3153,29 @@
     <system:String x:Key="Report.SavedWinPeNoPreview">Report saved to: {0} (auto-preview skipped in WinPE)</system:String>
     <system:String x:Key="Connectivity.NetshTimeout">Wi-Fi command timed out after 5s</system:String>
 
+    <!-- v4.1.0 Tracking, Workflows & Clean UI -->
+    <system:String x:Key="TestName.DriverHealth">Driver Health</system:String>
+    <system:String x:Key="TestName.StartupAudit">Startup Audit</system:String>
+    <system:String x:Key="TestName.License">Windows License</system:String>
+    <system:String x:Key="TestName.Physical">Physical Inspection</system:String>
+    <system:String x:Key="TestName.Charger">Charger &amp; Power</system:String>
+    <system:String x:Key="Report.SaveToHistory">Save to History</system:String>
+    <system:String x:Key="Report.SavedToHistory">Saved to History</system:String>
+    <system:String x:Key="History.CompareLatest">Compare 2 Latest</system:String>
+    <system:String x:Key="Compare.Improved">Improved</system:String>
+    <system:String x:Key="Compare.Regressed">Regressed</system:String>
+    <system:String x:Key="Compare.Changed">Changed</system:String>
+    <system:String x:Key="Compare.Unchanged">Unchanged</system:String>
+    <system:String x:Key="Hub.TestedSummary">{0}/{1} tested</system:String>
+    <system:String x:Key="Workflow.ContinueNext">Continue Next Step</system:String>
+    <system:String x:Key="Workflow.AutoSynced">Auto-synced from results</system:String>
+    <system:String x:Key="ShopCheckout.TestPeripherals">Quick Peripheral Check</system:String>
+    <system:String x:Key="ShopCheckout.OpenFullReport">Open Full Report</system:String>
+    <system:String x:Key="QuickTest.SmartRetest">Smart Re-test (skip Passed)</system:String>
+    <system:String x:Key="QuickTest.SmartRetestSkipped">Skipped (already Passed)</system:String>
+    <system:String x:Key="Dashboard.LiveSummaryTitle">Live Test Progress</system:String>
+    <system:String x:Key="Dashboard.LiveSummaryEmpty">No tests run yet</system:String>
+    <system:String x:Key="Dashboard.ScanHardwareAction">Full Hardware Scan</system:String>
+    <system:String x:Key="Dashboard.Workflows">Guided Workflows</system:String>
+
 </ResourceDictionary>

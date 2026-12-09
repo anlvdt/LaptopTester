@@ -42,7 +42,7 @@
                 <Button Grid.Column="0" Command="{Binding GoBackCommand}"
                         WindowChrome.IsHitTestVisibleInChrome="True"
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"
-                        Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" Margin="0,0,8,0"
+                        Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" Margin="0,0,6,0"
                         ToolTip="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.Name="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.AutomationId="ShellBackButton">
@@ -64,7 +64,7 @@
                 <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                               WindowChrome.IsHitTestVisibleInChrome="True"
                               PanningMode="HorizontalOnly" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="4" HorizontalAlignment="Center">
+                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="3" HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                         <Button x:Name="TabDashboard" Tag="{Binding IsDashboard, Mode=OneWay}" Style="{DynamicResource TabNavLargeButton}" Command="{Binding NavigateToCommand}" CommandParameter="Dashboard"
                                 ToolTip="{DynamicResource MainWindow.NavDashboardTooltip}"
@@ -215,6 +215,7 @@
                 </Grid.RowDefinitions>
                 <!-- Short EN/VI usage tip — dismissible (persist ShowPageUsageHints) -->
                 <Border Grid.Row="0" Style="{DynamicResource PageUsageBanner}"
+                        Padding="8,3" Margin="0,0,0,4" MinHeight="26"
                         Visibility="{Binding HasPageUsageHint, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -224,19 +225,19 @@
                         </Grid.ColumnDefinitions>
                         <Path Data="M 8,1 A 7,7 0 1 0 8,15 A 7,7 0 1 0 8,1 Z M 8,7 V 11.5 M 8,4.5 V 4.8"
                               Stroke="{DynamicResource InfoLight}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              Width="16" Height="16" VerticalAlignment="Top" Margin="0,1,8,0" IsHitTestVisible="False"/>
+                              Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False"/>
                         <TextBlock Grid.Column="1" Text="{Binding PageUsageHint}"
                                    Style="{DynamicResource PageUsageText}"
                                    ToolTip="{Binding PageUsageHint}"/>
                         <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="32" Height="32" MinWidth="32" MinHeight="32"
-                                Margin="8,0,0,0" VerticalAlignment="Center"
+                                Margin="6,0,0,0" VerticalAlignment="Center"
                                 Command="{Binding DismissPageUsageHintCommand}"
                                 ToolTip="{DynamicResource PageUsage.Dismiss}"
                                 AutomationProperties.Name="{DynamicResource PageUsage.Dismiss}"
                                 AutomationProperties.AutomationId="PageUsageDismissButton">
                             <Path Data="M 1,1 L 10,10 M 10,1 L 1,10"
                                   Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                  Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                         </Button>
                     </Grid>
                 </Border>
@@ -300,7 +301,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,3" Margin="0,0,10,0"
+                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,3" Margin="0,0,8,0"
                             AutomationProperties.Name="{DynamicResource Attribution.ByAuthor}"
                             AutomationProperties.AutomationId="StatusAttributionChip">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -334,7 +335,7 @@
                             </Button>
                         </StackPanel>
                     </Border>
-                    <Button Background="{DynamicResource Surface}" Padding="8,3" Margin="0,0,10,0"
+                    <Button Background="{DynamicResource Surface}" Padding="8,3" Margin="0"
                             Command="{Binding OpenCommandPaletteCommand}"
                             ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}"
                             AutomationProperties.Name="{DynamicResource MainWindow.CommandPaletteHint}"
@@ -350,10 +351,6 @@
                         <TextBlock Style="{DynamicResource StatusBarText}"
                                    Text="{DynamicResource MainWindow.CommandPaletteHint}" IsHitTestVisible="False"/>
                     </Button>
-                    <!-- Hide long shortcut legend on narrow widths (IsCompactNav) -->
-                    <TextBlock Text="{DynamicResource MainWindow.ShortcutsHint}"
-                               Style="{DynamicResource StatusBarText}" Opacity="0.9"
-                               Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                 </StackPanel>
             </Grid>
         </Border>

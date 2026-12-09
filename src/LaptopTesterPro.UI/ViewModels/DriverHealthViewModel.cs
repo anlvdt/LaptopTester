@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
@@ -77,6 +79,7 @@ public partial class DriverHealthViewModel : ObservableObject, IDisposable
             Verdict = "Error";
             VerdictColor = "Error";
             HasResult = true;
+            TestResultsStore.Instance.UpdateResult(TestNames.DriverHealth, TestStatus.Failed, StatusMessage, TestSource.Manual);
         }
         finally
         {
@@ -136,6 +139,13 @@ public partial class DriverHealthViewModel : ObservableObject, IDisposable
         {
             StatusMessage = string.Format(L("driverHealth.problemSummary"), ProblemCount, TotalDevices);
         }
+
+        var storeStatus = !string.IsNullOrEmpty(report.Error) || report.Verdict is "Critical" or "Error"
+            ? TestStatus.Failed
+            : ProblemCount > 0 || report.Verdict is "Fair" or "Poor"
+                ? TestStatus.Warning
+                : TestStatus.Passed;
+        TestResultsStore.Instance.UpdateResult(TestNames.DriverHealth, storeStatus, StatusMessage, TestSource.Manual);
     }
 
     private string LocalizeVerdict(string verdict) => (verdict ?? "").Trim() switch

@@ -1,13 +1,23 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using System.Collections.ObjectModel;
 using System.Windows;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
+public enum CompareDiffKind
+{
+    Unchanged,
+    Improved,
+    Regressed,
+    Changed
+}
+
 public partial class CompareViewModel : ObservableObject
 {
+    private static readonly Lazy<LocalizationService> FallbackLocalization = new(() => new LocalizationService());
     private readonly ILocalizationService? _localization;
 
     [ObservableProperty]
@@ -19,10 +29,53 @@ public partial class CompareViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasSessions;
 
+    [ObservableProperty]
+    private int _improvedCount;
+
+    [ObservableProperty]
+    private int _regressedCount;
+
+    [ObservableProperty]
+    private int _changedCount;
+
+    [ObservableProperty]
+    private int _unchangedCount;
+
+    public bool HasDiffSummary => ImprovedCount + RegressedCount + ChangedCount > 0;
+
+    public string ImprovedLabel => L("compare.improved", "Improved");
+    public string RegressedLabel => L("compare.regressed", "Regressed");
+    public string ChangedLabel => L("compare.changed", "Changed");
+
     public CompareViewModel(ILocalizationService? localization = null)
     {
-        _localization = localization ?? App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
+        _localization = localization ?? TryResolveLocalization();
         LoadCompareData();
+    }
+
+    private static ILocalizationService? TryResolveLocalization()
+    {
+        try
+        {
+            return App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private string L(string key, string fallback)
+    {
+        var loc = _localization ?? FallbackLocalization.Value;
+        var val = loc.Get(key);
+        if (!string.IsNullOrWhiteSpace(val) && !string.Equals(val, key, StringComparison.Ordinal))
+            return val;
+
+        if (Application.Current?.Resources[key] is string xamlVal && !string.IsNullOrWhiteSpace(xamlVal))
+            return xamlVal;
+
+        return fallback;
     }
 
     public static string ResolveTestDisplayName(string rawName, ILocalizationService? localization)
@@ -30,9 +83,10 @@ public partial class CompareViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(rawName))
             return rawName ?? "";
 
-        if (localization != null)
+        var loc = localization ?? TryResolveLocalization();
+        if (loc != null)
         {
-            var translated = localization.Get(rawName);
+            var translated = loc.Get(rawName);
             if (!string.IsNullOrWhiteSpace(translated) &&
                 !string.Equals(translated, rawName, StringComparison.Ordinal))
             {
@@ -40,7 +94,44 @@ public partial class CompareViewModel : ObservableObject
             }
         }
 
-        return rawName;
+        var fallbackKey = rawName switch
+        {
+            TestNames.DriverHealth => "hardwareHub.driverHealth",
+            TestNames.StartupAudit => "hardwareHub.startupAudit",
+            TestNames.License => "deviceHub.license",
+            TestNames.Physical => "deviceHub.physical",
+            TestNames.Charger => "hardwareHub.charger",
+            _ => null
+        };
+        if (fallbackKey != null && loc != null)
+        {
+            var fb = loc.Get(fallbackKey);
+            if (!string.IsNullOrWhiteSpace(fb) &&
+                !string.Equals(fb, fallbackKey, StringComparison.Ordinal))
+            {
+                return fb;
+            }
+        }
+
+        if (rawName.StartsWith("testName.", StringComparison.OrdinalIgnoreCase))
+        {
+            var builtIn = FallbackLocalization.Value.Get(rawName);
+            if (!string.IsNullOrWhiteSpace(builtIn) &&
+                !string.Equals(builtIn, rawName, StringComparison.Ordinal))
+            {
+                return builtIn;
+            }
+        }
+
+        return rawName switch
+        {
+            TestNames.DriverHealth => "Driver Health",
+            TestNames.StartupAudit => "Startup Audit",
+            TestNames.License => "Windows License",
+            TestNames.Physical => "Physical Inspection",
+            TestNames.Charger => "Charger & Power",
+            _ => rawName
+        };
     }
 
     [RelayCommand]
@@ -50,6 +141,10 @@ public partial class CompareViewModel : ObservableObject
     {
         Sessions.Clear();
         CompareRows.Clear();
+        ImprovedCount = 0;
+        RegressedCount = 0;
+        ChangedCount = 0;
+        UnchangedCount = 0;
 
         foreach (var session in CompareData.Sessions)
         {
@@ -57,10 +152,12 @@ public partial class CompareViewModel : ObservableObject
         }
 
         HasSessions = Sessions.Count >= 2;
+        if (!HasSessions)
+        {
+            OnPropertyChanged(nameof(HasDiffSummary));
+            return;
+        }
 
-        if (!HasSessions) return;
-
-        // Build comparison rows
         var allTestNames = Sessions
             .SelectMany(s => s.Results.Select(r => r.TestName))
             .Distinct()
@@ -69,21 +166,93 @@ public partial class CompareViewModel : ObservableObject
         foreach (var testName in allTestNames)
         {
             var row = new CompareRow { TestName = ResolveTestDisplayName(testName, _localization) };
-            
-            foreach (var session in Sessions)
+            var timeline = new List<(DateTime Date, int Index, CompareResult CompareEntry)>();
+
+            for (int i = 0; i < Sessions.Count; i++)
             {
+                var session = Sessions[i];
                 var result = session.Results.FirstOrDefault(r => r.TestName == testName);
-                row.Results.Add(new CompareResult
+                var compareResult = new CompareResult
                 {
                     SessionId = session.Id,
                     Status = result?.Status ?? "N/A",
                     Details = result?.Details ?? ""
-                });
+                };
+                row.Results.Add(compareResult);
+                timeline.Add((session.Date, i, compareResult));
             }
-            
+
+            row.DiffKind = ClassifyDiff(timeline);
+            row.DiffLabel = ResolveDiffLabel(row.DiffKind);
+
+            switch (row.DiffKind)
+            {
+                case CompareDiffKind.Improved: ImprovedCount++; break;
+                case CompareDiffKind.Regressed: RegressedCount++; break;
+                case CompareDiffKind.Changed: ChangedCount++; break;
+                default: UnchangedCount++; break;
+            }
+
             CompareRows.Add(row);
         }
+
+        OnPropertyChanged(nameof(HasDiffSummary));
+        OnPropertyChanged(nameof(ImprovedLabel));
+        OnPropertyChanged(nameof(RegressedLabel));
+        OnPropertyChanged(nameof(ChangedLabel));
     }
+
+    internal static CompareDiffKind ClassifyDiff(IReadOnlyList<(DateTime Date, int Index, CompareResult CompareEntry)> entries)
+    {
+        if (entries.Count < 2) return CompareDiffKind.Unchanged;
+
+        var ordered = entries
+            .OrderBy(e => e.Date)
+            .ThenBy(e => e.Index)
+            .Select(e => e.CompareEntry)
+            .ToList();
+
+        var baseline = ordered[0];
+        var latest = ordered[^1];
+
+        var baselineRank = GetStatusRank(baseline.Status);
+        var latestRank = GetStatusRank(latest.Status);
+
+        if (baselineRank.HasValue && latestRank.HasValue)
+        {
+            if (latestRank.Value > baselineRank.Value)
+                return CompareDiffKind.Improved;
+            if (latestRank.Value < baselineRank.Value)
+                return CompareDiffKind.Regressed;
+        }
+
+        var firstStatus = (baseline.Status ?? "").Trim();
+        var anyStatusChanged = ordered.Any(r =>
+            !string.Equals((r.Status ?? "").Trim(), firstStatus, StringComparison.OrdinalIgnoreCase));
+        if (anyStatusChanged)
+            return CompareDiffKind.Changed;
+
+        var firstDetails = (baseline.Details ?? "").Trim();
+        var anyDetailsChanged = ordered.Any(r =>
+            !string.Equals((r.Details ?? "").Trim(), firstDetails, StringComparison.OrdinalIgnoreCase));
+        return anyDetailsChanged ? CompareDiffKind.Changed : CompareDiffKind.Unchanged;
+    }
+
+    private static int? GetStatusRank(string? status) => (status ?? "").Trim().ToLowerInvariant() switch
+    {
+        "passed" or "ok" => 3,
+        "warning" => 2,
+        "failed" or "error" => 1,
+        _ => null
+    };
+
+    private string ResolveDiffLabel(CompareDiffKind kind) => kind switch
+    {
+        CompareDiffKind.Improved => L("compare.improved", "Improved"),
+        CompareDiffKind.Regressed => L("compare.regressed", "Regressed"),
+        CompareDiffKind.Changed => L("compare.changed", "Changed"),
+        _ => L("compare.unchanged", "Unchanged")
+    };
 
     [RelayCommand]
     private void GoBack()
@@ -99,6 +268,9 @@ public partial class CompareViewModel : ObservableObject
 public class CompareRow
 {
     public string TestName { get; set; } = "";
+    public CompareDiffKind DiffKind { get; set; } = CompareDiffKind.Unchanged;
+    public string DiffLabel { get; set; } = "";
+    public bool HasDiff => DiffKind != CompareDiffKind.Unchanged;
     public ObservableCollection<CompareResult> Results { get; set; } = new();
 
     public override string ToString() => TestName;

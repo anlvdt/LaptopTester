@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/anlvdt/LaptopTester/releases/latest">
-      <img src="https://img.shields.io/badge/release-v4.0.2-2563eb?style=flat-square" alt="Release v4.0.2" />
+      <img src="https://img.shields.io/badge/release-v4.1.0-2563eb?style=flat-square" alt="Release v4.1.0" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-GPL--3.0--only-16a34a?style=flat-square" alt="License: GPL-3.0-only" />
@@ -75,14 +75,16 @@ LaptopTester combines guided buyer checklists, interactive screen/keyboard/audio
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v4.0.2 Home Dashboard (Dark Theme)" width="900" />
+  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v4.1.0 Home Dashboard (Dark Theme)" width="900" />
 </p>
 
-| Light Theme &amp; System Overview | Guided Inspection Workflows |
+| Light Theme &amp; System Overview | Guided Inspection Workflows (2&times;2 Grid) |
 | :---: | :---: |
-| <img src="docs/screenshots/dashboard-light.png" alt="Home Dashboard (Light Theme)" width="440" /> | <img src="docs/screenshots/workflows.png" alt="Guided Inspection Workflows" width="440" /> |
-| **Hardware Diagnostics Hub** | **Peripherals &amp; Connectivity Hub** |
-| <img src="docs/screenshots/hardware-hub.png" alt="Hardware Diagnostics Hub" width="440" /> | <img src="docs/screenshots/device-hub.png" alt="Peripherals &amp; Connectivity Hub" width="440" /> |
+| <img src="docs/screenshots/dashboard-light.png" alt="Home Dashboard (Light Theme)" width="440" /> | <img src="docs/screenshots/workflows.png" alt="Guided Inspection Workflows (2x2 Responsive Grid)" width="440" /> |
+| **Hardware Diagnostics Hub (Live Tracking Badges)** | **Peripherals &amp; Connectivity Hub** |
+| <img src="docs/screenshots/hardware-hub.png" alt="Hardware Diagnostics Hub with Live Badges" width="440" /> | <img src="docs/screenshots/device-hub.png" alt="Peripherals &amp; Connectivity Hub" width="440" /> |
+| **Active Guided Workflow (Auto-Sync &amp; Progress)** | **Side-by-Side Comparison (Diff Badges)** |
+| <img src="docs/screenshots/active-workflow.png" alt="Active Guided Workflow with Auto-Sync and Progress" width="440" /> | <img src="docs/screenshots/compare.png" alt="Side-by-Side Comparison with Diff Classification" width="440" /> |
 | **Test Report &amp; Export Summary** | **Command Palette (`Ctrl+K`)** |
 | <img src="docs/screenshots/report.png" alt="Test Report &amp; Export Summary" width="440" /> | <img src="docs/screenshots/command-palette.png" alt="Quick Command Palette (Ctrl+K)" width="440" /> |
 | **WinPE Mode: S.M.A.R.T. &amp; SSD Speed Test** | **WinPE Mode: Automated Buyer/Shop Checkout** |
@@ -92,12 +94,12 @@ LaptopTester combines guided buyer checklists, interactive screen/keyboard/audio
 
 ## Download & Verification
 
-Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v4.0.2`):
+Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v4.1.0`):
 
 | Architecture | Package | Notes |
 | :--- | :--- | :--- |
-| **Windows 10/11 x64** | `LaptopTester-v4.0.2-win-x64.zip` | Standard Intel &amp; AMD laptops |
-| **Windows 10/11 ARM64** | `LaptopTester-v4.0.2-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
+| **Windows 10/11 x64** | `LaptopTester-v4.1.0-win-x64.zip` | Standard Intel &amp; AMD laptops |
+| **Windows 10/11 ARM64** | `LaptopTester-v4.1.0-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
 | **Checksums** | `SHA256SUMS.txt` | SHA-256 hashes for all release archives &amp; binaries |
 | **Malware Scan** | `MALWARE_SCAN_REPORT.txt` | ClamAV scan output published with every release |
 
@@ -106,7 +108,7 @@ Download the latest portable builds from [GitHub Releases](https://github.com/an
 Before running the downloaded archive, verify its SHA-256 hash against `SHA256SUMS.txt` in PowerShell:
 
 ```powershell
-Get-FileHash .\LaptopTester-v4.0.2-win-x64.zip -Algorithm SHA256
+Get-FileHash .\LaptopTester-v4.1.0-win-x64.zip -Algorithm SHA256
 ```
 
 ### Windows SmartScreen & Built-in Auto-Updater
@@ -118,9 +120,9 @@ Get-FileHash .\LaptopTester-v4.0.2-win-x64.zip -Algorithm SHA256
 
 ## Key Features
 
-### Easy Guided Checks &amp; Fake-Spec Protection
-- **Shop &amp; Buyer Checkout:** One-click pre-sale and used-laptop inspection producing an easy `0–100` score, top risk alerts, and a clean customer report.
-- **10-Step Quick Test Wizard:** Walks you step by step through system specs, SSD health, battery, screen, keyboard, touchpad, speakers, microphone, webcam, and a final score.
+### Easy Guided Checks, Workflow Sync &amp; Fake-Spec Protection
+- **Shop &amp; Buyer Checkout:** One-click pre-sale and used-laptop inspection producing an easy `0–100` score, top risk alerts, auto-synced module results, quick peripheral/full-report shortcuts, and a clean customer report.
+- **Guided Workflows &amp; Smart Re-test:** Responsive 2&times;2 workflow launcher with live progress bar, auto-synced completion badges, a contextual **Continue Next Step** button, and a **Smart Re-test** mode in Quick Test that skips checks that have already passed.
 - **Anti-Fake Hardware Check:** Verifies whether the advertised CPU, RAM, disk size, and screen match the real underlying hardware—helping spot tampered listings right away.
 
 ### Battery, Storage &amp; Screen Health
@@ -135,9 +137,10 @@ Get-FileHash .\LaptopTester-v4.0.2-win-x64.zip -Algorithm SHA256
 - **USB Ports, Wi-Fi &amp; Bluetooth:** Detects plugged-in USB devices &amp; port speeds, nearby Wi-Fi networks (up to 6 GHz), Ethernet link status, and Bluetooth readiness.
 - **CPU, RAM, GPU Benchmarks &amp; System Health:** Quick real-world speed tests, live temperature monitoring, Windows license status check, faulty driver scan, startup program check, and game compatibility estimates.
 
-### Reports, Machine Comparison &amp; Optional AI Advisor
-- **PDF, HTML &amp; JSON Reports:** Export colorful or printer-friendly black-and-white reports, plus concise **Buyer Summary** sheets—with an option to hide serial numbers and MAC addresses before sharing.
-- **Save &amp; Compare Laptops:** Save test sessions locally to compare two or more laptops side by side.
+### Live Tracking, Reports, History Comparison &amp; Optional AI Advisor
+- **Live Hub &amp; Store Tracking:** Real-time status badges and completion counters across Hardware &amp; Device hubs (`Driver Health`, `Startup Audit`, `Windows License`, `Physical Inspection`, `Charger &amp; Adapter`, plus all 17 core diagnostic suites).
+- **PDF, HTML &amp; JSON Reports:** Export colorful or printer-friendly black-and-white reports, plus concise **Buyer Summary** sheets—with an option to save directly to **History** and hide serial numbers and MAC addresses before sharing.
+- **Save &amp; Compare Laptops:** Save test sessions locally, launch 1-click **Compare 2 Latest**, and view clear **Improved / Regressed / Changed** diff badges across sessions or machines.
 - **Optional AI Hardware Advisor (BYOK):** Plug in your own key (Groq, Gemini, OpenAI, OpenRouter, Cloudflare AI, or local Ollama) for plain-English buying/repair recommendations.
 
 ### Bilingual &amp; Accessible UI
@@ -150,7 +153,7 @@ Get-FileHash .\LaptopTester-v4.0.2-win-x64.zip -Algorithm SHA256
 - **Hardware &amp; Anti-Fake Telemetry:** Cross-checks WMI (via native COM `wbemprox.dll` interop with registry/Win32 fallbacks—no `wminet_utils.dll` / .NET Framework dependency), Windows Registry, raw **SMBIOS** firmware tables, **EDID** panel descriptors, and **CPUID** leaves, with device-aware rules for Surface and Ultrabook designs.
 - **Storage S.M.A.R.T. Engine:** Reads NVMe Log Page `0x02` (`IOCTL_STORAGE_QUERY_PROPERTY`), `MSFT_StorageReliabilityCounter`, and ATA WMI health/temperature attributes in user mode, alongside `MSFT_Partition` (`CIM_CHAR16`) disk mapping.
 - **WinPE &amp; Legacy Media Readiness:** Automatically engages `SoftwareOnly` WPF rendering, bundled Unicode symbol font fallback, portable `Data/` &amp; `Reports/` directories, `X:\` RAM-disk exclusion, PCI ID GPU naming fallback, **VFW (`avicap32.dll` / `msvfw32.dll`)** webcam fallback alongside **Windows Media Foundation**, and bundled **Lato** PDF fonts.
-- **Security &amp; Privacy Architecture:** `HardwareSensorPolicy.LegacyKernelSensorsEnabled =&gt; false` prevents loading risky kernel drivers (`WinRing0`) under VBS/HVCI or Smart App Control; optional AI keys are encrypted locally using **Windows DPAPI**; `MaskSensitiveData` redacts serial numbers and MAC addresses in shared exports; localization covers **2,855 XAML keys** and **3,024 C# keys** with CI parity checks.
+- **Security &amp; Privacy Architecture:** `HardwareSensorPolicy.LegacyKernelSensorsEnabled =&gt; false` prevents loading risky kernel drivers (`WinRing0`) under VBS/HVCI or Smart App Control; optional AI keys are encrypted locally using **Windows DPAPI**; `MaskSensitiveData` redacts serial numbers and MAC addresses in shared exports; localization covers **2,878 XAML keys** and **3,051 C# keys** with CI parity checks.
 
 </details>
 
@@ -182,9 +185,9 @@ dotnet restore src/LaptopTesterPro.sln
 # Build in Release mode
 dotnet build src/LaptopTesterPro.sln -c Release --no-restore
 
-# Run the full test suite (1,825 tests verified — two passes for WPF UI Automation isolation)
-dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~MainWindowAutomation"
-dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~MainWindowAutomation"
+# Run the full test suite (1,847 tests verified — two passes to isolate WPF UI tests from headless tests)
+dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~LaptopTesterPro.Tests.UI."
+dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~LaptopTesterPro.Tests.UI."
 ```
 
 ### Publish a Portable Single-File Executable
@@ -229,19 +232,19 @@ LaptopTesterPro/
 │   ├── LaptopTesterPro.Core/    # Diagnostics, hardware sensors, benchmarks, AI advisor, exports
 │   ├── LaptopTesterPro.UI/      # .NET 8 WPF UI, Views, ViewModels, Themes, EN/VI Resources
 │   └── LaptopTesterPro.Tests/   # Unit, integration & UI automation test suites
-├── CHANGELOG.md             # Release history (through v4.0.2)
+├── CHANGELOG.md             # Release history (through v4.1.0)
 ├── CODE_OF_CONDUCT.md       # Contributor Covenant Code of Conduct
 ├── CODE_SIGNING_POLICY.md   # SignPath Foundation & artifact security policy
 ├── CONTRIBUTING.md          # Contribution workflow & verification guide
 ├── LICENSE                  # GNU General Public License v3.0 (GPL-3.0-only)
-└── VERSION                  # Current release version (4.0.2)
+└── VERSION                  # Current release version (4.1.0)
 ```
 
 ---
 
 ## Documentation & Community
 
-- [Changelog](CHANGELOG.md) — Version history and detailed `v4.0.2` improvements
+- [Changelog](CHANGELOG.md) — Version history and detailed `v4.1.0` improvements
 - [Contributing Guide](CONTRIBUTING.md) — Setup, coding guidelines, localization checks, and PR checklist
 - [Code Signing Policy](CODE_SIGNING_POLICY.md) — Release integrity, SignPath policy, privacy boundaries, and dependency licenses
 - [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards and reporting guidelines

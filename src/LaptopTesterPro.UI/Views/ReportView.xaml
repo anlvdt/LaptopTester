@@ -347,7 +347,21 @@
                                     <TextBlock Text="{DynamicResource Report.Print}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
+                            <Button Command="{Binding SaveToHistoryCommand}" Style="{DynamicResource ActionButton}" Margin="4" Padding="12,10"
+                                    AutomationProperties.Name="{DynamicResource Report.SaveToHistory}"
+                                    AutomationProperties.AutomationId="ReportSaveToHistoryButton">
+                                <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{DynamicResource Report.SaveToHistory}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
                         </UniformGrid>
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   FontSize="{DynamicResource SmallFontSize}"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Visibility="{Binding StatusMessage, Converter={StaticResource StringToVisibilityConverter}}"/>
                     </StackPanel>
 
                     <StackPanel x:Name="ReportOptionsGroup" Grid.Row="1" Grid.Column="1" Margin="0,0,16,0">

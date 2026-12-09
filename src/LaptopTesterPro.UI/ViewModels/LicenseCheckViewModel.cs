@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
@@ -90,26 +92,34 @@ public partial class LicenseCheckViewModel : ObservableObject
             IsActivated = info.IsActivated;
             IsPermanent = info.IsPermanent;
 
+            TestStatus storeStatus;
             if (info.IsActivated && info.IsPermanent)
             {
                 StatusColor = "Success";
                 StatusIcon = "✓";
                 StatusMessage = L("license.permanentMessage");
+                storeStatus = TestStatus.Passed;
             }
             else if (info.IsActivated)
             {
                 StatusColor = "Warning";
                 StatusIcon = "⚠";
                 StatusMessage = L("license.limitedMessage");
+                storeStatus = TestStatus.Warning;
             }
             else
             {
                 StatusColor = "Error";
                 StatusIcon = "✗";
                 StatusMessage = L("license.notActivatedMessage");
+                storeStatus = TestStatus.Failed;
             }
 
             HasResult = true;
+            var summary = !string.IsNullOrWhiteSpace(info.Edition) && !string.Equals(info.Edition, "N/A", StringComparison.OrdinalIgnoreCase)
+                ? $"{info.Status} — {info.Edition}"
+                : StatusMessage;
+            TestResultsStore.Instance.UpdateResult(TestNames.License, storeStatus, summary, TestSource.Manual);
         }
         catch (Exception ex)
         {
@@ -117,6 +127,7 @@ public partial class LicenseCheckViewModel : ObservableObject
             StatusColor = "Error";
             StatusIcon = "✗";
             StatusMessage = $"Error: {ex.Message}";
+            TestResultsStore.Instance.UpdateResult(TestNames.License, TestStatus.Failed, StatusMessage, TestSource.Manual);
         }
         finally
         {

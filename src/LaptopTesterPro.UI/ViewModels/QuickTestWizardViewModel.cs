@@ -27,20 +27,37 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
     private readonly ISettingsService? _settingsService;
     private readonly IAppDataPathResolver _pathResolver;
     private readonly IWinPeEnvironment _winPe;
+    private readonly MainViewModel? _mainViewModel;
     private readonly TestResultsStore _resultsStore;
     private readonly IQuickTestScoreEngine _scoreEngine;
+    private readonly HashSet<string> _smartRetestReusedSteps = new(StringComparer.Ordinal);
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _autoStartCts;
     private CancellationTokenSource? _speakerToggleCts;
     private bool _hasAutoStarted;
     private bool _stopped;
     private bool _resetRequested;
+    private bool _isSyncingToStore;
     private bool _disposed;
     private TaskCompletionSource<bool>? _userInputTask;
     private int _micLevelPending;
     private double _latestMicLevel;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
+
+    [ObservableProperty] private bool _smartRetestEnabled;
+    [ObservableProperty] private int _smartRetestSkippableCount;
+    [ObservableProperty] private bool _hasSmartRetestCandidates;
+    [ObservableProperty] private bool _autoNavigateToReportOnComplete = true;
+    public string SmartRetestLabel => LOr("quickTest.smartRetest", "Smart Re-test (skip Passed)");
 
     [ObservableProperty] private int _currentStep = 0;
     [ObservableProperty] private bool _isRunning;
@@ -106,7 +123,8 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         IQuickTestScoreEngine? scoreEngine = null,
         ISettingsService? settingsService = null,
         IAppDataPathResolver? pathResolver = null,
-        IWinPeEnvironment? winPe = null)
+        IWinPeEnvironment? winPe = null,
+        MainViewModel? mainViewModel = null)
     {
         _hardwareService = hardwareService;
         _batteryService = batteryService;
@@ -121,11 +139,14 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         _settingsService = settingsService;
         _pathResolver = pathResolver ?? AppDataPathResolver.Current;
         _winPe = winPe ?? WinPeEnvironment.Current;
+        _mainViewModel = mainViewModel;
         _resultsStore = TestResultsStore.Instance;
         _scoreEngine = scoreEngine ?? new QuickTestScoreEngine();
         StatusText = L("quickTest.ready");
         SpeakerButtonText = L("quickTest.speaker.play");
         InitializeSteps();
+        _resultsStore.ResultsChanged += OnResultsStoreChanged;
+        RefreshSmartRetestCandidates();
     }
 
     private static void CancelSafe(CancellationTokenSource? cts)
@@ -176,14 +197,105 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         Steps.Add(new WizardStep(_localization) { Number = 10, Title = L("quickTest.step.summary"), Status = "Pending" });
     }
 
+    private static readonly string[] WizardStoreTestNames =
+    {
+        TestNames.Hardware,
+        TestNames.Storage,
+        TestNames.Battery,
+        TestNames.Display,
+        TestNames.Keyboard,
+        TestNames.Touchpad,
+        TestNames.Speaker,
+        TestNames.Microphone,
+        TestNames.Camera
+    };
+
+    /// <summary>
+    /// Returns the ordered list of canonical <see cref="TestNames"/> that will run for the given mode.
+    /// When <paramref name="smartRetest"/> is true, steps already marked <see cref="TestStatus.Passed"/>
+    /// in <see cref="TestResultsStore"/> are filtered out.
+    /// </summary>
+    public IReadOnlyList<string> GetStepsToRun(bool smartRetest)
+    {
+        if (!smartRetest)
+            return WizardStoreTestNames;
+
+        return WizardStoreTestNames
+            .Where(name => _resultsStore.GetResult(name)?.Status != TestStatus.Passed)
+            .ToList();
+    }
+
+    public bool ShouldSkipStepInSmartRetest(string testName) =>
+        SmartRetestEnabled && _resultsStore.GetResult(testName)?.Status == TestStatus.Passed;
+
+    private void RefreshSmartRetestCandidates()
+    {
+        if (_disposed) return;
+        var count = WizardStoreTestNames.Count(name => _resultsStore.GetResult(name)?.Status == TestStatus.Passed);
+        SmartRetestSkippableCount = count;
+        HasSmartRetestCandidates = count > 0;
+    }
+
+    private void OnResultsStoreChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || _isSyncingToStore) return;
+
+        void Apply()
+        {
+            if (_disposed || _isSyncingToStore) return;
+            RefreshSmartRetestCandidates();
+        }
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+    }
+
+    private MainViewModel? ResolveMainViewModel()
+    {
+        if (_mainViewModel != null) return _mainViewModel;
+        try
+        {
+            return App.Services?.GetService(typeof(MainViewModel)) as MainViewModel;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenReport()
+    {
+        ResolveMainViewModel()?.NavigateToCommand.Execute("Report");
+    }
+
+    [RelayCommand]
+    private async Task StartSmartRetestAsync()
+    {
+        SmartRetestEnabled = true;
+        await StartTestAsync();
+    }
+
     [RelayCommand]
     private async Task StartTestAsync()
     {
         if (_disposed || IsRunning) return;
         _stopped = false;
         _resetRequested = false;
+        _smartRetestReusedSteps.Clear();
         IsRunning = true;
         IsComplete = false;
+        var completedCleanly = false;
         var cts = new CancellationTokenSource();
         var oldCts = Interlocked.Exchange(ref _cts, cts);
         CancelSafe(oldCts);
@@ -216,6 +328,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
             IsComplete = true;
             StatusText = L("quickTest.complete");
+            completedCleanly = true;
         }
         catch (OperationCanceledException)
         {
@@ -234,7 +347,62 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                 WaitingForDisplayConfirm = WaitingForKeyboardTest = WaitingForTouchpadConfirm = WaitingForSpeakerConfirm = WaitingForMicrophoneConfirm = WaitingForCameraConfirm = false;
             }
         }
+
+        if (completedCleanly && AutoNavigateToReportOnComplete && !_disposed && !_stopped && !_resetRequested)
+        {
+            OpenReport();
+        }
     }
+
+    private bool TryReusePassedStepFromStore(
+        string testName,
+        int stepIndex,
+        int progressPercent,
+        Action<string, string> applyStatusAndResult)
+    {
+        if (!ShouldSkipStepInSmartRetest(testName))
+            return false;
+
+        var entry = _resultsStore.GetResult(testName);
+        if (entry == null || entry.Status != TestStatus.Passed)
+            return false;
+
+        CurrentStep = stepIndex + 1;
+        var detail = string.IsNullOrWhiteSpace(entry.Details)
+            ? LOr("quickTest.smartRetestSkipped", "Skipped (already Passed)")
+            : entry.Details;
+
+        applyStatusAndResult("Passed", detail);
+        Steps[stepIndex].Status = "Passed";
+        _smartRetestReusedSteps.Add(testName);
+        UpdateRunningScore("Passed");
+        ProgressPercent = progressPercent;
+        StatusText = $"{Steps[stepIndex].Title}: {LOr("quickTest.smartRetestSkipped", "Skipped (already Passed)")}";
+        return true;
+    }
+
+    private void SyncStepToStore(string testName, string status, string details)
+    {
+        _isSyncingToStore = true;
+        try
+        {
+            _resultsStore.UpdateResult(testName, ToTestStatus(status), details, TestSource.QuickTest);
+        }
+        finally
+        {
+            _isSyncingToStore = false;
+        }
+        RefreshSmartRetestCandidates();
+    }
+
+    private static TestStatus ToTestStatus(string status) => status switch
+    {
+        "Passed" => TestStatus.Passed,
+        "Warning" => TestStatus.Warning,
+        "Failed" => TestStatus.Failed,
+        "Skipped" => TestStatus.Skipped,
+        _ => TestStatus.NotStarted
+    };
 
     [RelayCommand]
     private void StopTest()
@@ -252,6 +420,16 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep1HardwareAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Hardware, 0, 10, (st, res) =>
+            {
+                HardwareStatus = st;
+                HardwareResult = res;
+                if (string.IsNullOrEmpty(CpuName)) CpuName = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 1;
         Steps[0].Status = "Running";
         StatusText = L("quickTest.status.checkingHardware");
@@ -301,6 +479,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         HardwareStatus = !string.IsNullOrEmpty(CpuName) && ram.TotalCapacity > 0 ? "Passed" : "Warning";
         HardwareResult = HardwareStatus == "Passed" ? L("quickTest.hardware.cpuRamOk") : L("quickTest.hasIssue");
         Steps[0].Status = HardwareStatus;
+        SyncStepToStore(TestNames.Hardware, HardwareStatus, HardwareResult);
         UpdateRunningScore(HardwareStatus);
         ProgressPercent = 10;
         await Task.Delay(800, ct);
@@ -308,6 +487,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep2StorageAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Storage, 1, 18, (st, res) =>
+            {
+                StorageStatus = st;
+                StorageResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 2;
         Steps[1].Status = "Running";
         StatusText = L("quickTest.status.checkingStorage");
@@ -376,12 +564,22 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         else { StorageStatus = "Skipped"; StorageResult = StorageType; }
 
         Steps[1].Status = StorageStatus;
+        SyncStepToStore(TestNames.Storage, StorageStatus, StorageResult);
         UpdateRunningScore(StorageStatus);
         ProgressPercent = 18;
     }
 
     private async Task RunStep3BatteryAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Battery, 2, 28, (st, res) =>
+            {
+                BatteryStatus = st;
+                BatteryResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 3;
         Steps[2].Status = "Running";
         StatusText = L("quickTest.status.checkingBattery");
@@ -401,6 +599,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         else { BatteryStatus = "Failed"; BatteryResult = $"{L("quickTest.battery.weak")} ({BatteryHealth}%)"; }
 
         Steps[2].Status = BatteryStatus;
+        SyncStepToStore(TestNames.Battery, BatteryStatus, BatteryResult);
         UpdateRunningScore(BatteryStatus);
         ProgressPercent = 28;
         await Task.Delay(500, ct);
@@ -408,6 +607,16 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep4DisplayAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Display, 3, 38, (st, res) =>
+            {
+                DisplayConfirmed = true;
+                DisplayStatus = st;
+                DisplayResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 4;
         Steps[3].Status = "Running";
         StatusText = L("quickTest.status.checkingDisplay");
@@ -426,6 +635,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         }
 
         Steps[3].Status = DisplayStatus;
+        SyncStepToStore(TestNames.Display, DisplayStatus, DisplayResult);
         UpdateRunningScore(DisplayStatus);
         ProgressPercent = 38;
     }
@@ -438,6 +648,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep5KeyboardAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Keyboard, 4, 50, (st, res) =>
+            {
+                KeyboardStatus = st;
+                KeyboardResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 5;
         Steps[4].Status = "Running";
         StatusText = L("quickTest.status.checkingKeyboard");
@@ -491,6 +710,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         }
 
         Steps[4].Status = KeyboardStatus;
+        SyncStepToStore(TestNames.Keyboard, KeyboardStatus, KeyboardResult);
         UpdateRunningScore(KeyboardStatus);
         ProgressPercent = 50;
     }
@@ -535,6 +755,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep6TouchpadAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Touchpad, 5, 62, (st, res) =>
+            {
+                TouchpadStatus = st;
+                TouchpadResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 6;
         Steps[5].Status = "Running";
         StatusText = L("quickTest.status.checkingTouchpad");
@@ -553,6 +782,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         }
 
         Steps[5].Status = TouchpadStatus;
+        SyncStepToStore(TestNames.Touchpad, TouchpadStatus, TouchpadResult);
         UpdateRunningScore(TouchpadStatus);
         ProgressPercent = 62;
     }
@@ -563,6 +793,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep7SpeakerAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Speaker, 6, 74, (st, res) =>
+            {
+                SpeakerStatus = st;
+                SpeakerResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 7;
         Steps[6].Status = "Running";
         StatusText = L("quickTest.status.checkingSpeaker");
@@ -602,6 +841,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         if (SpeakerStatus == "Pending") { SpeakerStatus = "Skipped"; SpeakerResult = L("quickTest.timeout"); }
 
         Steps[6].Status = SpeakerStatus;
+        SyncStepToStore(TestNames.Speaker, SpeakerStatus, SpeakerResult);
         UpdateRunningScore(SpeakerStatus);
         ProgressPercent = 74;
     }
@@ -612,6 +852,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep8MicrophoneAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Microphone, 7, 80, (st, res) =>
+            {
+                MicrophoneStatus = st;
+                MicrophoneResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 8;
         Steps[7].Status = "Running";
         StatusText = L("quickTest.status.checkingMicrophone");
@@ -695,6 +944,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         }
 
         Steps[7].Status = MicrophoneStatus;
+        SyncStepToStore(TestNames.Microphone, MicrophoneStatus, MicrophoneResult);
         UpdateRunningScore(MicrophoneStatus);
         ProgressPercent = 80;
     }
@@ -751,6 +1001,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     private async Task RunStep9CameraAsync(CancellationToken ct)
     {
+        if (TryReusePassedStepFromStore(TestNames.Camera, 8, 90, (st, res) =>
+            {
+                CameraStatus = st;
+                CameraResult = res;
+            }))
+        {
+            return;
+        }
+
         CurrentStep = 9;
         Steps[8].Status = "Running";
         StatusText = L("quickTest.status.checkingCamera");
@@ -769,6 +1028,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         }
 
         Steps[8].Status = CameraStatus;
+        SyncStepToStore(TestNames.Camera, CameraStatus, CameraResult);
         UpdateRunningScore(CameraStatus);
         ProgressPercent = 90;
     }
@@ -884,26 +1144,32 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
     
     private void SaveResultsToStore()
     {
-        // Convert status string to TestStatus enum
-        TestStatus ToTestStatus(string status) => status switch
+        void SyncIfNotReused(string testName, string status, string details)
         {
-            "Passed" => TestStatus.Passed,
-            "Warning" => TestStatus.Warning,
-            "Failed" => TestStatus.Failed,
-            "Skipped" => TestStatus.Skipped,
-            _ => TestStatus.NotStarted
-        };
-        
-        // Tag all results with QuickTest source for filtering
-        _resultsStore.UpdateResult(TestNames.Hardware, ToTestStatus(HardwareStatus), HardwareResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Storage, ToTestStatus(StorageStatus), StorageResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Battery, ToTestStatus(BatteryStatus), BatteryResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Display, ToTestStatus(DisplayStatus), DisplayResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Keyboard, ToTestStatus(KeyboardStatus), KeyboardResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Touchpad, ToTestStatus(TouchpadStatus), TouchpadResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Speaker, ToTestStatus(SpeakerStatus), SpeakerResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Microphone, ToTestStatus(MicrophoneStatus), MicrophoneResult, TestSource.QuickTest);
-        _resultsStore.UpdateResult(TestNames.Camera, ToTestStatus(CameraStatus), CameraResult, TestSource.QuickTest);
+            if (_smartRetestReusedSteps.Contains(testName) && _resultsStore.GetResult(testName)?.Status == TestStatus.Passed)
+                return;
+            _resultsStore.UpdateResult(testName, ToTestStatus(status), details, TestSource.QuickTest);
+        }
+
+        _isSyncingToStore = true;
+        try
+        {
+            // Tag all results with QuickTest source for filtering
+            SyncIfNotReused(TestNames.Hardware, HardwareStatus, HardwareResult);
+            SyncIfNotReused(TestNames.Storage, StorageStatus, StorageResult);
+            SyncIfNotReused(TestNames.Battery, BatteryStatus, BatteryResult);
+            SyncIfNotReused(TestNames.Display, DisplayStatus, DisplayResult);
+            SyncIfNotReused(TestNames.Keyboard, KeyboardStatus, KeyboardResult);
+            SyncIfNotReused(TestNames.Touchpad, TouchpadStatus, TouchpadResult);
+            SyncIfNotReused(TestNames.Speaker, SpeakerStatus, SpeakerResult);
+            SyncIfNotReused(TestNames.Microphone, MicrophoneStatus, MicrophoneResult);
+            SyncIfNotReused(TestNames.Camera, CameraStatus, CameraResult);
+        }
+        finally
+        {
+            _isSyncingToStore = false;
+        }
+        RefreshSmartRetestCandidates();
     }
     
     private void SaveSessionToHistory()
@@ -980,7 +1246,9 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         IsSpeakerPlaying = false;
         SpeakerButtonIcon = "\xE768";
         SpeakerButtonText = L("quickTest.speaker.play");
+        _smartRetestReusedSteps.Clear();
         foreach (var step in Steps) step.Status = "Pending";
+        RefreshSmartRetestCandidates();
     }
     
     /// <summary>
@@ -1266,6 +1534,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         CancelSafe(spkCts);
         _speakerService?.Stop();
         _microphoneService?.StopRecording();
+        _resultsStore.ResultsChanged -= OnResultsStoreChanged;
         if (_microphoneService != null)
             _microphoneService.InputLevelChanged -= OnMicrophoneLevelChanged;
         GC.SuppressFinalize(this);

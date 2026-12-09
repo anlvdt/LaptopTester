@@ -1,6 +1,8 @@
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
@@ -30,7 +32,7 @@ public partial class WorkflowNavigationBar : UserControl
         get => (bool)GetValue(HasActiveWorkflowProperty);
         set => SetValue(HasActiveWorkflowProperty, value);
     }
-    
+
     public static readonly DependencyProperty IsInQuickTestModeProperty =
         DependencyProperty.Register(nameof(IsInQuickTestMode), typeof(bool), typeof(WorkflowNavigationBar),
             new PropertyMetadata(false));
@@ -40,7 +42,7 @@ public partial class WorkflowNavigationBar : UserControl
         get => (bool)GetValue(IsInQuickTestModeProperty);
         set => SetValue(IsInQuickTestModeProperty, value);
     }
-    
+
     public static readonly DependencyProperty ShowWorkflowBarProperty =
         DependencyProperty.Register(nameof(ShowWorkflowBar), typeof(bool), typeof(WorkflowNavigationBar),
             new PropertyMetadata(false));
@@ -50,7 +52,7 @@ public partial class WorkflowNavigationBar : UserControl
         get => (bool)GetValue(ShowWorkflowBarProperty);
         set => SetValue(ShowWorkflowBarProperty, value);
     }
-    
+
     public static readonly DependencyProperty QuickTestStepNameProperty =
         DependencyProperty.Register(nameof(QuickTestStepName), typeof(string), typeof(WorkflowNavigationBar),
             new PropertyMetadata(string.Empty));
@@ -121,26 +123,156 @@ public partial class WorkflowNavigationBar : UserControl
         set => SetValue(CanGoNextProperty, value);
     }
 
+    public static readonly DependencyProperty CompletedStepsProperty =
+        DependencyProperty.Register(nameof(CompletedSteps), typeof(int), typeof(WorkflowNavigationBar),
+            new PropertyMetadata(0));
+
+    public int CompletedSteps
+    {
+        get => (int)GetValue(CompletedStepsProperty);
+        set => SetValue(CompletedStepsProperty, value);
+    }
+
+    public static readonly DependencyProperty StepCounterTextProperty =
+        DependencyProperty.Register(nameof(StepCounterText), typeof(string), typeof(WorkflowNavigationBar),
+            new PropertyMetadata("0/0"));
+
+    public string StepCounterText
+    {
+        get => (string)GetValue(StepCounterTextProperty);
+        set => SetValue(StepCounterTextProperty, value);
+    }
+
+    public static readonly DependencyProperty WorkflowProgressPercentProperty =
+        DependencyProperty.Register(nameof(WorkflowProgressPercent), typeof(double), typeof(WorkflowNavigationBar),
+            new PropertyMetadata(0.0));
+
+    public double WorkflowProgressPercent
+    {
+        get => (double)GetValue(WorkflowProgressPercentProperty);
+        set => SetValue(WorkflowProgressPercentProperty, value);
+    }
+
+    public static readonly DependencyProperty IsAutoSyncedProperty =
+        DependencyProperty.Register(nameof(IsAutoSynced), typeof(bool), typeof(WorkflowNavigationBar),
+            new PropertyMetadata(false));
+
+    public bool IsAutoSynced
+    {
+        get => (bool)GetValue(IsAutoSyncedProperty);
+        set => SetValue(IsAutoSyncedProperty, value);
+    }
+
+    public static readonly DependencyProperty AutoSyncedTextProperty =
+        DependencyProperty.Register(nameof(AutoSyncedText), typeof(string), typeof(WorkflowNavigationBar),
+            new PropertyMetadata("Auto-synced"));
+
+    public string AutoSyncedText
+    {
+        get => (string)GetValue(AutoSyncedTextProperty);
+        set => SetValue(AutoSyncedTextProperty, value);
+    }
+
+    public static readonly DependencyProperty IsWorkflowCompleteProperty =
+        DependencyProperty.Register(nameof(IsWorkflowComplete), typeof(bool), typeof(WorkflowNavigationBar),
+            new PropertyMetadata(false));
+
+    public bool IsWorkflowComplete
+    {
+        get => (bool)GetValue(IsWorkflowCompleteProperty);
+        set => SetValue(IsWorkflowCompleteProperty, value);
+    }
+
+    public ICommand ContinueNextCommand { get; }
+
     private IWorkflowService? _workflowService;
     private IQuickTestNavigationService? _quickTestNav;
     private ILocalizationService? _localization;
     private MainViewModel? _mainViewModel;
+    private readonly HashSet<string> _autoSyncedTestIds = new(StringComparer.OrdinalIgnoreCase);
+    private WorkflowProgress? _completedBarProgress;
     private int _currentStepIndex;
     private bool _isProcessing;
+    private bool _isSubscribed;
 
     public WorkflowNavigationBar()
     {
+        ContinueNextCommand = new RelayCommand(ExecuteContinueNext);
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        _workflowService = App.Services.GetService<IWorkflowService>();
-        _quickTestNav = App.Services.GetService<IQuickTestNavigationService>();
-        _localization = App.Services.GetService<ILocalizationService>();
-        _mainViewModel = App.Services.GetService<MainViewModel>();
+        AttachServices(
+            App.Services?.GetService<IWorkflowService>(),
+            App.Services?.GetService<MainViewModel>(),
+            App.Services?.GetService<ILocalizationService>(),
+            App.Services?.GetService<IQuickTestNavigationService>());
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        UnsubscribeEvents();
+    }
+
+    internal void AttachServices(
+        IWorkflowService? workflowService,
+        MainViewModel? mainViewModel,
+        ILocalizationService? localization = null,
+        IQuickTestNavigationService? quickTestNav = null)
+    {
+        UnsubscribeEvents();
+        _workflowService = workflowService;
+        _mainViewModel = mainViewModel;
+        _localization = localization;
+        _quickTestNav = quickTestNav;
+        SubscribeEvents();
         RefreshWorkflowState();
+    }
+
+    private void SubscribeEvents()
+    {
+        if (_isSubscribed) return;
+        _isSubscribed = true;
+        TestResultsStore.Instance.ResultsChanged += OnStoreResultsChanged;
+        if (_workflowService != null)
+        {
+            _workflowService.TestCompleted += OnWorkflowChanged;
+            _workflowService.WorkflowCancelled += OnWorkflowChanged;
+        }
+    }
+
+    private void UnsubscribeEvents()
+    {
+        if (!_isSubscribed) return;
+        _isSubscribed = false;
+        TestResultsStore.Instance.ResultsChanged -= OnStoreResultsChanged;
+        if (_workflowService != null)
+        {
+            _workflowService.TestCompleted -= OnWorkflowChanged;
+            _workflowService.WorkflowCancelled -= OnWorkflowChanged;
+        }
+    }
+
+    private void OnStoreResultsChanged(object? sender, EventArgs e)
+    {
+        DispatchRefresh();
+    }
+
+    private void OnWorkflowChanged(object? sender, EventArgs e)
+    {
+        DispatchRefresh();
+    }
+
+    private void DispatchRefresh()
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+        if (Dispatcher.CheckAccess())
+            RefreshWorkflowState();
+        else
+            Dispatcher.BeginInvoke(RefreshWorkflowState);
     }
 
     private static void OnTestIdChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -165,7 +297,7 @@ public partial class WorkflowNavigationBar : UserControl
                 QuickTestType.Camera => "camera",
                 _ => ""
             };
-            
+
             if (TestId.Equals(testIdMatch, StringComparison.OrdinalIgnoreCase))
             {
                 IsInQuickTestMode = true;
@@ -181,9 +313,9 @@ public partial class WorkflowNavigationBar : UserControl
                 return;
             }
         }
-        
+
         IsInQuickTestMode = false;
-        
+
         // Check normal workflow
         if (_workflowService == null)
         {
@@ -191,36 +323,51 @@ public partial class WorkflowNavigationBar : UserControl
             return;
         }
 
-        var progress = _workflowService.CurrentProgress;
-        
-        if (progress != null && _workflowService.HasActiveWorkflow)
-        {
-            var stepIndex = progress.Definition.Steps.FindIndex(s => s.TestId == TestId);
-            if (stepIndex >= 0)
-            {
-                HasActiveWorkflow = true;
-                ShowWorkflowBar = true;
-                _currentStepIndex = stepIndex;
-                WorkflowName = progress.Definition.Name;
-                CurrentStepNumber = stepIndex + 1;
-                TotalSteps = progress.TotalSteps;
-                CurrentTestName = progress.Definition.Steps[stepIndex].TestName;
-                
-                CanGoPrevious = stepIndex > 0;
-                CanGoNext = stepIndex < progress.TotalSteps - 1;
-                return;
-            }
-        }
-        
-        HasActiveWorkflow = false;
-        ShowWorkflowBar = false;
+        var state = ActiveWorkflowViewModel.ComputeWorkflowNavBarState(
+            _workflowService,
+            TestResultsStore.Instance,
+            TestId,
+            _localization,
+            _autoSyncedTestIds,
+            _completedBarProgress);
+
+        _completedBarProgress = state.CompletedProgressRef;
+        HasActiveWorkflow = state.ShowBar;
+        ShowWorkflowBar = state.ShowBar;
+        _currentStepIndex = state.StepIndex;
+        WorkflowName = state.WorkflowName;
+        CurrentStepNumber = state.CurrentStepNumber;
+        TotalSteps = state.TotalSteps;
+        CompletedSteps = state.CompletedSteps;
+        StepCounterText = state.StepCounterText;
+        WorkflowProgressPercent = state.ProgressPercent;
+        IsWorkflowComplete = state.IsWorkflowComplete;
+        CurrentTestName = state.CurrentTestName;
+        IsAutoSynced = state.IsAutoSynced;
+        AutoSyncedText = state.AutoSyncedText;
+        CanGoPrevious = state.CanGoPrevious;
+        CanGoNext = state.CanGoNext;
+    }
+
+    private void ExecuteContinueNext()
+    {
+        if (_workflowService == null || _mainViewModel == null) return;
+
+        var target = ActiveWorkflowViewModel.ResolveContinueNextTarget(
+            _workflowService,
+            TestResultsStore.Instance,
+            TestId,
+            _currentStepIndex,
+            _autoSyncedTestIds);
+
+        _mainViewModel.NavigateToCommand.Execute(target);
     }
 
     // Quick Test handlers
     private void OnQuickTestPassed(object sender, RoutedEventArgs e)
     {
         if (_quickTestNav == null || _quickTestNav.CurrentTestType == null) return;
-        
+
         _quickTestNav.ReportTestResult(new QuickTestResult
         {
             TestType = _quickTestNav.CurrentTestType.Value,
@@ -233,7 +380,7 @@ public partial class WorkflowNavigationBar : UserControl
     private void OnQuickTestFailed(object sender, RoutedEventArgs e)
     {
         if (_quickTestNav == null || _quickTestNav.CurrentTestType == null) return;
-        
+
         _quickTestNav.ReportTestResult(new QuickTestResult
         {
             TestType = _quickTestNav.CurrentTestType.Value,
@@ -246,7 +393,7 @@ public partial class WorkflowNavigationBar : UserControl
     private void OnQuickTestSkipped(object sender, RoutedEventArgs e)
     {
         if (_quickTestNav == null || _quickTestNav.CurrentTestType == null) return;
-        
+
         _quickTestNav.ReportTestResult(new QuickTestResult
         {
             TestType = _quickTestNav.CurrentTestType.Value,
@@ -278,7 +425,7 @@ public partial class WorkflowNavigationBar : UserControl
     private void OnPreviousTest(object sender, RoutedEventArgs e)
     {
         if (_workflowService == null || _mainViewModel == null) return;
-        
+
         var progress = _workflowService.CurrentProgress;
         if (progress == null || _currentStepIndex <= 0) return;
 
@@ -289,7 +436,7 @@ public partial class WorkflowNavigationBar : UserControl
     private void OnNextTest(object sender, RoutedEventArgs e)
     {
         if (_workflowService == null || _mainViewModel == null) return;
-        
+
         var progress = _workflowService.CurrentProgress;
         if (progress == null || _currentStepIndex >= progress.TotalSteps - 1) return;
 
@@ -299,47 +446,8 @@ public partial class WorkflowNavigationBar : UserControl
 
     private async void OnMarkPassed(object sender, RoutedEventArgs e)
     {
-        if (_isProcessing || _workflowService == null || _mainViewModel == null) return;
-        _isProcessing = true;
-        var btn = sender as Button;
-
-        try
-        {
-            if (btn != null) btn.IsEnabled = false;
-
-            var testId = TestId;
-            var passedText = _localization?.Get("Status.Passed") ?? "Passed";
-            _workflowService.UpdateTestStatus(testId, WorkflowStepStatus.Passed, passedText);
-
-            var progress = _workflowService.CurrentProgress;
-            string target;
-            if (progress?.IsComplete == true)
-                target = "Report";
-            else if (progress?.CurrentStep != null)
-                target = progress.CurrentStep.NavigationTarget;
-            else
-                target = "ActiveWorkflow";
-
-            await Task.Delay(50).ConfigureAwait(true);
-
-            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
-            var vm = _mainViewModel;
-            _ = Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
-                    vm.NavigateToCommand.Execute(target);
-            }), System.Windows.Threading.DispatcherPriority.Background);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error in MarkPassed: {ex.Message}");
-            ShowWorkflowError(ex);
-        }
-        finally
-        {
-            if (btn != null) btn.IsEnabled = true;
-            _isProcessing = false;
-        }
+        var passedText = _localization?.Get("Status.Passed") ?? "Passed";
+        await CompleteStepAndNavigateAsync(sender, WorkflowStepStatus.Passed, passedText);
     }
 
     private async void OnMarkFailed(object sender, RoutedEventArgs e)
@@ -352,46 +460,9 @@ public partial class WorkflowNavigationBar : UserControl
                 _localization?.Get("dialog.no") ?? "No",
                 Window.GetWindow(this)))
             return;
-        _isProcessing = true;
-        var btn = sender as Button;
 
-        try
-        {
-            if (btn != null) btn.IsEnabled = false;
-
-            var testId = TestId;
-            var failedText = _localization?.Get("Status.Failed") ?? "Failed";
-            _workflowService.UpdateTestStatus(testId, WorkflowStepStatus.Failed, failedText);
-
-            var progress = _workflowService.CurrentProgress;
-            string target;
-            if (progress?.IsComplete == true)
-                target = "Report";
-            else if (progress?.CurrentStep != null)
-                target = progress.CurrentStep.NavigationTarget;
-            else
-                target = "ActiveWorkflow";
-
-            await Task.Delay(50).ConfigureAwait(true);
-
-            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
-            var vm = _mainViewModel;
-            _ = Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
-                    vm.NavigateToCommand.Execute(target);
-            }), System.Windows.Threading.DispatcherPriority.Background);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error in MarkFailed: {ex.Message}");
-            ShowWorkflowError(ex);
-        }
-        finally
-        {
-            if (btn != null) btn.IsEnabled = true;
-            _isProcessing = false;
-        }
+        var failedText = _localization?.Get("Status.Failed") ?? "Failed";
+        await CompleteStepAndNavigateAsync(sender, WorkflowStepStatus.Failed, failedText);
     }
 
     private async void OnSkip(object sender, RoutedEventArgs e)
@@ -404,6 +475,14 @@ public partial class WorkflowNavigationBar : UserControl
                 _localization?.Get("dialog.no") ?? "No",
                 Window.GetWindow(this)))
             return;
+
+        var skippedText = _localization?.Get("quicktest.skipped") ?? "Skipped";
+        await CompleteStepAndNavigateAsync(sender, WorkflowStepStatus.Skipped, skippedText);
+    }
+
+    private async Task CompleteStepAndNavigateAsync(object sender, WorkflowStepStatus status, string details)
+    {
+        if (_isProcessing || _workflowService == null || _mainViewModel == null) return;
         _isProcessing = true;
         var btn = sender as Button;
 
@@ -412,17 +491,22 @@ public partial class WorkflowNavigationBar : UserControl
             if (btn != null) btn.IsEnabled = false;
 
             var testId = TestId;
-            var skippedText = _localization?.Get("quicktest.skipped") ?? "Skipped";
-            _workflowService.UpdateTestStatus(testId, WorkflowStepStatus.Skipped, skippedText);
+            _autoSyncedTestIds.Remove(testId);
+            _workflowService.UpdateTestStatus(testId, status, details);
 
             var progress = _workflowService.CurrentProgress;
             string target;
             if (progress?.IsComplete == true)
+            {
                 target = "Report";
-            else if (progress?.CurrentStep != null)
-                target = progress.CurrentStep.NavigationTarget;
+            }
             else
-                target = "ActiveWorkflow";
+            {
+                var nextIncomplete = progress != null
+                    ? ActiveWorkflowViewModel.FindNextIncompleteStep(progress, null, _currentStepIndex)
+                    : null;
+                target = nextIncomplete?.NavigationTarget ?? progress?.CurrentStep?.NavigationTarget ?? "ActiveWorkflow";
+            }
 
             await Task.Delay(50).ConfigureAwait(true);
 
@@ -436,7 +520,7 @@ public partial class WorkflowNavigationBar : UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error in Skip: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Error in workflow step update ({status}): {ex.Message}");
             ShowWorkflowError(ex);
         }
         finally

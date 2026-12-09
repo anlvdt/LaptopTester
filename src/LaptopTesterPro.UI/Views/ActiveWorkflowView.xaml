@@ -14,7 +14,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header with Progress -->
-        <Border Grid.Row="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20" Margin="0,0,0,16">
+        <Border Grid.Row="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16" Margin="0,0,0,12">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -22,19 +22,31 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,12">
+                <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel>
-                        <TextBlock Text="{Binding WorkflowName}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
-                        <TextBlock Text="{Binding WorkflowDescription}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"/>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding WorkflowName}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding WorkflowDescription}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
 
-                    <Button AutomationProperties.Name="{DynamicResource Workflow.CancelWorkflow}" AutomationProperties.AutomationId="ActiveWorkflowCancelButton" Grid.Column="1" Content="{DynamicResource Workflow.CancelWorkflow}" Command="{Binding CancelWorkflowCommand}"
-                            Style="{DynamicResource SecondaryButton}" VerticalAlignment="Top"/>
+                    <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Button AutomationProperties.Name="{DynamicResource Workflow.ContinueNext}"
+                                AutomationProperties.AutomationId="ActiveWorkflowContinueNextButton"
+                                Content="{DynamicResource Workflow.ContinueNext}"
+                                Command="{Binding ContinueNextCommand}"
+                                Style="{DynamicResource PrimaryButton}"
+                                Margin="0,0,8,4" Padding="14,8" MinHeight="44"/>
+                        <Button AutomationProperties.Name="{DynamicResource Workflow.CancelWorkflow}"
+                                AutomationProperties.AutomationId="ActiveWorkflowCancelButton"
+                                Content="{DynamicResource Workflow.CancelWorkflow}"
+                                Command="{Binding CancelWorkflowCommand}"
+                                Style="{DynamicResource SecondaryButton}"
+                                Margin="0,0,0,4" MinHeight="44"/>
+                    </WrapPanel>
                 </Grid>
 
                 <!-- Progress Bar -->
@@ -66,14 +78,25 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Text="{Binding ProgressText}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding EstimatedTimeRemaining}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="6" Padding="8,2" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding StepCounterText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}"
+                                       AutomationProperties.AutomationId="ActiveWorkflowStepCounter"/>
+                        </Border>
+                        <TextBlock Text="{Binding ProgressText}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Border Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" BorderThickness="1" CornerRadius="6" Padding="8,2"
+                                Visibility="{Binding HasAutoSyncedSteps, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="{Binding AutoSyncedText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}"
+                                       AutomationProperties.AutomationId="ActiveWorkflowAutoSyncedBadge"/>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding EstimatedTimeRemaining}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                 </Grid>
             </Grid>
         </Border>
 
         <!-- Current Test Actions -->
-        <Border Grid.Row="1" Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16" Margin="0,0,0,16"
+        <Border Grid.Row="1" Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="14" Margin="0,0,0,12"
                 BorderBrush="{DynamicResource Accent}" BorderThickness="2"
                 Visibility="{Binding CurrentStep, Converter={StaticResource NullToVisibilityConverter}}">
             <Grid>
@@ -83,29 +106,29 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Background="{DynamicResource Accent}" Width="48" Height="48" CornerRadius="24" Margin="0,0,16,0">
+                <Border Background="{DynamicResource Accent}" Width="42" Height="42" CornerRadius="21" Margin="0,0,12,0" VerticalAlignment="Center">
                     <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{DynamicResource Workflow.CurrentTest}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,0,4,2"/>
                         <TextBlock Text="{Binding CurrentStep.Order, Mode=OneWay}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,2"/>
                     </StackPanel>
-                    <TextBlock Text="{Binding CurrentStep.TestName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                    <TextBlock Text="{Binding CurrentStep.Description}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
+                    <TextBlock Text="{Binding CurrentStep.TestName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding CurrentStep.Description}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <Button AutomationProperties.Name="{DynamicResource Workflow.OpenTest}" AutomationProperties.AutomationId="ActiveWorkflowGoToButton" Content="{DynamicResource Workflow.OpenTest}" Command="{Binding GoToCurrentTestCommand}"
-                            Style="{DynamicResource PrimaryButton}" Margin="0,0,6,0" Padding="12,8"/>
+                            Style="{DynamicResource PrimaryButton}" Margin="0,2,6,2" Padding="10,7"/>
                     <Button AutomationProperties.Name="{DynamicResource Workflow.Pass}" AutomationProperties.AutomationId="ActiveWorkflowPassButton" Content="{DynamicResource Workflow.Pass}" Command="{Binding MarkCurrentAsPassedCommand}"
-                            Style="{DynamicResource SuccessButton}" Margin="0,0,6,0" Padding="14,8"/>
+                            Style="{DynamicResource SuccessButton}" Margin="0,2,6,2" Padding="12,7"/>
                     <Button AutomationProperties.Name="{DynamicResource Workflow.Fail}" AutomationProperties.AutomationId="ActiveWorkflowFailButton" Content="{DynamicResource Workflow.Fail}" Command="{Binding MarkCurrentAsFailedCommand}"
-                            Style="{DynamicResource DangerButton}" Margin="0,0,6,0" Padding="14,8"/>
+                            Style="{DynamicResource DangerButton}" Margin="0,2,6,2" Padding="12,7"/>
                     <Button AutomationProperties.Name="{DynamicResource Workflow.SkipBtn}" AutomationProperties.AutomationId="ActiveWorkflowSkipButton" Content="{DynamicResource Workflow.SkipBtn}" Command="{Binding SkipCurrentTestCommand}"
-                            Style="{DynamicResource SecondaryButton}" Padding="12,8"/>
-                </StackPanel>
+                            Style="{DynamicResource SecondaryButton}" Margin="0,2,0,2" Padding="10,7"/>
+                </WrapPanel>
             </Grid>
         </Border>
 
@@ -187,15 +210,22 @@
                                 </TextBlock>
 
                                 <!-- Test Info -->
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding TestName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                    <TextBlock Text="{Binding Description}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
-                                    <TextBlock Text="{Binding Details}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding TestName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Description}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Details}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
                                                Visibility="{Binding Details, Converter={StaticResource StringToVisibilityConverter}}" Margin="0,4,0,0"/>
                                 </StackPanel>
 
-                                <!-- Status Badge -->
-                                <Border Grid.Column="3" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
+                                <!-- Status + AutoSynced Badges -->
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border CornerRadius="6" Padding="8,4" Margin="0,0,6,0"
+                                            Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" BorderThickness="1"
+                                            Visibility="{Binding IsAutoSynced, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding AutoSyncedLabel}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource InfoLight}"/>
+                                    </Border>
+                                    <Border CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -239,6 +269,7 @@
                                         </TextBlock.Style>
                                     </TextBlock>
                                 </Border>
+                                </StackPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>

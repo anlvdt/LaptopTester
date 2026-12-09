@@ -2,8 +2,13 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
+             xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="HistoryView">
+
+    <UserControl.Resources>
+        <views:HistoryTestNameConverter x:Key="HistoryTestNameConverter"/>
+    </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -25,6 +30,11 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="{DynamicResource History.CompareLatest}" Command="{Binding CompareLatestCommand}"
+                        IsEnabled="{Binding CanCompareLatest}"
+                        Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
+                        AutomationProperties.Name="{DynamicResource History.CompareLatest}"
+                        AutomationProperties.AutomationId="HistoryCompareLatestButton"/>
                 <Button Content="{DynamicResource History.Compare}" Command="{Binding ToggleCompareModeCommand}" Margin="0,0,8,0"
                         AutomationProperties.Name="{DynamicResource History.Compare}"
                         AutomationProperties.AutomationId="HistoryCompareButton">
@@ -579,7 +589,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding TestName}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextPrimary}"/>
+                                                <TextBlock Text="{Binding TestName, Converter={StaticResource HistoryTestNameConverter}}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextPrimary}"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding Status}" FontWeight="SemiBold">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">

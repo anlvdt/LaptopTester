@@ -16,6 +16,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <Button Command="{Binding GoBackCommand}" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" Margin="0,0,16,0" ToolTip="{DynamicResource Compare.Back}" AutomationProperties.Name="{DynamicResource Compare.Back}" AutomationProperties.AutomationId="CompareBackButton">
@@ -25,6 +26,30 @@
             <StackPanel Grid.Column="1">
                 <TextBlock Text="{DynamicResource Compare.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Compare.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
+            </StackPanel>
+
+            <!-- Diff Summary Strip -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                        Visibility="{Binding HasDiffSummary, Converter={StaticResource BoolToVisibilityConverter}}"
+                        AutomationProperties.AutomationId="CompareDiffSummaryStrip">
+                <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="8,4" Margin="0,0,6,0"
+                        Visibility="{Binding ImprovedCount, Converter={StaticResource IntToVisibilityConverter}}">
+                    <TextBlock Foreground="{DynamicResource Success}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
+                        <Run Text="{Binding ImprovedLabel, Mode=OneWay}"/>: <Run Text="{Binding ImprovedCount, Mode=OneWay}"/>
+                    </TextBlock>
+                </Border>
+                <Border Background="{DynamicResource ErrorSubtle}" CornerRadius="6" Padding="8,4" Margin="0,0,6,0"
+                        Visibility="{Binding RegressedCount, Converter={StaticResource IntToVisibilityConverter}}">
+                    <TextBlock Foreground="{DynamicResource Error}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
+                        <Run Text="{Binding RegressedLabel, Mode=OneWay}"/>: <Run Text="{Binding RegressedCount, Mode=OneWay}"/>
+                    </TextBlock>
+                </Border>
+                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="6" Padding="8,4"
+                        Visibility="{Binding ChangedCount, Converter={StaticResource IntToVisibilityConverter}}">
+                    <TextBlock Foreground="{DynamicResource Info}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
+                        <Run Text="{Binding ChangedLabel, Mode=OneWay}"/>: <Run Text="{Binding ChangedCount, Mode=OneWay}"/>
+                    </TextBlock>
+                </Border>
             </StackPanel>
         </Grid>
 
@@ -57,7 +82,7 @@
                         <DataTemplate>
                             <StackPanel Margin="8,0">
                                 <TextBlock Text="{Binding MachineName}" Style="{DynamicResource CardTitle}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{Binding Date, StringFormat='{}{0:dd/MM/yyyy}'}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding Date, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
                                     <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="4" Padding="6,2" Margin="0,0,4,0">
                                         <TextBlock Text="{Binding PassedTests}" Foreground="{DynamicResource Success}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"/>
@@ -88,7 +113,46 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Text="{Binding TestName}" Style="{DynamicResource CardTitle}" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding TestName}" Style="{DynamicResource CardTitle}" VerticalAlignment="Center"/>
+                                    <Border CornerRadius="8" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
+                                            Visibility="{Binding HasDiff, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource InfoSubtle}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DiffKind}" Value="Improved">
+                                                        <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding DiffKind}" Value="Regressed">
+                                                        <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding DiffKind}" Value="Changed">
+                                                        <Setter Property="Background" Value="{DynamicResource InfoSubtle}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding DiffLabel}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Info}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DiffKind}" Value="Improved">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding DiffKind}" Value="Regressed">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding DiffKind}" Value="Changed">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Info}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
 
                                 <ItemsControl Grid.Column="1" ItemsSource="{Binding Results}">
                                     <ItemsControl.ItemsPanel>
@@ -98,7 +162,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border CornerRadius="4" Padding="12,8" Margin="4,0" HorizontalAlignment="Center">
+                                            <Border CornerRadius="4" Padding="12,8" Margin="4,0" HorizontalAlignment="Center" ToolTip="{Binding Details}">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
                                                         <Setter Property="Background" Value="{DynamicResource Surface}"/>

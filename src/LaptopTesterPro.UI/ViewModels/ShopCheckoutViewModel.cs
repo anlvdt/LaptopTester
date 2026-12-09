@@ -27,12 +27,14 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IAppDataPathResolver _pathResolver;
     private readonly IWinPeEnvironment _winPe;
+    private readonly MainViewModel? _mainViewModel;
     private readonly Dispatcher _dispatcher;
 
     private CancellationTokenSource? _cts;
     private ShopCheckoutSession? _session;
     private string? _lastExportPath;
     private volatile bool _isDeactivated;
+    private bool _isPublishingToStore;
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
@@ -92,7 +94,14 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     public bool IsExportStep => CurrentStep == 4;
     public bool CanGoBackStep => CurrentStep is 3 or 4;
 
+    // Live verification sync (TestResultsStore)
+    [ObservableProperty] private int _syncedTestedCount;
+    [ObservableProperty] private int _syncedTotalCount;
+    [ObservableProperty] private bool _hasSyncedResults;
+    [ObservableProperty] private string _syncedSummaryText = "0/0";
+
     public ObservableCollection<ShopCheckoutModuleItem> Modules { get; } = new();
+    public ObservableCollection<ShopCheckoutVerificationItem> VerificationItems { get; } = new();
     public ObservableCollection<string> RiskBullets { get; } = new();
 
     public ShopCheckoutViewModel(
@@ -101,7 +110,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         ITestHistoryService? historyService = null,
         ILocalizationService? localization = null,
         IAppDataPathResolver? pathResolver = null,
-        IWinPeEnvironment? winPe = null)
+        IWinPeEnvironment? winPe = null,
+        MainViewModel? mainViewModel = null)
     {
         _checkoutService = checkoutService ?? throw new ArgumentNullException(nameof(checkoutService));
         _reportService = reportService;
@@ -109,15 +119,18 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         _localization = localization;
         _pathResolver = pathResolver ?? AppDataPathResolver.Current;
         _winPe = winPe ?? WinPeEnvironment.Current;
+        _mainViewModel = mainViewModel;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         StatusText = L("shopCheckout.ready");
         InitializeModules();
+        SyncFromResultsStore();
 
         if (_localization != null)
         {
             _localization.LanguageChanged += OnLanguageChanged;
         }
+        TestResultsStore.Instance.ResultsChanged += OnResultsStoreChanged;
     }
 
     private void OnLanguageChanged()
@@ -131,12 +144,151 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             RefreshModuleTitles();
             if (_session != null)
                 ApplySession(_session);
+            else
+                SyncFromResultsStore();
         }
 
         if (_dispatcher.CheckAccess())
             Refresh();
         else if (!_dispatcher.HasShutdownStarted && !_dispatcher.HasShutdownFinished)
             _dispatcher.BeginInvoke(Refresh);
+    }
+
+    private void OnResultsStoreChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || _isDeactivated || _isPublishingToStore) return;
+
+        void Refresh()
+        {
+            if (_disposed || _isDeactivated || _isPublishingToStore) return;
+            SyncFromResultsStore();
+        }
+
+        if (_dispatcher.CheckAccess())
+            Refresh();
+        else if (!_dispatcher.HasShutdownStarted && !_dispatcher.HasShutdownFinished)
+            _dispatcher.BeginInvoke(Refresh);
+    }
+
+    private static readonly string[] TrackedVerificationKeys =
+    {
+        TestNames.Hardware,
+        TestNames.AntiFake,
+        TestNames.DriverHealth,
+        TestNames.StartupAudit,
+        TestNames.Battery,
+        TestNames.Storage,
+        TestNames.Display,
+        TestNames.Keyboard,
+        TestNames.Touchpad,
+        TestNames.Speaker,
+        TestNames.Microphone,
+        TestNames.Camera,
+        TestNames.USB,
+        TestNames.WiFi,
+        TestNames.Bluetooth
+    };
+
+    /// <summary>
+    /// Syncs live hardware and peripheral verification items (and pending suite modules) from <see cref="TestResultsStore"/>.
+    /// </summary>
+    public void SyncFromResultsStore()
+    {
+        if (_disposed || _isDeactivated) return;
+
+        var store = TestResultsStore.Instance;
+        VerificationItems.Clear();
+
+        var testedCount = 0;
+        foreach (var testKey in TrackedVerificationKeys)
+        {
+            var entry = store.GetResult(testKey);
+            var status = entry?.Status ?? TestStatus.NotStarted;
+            if (status is not TestStatus.NotStarted and not TestStatus.Running)
+                testedCount++;
+
+            VerificationItems.Add(new ShopCheckoutVerificationItem
+            {
+                TestKey = testKey,
+                Title = LOr(testKey, testKey),
+                Status = status,
+                StatusText = FormatTestStatusText(status),
+                Details = entry?.Details ?? "",
+                IsTested = status is not TestStatus.NotStarted and not TestStatus.Running
+            });
+        }
+
+        SyncedTestedCount = testedCount;
+        SyncedTotalCount = TrackedVerificationKeys.Length;
+        HasSyncedResults = testedCount > 0;
+        SyncedSummaryText = $"{testedCount}/{SyncedTotalCount}";
+
+        if (!IsRunning && _session == null)
+        {
+            SyncModuleFromStore("hardware", store.GetResult(TestNames.Hardware), detail => DetailHardware = detail);
+            SyncModuleFromStore("antifake", store.GetResult(TestNames.AntiFake), detail => DetailAntiFake = detail);
+            SyncModuleFromStore("drivers", store.GetResult(TestNames.DriverHealth), detail => DetailDrivers = detail);
+            SyncModuleFromStore("startup", store.GetResult(TestNames.StartupAudit), detail => DetailStartup = detail);
+            SyncModuleFromStore("battery", store.GetResult(TestNames.Battery), detail => DetailBattery = detail);
+            SyncModuleFromStore("storage", store.GetResult(TestNames.Storage), detail => DetailStorage = detail);
+        }
+    }
+
+    private void SyncModuleFromStore(string moduleKey, TestResultEntry? entry, Action<string> setDetail)
+    {
+        var module = Modules.FirstOrDefault(m => m.Key == moduleKey);
+        if (module == null) return;
+
+        if (entry == null || entry.Status is TestStatus.NotStarted or TestStatus.Running)
+        {
+            module.Status = "Pending";
+            module.Message = "";
+            module.NotifyStatusText(L);
+            return;
+        }
+
+        module.Status = entry.Status == TestStatus.Failed ? "Error" : "Done";
+        module.Message = entry.Details ?? "";
+        module.NotifyStatusText(L);
+        if (!string.IsNullOrWhiteSpace(entry.Details))
+            setDetail(entry.Details);
+    }
+
+    private string FormatTestStatusText(TestStatus status) => status switch
+    {
+        TestStatus.Passed => LOr("status.passed", "Passed"),
+        TestStatus.Warning => LOr("status.warning", "Warning"),
+        TestStatus.Failed => LOr("status.failed", "Failed"),
+        TestStatus.Skipped => LOr("status.skipped", "Skipped"),
+        TestStatus.Running => LOr("status.testing", "Testing..."),
+        _ => LOr("status.notTested", "Not tested")
+    };
+
+    private MainViewModel? ResolveMainViewModel()
+    {
+        if (_mainViewModel != null) return _mainViewModel;
+        try
+        {
+            return App.Services?.GetService(typeof(MainViewModel)) as MainViewModel;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    [RelayCommand]
+    private void TestPeripherals()
+    {
+        ResolveMainViewModel()?.NavigateToCommand.Execute("QuickTest");
+    }
+
+    [RelayCommand]
+    private void OpenFullReport()
+    {
+        if (_session != null)
+            PublishModuleResultsToStore(_session);
+        ResolveMainViewModel()?.NavigateToCommand.Execute("Report");
     }
 
     private void InitializeModules()
@@ -390,42 +542,66 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
     private void PublishModuleResultsToStore(ShopCheckoutSession session)
     {
-        var store = TestResultsStore.Instance;
-        store.UpdateResult(
-            TestNames.Hardware,
-            session.Hardware != null ? TestStatus.Passed : TestStatus.Warning,
-            DetailHardware,
-            TestSource.Workflow);
-
-        if (session.AntiFake != null)
+        _isPublishingToStore = true;
+        try
         {
-            var afStatus = session.AntiFake.OverallRisk switch
-            {
-                SpoofingRisk.None or SpoofingRisk.Low => TestStatus.Passed,
-                SpoofingRisk.Medium => TestStatus.Warning,
-                _ => TestStatus.Failed
-            };
-            store.UpdateResult(TestNames.AntiFake, afStatus, DetailAntiFake, TestSource.Workflow);
-        }
-
-        if (session.Battery != null)
-        {
-            var batStatus = GetBatteryHealthStatus(session.Battery.HealthPercent);
-            store.UpdateResult(TestNames.Battery, batStatus, DetailBattery, TestSource.Workflow);
-        }
-        else
-        {
-            store.UpdateResult(TestNames.Battery, TestStatus.Skipped, DetailBattery, TestSource.Workflow);
-        }
-
-        if (session.Storage != null)
-        {
+            var store = TestResultsStore.Instance;
             store.UpdateResult(
-                TestNames.Storage,
-                GetStorageHealthStatus(session.Storage),
-                DetailStorage,
+                TestNames.Hardware,
+                session.Hardware != null ? TestStatus.Passed : TestStatus.Warning,
+                DetailHardware,
                 TestSource.Workflow);
+
+            if (session.AntiFake != null)
+            {
+                var afStatus = session.AntiFake.OverallRisk switch
+                {
+                    SpoofingRisk.None or SpoofingRisk.Low => TestStatus.Passed,
+                    SpoofingRisk.Medium => TestStatus.Warning,
+                    _ => TestStatus.Failed
+                };
+                store.UpdateResult(TestNames.AntiFake, afStatus, DetailAntiFake, TestSource.Workflow);
+            }
+
+            if (session.Drivers != null)
+            {
+                var drvStatus = session.Drivers.ProblemDeviceCount == 0
+                    ? TestStatus.Passed
+                    : session.Drivers.ProblemDeviceCount <= 2 ? TestStatus.Warning : TestStatus.Failed;
+                store.UpdateResult(TestNames.DriverHealth, drvStatus, DetailDrivers, TestSource.Workflow);
+            }
+
+            if (session.Startup != null)
+            {
+                var stStatus = session.Startup.MediumRiskCount == 0 ? TestStatus.Passed : TestStatus.Warning;
+                store.UpdateResult(TestNames.StartupAudit, stStatus, DetailStartup, TestSource.Workflow);
+            }
+
+            if (session.Battery != null)
+            {
+                var batStatus = GetBatteryHealthStatus(session.Battery.HealthPercent);
+                store.UpdateResult(TestNames.Battery, batStatus, DetailBattery, TestSource.Workflow);
+            }
+            else
+            {
+                store.UpdateResult(TestNames.Battery, TestStatus.Skipped, DetailBattery, TestSource.Workflow);
+            }
+
+            if (session.Storage != null)
+            {
+                store.UpdateResult(
+                    TestNames.Storage,
+                    GetStorageHealthStatus(session.Storage),
+                    DetailStorage,
+                    TestSource.Workflow);
+            }
         }
+        finally
+        {
+            _isPublishingToStore = false;
+        }
+
+        SyncFromResultsStore();
     }
 
     private static bool IsStorageSmartUnavailable(StorageHealthInfo storage)
@@ -1127,6 +1303,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         CancelSafe(Volatile.Read(ref _cts));
         if (_localization != null)
             _localization.LanguageChanged -= OnLanguageChanged;
+        TestResultsStore.Instance.ResultsChanged -= OnResultsStoreChanged;
     }
 
     public void Dispose()
@@ -1138,6 +1315,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         CancelSafe(cts);
         if (_localization != null)
             _localization.LanguageChanged -= OnLanguageChanged;
+        TestResultsStore.Instance.ResultsChanged -= OnResultsStoreChanged;
         GC.SuppressFinalize(this);
     }
 }
@@ -1170,6 +1348,19 @@ public partial class ShopCheckoutModuleItem : ObservableObject
             _ => Status
         };
     }
+
+    public override string ToString() => $"{Title}: {StatusText}";
+}
+
+/// <summary>Live hardware/peripheral verification item synced from <see cref="TestResultsStore"/>.</summary>
+public sealed class ShopCheckoutVerificationItem
+{
+    public string TestKey { get; init; } = "";
+    public string Title { get; init; } = "";
+    public TestStatus Status { get; init; } = TestStatus.NotStarted;
+    public string StatusText { get; init; } = "";
+    public string Details { get; init; } = "";
+    public bool IsTested { get; init; }
 
     public override string ToString() => $"{Title}: {StatusText}";
 }

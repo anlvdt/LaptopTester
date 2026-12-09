@@ -1,7 +1,9 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
@@ -296,6 +298,19 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
         AdapterAssessmentText = text;
         AdapterAssessmentColor = assessment.AssessmentColor;
+
+        TestStatus? storeStatus = assessment.AssessmentColor switch
+        {
+            "Success" => TestStatus.Passed,
+            "Warning" => TestStatus.Warning,
+            "Error" => TestStatus.Failed,
+            _ => null
+        };
+        if (storeStatus.HasValue)
+        {
+            var summary = text.Replace("\r\n", " — ").Replace("\n", " — ");
+            TestResultsStore.Instance.UpdateResult(TestNames.Charger, storeStatus.Value, summary, TestSource.Manual);
+        }
     }
 
     public void Deactivate()

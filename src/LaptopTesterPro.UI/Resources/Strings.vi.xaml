@@ -3169,4 +3169,29 @@
     <system:String x:Key="Report.SavedWinPeNoPreview">Đã lưu báo cáo tại: {0} (bỏ qua tự động mở trong WinPE)</system:String>
     <system:String x:Key="Connectivity.NetshTimeout">Lệnh kiểm tra Wi-Fi quá thời gian chờ 5 giây</system:String>
 
+    <!-- v4.1.0 Tracking, Workflows & Clean UI -->
+    <system:String x:Key="TestName.DriverHealth">Tình trạng Driver</system:String>
+    <system:String x:Key="TestName.StartupAudit">Kiểm tra Khởi động</system:String>
+    <system:String x:Key="TestName.License">Bản quyền Windows</system:String>
+    <system:String x:Key="TestName.Physical">Kiểm tra Ngoại hình</system:String>
+    <system:String x:Key="TestName.Charger">Sạc &amp; Nguồn</system:String>
+    <system:String x:Key="Report.SaveToHistory">Lưu vào Lịch sử</system:String>
+    <system:String x:Key="Report.SavedToHistory">Đã lưu vào Lịch sử</system:String>
+    <system:String x:Key="History.CompareLatest">So sánh 2 lần gần nhất</system:String>
+    <system:String x:Key="Compare.Improved">Cải thiện</system:String>
+    <system:String x:Key="Compare.Regressed">Giảm sút</system:String>
+    <system:String x:Key="Compare.Changed">Thay đổi</system:String>
+    <system:String x:Key="Compare.Unchanged">Không đổi</system:String>
+    <system:String x:Key="Hub.TestedSummary">{0}/{1} đã test</system:String>
+    <system:String x:Key="Workflow.ContinueNext">Tiếp tục bước tiếp theo</system:String>
+    <system:String x:Key="Workflow.AutoSynced">Đã tự động đồng bộ từ kết quả</system:String>
+    <system:String x:Key="ShopCheckout.TestPeripherals">Kiểm tra nhanh ngoại vi</system:String>
+    <system:String x:Key="ShopCheckout.OpenFullReport">Mở Báo cáo Đầy đủ</system:String>
+    <system:String x:Key="QuickTest.SmartRetest">Kiểm tra thông minh (bỏ qua Đạt)</system:String>
+    <system:String x:Key="QuickTest.SmartRetestSkipped">Đã bỏ qua (đã Đạt)</system:String>
+    <system:String x:Key="Dashboard.LiveSummaryTitle">Tiến độ kiểm tra</system:String>
+    <system:String x:Key="Dashboard.LiveSummaryEmpty">Chưa có bài test nào</system:String>
+    <system:String x:Key="Dashboard.ScanHardwareAction">Quét phần cứng đầy đủ</system:String>
+    <system:String x:Key="Dashboard.Workflows">Quy trình hướng dẫn</system:String>
+
 </ResourceDictionary>

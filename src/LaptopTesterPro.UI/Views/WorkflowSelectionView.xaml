@@ -46,125 +46,158 @@
                         AutomationProperties.AutomationId="WorkflowCancelActiveButton"/>
             </Grid>
         </Border>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <Border Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Padding="0,0,2,0">
+            <UniformGrid x:Name="WorkflowCardsGrid" Columns="2" VerticalAlignment="Top">
+                <Border x:Name="BuyUsedCard" Style="{DynamicResource Card}" Padding="14" Margin="0,0,8,12">
                     <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource Accent}" Width="64" Height="64" CornerRadius="{StaticResource AppCornerRadius}" Margin="0,0,20,0">
-                            <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding BuyUsedTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding BuyUsedDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding BuyUsedTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4">
-                                    <TextBlock Text="{Binding BuyUsedTests}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource Accent}" Width="44" Height="44" CornerRadius="10" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding BuyUsedTitle}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,6,2">
+                                        <TextBlock Text="{Binding BuyUsedTime}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding BuyUsedTests}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                </WrapPanel>
                             </StackPanel>
-                            <TextBlock Text="{Binding BuyUsedFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </Grid>
+                        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding BuyUsedDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding BuyUsedFlow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.UsedLaptopBuying}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
+                        <Button Grid.Row="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.UsedLaptopBuying}" HorizontalAlignment="Right" MinWidth="110" MinHeight="42" Padding="16,8"
                                 AutomationProperties.Name="{Binding BuyUsedTitle}"
                                 AutomationProperties.AutomationId="WorkflowStartBuyUsedButton"/>
                     </Grid>
                 </Border>
-                <Border Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
+                <Border x:Name="PeriodicCard" Style="{DynamicResource Card}" Padding="14" Margin="8,0,0,12">
                     <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource Accent}" Width="64" Height="64" CornerRadius="{StaticResource AppCornerRadius}" Margin="0,0,20,0">
-                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding PeriodicTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding PeriodicDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding PeriodicTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4">
-                                    <TextBlock Text="{Binding PeriodicTests}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource Accent}" Width="44" Height="44" CornerRadius="10" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PeriodicTitle}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,6,2">
+                                        <TextBlock Text="{Binding PeriodicTime}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding PeriodicTests}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                </WrapPanel>
                             </StackPanel>
-                            <TextBlock Text="{Binding PeriodicFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </Grid>
+                        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding PeriodicDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding PeriodicFlow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.PeriodicMaintenance}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
+                        <Button Grid.Row="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.PeriodicMaintenance}" HorizontalAlignment="Right" MinWidth="110" MinHeight="42" Padding="16,8"
                                 AutomationProperties.Name="{Binding PeriodicTitle}"
                                 AutomationProperties.AutomationId="WorkflowStartPeriodicButton"/>
                     </Grid>
                 </Border>
-                <Border Style="{DynamicResource Card}" Margin="{DynamicResource SectionGap}">
+                <Border x:Name="FullCard" Style="{DynamicResource Card}" Padding="14" Margin="0,0,8,0">
                     <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource Accent}" Width="64" Height="64" CornerRadius="{StaticResource AppCornerRadius}" Margin="0,0,20,0">
-                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding FullTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding FullDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding FullTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4">
-                                    <TextBlock Text="{Binding FullTests}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource Accent}" Width="44" Height="44" CornerRadius="10" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding FullTitle}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,6,2">
+                                        <TextBlock Text="{Binding FullTime}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding FullTests}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                </WrapPanel>
                             </StackPanel>
-                            <TextBlock Text="{Binding FullFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </Grid>
+                        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding FullDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding FullFlow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.FullTest}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
+                        <Button Grid.Row="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.FullTest}" HorizontalAlignment="Right" MinWidth="110" MinHeight="42" Padding="16,8"
                                 AutomationProperties.Name="{Binding FullTitle}"
                                 AutomationProperties.AutomationId="WorkflowStartFullButton"/>
                     </Grid>
                 </Border>
 
                 <!-- Shop Checkout (v3.6 guided flow — free-tier friendly, not premium-gated) -->
-                <Border Style="{DynamicResource Card}">
+                <Border x:Name="ShopCheckoutCard" Style="{DynamicResource Card}" Padding="14" Margin="8,0,0,0">
                     <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource Accent}" Width="64" Height="64" CornerRadius="{StaticResource AppCornerRadius}" Margin="0,0,20,0">
-                            <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding ShopCheckoutTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"/>
-                            <TextBlock Text="{Binding ShopCheckoutDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding ShopCheckoutTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
-                                <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4">
-                                    <TextBlock Text="{Binding ShopCheckoutTests}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                </Border>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource Accent}" Width="44" Height="44" CornerRadius="10" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ShopCheckoutTitle}" FontSize="{DynamicResource IconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,6,2">
+                                        <TextBlock Text="{Binding ShopCheckoutTime}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="7,2" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding ShopCheckoutTests}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                </WrapPanel>
                             </StackPanel>
-                            <TextBlock Text="{Binding ShopCheckoutFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </Grid>
+                        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding ShopCheckoutDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding ShopCheckoutFlow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}"
+                        <Button Grid.Row="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}"
                                 Command="{Binding StartShopCheckoutCommand}"
-                                VerticalAlignment="Center" MinHeight="44" MinWidth="100"
+                                HorizontalAlignment="Right" MinHeight="42" MinWidth="110" Padding="16,8"
                                 AutomationProperties.Name="{Binding ShopCheckoutTitle}"
                                 AutomationProperties.AutomationId="WorkflowStartShopCheckoutButton"/>
                     </Grid>
                 </Border>
-            </StackPanel>
+            </UniformGrid>
         </ScrollViewer>
     </Grid>
 </UserControl>

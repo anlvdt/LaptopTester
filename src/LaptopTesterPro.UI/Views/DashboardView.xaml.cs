@@ -16,9 +16,12 @@ public partial class DashboardView : UserControl
     {
         if (width <= 0) return;
 
-        RecommendedGrid.Columns = width < 820 ? 1 : width < 1400 ? 2 : 3;
+        var singleRecommendCol = width < 720;
+        RecommendedGrid.Columns = singleRecommendCol ? 1 : 2;
+        LiveSummaryCardButton.Margin = singleRecommendCol ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 8, 0);
+        WorkflowCardButton.Margin = singleRecommendCol ? new Thickness(0) : new Thickness(8, 0, 0, 0);
 
-        var stackHeader = width < 900;
+        var stackHeader = width < 860;
         Grid.SetRow(HeaderActions, stackHeader ? 1 : 0);
         Grid.SetColumn(HeaderActions, stackHeader ? 0 : 1);
         HeaderActions.HorizontalAlignment = stackHeader
@@ -28,7 +31,7 @@ public partial class DashboardView : UserControl
             ? new Thickness(0, 10, 0, 0)
             : new Thickness(0);
 
-        var stacked = width < 1040;
+        var stacked = width < 960;
         if (stacked)
         {
             SystemInfoColumn.Width = new GridLength(1, GridUnitType.Star);

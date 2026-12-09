@@ -18,6 +18,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IAppDataPathResolver _pathResolver;
     private readonly IWinPeEnvironment _winPe;
+    private readonly ITestHistoryService? _historyService;
     private readonly TestResultsStore _resultsStore;
     private bool _isRefreshingSourceOptions;
     private bool _disposed;
@@ -152,7 +153,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _includeNotesInExport = true;
 
-    public ReportViewModel() : this(null, null, null, null, null, null, null) { }
+    public ReportViewModel() : this(null, null, null, null, null, null, null, null) { }
 
     public ReportViewModel(
         IReportService? reportService,
@@ -161,7 +162,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         ISettingsService? settingsService = null,
         ILocalizationService? localization = null,
         IAppDataPathResolver? pathResolver = null,
-        IWinPeEnvironment? winPe = null)
+        IWinPeEnvironment? winPe = null,
+        ITestHistoryService? historyService = null)
     {
         _reportService = reportService;
         _hardwareService = hardwareService;
@@ -170,6 +172,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         _localization = localization ?? TryResolveLocalization();
         _pathResolver = pathResolver ?? AppDataPathResolver.Current;
         _winPe = winPe ?? WinPeEnvironment.Current;
+        _historyService = historyService;
         _resultsStore = TestResultsStore.Instance;
 
         RefreshSourceOptions();
@@ -194,6 +197,18 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         try
         {
             return App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static ITestHistoryService? TryResolveHistoryService()
+    {
+        try
+        {
+            return App.Services?.GetService(typeof(ITestHistoryService)) as ITestHistoryService;
         }
         catch
         {
@@ -321,6 +336,11 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             "usb" => TestNames.USB,
             "wifi" => TestNames.WiFi,
             "bluetooth" => TestNames.Bluetooth,
+            "driverhealth" or "driver-health" => TestNames.DriverHealth,
+            "startupaudit" or "startup-audit" => TestNames.StartupAudit,
+            "license" => TestNames.License,
+            "physical" => TestNames.Physical,
+            "charger" or "chargertest" => TestNames.Charger,
             _ => fallbackName
         };
     }
@@ -407,16 +427,73 @@ public partial class ReportViewModel : ObservableObject, IDisposable
 
     private void ApplyResultToCollections(string testKeyOrName, TestStatus status, string? details)
     {
+        if (status == TestStatus.NotStarted &&
+            IsExtendedTest(testKeyOrName) &&
+            !TestResults.Any(r => string.Equals(r.TestKey, testKeyOrName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
         var displayName = ResolveTestDisplayName(testKeyOrName);
-        ReplaceResult(TestResults, testKeyOrName, displayName, status, details, addWhenMissing: true);
-        ReplaceResult(HardwareResults, testKeyOrName, displayName, status, details, addWhenMissing: false);
-        ReplaceResult(DeviceResults, testKeyOrName, displayName, status, details, addWhenMissing: false);
+        var defaultIcon = ResolveTestIcon(testKeyOrName);
+        ReplaceResult(TestResults, testKeyOrName, displayName, status, details, addWhenMissing: true, defaultIcon: defaultIcon);
+        ReplaceResult(HardwareResults, testKeyOrName, displayName, status, details, addWhenMissing: IsHardwareExtendedTest(testKeyOrName), defaultIcon: defaultIcon);
+        ReplaceResult(DeviceResults, testKeyOrName, displayName, status, details, addWhenMissing: IsDeviceExtendedTest(testKeyOrName), defaultIcon: defaultIcon);
     }
+
+    private static bool IsHardwareExtendedTest(string testKeyOrName) =>
+        string.Equals(testKeyOrName, TestNames.DriverHealth, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(testKeyOrName, TestNames.StartupAudit, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(testKeyOrName, TestNames.Charger, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsDeviceExtendedTest(string testKeyOrName) =>
+        string.Equals(testKeyOrName, TestNames.License, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(testKeyOrName, TestNames.Physical, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsExtendedTest(string testKeyOrName) =>
+        IsHardwareExtendedTest(testKeyOrName) || IsDeviceExtendedTest(testKeyOrName);
+
+    private static string ResolveTestIcon(string testKeyOrName) => testKeyOrName switch
+    {
+        TestNames.DriverHealth => "\uE950",
+        TestNames.StartupAudit => "\uE7B5",
+        TestNames.Charger => "\uEBB1",
+        TestNames.License => "\uE8D7",
+        TestNames.Physical => "\uE773",
+        _ => "\uE9D9"
+    };
 
     private string ResolveTestDisplayName(string testKeyOrName)
     {
         var localized = L(testKeyOrName);
-        return !string.IsNullOrEmpty(localized) ? localized : testKeyOrName;
+        if (!string.IsNullOrEmpty(localized) && !string.Equals(localized, testKeyOrName, StringComparison.Ordinal))
+            return localized;
+
+        var fallbackKey = testKeyOrName switch
+        {
+            TestNames.DriverHealth => "hardwareHub.driverHealth",
+            TestNames.StartupAudit => "hardwareHub.startupAudit",
+            TestNames.License => "deviceHub.license",
+            TestNames.Physical => "deviceHub.physical",
+            TestNames.Charger => "hardwareHub.charger",
+            _ => null
+        };
+        if (fallbackKey != null)
+        {
+            var fb = L(fallbackKey);
+            if (!string.IsNullOrEmpty(fb) && !string.Equals(fb, fallbackKey, StringComparison.Ordinal))
+                return fb;
+        }
+
+        return testKeyOrName switch
+        {
+            TestNames.DriverHealth => "Driver Health",
+            TestNames.StartupAudit => "Startup Audit",
+            TestNames.License => "Windows License",
+            TestNames.Physical => "Physical Inspection",
+            TestNames.Charger => "Charger & Power",
+            _ => !string.IsNullOrEmpty(localized) ? localized : testKeyOrName
+        };
     }
 
     private static void ReplaceResult(
@@ -425,7 +502,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         string displayName,
         TestStatus status,
         string? details,
-        bool addWhenMissing)
+        bool addWhenMissing,
+        string defaultIcon = "\uE9D9")
     {
         var existing = collection.FirstOrDefault(r =>
             string.Equals(r.TestKey, testKeyOrName, StringComparison.OrdinalIgnoreCase) ||
@@ -436,7 +514,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             : existing?.TestName ?? displayName;
         var replacement = new TestResultDisplay(canonicalKey, resolvedName, status, details ?? string.Empty)
         {
-            Icon = existing?.Icon ?? string.Empty
+            Icon = existing?.Icon ?? defaultIcon
         };
 
         if (existing != null)
@@ -1015,6 +1093,71 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         StatusMessage = option?.Source == null
             ? L("Report.ShowingAll")
             : $"{L("Report.FilteredBy")}: {option.DisplayName}";
+    }
+
+    [RelayCommand]
+    private void SaveToHistory()
+    {
+        if (!HasResults)
+        {
+            StatusMessage = L("Report.NoData");
+            return;
+        }
+
+        var historyService = _historyService ?? TryResolveHistoryService();
+        if (historyService == null)
+        {
+            StatusMessage = string.Format(L("common.serviceUnavailable"), "History");
+            return;
+        }
+
+        var testedItems = TestResults
+            .Where(r => r.Status != TestStatus.NotStarted)
+            .Select(r => new TestResultItem
+            {
+                TestName = r.TestKey,
+                Status = r.Status.ToString(),
+                Details = r.Details ?? string.Empty,
+                Timestamp = DateTime.Now
+            })
+            .ToList();
+
+        var sourceType = SelectedSource switch
+        {
+            TestSource.QuickTest => "Quick Test",
+            TestSource.Workflow => "Workflow",
+            TestSource.Manual => "Manual",
+            _ => HasWorkflowResults ? "Workflow" : "Manual"
+        };
+
+        var session = new TestSession
+        {
+            Date = DateTime.Now,
+            MachineName = Environment.MachineName,
+            MachineModel = string.IsNullOrWhiteSpace(DeviceModel)
+                ? DeviceName
+                : $"{DeviceName} {DeviceModel}".Trim(),
+            WorkflowType = HasWorkflowResults && !string.IsNullOrWhiteSpace(WorkflowName)
+                ? WorkflowName
+                : L("Report.Title"),
+            SourceType = sourceType,
+            TotalTests = testedItems.Count,
+            PassedTests = testedItems.Count(r => r.Status == nameof(TestStatus.Passed)),
+            WarningTests = testedItems.Count(r => r.Status == nameof(TestStatus.Warning)),
+            FailedTests = testedItems.Count(r => r.Status == nameof(TestStatus.Failed)),
+            Results = testedItems,
+            Hardware = new HardwareSummary
+            {
+                Manufacturer = DeviceName ?? "",
+                Model = DeviceModel ?? ""
+            }
+        };
+
+        historyService.SaveSession(session);
+        var saved = L("report.savedToHistory");
+        StatusMessage = !string.IsNullOrWhiteSpace(saved) && !string.Equals(saved, "report.savedToHistory", StringComparison.Ordinal)
+            ? saved
+            : L("report.saveToHistory");
     }
 
     [RelayCommand]

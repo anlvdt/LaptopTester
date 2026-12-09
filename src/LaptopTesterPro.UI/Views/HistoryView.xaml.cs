@@ -1,11 +1,26 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Controls;
 using LaptopTesterPro.UI.ViewModels;
 
 namespace LaptopTesterPro.UI.Views;
+
+public class HistoryTestNameConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var raw = value as string ?? "";
+        var loc = App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
+        return CompareViewModel.ResolveTestDisplayName(raw, loc);
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
 
 public partial class HistoryView : UserControl
 {

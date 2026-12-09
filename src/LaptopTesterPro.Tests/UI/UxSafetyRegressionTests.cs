@@ -92,8 +92,12 @@ public class UxSafetyRegressionTests
     {
         var dashboard = ReadUi(Path.Combine("Views", "DashboardView.xaml"));
 
-        dashboard.Should().Contain("Dashboard.AppDesc");
-        dashboard.Should().Contain("Dashboard.ForWho");
-        dashboard.Should().Contain("Dashboard.Advantages");
+        dashboard.Should().Contain("Dashboard.AppTagline");
+        dashboard.Should().Contain("Attribution.DevelopedByGpl");
+        dashboard.Should().Contain("Dashboard.IntroCoverage");
+        dashboard.Should().Contain("Dashboard.IntroReports");
+        dashboard.Should().Contain("Dashboard.IntroPortable");
+        dashboard.Should().Contain("DashboardGitHubButton");
+        dashboard.Should().Contain("DashboardFacebookButton");
     }
 }

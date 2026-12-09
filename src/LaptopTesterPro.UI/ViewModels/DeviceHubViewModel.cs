@@ -1,16 +1,24 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
 public partial class DeviceHubViewModel : ObservableObject, IDisposable
 {
     private readonly ILocalizationService _localization;
+    private readonly TestResultsStore _resultsStore;
     private bool _disposed;
 
     // Localized labels - Page header
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _subtitle = "";
+
+    // Overall completion summary
+    [ObservableProperty] private int _testedCount;
+    [ObservableProperty] private int _totalCount = 10;
+    [ObservableProperty] private string _completionSummary = "";
     
     // Section headers
     [ObservableProperty] private string _inputSection = "";
@@ -51,29 +59,59 @@ public partial class DeviceHubViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _physicalTitle = "";
     [ObservableProperty] private string _physicalDesc = "";
 
+    // Live tile statuses
+    public HubTileStatus KeyboardStatus { get; } = new();
+    public HubTileStatus TouchpadStatus { get; } = new();
+    public HubTileStatus CameraStatus { get; } = new();
+    public HubTileStatus MicrophoneStatus { get; } = new();
+    public HubTileStatus DisplayStatus { get; } = new();
+    public HubTileStatus SpeakerStatus { get; } = new();
+    public HubTileStatus ConnectivityStatus { get; } = new();
+    public HubTileStatus UsbStatus { get; } = new();
+    public HubTileStatus LicenseStatus { get; } = new();
+    public HubTileStatus PhysicalStatus { get; } = new();
+
     public DeviceHubViewModel(ILocalizationService localization)
+        : this(localization, null)
+    {
+    }
+
+    public DeviceHubViewModel(ILocalizationService localization, TestResultsStore? resultsStore)
     {
         _localization = localization;
-        
+        _resultsStore = resultsStore ?? TestResultsStore.Instance;
+
         _localization.LanguageChanged += OnLanguageChanged;
-        
+        _resultsStore.ResultsChanged += OnResultsChanged;
+
         UpdateLabels();
     }
 
     private void OnLanguageChanged()
     {
         if (_disposed) return;
+        RunOnUi(UpdateLabels);
+    }
+
+    private void OnResultsChanged(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        RunOnUi(RefreshStatuses);
+    }
+
+    private void RunOnUi(Action action)
+    {
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher != null &&
             !dispatcher.HasShutdownStarted &&
             !dispatcher.HasShutdownFinished &&
             !dispatcher.CheckAccess())
         {
-            dispatcher.BeginInvoke(UpdateLabels);
+            dispatcher.BeginInvoke(() => { if (!_disposed) action(); });
         }
         else
         {
-            UpdateLabels();
+            action();
         }
     }
     
@@ -122,13 +160,45 @@ public partial class DeviceHubViewModel : ObservableObject, IDisposable
         BiosDesc = _localization.Get("deviceHub.biosDescFull");
         PhysicalTitle = _localization.Get("deviceHub.physical");
         PhysicalDesc = _localization.Get("deviceHub.physicalDesc");
+
+        RefreshStatuses();
     }
+
+    public void RefreshStatuses()
+    {
+        if (_disposed) return;
+
+        UpdateTile(KeyboardStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Keyboard));
+        UpdateTile(TouchpadStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Touchpad));
+        UpdateTile(CameraStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Camera));
+        UpdateTile(MicrophoneStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Microphone));
+        UpdateTile(DisplayStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Display));
+        UpdateTile(SpeakerStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Speaker));
+        UpdateTile(ConnectivityStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.WiFi, TestNames.Bluetooth));
+        UpdateTile(UsbStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.USB));
+        UpdateTile(LicenseStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.License));
+        UpdateTile(PhysicalStatus, HardwareHubViewModel.AggregateStatuses(_resultsStore, TestNames.Physical));
+
+        var tracked = new[]
+        {
+            KeyboardStatus, TouchpadStatus, CameraStatus, MicrophoneStatus,
+            DisplayStatus, SpeakerStatus, ConnectivityStatus, UsbStatus,
+            LicenseStatus, PhysicalStatus
+        };
+        TotalCount = tracked.Length;
+        TestedCount = tracked.Count(HardwareHubViewModel.IsTestedStatus);
+        CompletionSummary = HardwareHubViewModel.FormatTestedSummary(_localization, TestedCount, TotalCount);
+    }
+
+    private void UpdateTile(HubTileStatus tile, TestStatus status) =>
+        tile.Update(status, HardwareHubViewModel.ResolveStatusLabel(_localization, status));
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
         _localization.LanguageChanged -= OnLanguageChanged;
+        _resultsStore.ResultsChanged -= OnResultsChanged;
         GC.SuppressFinalize(this);
     }
 }

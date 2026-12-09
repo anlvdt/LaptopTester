@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -140,6 +141,13 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _wearText = "";
     [ObservableProperty] private string _scanStatusText = "";
 
+    // Live test summary from TestResultsStore
+    [ObservableProperty] private int _testedCount;
+    [ObservableProperty] private int _passedCount;
+    [ObservableProperty] private int _attentionCount;
+    [ObservableProperty] private bool _hasTestSummary;
+    [ObservableProperty] private string _testSummaryText = "";
+
     public DashboardViewModel(
         ILocalizationService localization,
         HardwareViewModel? hardwareViewModel = null,
@@ -154,6 +162,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         _winPe = winPe ?? WinPeEnvironment.Current;
         
         _localization.LanguageChanged += OnLanguageChanged;
+        TestResultsStore.Instance.ResultUpdated += OnTestResultUpdated;
+        TestResultsStore.Instance.ResultsCleared += OnTestResultsCleared;
         
         UpdateLabels();
         
@@ -163,6 +173,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     }
 
     private void OnLanguageChanged() => RunOnUi(UpdateLabels);
+
+    private void OnTestResultUpdated(object? sender, TestResultEntry e) => RunOnUi(RefreshTestSummary);
+
+    private void OnTestResultsCleared(object? sender, EventArgs e) => RunOnUi(RefreshTestSummary);
 
     private void RunOnUi(Action action)
     {
@@ -215,6 +229,20 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         WinPeBadgeText = _localization.Get("Common.WinPeBadge");
         WinPeTooltipText = _localization.Get("Common.WinPeTooltip");
         RefreshScanStatusText();
+        RefreshTestSummary();
+    }
+
+    private void RefreshTestSummary()
+    {
+        if (_disposed) return;
+        var results = TestResultsStore.Instance.GetAllResults();
+        TestedCount = results.Count;
+        PassedCount = results.Values.Count(r => r.Status == TestStatus.Passed);
+        AttentionCount = results.Values.Count(r => r.Status is TestStatus.Warning or TestStatus.Failed);
+        HasTestSummary = TestedCount > 0;
+        TestSummaryText = TestedCount > 0
+            ? string.Format(_localization.Get("dashboard.liveSummaryFormat"), TestedCount, PassedCount, AttentionCount)
+            : _localization.Get("dashboard.liveSummaryEmpty");
     }
 
     private void RefreshScanStatusText()
@@ -637,6 +665,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _localization.LanguageChanged -= OnLanguageChanged;
+        TestResultsStore.Instance.ResultUpdated -= OnTestResultUpdated;
+        TestResultsStore.Instance.ResultsCleared -= OnTestResultsCleared;
         if (_subscribedHardware && _hardwareViewModel != null)
         {
             _hardwareViewModel.PropertyChanged -= OnHardwarePropertyChangedForDashboard;

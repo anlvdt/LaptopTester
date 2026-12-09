@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using System.Collections.ObjectModel;
@@ -179,6 +180,23 @@ public partial class PhysicalInspectionViewModel : ObservableObject
         }
 
         UpdateRecommendation();
+
+        var checkedCount = InspectionItems.Count(i => i.Status != InspectionStatus.NotChecked);
+        if (checkedCount == 0)
+            return;
+
+        TestStatus? storeStatus = FailedCount > 0
+            ? TestStatus.Failed
+            : warningCount > 0
+                ? TestStatus.Warning
+                : PassedCount == TotalItems && TotalItems > 0
+                    ? TestStatus.Passed
+                    : null;
+
+        if (storeStatus.HasValue)
+        {
+            TestResultsStore.Instance.UpdateResult(TestNames.Physical, storeStatus.Value, OverallStatus, TestSource.Manual);
+        }
     }
 
     private void UpdateRecommendation()

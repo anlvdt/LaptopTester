@@ -1,23 +1,35 @@
-# LaptopTester v4.0.2 — WinPE Reliability, Storage S.M.A.R.T. & Polish Release
+# LaptopTester v4.1.0 — Clean UI, Smarter Tracking & Smoother Workflows
 
 **Release Date:** 2026-12-09  
-**Version:** 4.0.2  
+**Version:** 4.1.0  
 **Author:** Lê Ẩn (`anlvdt`)  
 **License:** GNU GPL v3.0 (`GPL-3.0-only`)
 
 ---
 
-## Highlights (v4.0.1 + v4.0.2)
+## Highlights
 
-### WinPE Native WMI & Media Compatibility
-- **Native COM WMI Engine (`NativeWmiClient`):** Replaced `System.Management` (`wminet_utils.dll` dependency absent on WinPE) across all Core & UI services with direct COM `wbemprox.dll` (`IWbemLocator`/`IWbemServices`) interop plus Win32/Registry fallbacks (`BIOS`, `CPU`, `EnumDisplaySettings`, `GetSystemPowerStatus`), enabling full CPU, RAM, GPU, Display, Battery, Storage, USB, Wi-Fi, Temp, Anti-Fake, and Windows License checks inside **NHV BOOT** and **Anhdv Boot**.
-- **WinPE Webcam Capture Fallback (`VfwCameraSession`):** Added pure Win32 Video for Windows (`avicap32.dll` + `msvfw32.dll`) live capture with `YUY2`/`UYVY`/`NV12`/`I420`/`RGB24`/`BGRA32`/`MJPG` decoding when Media Foundation is absent in WinPE, plus `IsLikelyCameraPnpDevice` filtering to eliminate audio-endpoint false positives.
+### Smarter Tracking
+- **Expanded Live Results Store (`TestResultsStore`):** Added `ResultsChanged`, UTC timestamps (`TimestampUtc` / `LastUpdatedUtc`), and 5 additional canonical modules (`DriverHealth`, `StartupAudit`, `License`, `Physical`, `Charger`), with their ViewModels reporting structured live outcomes.
+- **Live Hub Badges & Completion Counters:** `HardwareHub` and `DeviceHub` update live as tests run, showing per-tile status pills (`Passed`, `Warning`, `Failed`, `Not Tested`) and completion counts (`X/Y tested`), while removing duplicate tiles from `DeviceHub`.
+- **Dynamic Report, History & Diff Comparison:** `ReportViewModel` preserves the empty `TotalTests == 17` baseline and dynamically includes newly tracked modules as they run, adds one-click **Save to History**, and pairs with **Compare 2 Latest** (`HistoryView`) plus **Improved / Regressed / Changed / Unchanged** diff badges (`CompareView`).
 
-### Accuracy & UI/UX Fixes
-- **Storage S.M.A.R.T. `CIM_CHAR16` Fix:** Fixed `NativeWmiClient` `CIM_CHAR16` (`103`) normalization and `SmartDataService.TryExtractDriveLetter` so `MSFT_Partition.DriveLetter` maps `C:` accurately—restoring SSD health %, temperature, serial, firmware, and power-on hours on Windows and WinPE.
-- **Single-Click Close (`X`) Fix:** Fixed maximized `WindowChrome` resize border hit-testing (`ResizeBorderThickness=0` when maximized, `IsHitTestVisibleInChrome="True"`, `Focusable="False"`, maximized overscan compensation, and `ShutdownMode="OnMainWindowClose"`).
-- **Localized `CompareView` Rows:** Fixed `CompareViewModel` displaying raw `testName.*` keys in side-by-side comparisons.
-- **Automated WinPE Self-Test & Beginner-Friendly `README.md`:** Added ViewModel-driven `--winpe-selftest` runner (`33` checks, `32` screenshots, `6` export formats) + `scripts/Run-WinPE-SelfTest.cmd`, and refreshed `README.md` with a 3-step Quick Start, 7-step `demo-buyer-checkout.gif`, and real WinPE screenshots.
+### Clean UI
+- **Streamlined Home Dashboard:** Removed redundant CTAs and promotional clutter in favor of clear primary actions (**Shop Checkout**, **Quick Test**, **Full Hardware Scan**), a live test-progress summary card, and responsive `1280×720` / `800×600` layout geometry.
+- **2×2 Responsive Workflow Grid:** Replaced tall stacked cards on `WorkflowSelectionView` with a responsive 2×2 `UniformGrid` so all four workflows fit cleanly on `1280×720` displays with zero vertical clipping.
+- **Compact Window Chrome & Localization Parity:** Trimmed redundant status hints in `MainWindow` and achieved 100% EN/VI parity (`2,878` XAML keys, `3,051` C# keys).
+
+### Smoother Workflows
+- **Guided Navigation Progress & Auto-Sync:** Added a compact progress bar, step counter (`X/N`), live `TestResultsStore` auto-sync badges, and contextual **Continue to Next Step** CTA in `WorkflowNavigationBar` and `ActiveWorkflowView`.
+- **Shop Checkout Quick Actions & Quick Test Smart Re-test:** Wired `ShopCheckout` to live store updates with one-click peripheral tests and direct full-report navigation, and added **Smart Re-test** in `QuickTestWizardViewModel` to skip checks that have already passed.
+
+---
+
+## Verification Summary
+- **Build (`dotnet build src/LaptopTesterPro.sln -c Release`):** `0 Warning(s), 0 Error(s)`
+- **Test Suite (`2-pass Release`):** `1,847 / 1,847` passed (`1,745` non-UI + `102` UI, `0` failed)
+- **WinPE Live Self-Test (`LaptopTester-v4.1.0.exe --winpe-selftest`):** `PASS=33, WARN=0, FAIL=0`
+- **Malware Scan (`ClamAV 1.5.4`):** Included in `MALWARE_SCAN_REPORT.txt` (`Status: CLEAN`, verify against `SHA256SUMS.txt`)
 
 ---
 

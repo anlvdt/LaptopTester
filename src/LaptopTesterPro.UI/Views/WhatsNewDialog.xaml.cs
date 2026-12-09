@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "4.1.0" => new[]
+            {
+                L("whatsnew.v410.1",
+                    "LaptopTester 4.1.0 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Clean UI: tinh gọn Trang chủ bỏ nút trùng lặp, lưới Quy trình 2×2 hiển thị trọn vẹn trên 1280×720 và thanh tiêu đề gọn gàng hơn",
+                    "LaptopTester 4.1.0 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Clean UI: streamlined Home dashboard without duplicate CTAs, responsive 2×2 Workflows grid with zero clipping on 1280×720, and compact shell chrome"),
+                L("whatsnew.v410.2",
+                    "Smarter Tracking: đồng bộ trực tiếp TestResultsStore cho Driver, Khởi động, Bản quyền Windows, Ngoại hình & Sạc, badge trạng thái trên Hub, Lưu vào Lịch sử tại Báo cáo và So sánh 2 lần gần nhất",
+                    "Smarter Tracking: live TestResultsStore sync across Driver Health, Startup Audit, Windows License, Physical & Charger, hub status badges, Save to History in Report, and 1-click Compare 2 Latest"),
+                L("whatsnew.v410.3",
+                    "Smoother Workflows: nút Tiếp tục bước kế tiếp & thanh tiến trình trong Quy trình, đồng bộ trực tiếp Shop Checkout kèm test nhanh ngoại vi & mở báo cáo đầy đủ, và Kiểm tra thông minh trong Kiểm tra nhanh",
+                    "Smoother Workflows: Continue Next Step CTA & progress bar in active workflows, Shop Checkout live sync with 1-click peripheral check & full report, and Smart Re-test in Quick Test"),
+            },
             "4.0.2" => new[]
             {
                 L("whatsnew.v402.1",

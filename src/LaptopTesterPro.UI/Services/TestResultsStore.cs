@@ -29,6 +29,7 @@ public partial class TestResultsStore : ObservableObject
 
     public event EventHandler<TestResultEntry>? ResultUpdated;
     public event EventHandler? ResultsCleared;
+    public event EventHandler? ResultsChanged;
 
     private TestResultsStore() { }
 
@@ -48,6 +49,7 @@ public partial class TestResultsStore : ObservableObject
         var entry = new TestResultEntry(testName, status, details, DateTime.Now, source);
         _results[testName] = entry;
         ResultUpdated?.Invoke(this, entry);
+        ResultsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -82,6 +84,7 @@ public partial class TestResultsStore : ObservableObject
     {
         _results.Clear();
         ResultsCleared?.Invoke(this, EventArgs.Empty);
+        ResultsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -99,7 +102,11 @@ public record TestResultEntry(
     string Details,
     DateTime Timestamp,
     TestSource Source = TestSource.Manual
-);
+)
+{
+    public DateTime TimestampUtc => Timestamp.Kind == DateTimeKind.Utc ? Timestamp : Timestamp.ToUniversalTime();
+    public DateTime LastUpdatedUtc => TimestampUtc;
+}
 
 /// <summary>
 /// Tên các test chuẩn để đồng bộ giữa các ViewModels
@@ -125,4 +132,20 @@ public static class TestNames
     public const string GPUBenchmark = "testName.gpuBenchmark";
     public const string Temperature = "testName.temperature";
     public const string Battery = "testName.battery";
+
+    // v4.1.0 extended inspection/diagnostic modules
+    public const string DriverHealth = "testName.driverHealth";
+    public const string StartupAudit = "testName.startupAudit";
+    public const string License = "testName.license";
+    public const string Physical = "testName.physical";
+    public const string Charger = "testName.charger";
+
+    public static readonly IReadOnlyList<string> ExtendedTestNames = new[]
+    {
+        DriverHealth,
+        StartupAudit,
+        License,
+        Physical,
+        Charger
+    };
 }

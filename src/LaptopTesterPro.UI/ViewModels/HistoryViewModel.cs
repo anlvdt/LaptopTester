@@ -27,6 +27,8 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _hasHistory;
 
+    public bool CanCompareLatest => _allSessions.Count >= 2;
+
     /// <summary>True when history exists but current filters match nothing.</summary>
     [ObservableProperty]
     private bool _hasNoFilteredResults;
@@ -170,6 +172,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         }
         HasHistory = _allSessions.Count > 0;
         HasNoFilteredResults = HasHistory && Sessions.Count == 0;
+        OnPropertyChanged(nameof(CanCompareLatest));
 
         // Update active filter tags
         UpdateActiveFilterTags();
@@ -254,6 +257,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
             SelectedSession = null;
             HasHistory = false;
             HasNoFilteredResults = false;
+            OnPropertyChanged(nameof(CanCompareLatest));
         }
     }
 
@@ -352,6 +356,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
             }
             HasHistory = _allSessions.Count > 0;
             HasNoFilteredResults = HasHistory && Sessions.Count == 0;
+            OnPropertyChanged(nameof(CanCompareLatest));
         }
     }
 
@@ -404,6 +409,48 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             CompareData.Sessions = SelectedForCompare.ToList();
+            mainVm.NavigateToCommand.Execute("Compare");
+        }
+    }
+
+    [RelayCommand]
+    private void CompareLatest()
+    {
+        var latest = (_historyService.GetSessionsForComparison(2) ?? new List<TestSession>())
+            .Where(s => s != null)
+            .OrderByDescending(s => s.Date)
+            .Take(2)
+            .ToList();
+
+        if (latest.Count < 2)
+        {
+            latest = _allSessions
+                .OrderByDescending(s => s.Date)
+                .Take(2)
+                .ToList();
+        }
+
+        if (latest.Count < 2)
+        {
+            RunDialog(() =>
+            {
+                Views.InfoDialog.ShowDialog(L("history.notice"), L("history.selectAtLeast2"), MessageBoxImage.Information, GetLoadedOwner());
+            });
+            return;
+        }
+
+        var orderedForCompare = latest.OrderBy(s => s.Date).ToList();
+        SelectedForCompare.Clear();
+        foreach (var session in orderedForCompare)
+        {
+            SelectedForCompare.Add(session);
+        }
+
+        CompareData.Sessions = orderedForCompare;
+
+        var mainWindow = Application.Current?.MainWindow;
+        if (mainWindow?.DataContext is MainViewModel mainVm)
+        {
             mainVm.NavigateToCommand.Execute("Compare");
         }
     }

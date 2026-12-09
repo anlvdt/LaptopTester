@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.1.0 (2026-12-09)
+
+- **Clean UI**: Streamlined `DashboardView` by removing duplicate Shop Checkout / Quick Test CTAs and excessive promotional marketing copy while keeping Shop Checkout, Quick Test, Full Hardware Scan, Guided Workflows, and a live `TestResultsStore` summary indicator; converted `WorkflowSelectionView` from 4 tall stacked cards to a responsive 2×2 `UniformGrid` so all 4 cards remain completely visible on `1280×720`; and trimmed redundant shortcut hints & banner chrome in `MainWindow`.
+- **Smarter Tracking**: Extended `TestResultsStore` with `ResultsChanged` and 5 additional canonical modules (`DriverHealth`, `StartupAudit`, `License`, `Physical`, `Charger`), wired those 5 ViewModels to report live results, added live hub completion counters and tile status badges (removing duplicate Anti-Fake/BIOS tiles from `DeviceHub`), enabled dynamic Report inclusion (preserving the empty `TotalTests == 17` invariant) + `Save to History`, and added 1-click `Compare 2 Latest` + diff classification (`Improved` / `Regressed` / `Changed` / `Unchanged`).
+- **Smoother Workflows**: Added compact progress bar, step counter, `ResultsChanged` auto-sync, and contextual `Continue Next Step` CTA across `WorkflowNavigationBar` / `ActiveWorkflowView`; wired `ShopCheckout` to live `TestResultsStore` sync with 1-click peripheral quick-check and direct full-report navigation; and added `Smart Re-test` (skip already-`Passed` items) in `QuickTestWizardViewModel`.
+- **Full Localization Parity & Version Bump**: Added all v4.1.0 EN/VI keys across `Strings.*.xaml` and `LocalizationData.*.cs` with 100% parity and updated version metadata to `4.1.0`.
+
 ## v4.0.2 (2026-12-09)
 
 - **WinPE Webcam Capture Fallback (`VfwCameraSession`) & PnP Camera Guard**: Added pure Win32 Video for Windows (`avicap32.dll` + `msvfw32.dll`) enumeration, preview stream capture, and `YUY2`/`UYVY`/`NV12`/`I420`/`RGB24`/`BGRA32`/`MJPG` decoding fallback inside `CameraTestService` when Media Foundation (`mf.dll` / `mfreadwrite.dll`) is unavailable on Windows PE (NHV BOOT & Anhdv Boot); fixed `IsLikelyCameraPnpDevice` case-sensitivity (`PNPClass == "MEDIA"`) so audio devices cannot appear as phantom cameras.

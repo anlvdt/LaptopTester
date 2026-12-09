@@ -255,6 +255,61 @@
                                    Margin="0,20,0,0" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.Name="{Binding StatusText}"/>
+
+                        <!-- Live auto-synced verification summary -->
+                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                CornerRadius="10" Padding="12" Margin="0,16,0,0"
+                                Visibility="{Binding HasSyncedResults, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource ShopCheckout.Verdict.Details}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Background="{DynamicResource AccentSubtle}" CornerRadius="6" Padding="8,2">
+                                        <TextBlock Text="{Binding SyncedSummaryText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
+                                                   Foreground="{DynamicResource Accent}" AutomationProperties.AutomationId="ShopCheckoutSyncedCounter"/>
+                                    </Border>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding VerificationItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="6" Padding="8,4" Margin="0,0,6,6"
+                                                    Visibility="{Binding IsTested, Converter={StaticResource BoolToVisibility}}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Passed">
+                                                                <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Warning">
+                                                                <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                                                <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}">
+                                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                    <Run Text=" · " Foreground="{DynamicResource TextMuted}"/>
+                                                    <Run Text="{Binding StatusText, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 
@@ -410,6 +465,43 @@
                                 <TextBlock Text="{Binding ModuleErrorsText}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}"
                                            Visibility="{Binding ModuleErrorsText, Converter={StaticResource StringToVisibility}}"/>
+
+                                <ItemsControl ItemsSource="{Binding VerificationItems}" Margin="0,8,0,0"
+                                              Visibility="{Binding HasSyncedResults, Converter={StaticResource BoolToVisibility}}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="6" Padding="8,4" Margin="0,0,6,6"
+                                                    Visibility="{Binding IsTested, Converter={StaticResource BoolToVisibility}}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Passed">
+                                                                <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Warning">
+                                                                <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                                                <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}">
+                                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                    <Run Text=" · " Foreground="{DynamicResource TextMuted}"/>
+                                                    <Run Text="{Binding StatusText, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Expander>
                     </StackPanel>
@@ -474,32 +566,50 @@
             <Border Grid.Row="3" Margin="0,12,0,0" Padding="0,12,0,0"
                     BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                         <Button Content="{DynamicResource ShopCheckout.Back}"
                                 Command="{Binding BackFromVerdictCommand}"
                                 Style="{DynamicResource SecondaryButton}"
-                                MinHeight="44" MinWidth="120"
+                                MinHeight="44" MinWidth="110" Margin="0,0,8,0"
                                 Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
                                 AutomationProperties.Name="{DynamicResource ShopCheckout.Back}"/>
                         <Button Content="{DynamicResource ShopCheckout.Back}"
                                 Command="{Binding BackFromExportCommand}"
                                 Style="{DynamicResource SecondaryButton}"
-                                MinHeight="44" MinWidth="120"
+                                MinHeight="44" MinWidth="110" Margin="0,0,8,0"
                                 Visibility="{Binding IsExportStep, Converter={StaticResource BoolToVisibility}}"
                                 AutomationProperties.Name="{DynamicResource ShopCheckout.Back}"/>
                         <Button Content="{DynamicResource ShopCheckout.Cancel}"
                                 Command="{Binding CancelSuiteCommand}"
                                 Style="{DynamicResource DangerButton}"
-                                MinHeight="44" MinWidth="120"
+                                MinHeight="44" MinWidth="110"
                                 Visibility="{Binding IsScanStep, Converter={StaticResource BoolToVisibility}}"
                                 AutomationProperties.Name="{DynamicResource ShopCheckout.Cancel}"/>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="{DynamicResource ShopCheckout.TestPeripherals}"
+                                Command="{Binding TestPeripheralsCommand}"
+                                Style="{DynamicResource SecondaryButton}"
+                                MinHeight="44" Margin="0,2,8,2" Padding="14,8"
+                                Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}"
+                                AutomationProperties.Name="{DynamicResource ShopCheckout.TestPeripherals}"
+                                AutomationProperties.AutomationId="ShopCheckoutTestPeripheralsButton"/>
+                        <Button Content="{DynamicResource ShopCheckout.OpenFullReport}"
+                                Command="{Binding OpenFullReportCommand}"
+                                Style="{DynamicResource SecondaryButton}"
+                                MinHeight="44" Margin="0,2,8,2" Padding="14,8"
+                                Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}"
+                                AutomationProperties.Name="{DynamicResource ShopCheckout.OpenFullReport}"
+                                AutomationProperties.AutomationId="ShopCheckoutOpenFullReportButton"/>
                         <Button x:Name="StartSuiteButton"
                                 Content="{DynamicResource ShopCheckout.Start}"
                                 Command="{Binding StartSuiteCommand}"
                                 Style="{DynamicResource TestPrimaryAction}"
-                                MinWidth="180"
+                                MinWidth="160" Margin="0,2,0,2"
                                 IsDefault="True"
                                 Visibility="{Binding IsContextStep, Converter={StaticResource BoolToVisibility}}"
                                 AutomationProperties.Name="{DynamicResource ShopCheckout.Start}"
@@ -507,12 +617,12 @@
                         <Button Content="{DynamicResource ShopCheckout.GoExport}"
                                 Command="{Binding GoToExportCommand}"
                                 Style="{DynamicResource TestPrimaryAction}"
-                                MinWidth="180"
+                                MinWidth="160" Margin="0,2,0,2"
                                 IsDefault="True"
                                 Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
                                 AutomationProperties.Name="{DynamicResource ShopCheckout.GoExport}"
                                 AutomationProperties.AutomationId="ShopCheckout.GoExport"/>
-                    </StackPanel>
+                    </WrapPanel>
                 </Grid>
         </Border>
     </Grid>
