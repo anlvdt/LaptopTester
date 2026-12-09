@@ -1,7 +1,6 @@
 using LibreHardwareMonitor.Hardware;
 using LaptopTesterPro.Core.Models;
 using System.Diagnostics;
-using System.Management;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -111,15 +110,10 @@ internal sealed class UserModeCpuFrequencyReader : IDisposable
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT MaxClockSpeed FROM Win32_Processor");
-            using var results = searcher.Get();
-            foreach (ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query("SELECT MaxClockSpeed FROM Win32_Processor"))
             {
-                using (obj)
-                {
-                    var mhz = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0);
-                    if (mhz > 0) return mhz;
-                }
+                var mhz = Convert.ToUInt32(obj.GetValueOrDefault("MaxClockSpeed") ?? 0);
+                if (mhz > 0) return mhz;
             }
         }
         catch { /* WMI unavailable */ }
@@ -261,16 +255,11 @@ public class TemperatureService : ITemperatureService, IDisposable
 
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
-                using var results = searcher.Get();
-                foreach (ManagementObject obj in results)
+                foreach (var obj in NativeWmiClient.Query("SELECT Name FROM Win32_Processor"))
                 {
-                    using (obj)
-                    {
-                        var wmiName = obj["Name"]?.ToString();
-                        if (!string.IsNullOrWhiteSpace(wmiName))
-                            return CleanCpuBrandName(wmiName);
-                    }
+                    var wmiName = obj.GetValueOrDefault("Name")?.ToString();
+                    if (!string.IsNullOrWhiteSpace(wmiName))
+                        return CleanCpuBrandName(wmiName);
                 }
             }
             catch { /* fallback to env var */ }
@@ -302,25 +291,24 @@ public class TemperatureService : ITemperatureService, IDisposable
         {
             // Try MSAcpi_ThermalZoneTemperature — prefer CPU zone (e.g. ACPI\ThermalZone\CPUZ_0)
             // over dummy 0°C zones like GFXZ_0=2732 (273.2K = 0.0°C)
-            using var searcher = new ManagementObjectSearcher(@"root\wmi", 
-                "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
-            using var results = searcher.Get();
+            var results = NativeWmiClient.Query(
+                "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature",
+                @"root\wmi");
             float firstValid = 0;
-            foreach (ManagementObject obj in results)
+            foreach (var obj in results)
             {
-                using (obj)
+                var rawTemp = obj.GetValueOrDefault("CurrentTemperature");
+                if (rawTemp == null) continue;
+                var temp = Convert.ToDouble(rawTemp);
+                // WMI returns temperature in tenths of Kelvin
+                var celsius = (temp - 2732) / 10.0;
+                if (celsius > 1.0 && celsius < 150) // Exclude 2732 (0.0°C dummy zone)
                 {
-                    var temp = Convert.ToDouble(obj["CurrentTemperature"]);
-                    // WMI returns temperature in tenths of Kelvin
-                    var celsius = (temp - 2732) / 10.0;
-                    if (celsius > 1.0 && celsius < 150) // Exclude 2732 (0.0°C dummy zone)
-                    {
-                        var instanceName = obj["InstanceName"]?.ToString() ?? "";
-                        if (instanceName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
-                            return (float)Math.Round(celsius, 1);
-                        if (firstValid <= 0)
-                            firstValid = (float)Math.Round(celsius, 1);
-                    }
+                    var instanceName = obj.GetValueOrDefault("InstanceName")?.ToString() ?? "";
+                    if (instanceName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
+                        return (float)Math.Round(celsius, 1);
+                    if (firstValid <= 0)
+                        firstValid = (float)Math.Round(celsius, 1);
                 }
             }
             if (firstValid > 0)
@@ -347,9 +335,9 @@ public class TemperatureService : ITemperatureService, IDisposable
             // Method 1: Try NVIDIA WMI if available
             try
             {
-                using var searcher = new ManagementObjectSearcher(@"root\cimv2", 
-                    "SELECT * FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
-                // NVIDIA exposes temp differently, this is just for detection
+                _ = NativeWmiClient.Query(
+                    "SELECT Name FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine",
+                    @"root\cimv2");
             }
             catch (Exception ex)
             {

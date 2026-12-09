@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Management;
 using System.Text.RegularExpressions;
 using NAudio.CoreAudioApi;
 
@@ -58,15 +57,10 @@ public class SystemSettingsManager : ISystemSettingsManager
             // Save original brightness
             try
             {
-                using var getBrightness = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness");
-                using var results = getBrightness.Get();
-                foreach (ManagementObject obj in results)
+                foreach (var obj in NativeWmiClient.Query("SELECT CurrentBrightness FROM WmiMonitorBrightness", @"root\WMI"))
                 {
-                    using (obj)
-                    {
-                        _originalBrightness = Convert.ToByte(obj["CurrentBrightness"] ?? 100);
-                        break;
-                    }
+                    _originalBrightness = Convert.ToByte(obj.GetValueOrDefault("CurrentBrightness") ?? 100);
+                    break;
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Save brightness failed: {ex.Message}"); }
@@ -97,20 +91,7 @@ public class SystemSettingsManager : ISystemSettingsManager
             RunPowercfgQuery($"/change standby-timeout-dc {_originalStandbyTimeoutDc}");
             RunPowercfgQuery($"/change monitor-timeout-dc {_originalMonitorTimeoutDc}");
 
-            try
-            {
-                using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
-                using var results = searcher.Get();
-                foreach (ManagementObject queryObj in results)
-                {
-                    using (queryObj)
-                    {
-                        queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, _originalBrightness });
-                        break;
-                    }
-                }
-            }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Restore brightness failed: {ex.Message}"); }
+            TrySetMonitorBrightness(_originalBrightness);
 
             UnmuteSystemVolume();
 
@@ -222,5 +203,25 @@ public class SystemSettingsManager : ISystemSettingsManager
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Parse DC timeout failed: {ex.Message}"); }
         return fallback;
+    }
+
+    internal void TrySetMonitorBrightness(byte brightness)
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "powershell",
+                Arguments = $"-NoProfile -NonInteractive -Command \"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1, {brightness})\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var proc = System.Diagnostics.Process.Start(psi);
+            proc?.WaitForExit(3000);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Set brightness failed: {ex.Message}");
+        }
     }
 }

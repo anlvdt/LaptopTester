@@ -1,4 +1,3 @@
-using System.Management;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
 

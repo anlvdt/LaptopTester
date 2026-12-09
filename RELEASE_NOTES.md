@@ -1,29 +1,27 @@
-# 🚀 LaptopTester v4.0.0 — Gói Toàn diện (Release Notes)
+# LaptopTester v4.0.2 — WinPE Reliability, Storage S.M.A.R.T. & Polish Release
 
-**Ngày phát hành:** 09/12/2026  
-**Phiên bản:** 4.0.0  
-**Tác giả:** Lê Ẩn (`anlvdt`)  
-**Giấy phép:** GNU GPL v3.0 (Mã nguồn mở 100%)
-
----
-
-## ✨ Điểm mới nổi bật trong v4.0.0
-
-### 🏷️ Nhận diện tác giả & Kênh chính thức (Lê Ẩn)
-- Đồng bộ thông tin tác giả **Lê Ẩn (`anlvdt`)** và liên kết chính thức (**GitHub**, **Facebook**, **GitHub Releases**) xuyên suốt ứng dụng: Status Bar, Dashboard, Onboarding, Settings, hộp thoại What's New / Update, và metadata + liên kết nhấp được trên báo cáo PDF/HTML/JSON.
-
-### 🔧 Sửa lỗi thuật toán chẩn đoán & UI/UX (P0/P1)
-- **Độ chính xác phần cứng**: Sửa giải mã chiều cao EDID & bỏ qua descriptor rỗng; chuẩn hóa NVMe wear & IOCTL buffer (`>= 560` bytes), ATA 187/188 AFR & SATA SSD wear; đo tốc độ đọc ổ cứng không qua RAM cache (`FILE_FLAG_NO_BUFFERING`); sửa vật lý hồi phục CPU Throttle Phase 3; hỗ trợ pin 2-cell 7.4V & chống tràn `0xFFFFFFFF`; kiểm tra bản quyền Windows theo ranh giới từ + đọc khóa OEM ACPI `MSDM`; chọn GPU rời chính xác trên laptop Optimus/hybrid; bổ sung SMART ổ cứng & trần điểm nghiêm trọng vào Shop Checkout.
-- **Báo cáo chuyên nghiệp**: Chế độ in **Đen Trắng (B&W)** chuẩn sắc độ xám cho cả PDF & HTML + CSS `@media print`; đăng ký sẵn font **Lato** cho môi trường WinPE; Việt/Anh hóa 100% báo cáo Stress Test Pin; liên kết footer nhấp được và metadata `generator` trong JSON.
-- **Giao diện & trải nghiệm**: Việt/Anh hóa trạng thái `CompareView`, sửa cuộn chữ `WorkflowSelectionView`, giữ trạng thái active trên thanh điều hướng cho các trang con & Settings, căn lề chuẩn và bố cục responsive cho `QuickTestWizardView` & `ShopCheckoutView` (cố định footer, nút xuất `WrapPanel`).
-
-### 🧰 Hỗ trợ WinPE chuyên sâu & Tối ưu hiệu năng/dung lượng
-- **WinPE First-Class Support**: Tự nhận diện môi trường WinPE (`MiniNT` / `X:\Windows`), tự chuyển `SoftwareOnly` rendering, lưu dữ liệu portable vào `Data/` & `Reports/` hoặc fallback an toàn trên media chỉ đọc, loại trừ RAM disk `X:\`, tra cứu GPU từ `pci.ids`, cân trọng số lại Shop Checkout trong WinPE, và fallback icon khi thiếu `Segoe MDL2 Assets`.
-- **Tối ưu hiệu năng & dung lượng**: Thay `OpenCvSharp4` bằng **Windows Media Foundation** thuần (nhỏ hơn ~40–50%, chạy được cả ARM64), gỡ `ModernWpfUI` / `Hardware.Info` / `UseWindowsForms`, cắt tỉa font/asset thừa, giải phóng triệt để handle WMI/COM/MMDevice và loại bỏ tác vụ nặng khỏi UI thread.
+**Release Date:** 2026-12-09  
+**Version:** 4.0.2  
+**Author:** Lê Ẩn (`anlvdt`)  
+**License:** GNU GPL v3.0 (`GPL-3.0-only`)
 
 ---
 
-## 🔗 Kênh chính thức
+## Highlights (v4.0.1 + v4.0.2)
+
+### WinPE Native WMI & Media Compatibility
+- **Native COM WMI Engine (`NativeWmiClient`):** Replaced `System.Management` (`wminet_utils.dll` dependency absent on WinPE) across all Core & UI services with direct COM `wbemprox.dll` (`IWbemLocator`/`IWbemServices`) interop plus Win32/Registry fallbacks (`BIOS`, `CPU`, `EnumDisplaySettings`, `GetSystemPowerStatus`), enabling full CPU, RAM, GPU, Display, Battery, Storage, USB, Wi-Fi, Temp, Anti-Fake, and Windows License checks inside **NHV BOOT** and **Anhdv Boot**.
+- **WinPE Webcam Capture Fallback (`VfwCameraSession`):** Added pure Win32 Video for Windows (`avicap32.dll` + `msvfw32.dll`) live capture with `YUY2`/`UYVY`/`NV12`/`I420`/`RGB24`/`BGRA32`/`MJPG` decoding when Media Foundation is absent in WinPE, plus `IsLikelyCameraPnpDevice` filtering to eliminate audio-endpoint false positives.
+
+### Accuracy & UI/UX Fixes
+- **Storage S.M.A.R.T. `CIM_CHAR16` Fix:** Fixed `NativeWmiClient` `CIM_CHAR16` (`103`) normalization and `SmartDataService.TryExtractDriveLetter` so `MSFT_Partition.DriveLetter` maps `C:` accurately—restoring SSD health %, temperature, serial, firmware, and power-on hours on Windows and WinPE.
+- **Single-Click Close (`X`) Fix:** Fixed maximized `WindowChrome` resize border hit-testing (`ResizeBorderThickness=0` when maximized, `IsHitTestVisibleInChrome="True"`, `Focusable="False"`, maximized overscan compensation, and `ShutdownMode="OnMainWindowClose"`).
+- **Localized `CompareView` Rows:** Fixed `CompareViewModel` displaying raw `testName.*` keys in side-by-side comparisons.
+- **Automated WinPE Self-Test & Beginner-Friendly `README.md`:** Added ViewModel-driven `--winpe-selftest` runner (`33` checks, `32` screenshots, `6` export formats) + `scripts/Run-WinPE-SelfTest.cmd`, and refreshed `README.md` with a 3-step Quick Start, 7-step `demo-buyer-checkout.gif`, and real WinPE screenshots.
+
+---
+
+## Official Channels
 - **GitHub:** https://github.com/anlvdt/LaptopTester
 - **Releases:** https://github.com/anlvdt/LaptopTester/releases
 - **Facebook:** https://fb.com/anlvdt

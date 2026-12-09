@@ -1,4 +1,3 @@
-using System.Management;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -55,43 +54,33 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                     try
                     {
                         // Broad query: any PnP audio input device (covers Realtek, Intel, Conexant, etc.)
-                        using var searcher = new ManagementObjectSearcher(
+                        var results = NativeWmiClient.Query(
                             "SELECT Name FROM Win32_PnPEntity WHERE PNPClass = 'AudioEndpoint' OR PNPClass = 'MEDIA' " +
                             "OR Name LIKE '%Microphone%' OR Name LIKE '%Audio%Input%' " +
                             "OR Name LIKE '%Mic Array%' OR Name LIKE '%Recording%'");
-                        using var results = searcher.Get();
-                        
+
                         var shortName = caps.ProductName.TrimEnd();
-                        foreach (ManagementObject device in results)
+                        foreach (var device in results)
                         {
-                            using (device)
+                            var name = device.GetValueOrDefault("Name")?.ToString() ?? "";
+                            // Check if WMI name starts with NAudio's truncated name
+                            if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
                             {
-                                var name = device["Name"]?.ToString() ?? "";
-                                // Check if WMI name starts with NAudio's truncated name
+                                fullName = name;
+                                break;
+                            }
+                        }
+
+                        // If not found, try Win32_SoundDevice
+                        if (fullName == caps.ProductName)
+                        {
+                            foreach (var device in NativeWmiClient.Query("SELECT Name FROM Win32_SoundDevice"))
+                            {
+                                var name = device.GetValueOrDefault("Name")?.ToString() ?? "";
                                 if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
                                 {
                                     fullName = name;
                                     break;
-                                }
-                            }
-                        }
-                        
-                        // If not found, try Win32_SoundDevice
-                        if (fullName == caps.ProductName)
-                        {
-                            using var searcher2 = new ManagementObjectSearcher(
-                                "SELECT Name FROM Win32_SoundDevice");
-                            using var results2 = searcher2.Get();
-                            foreach (ManagementObject device in results2)
-                            {
-                                using (device)
-                                {
-                                    var name = device["Name"]?.ToString() ?? "";
-                                    if (!string.IsNullOrEmpty(name) && name.StartsWith(shortName.Substring(0, Math.Min(shortName.Length, 28)), StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        fullName = name;
-                                        break;
-                                    }
                                 }
                             }
                         }
@@ -107,26 +96,19 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                 }
 
                 // Fallback: WMI with broader matching for all brands
-                using var searcher3 = new ManagementObjectSearcher(
-                    "SELECT Name FROM Win32_SoundDevice WHERE Status = 'OK'");
-                using var results3 = searcher3.Get();
-
-                foreach (ManagementObject device in results3)
+                foreach (var device in NativeWmiClient.Query("SELECT Name FROM Win32_SoundDevice WHERE Status = 'OK'"))
                 {
-                    using (device)
+                    var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                    var nameUpper = name.ToUpperInvariant();
+
+                    // Match any audio device that could be a microphone
+                    if (nameUpper.Contains("MICROPHONE") ||
+                        nameUpper.Contains("RECORDING") ||
+                        nameUpper.Contains("MIC ARRAY") ||
+                        nameUpper.Contains("AUDIO INPUT") ||
+                        nameUpper.Contains("CAPTURE"))
                     {
-                        var name = device["Name"]?.ToString() ?? "Unknown";
-                        var nameUpper = name.ToUpperInvariant();
-                        
-                        // Match any audio device that could be a microphone
-                        if (nameUpper.Contains("MICROPHONE") ||
-                            nameUpper.Contains("RECORDING") ||
-                            nameUpper.Contains("MIC ARRAY") ||
-                            nameUpper.Contains("AUDIO INPUT") ||
-                            nameUpper.Contains("CAPTURE"))
-                        {
-                            return new MicrophoneInfo(name, 44100, 1, true);
-                        }
+                        return new MicrophoneInfo(name, 44100, 1, true);
                     }
                 }
 

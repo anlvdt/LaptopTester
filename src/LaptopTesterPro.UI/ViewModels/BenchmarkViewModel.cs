@@ -272,11 +272,11 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                 double cpu = _lastCpuUsage;
                 try
                 {
-                    using var cpuSearcher = new System.Management.ManagementObjectSearcher(
-                        "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'");
-                    foreach (var obj in cpuSearcher.Get())
+                    foreach (var obj in NativeWmiClient.Query(
+                        "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'"))
                     {
-                        cpu = Convert.ToDouble(obj["PercentProcessorTime"]);
+                        if (obj.GetValueOrDefault("PercentProcessorTime") is object val)
+                            cpu = Convert.ToDouble(val);
                         break;
                     }
                 }

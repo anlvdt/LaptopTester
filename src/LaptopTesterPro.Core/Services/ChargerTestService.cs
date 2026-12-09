@@ -1,4 +1,3 @@
-using System.Management;
 using System.Runtime.InteropServices;
 
 namespace LaptopTesterPro.Core.Services;
@@ -115,32 +114,22 @@ public class ChargerTestService : IChargerTestService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM BatteryFullChargedCapacity");
-            using var results = searcher.Get();
-            foreach (ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query("SELECT * FROM BatteryFullChargedCapacity", @"root\wmi"))
             {
-                using (obj)
-                {
-                    var fullCapacity = Convert.ToDouble(obj["FullChargedCapacity"] ?? 0);
-                    if (fullCapacity > 0)
-                        return fullCapacity / 1000.0; // mWh to Wh
-                }
+                var fullCapacity = Convert.ToDouble(obj.GetValueOrDefault("FullChargedCapacity") ?? 0);
+                if (fullCapacity > 0)
+                    return fullCapacity / 1000.0; // mWh to Wh
             }
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] BatteryFullChargedCapacity WMI failed: {ex.Message}"); }
 
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Battery");
-            using var results = searcher.Get();
-            foreach (ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query("SELECT * FROM Win32_Battery"))
             {
-                using (obj)
-                {
-                    var designCapacity = Convert.ToDouble(obj["DesignCapacity"] ?? 0);
-                    if (designCapacity > 0)
-                        return designCapacity / 1000.0;
-                }
+                var designCapacity = Convert.ToDouble(obj.GetValueOrDefault("DesignCapacity") ?? 0);
+                if (designCapacity > 0)
+                    return designCapacity / 1000.0;
             }
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] Win32_Battery capacity WMI failed: {ex.Message}"); }
@@ -156,25 +145,20 @@ public class ChargerTestService : IChargerTestService
 
         try
         {
-            using var searcher = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM BatteryStatus");
-            using var results = searcher.Get();
-            foreach (ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query("SELECT * FROM BatteryStatus", @"root\wmi"))
             {
-                using (obj)
-                {
-                    var chargeRate = Convert.ToDouble(obj["ChargeRate"] ?? 0);
-                    voltage = Convert.ToDouble(obj["Voltage"] ?? 0) / 1000.0; // mV to V
+                var chargeRate = Convert.ToDouble(obj.GetValueOrDefault("ChargeRate") ?? 0);
+                voltage = Convert.ToDouble(obj.GetValueOrDefault("Voltage") ?? 0) / 1000.0; // mV to V
 
-                    if (chargeRate > 0)
-                    {
-                        wattage = chargeRate / 1000.0; // mW to W
-                    }
-                    else
-                    {
-                        var dischargeRate = Convert.ToDouble(obj["DischargeRate"] ?? 0);
-                        if (dischargeRate < 0)
-                            wattage = Math.Abs(dischargeRate) / 1000.0;
-                    }
+                if (chargeRate > 0)
+                {
+                    wattage = chargeRate / 1000.0; // mW to W
+                }
+                else
+                {
+                    var dischargeRate = Convert.ToDouble(obj.GetValueOrDefault("DischargeRate") ?? 0);
+                    if (dischargeRate < 0)
+                        wattage = Math.Abs(dischargeRate) / 1000.0;
                 }
             }
         }
@@ -185,16 +169,11 @@ public class ChargerTestService : IChargerTestService
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Battery");
-                using var results = searcher.Get();
-                foreach (ManagementObject obj in results)
+                foreach (var obj in NativeWmiClient.Query("SELECT * FROM Win32_Battery"))
                 {
-                    using (obj)
-                    {
-                        var designVoltage = Convert.ToDouble(obj["DesignVoltage"] ?? 0) / 1000.0;
-                        if (designVoltage > 0)
-                            voltage = designVoltage;
-                    }
+                    var designVoltage = Convert.ToDouble(obj.GetValueOrDefault("DesignVoltage") ?? 0) / 1000.0;
+                    if (designVoltage > 0)
+                        voltage = designVoltage;
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] DesignVoltage WMI failed: {ex.Message}"); }
@@ -208,22 +187,17 @@ public class ChargerTestService : IChargerTestService
                 GetSystemPowerStatus(out var status);
                 if (status.ACLineStatus == 1)
                 {
-                    using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Battery");
-                    using var results = searcher.Get();
-                    foreach (ManagementObject obj in results)
+                    foreach (var obj in NativeWmiClient.Query("SELECT * FROM Win32_Battery"))
                     {
-                        using (obj)
-                        {
-                            var estimatedChargeRemaining = Convert.ToInt32(obj["EstimatedChargeRemaining"] ?? 0);
-                            var timeToFullCharge = Convert.ToUInt32(obj["TimeToFullCharge"] ?? 0);
-                            var designCapacity = Convert.ToDouble(obj["DesignCapacity"] ?? 0);
+                        var estimatedChargeRemaining = Convert.ToInt32(obj.GetValueOrDefault("EstimatedChargeRemaining") ?? 0);
+                        var timeToFullCharge = Convert.ToUInt32(obj.GetValueOrDefault("TimeToFullCharge") ?? 0);
+                        var designCapacity = Convert.ToDouble(obj.GetValueOrDefault("DesignCapacity") ?? 0);
 
-                            if (timeToFullCharge > 0 && timeToFullCharge < 65535 && designCapacity > 0)
-                            {
-                                var remainingPercent = 100 - estimatedChargeRemaining;
-                                var remainingCapacity = designCapacity * remainingPercent / 100.0;
-                                wattage = (remainingCapacity / timeToFullCharge) * 60 / 1000.0;
-                            }
+                        if (timeToFullCharge > 0 && timeToFullCharge < 65535 && designCapacity > 0)
+                        {
+                            var remainingPercent = 100 - estimatedChargeRemaining;
+                            var remainingCapacity = designCapacity * remainingPercent / 100.0;
+                            wattage = (remainingCapacity / timeToFullCharge) * 60 / 1000.0;
                         }
                     }
                 }

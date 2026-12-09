@@ -1,4 +1,3 @@
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Vortice.DXGI;
@@ -156,20 +155,16 @@ public class DisplayTestService : IDisplayTestService
                 // Fallback to WMI if no displays found
                 if (displays.Count == 0)
                 {
-                    using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController");
-                    using var videoResults = searcher.Get();
-                    foreach (ManagementObject video in videoResults)
+                    foreach (var video in NativeWmiClient.Query(
+                        "SELECT Name, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate, CurrentBitsPerPixel FROM Win32_VideoController"))
                     {
-                        using (video)
-                        {
-                            var name = video["Name"]?.ToString() ?? "Unknown";
-                            var width = Convert.ToInt32(video["CurrentHorizontalResolution"] ?? 0);
-                            var height = Convert.ToInt32(video["CurrentVerticalResolution"] ?? 0);
-                            var refresh = Convert.ToInt32(video["CurrentRefreshRate"] ?? 60);
-                            var bits = Convert.ToInt32(video["CurrentBitsPerPixel"] ?? 32);
+                        var name = video.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                        var width = Convert.ToInt32(video.GetValueOrDefault("CurrentHorizontalResolution") ?? 0);
+                        var height = Convert.ToInt32(video.GetValueOrDefault("CurrentVerticalResolution") ?? 0);
+                        var refresh = Convert.ToInt32(video.GetValueOrDefault("CurrentRefreshRate") ?? 60);
+                        var bits = Convert.ToInt32(video.GetValueOrDefault("CurrentBitsPerPixel") ?? 32);
 
-                            displays.Add(new DisplayInfo(name, width, height, refresh, bits, displays.Count == 0));
-                        }
+                        displays.Add(new DisplayInfo(name, width, height, refresh, bits, displays.Count == 0));
                     }
                 }
 

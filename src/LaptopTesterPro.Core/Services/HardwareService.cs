@@ -91,12 +91,26 @@ public class HardwareService : IHardwareService
         var manufacturer = GetValue(system, "Manufacturer") ?? "Unknown";
         var model = GetValue(system, "Model") ?? "Unknown";
         var systemFamily = GetValue(system, "SystemFamily") ?? "";
-        
+
         // Try to get commercial name from Win32_ComputerSystemProduct
         var vendor = GetValue(product, "Vendor") ?? "";
         var version = GetValue(product, "Version") ?? "";
         var productName = GetValue(product, "Name") ?? "";
         var baseboardProduct = GetValue(baseboard, "Product") ?? "";
+        var biosVersion = GetValue(bios, "SMBIOSBIOSVersion");
+
+        // Defense-in-depth Registry fallback when WMI/Winmgmt returns empty (e.g., stripped WinPE)
+        if (system == null && product == null && baseboard == null)
+        {
+            var reg = ReadBiosRegistryFallback();
+            if (!string.IsNullOrWhiteSpace(reg.Manufacturer)) manufacturer = reg.Manufacturer;
+            if (!string.IsNullOrWhiteSpace(reg.Model)) model = reg.Model;
+            if (!string.IsNullOrWhiteSpace(reg.SystemFamily)) systemFamily = reg.SystemFamily;
+            if (!string.IsNullOrWhiteSpace(reg.Version)) version = reg.Version;
+            if (!string.IsNullOrWhiteSpace(reg.BaseBoardProduct)) baseboardProduct = reg.BaseBoardProduct;
+            if (string.IsNullOrWhiteSpace(biosVersion) && !string.IsNullOrWhiteSpace(reg.BiosVersion))
+                biosVersion = reg.BiosVersion;
+        }
         
         // Generic placeholder values used by various OEMs
         var genericValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -160,9 +174,33 @@ public class HardwareService : IHardwareService
             Manufacturer: manufacturer,
             Model: commercialModel,
             SerialNumber: GetValue(bios, "SerialNumber") ?? "Unknown",
-            BiosVersion: GetValue(bios, "SMBIOSBIOSVersion") ?? "Unknown",
+            BiosVersion: biosVersion ?? "Unknown",
             OsVersion: GetFriendlyOsName()
         );
+    }
+
+    internal static (string? Manufacturer, string? Model, string? SystemFamily, string? Version, string? BiosVersion, string? BaseBoardProduct) ReadBiosRegistryFallback()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+                return default;
+            using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+            if (key == null)
+                return default;
+            return (
+                key.GetValue("SystemManufacturer")?.ToString()?.Trim(),
+                key.GetValue("SystemProductName")?.ToString()?.Trim(),
+                key.GetValue("SystemFamily")?.ToString()?.Trim(),
+                key.GetValue("SystemVersion")?.ToString()?.Trim(),
+                key.GetValue("BIOSVersion")?.ToString()?.Trim(),
+                key.GetValue("BaseBoardProduct")?.ToString()?.Trim()
+            );
+        }
+        catch
+        {
+            return default;
+        }
     }
 
     /// <summary>
@@ -268,19 +306,57 @@ public class HardwareService : IHardwareService
         var rawName = GetValue(cpu, "Name")?.Trim() ?? "Unknown";
         var processorId = GetValue(cpu, "ProcessorId");
         var description = GetValue(cpu, "Description");
-        
+        var manufacturer = GetValue(cpu, "Manufacturer") ?? "Unknown";
+        var cores = Convert.ToInt32(cpu?.GetValueOrDefault("NumberOfCores") ?? 0);
+        var threads = Convert.ToInt32(cpu?.GetValueOrDefault("NumberOfLogicalProcessors") ?? 0);
+        var maxClock = Convert.ToDouble(cpu?.GetValueOrDefault("MaxClockSpeed") ?? 0);
+        var architecture = GetArchitecture(Convert.ToInt32(cpu?.GetValueOrDefault("Architecture") ?? 0));
+
+        // Defense-in-depth Registry fallback when WMI Win32_Processor is unavailable (e.g., minimal WinPE)
+        if (cpu == null)
+        {
+            var regCpu = ReadCpuRegistryFallback();
+            if (!string.IsNullOrWhiteSpace(regCpu.Name)) rawName = regCpu.Name;
+            if (!string.IsNullOrWhiteSpace(regCpu.Manufacturer)) manufacturer = regCpu.Manufacturer;
+            if (regCpu.MaxClockMHz > 0) maxClock = regCpu.MaxClockMHz;
+            if (threads == 0) threads = Environment.ProcessorCount;
+            if (cores == 0) cores = Math.Max(1, threads / 2);
+            architecture = RuntimeInformation.OSArchitecture.ToString();
+        }
+
         // Try to get better CPU name detection for Intel Core Ultra series
         // WMI sometimes returns generic names like "Core i5" for newer CPUs
         var betterName = GetImprovedCpuName(rawName, processorId, description);
 
         return new CpuInfo(
             Name: betterName,
-            Manufacturer: GetValue(cpu, "Manufacturer") ?? "Unknown",
-            Cores: Convert.ToInt32(cpu?.GetValueOrDefault("NumberOfCores") ?? 0),
-            Threads: Convert.ToInt32(cpu?.GetValueOrDefault("NumberOfLogicalProcessors") ?? 0),
-            MaxClockSpeed: Convert.ToDouble(cpu?.GetValueOrDefault("MaxClockSpeed") ?? 0),
-            Architecture: GetArchitecture(Convert.ToInt32(cpu?.GetValueOrDefault("Architecture") ?? 0))
+            Manufacturer: manufacturer,
+            Cores: cores,
+            Threads: threads,
+            MaxClockSpeed: maxClock,
+            Architecture: architecture
         );
+    }
+
+    internal static (string? Name, string? Manufacturer, int MaxClockMHz) ReadCpuRegistryFallback()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+                return default;
+            using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+            if (key == null)
+                return default;
+            var name = key.GetValue("ProcessorNameString")?.ToString()?.Trim();
+            var vendor = key.GetValue("VendorIdentifier")?.ToString()?.Trim();
+            var mhzObj = key.GetValue("~MHz");
+            var mhz = mhzObj != null ? Convert.ToInt32(mhzObj) : 0;
+            return (name, vendor, mhz);
+        }
+        catch
+        {
+            return default;
+        }
     }
 
     private string GetImprovedCpuName(string rawName, string? processorId, string? description)

@@ -81,6 +81,27 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "4.0.2" => new[]
+            {
+                L("whatsnew.v402.1",
+                    "LaptopTester 4.0.2 (GNU GPL v3.0, bởi Lê Ẩn) — bổ sung engine Win32 Video for Windows (avicap32.dll + msvfw32.dll, 100% không phụ thuộc Media Foundation) giúp mở và xem trực tiếp webcam trên Windows PE (NHV BOOT, Anhdv Boot)",
+                    "LaptopTester 4.0.2 (GNU GPL v3.0, by Lê Ẩn) — added pure Win32 Video for Windows (avicap32.dll + msvfw32.dll, 100% Media Foundation-free) webcam fallback for live preview on Windows PE (NHV BOOT, Anhdv Boot)"),
+                L("whatsnew.v402.2",
+                    "Sửa dứt điểm lỗi phải bấm nút X 2 lần để đóng ứng dụng trên cửa sổ phóng to (WindowChrome + bù tràn viền tối đa + ShutdownMode=OnMainWindowClose)",
+                    "Fixed single-click X close on maximized WindowChrome windows (eliminated resize-border hit-test overlap, added overscan margin compensation, and set ShutdownMode=OnMainWindowClose)"),
+            },
+            "4.0.1" => new[]
+            {
+                L("whatsnew.v401.1",
+                    "LaptopTester 4.0.1 (GNU GPL v3.0, bởi Lê Ẩn) — thay thế 100% truy vấn System.Management (wminet_utils.dll / .NET Framework 4.0) bằng NativeWmiClient gọi trực tiếp COM IWbemLocator/wbemprox.dll, sửa triệt để lỗi không đọc được phần cứng trên Windows PE (NHV BOOT, Anhdv Boot)",
+                    "LaptopTester 4.0.1 (GNU GPL v3.0, by Lê Ẩn) — 100% System.Management-free NativeWmiClient COM interop via IWbemLocator/wbemprox.dll (no wminet_utils.dll / .NET Framework 4.0), fixing hardware, battery, display, SSD SMART, and USB detection on Windows PE (NHV BOOT, Anhdv Boot)"),
+                L("whatsnew.v401.2",
+                    "Bổ sung fallback Win32 & Registry cho CPU, BIOS/Model, OS ProductName, trạng thái pin (GetSystemPowerStatus) và độ phân giải màn hình (EnumDisplaySettings) ngay cả khi WMI bị lược bỏ",
+                    "Added Win32 & Registry fallbacks for CPU, BIOS/Model, OS ProductName, battery status (GetSystemPowerStatus), and display resolution (EnumDisplaySettings) even on minimal WinPE builds"),
+                L("whatsnew.v401.3",
+                    "Truy vấn MSFT_StorageReliabilityCounter trực tiếp qua DeviceId giúp đọc giờ chạy, độ mòn SSD và nhiệt độ ổn định hơn trên WinPE",
+                    "Direct MSFT_StorageReliabilityCounter query by DeviceId for reliable SSD power-on hours, wear, and temperature readout on WinPE"),
+            },
             "4.0.0" => new[]
             {
                 L("whatsnew.v400.1",

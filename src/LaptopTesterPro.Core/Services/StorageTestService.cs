@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -227,24 +226,20 @@ public class StorageTestService : IStorageTestService
                 var msftDiskMap = new Dictionary<int, (int MediaType, uint SpindleSpeed, string Model, int BusType)>();
                 try
                 {
-                    using var msftSearcher = new ManagementObjectSearcher(
-                        @"root\Microsoft\Windows\Storage",
-                        "SELECT DeviceId, MediaType, SpindleSpeed, FriendlyName, BusType FROM MSFT_PhysicalDisk");
-                    using var msftResults = msftSearcher.Get();
-                    foreach (ManagementObject disk in msftResults)
+                    var msftResults = NativeWmiClient.Query(
+                        "SELECT DeviceId, MediaType, SpindleSpeed, FriendlyName, BusType FROM MSFT_PhysicalDisk",
+                        @"root\Microsoft\Windows\Storage");
+                    foreach (var disk in msftResults)
                     {
-                        using (disk)
+                        if (cts.Token.IsCancellationRequested) break;
+                        var devId = disk.GetValueOrDefault("DeviceId")?.ToString() ?? "";
+                        if (int.TryParse(devId, out int diskNum))
                         {
-                            if (cts.Token.IsCancellationRequested) break;
-                            var devId = disk["DeviceId"]?.ToString() ?? "";
-                            if (int.TryParse(devId, out int diskNum))
-                            {
-                                var mt = Convert.ToInt32(disk["MediaType"] ?? 0);
-                                var ss = Convert.ToUInt32(disk["SpindleSpeed"] ?? 0);
-                                var fn = disk["FriendlyName"]?.ToString() ?? "";
-                                var bt = Convert.ToInt32(disk["BusType"] ?? 0);
-                                msftDiskMap[diskNum] = (mt, ss, fn, bt);
-                            }
+                            var mt = Convert.ToInt32(disk.GetValueOrDefault("MediaType") ?? 0);
+                            var ss = Convert.ToUInt32(disk.GetValueOrDefault("SpindleSpeed") ?? 0);
+                            var fn = disk.GetValueOrDefault("FriendlyName")?.ToString() ?? "";
+                            var bt = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0);
+                            msftDiskMap[diskNum] = (mt, ss, fn, bt);
                         }
                     }
                 }
@@ -256,45 +251,41 @@ public class StorageTestService : IStorageTestService
                 try
                 {
                     // === Layer 2: Win32_DiskDrive for model, physical size, and interface ===
-                    using var diskSearcher = new ManagementObjectSearcher(
+                    var diskResults = NativeWmiClient.Query(
                         "SELECT DeviceID, Model, MediaType, InterfaceType, Index, Size FROM Win32_DiskDrive");
-                    using var diskResults = diskSearcher.Get();
 
-                    foreach (ManagementObject disk in diskResults)
+                    foreach (var disk in diskResults)
                     {
-                        using (disk)
+                        if (cts.Token.IsCancellationRequested) break;
+
+                        var model = disk.GetValueOrDefault("Model")?.ToString() ?? "";
+                        var mediaType = disk.GetValueOrDefault("MediaType")?.ToString() ?? "";
+                        var interfaceType = disk.GetValueOrDefault("InterfaceType")?.ToString() ?? "";
+                        var diskIndex = Convert.ToInt32(disk.GetValueOrDefault("Index") ?? -1);
+                        var physicalSize = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0L);
+
+                        // Merge with MSFT_PhysicalDisk data
+                        int msftMt = 0;
+                        uint msftSs = 0;
+                        int busType = 0;
+                        if (diskIndex >= 0 && msftDiskMap.TryGetValue(diskIndex, out var msftInfo))
                         {
-                            if (cts.Token.IsCancellationRequested) break;
+                            msftMt = msftInfo.MediaType;
+                            msftSs = msftInfo.SpindleSpeed;
+                            busType = msftInfo.BusType;
+                            // Use MSFT model if Win32 model is empty
+                            if (string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(msftInfo.Model))
+                                model = msftInfo.Model;
+                        }
 
-                            var model = disk["Model"]?.ToString() ?? "";
-                            var mediaType = disk["MediaType"]?.ToString() ?? "";
-                            var interfaceType = disk["InterfaceType"]?.ToString() ?? "";
-                            var diskIndex = Convert.ToInt32(disk["Index"] ?? -1);
-                            var physicalSize = Convert.ToInt64(disk["Size"] ?? 0L);
-
-                            // Merge with MSFT_PhysicalDisk data
-                            int msftMt = 0;
-                            uint msftSs = 0;
-                            int busType = 0;
-                            if (diskIndex >= 0 && msftDiskMap.TryGetValue(diskIndex, out var msftInfo))
+                        var diskEntry = (model, mediaType, interfaceType, msftMt, msftSs, busType, physicalSize);
+                        if (diskIndex >= 0)
+                        {
+                            diskByIndex[diskIndex] = diskEntry;
+                            foreach (var kv in volumeToDisk)
                             {
-                                msftMt = msftInfo.MediaType;
-                                msftSs = msftInfo.SpindleSpeed;
-                                busType = msftInfo.BusType;
-                                // Use MSFT model if Win32 model is empty
-                                if (string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(msftInfo.Model))
-                                    model = msftInfo.Model;
-                            }
-
-                            var diskEntry = (model, mediaType, interfaceType, msftMt, msftSs, busType, physicalSize);
-                            if (diskIndex >= 0)
-                            {
-                                diskByIndex[diskIndex] = diskEntry;
-                                foreach (var kv in volumeToDisk)
-                                {
-                                    if (kv.Value == diskIndex)
-                                        diskInfoMap[kv.Key] = diskEntry;
-                                }
+                                if (kv.Value == diskIndex)
+                                    diskInfoMap[kv.Key] = diskEntry;
                             }
                         }
                     }

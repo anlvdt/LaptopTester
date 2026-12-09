@@ -1,4 +1,3 @@
-using System.Management;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -97,18 +96,12 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
-            using var results = searcher.Get();
-            foreach (ManagementObject device in results)
+            foreach (var device in NativeWmiClient.Query("SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'"))
             {
-                using (device)
+                var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                if (!name.Contains("Microphone", StringComparison.OrdinalIgnoreCase))
                 {
-                    var name = device["Name"]?.ToString() ?? "Unknown";
-                    if (!name.Contains("Microphone", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return new SpeakerInfo(name, 48000, 2, true);
-                    }
+                    return new SpeakerInfo(name, 48000, 2, true);
                 }
             }
         }

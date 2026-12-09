@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Management;
 using System.Runtime.InteropServices;
 using LaptopTesterPro.Core.Models;
 
@@ -8,7 +7,7 @@ namespace LaptopTesterPro.Core.Services;
 
 public class CameraTestService : ICameraService, IDisposable
 {
-    private MfCameraSession? _session;
+    private ICameraCaptureSession? _session;
     private CancellationTokenSource? _previewCts;
     private Task? _previewTask;
     private int _currentCameraIndex = -1;
@@ -28,6 +27,8 @@ public class CameraTestService : ICameraService, IDisposable
     private int _frameCount;
     private double _currentFps;
     public double CurrentFps => _currentFps;
+    public string ActiveBackendName { get; private set; } = "None";
+    public string LastOpenDiagnostic { get; private set; } = "";
 
     public event EventHandler<byte[]>? FrameCaptured;
     public event EventHandler<CameraRawFrame>? RawFrameCaptured;
@@ -153,7 +154,7 @@ public class CameraTestService : ICameraService, IDisposable
         return Marshal.GetDelegateForFunctionPointer<T>(funcPtr);
     }
 
-    private sealed class MfCameraSession : IDisposable
+    private sealed class MfCameraSession : ICameraCaptureSession
     {
         private readonly object _sessionLock = new();
         private IntPtr _sourceReader;
@@ -860,8 +861,21 @@ public class CameraTestService : ICameraService, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
         }
 
-        // === Layer 2: WMI fallback (only if MF found nothing or only generic "Camera N" names) ===
-        bool onlyGenericNames = cameras.Count > 0 && cameras.All(c => c.DeviceName.StartsWith("Camera ", StringComparison.OrdinalIgnoreCase));
+        // === Layer 1.5: Win32 Video for Windows (avicap32.dll) for WinPE where MF is missing ===
+        if (cameras.Count == 0)
+        {
+            foreach (var cam in VfwCameraSession.EnumerateCameras())
+            {
+                if (seenNames.Add(cam.DeviceName))
+                    cameras.Add(cam);
+            }
+        }
+
+        // === Layer 2: WMI fallback (only if MF/VFW found nothing or only generic names) ===
+        bool onlyGenericNames = cameras.Count > 0 && cameras.All(c =>
+            c.DeviceName.StartsWith("Camera ", StringComparison.OrdinalIgnoreCase) ||
+            c.DeviceName.StartsWith("Microsoft WDM", StringComparison.OrdinalIgnoreCase) ||
+            c.DeviceName.StartsWith("VFW Camera", StringComparison.OrdinalIgnoreCase));
         if (cameras.Count == 0 || onlyGenericNames)
         {
             var wmiCameras = new List<CameraInfo>();
@@ -870,30 +884,20 @@ public class CameraTestService : ICameraService, IDisposable
             {
                 try
                 {
-                    using var searcher = new ManagementObjectSearcher(
+                    var results = NativeWmiClient.Query(
                         "SELECT Name, DeviceID, Status, PNPClass FROM Win32_PnPEntity WHERE " +
-                        "PNPClass = 'Image' OR PNPClass = 'Camera' OR PNPClass = 'Media' OR PNPClass = 'Sensor'");
-                    searcher.Options.Timeout = TimeSpan.FromSeconds(2);
+                        "PNPClass = 'Image' OR PNPClass = 'Camera' OR PNPClass = 'Media' OR PNPClass = 'Sensor'",
+                        timeoutMs: 2000);
 
-                    using var results = searcher.Get();
-                    foreach (var obj in results)
+                    foreach (var device in results)
                     {
-                        using var device = obj as ManagementObject;
-                        if (device == null) continue;
+                        var name = device.GetValueOrDefault("Name")?.ToString()?.Trim() ?? "Unknown Camera";
+                        var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
+                        var status = device.GetValueOrDefault("Status")?.ToString() ?? "";
+                        var pnpClass = device.GetValueOrDefault("PNPClass")?.ToString() ?? "";
 
-                        var name = device["Name"]?.ToString()?.Trim() ?? "Unknown Camera";
-                        var deviceId = device["DeviceID"]?.ToString() ?? "";
-                        var status = device["Status"]?.ToString() ?? "";
-                        var pnpClass = device["PNPClass"]?.ToString() ?? "";
-
-                        var nameUpper = name.ToUpperInvariant();
-                        if ((pnpClass == "Media" || pnpClass == "Sensor") &&
-                            !nameUpper.Contains("CAMERA") && !nameUpper.Contains("WEBCAM") &&
-                            !nameUpper.Contains("VIDEO") && !nameUpper.Contains("IR") &&
-                            !nameUpper.Contains("CAM"))
-                        {
+                        if (!IsLikelyCameraPnpDevice(name, pnpClass))
                             continue;
-                        }
 
                         if (wmiSeen.Add(name))
                             wmiCameras.Add(new CameraInfo(name, deviceId, status == "OK"));
@@ -901,19 +905,15 @@ public class CameraTestService : ICameraService, IDisposable
 
                     if (wmiCameras.Count == 0)
                     {
-                        using var fallbackSearcher = new ManagementObjectSearcher(
+                        var fallbackResults = NativeWmiClient.Query(
                             "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE " +
-                            "(Name LIKE '%Camera%' OR Name LIKE '%Webcam%' OR Name LIKE '%IR Camera%') AND Status = 'OK'");
-                        fallbackSearcher.Options.Timeout = TimeSpan.FromSeconds(2);
+                            "(Name LIKE '%Camera%' OR Name LIKE '%Webcam%' OR Name LIKE '%IR Camera%') AND Status = 'OK'",
+                            timeoutMs: 2000);
 
-                        using var fallbackResults = fallbackSearcher.Get();
-                        foreach (var obj in fallbackResults)
+                        foreach (var device in fallbackResults)
                         {
-                            using var device = obj as ManagementObject;
-                            if (device == null) continue;
-
-                            var name = device["Name"]?.ToString()?.Trim() ?? "Unknown Camera";
-                            var deviceId = device["DeviceID"]?.ToString() ?? "";
+                            var name = device.GetValueOrDefault("Name")?.ToString()?.Trim() ?? "Unknown Camera";
+                            var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
                             if (wmiSeen.Add(name))
                                 wmiCameras.Add(new CameraInfo(name, deviceId, true));
                         }
@@ -940,6 +940,35 @@ public class CameraTestService : ICameraService, IDisposable
 
         // Never fabricate a fake camera when 0 capture devices exist
         return cameras;
+    }
+
+    internal static bool IsLikelyCameraPnpDevice(string name, string pnpClass)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+
+        var nameUpper = name.ToUpperInvariant();
+        if (nameUpper.Contains("AUDIO") ||
+            nameUpper.Contains("MICROPHONE") ||
+            nameUpper.Contains("SPEAKER") ||
+            nameUpper.Contains("SOUND") ||
+            nameUpper.Contains("TEE/SINK") ||
+            nameUpper.Contains("CLOCK PROXY"))
+        {
+            return false;
+        }
+
+        if (pnpClass.Equals("Media", StringComparison.OrdinalIgnoreCase) ||
+            pnpClass.Equals("Sensor", StringComparison.OrdinalIgnoreCase))
+        {
+            return nameUpper.Contains("CAMERA") ||
+                   nameUpper.Contains("WEBCAM") ||
+                   nameUpper.Contains("VIDEO") ||
+                   nameUpper.Contains("IR") ||
+                   nameUpper.Contains("CAM");
+        }
+
+        return true;
     }
 
     public async Task<bool> StartPreviewAsync(int cameraIndex, CancellationToken ct = default)
@@ -1017,10 +1046,48 @@ public class CameraTestService : ICameraService, IDisposable
 
     private bool InitializeCameraInternal(int cameraIndex, long sessionGen)
     {
-        MfCameraSession? session = null;
+        ICameraCaptureSession? session = null;
+        string mfDiag;
         try
         {
-            session = OpenMediaFoundationSession(cameraIndex, sessionGen);
+            try
+            {
+                var mfSession = OpenMediaFoundationSession(cameraIndex, sessionGen);
+                if (mfSession != null && mfSession.IsOpen)
+                {
+                    session = mfSession;
+                    ActiveBackendName = "MediaFoundation";
+                    mfDiag = $"MF: OK {mfSession.Width}x{mfSession.Height}";
+                }
+                else
+                {
+                    mfDiag = "MF: unavailable or no sample";
+                }
+            }
+            catch (Exception mfEx)
+            {
+                mfDiag = $"MF: {mfEx.GetType().Name}: {mfEx.Message}";
+            }
+
+            if (session == null)
+            {
+                var vfwSession = VfwCameraSession.TryOpen(cameraIndex);
+                if (vfwSession != null && vfwSession.IsOpen)
+                {
+                    session = vfwSession;
+                    ActiveBackendName = "Vfw";
+                }
+                else
+                {
+                    ActiveBackendName = "None";
+                }
+                LastOpenDiagnostic = $"{mfDiag} | {VfwCameraSession.LastOpenDiagnostic}";
+            }
+            else
+            {
+                LastOpenDiagnostic = mfDiag;
+            }
+
             if (session == null || !session.IsOpen)
             {
                 session?.Dispose();
@@ -1047,8 +1114,10 @@ public class CameraTestService : ICameraService, IDisposable
             }
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            ActiveBackendName = "None";
+            LastOpenDiagnostic = $"{ex.GetType().Name}: {ex.Message}";
             session?.Dispose();
             return false;
         }
@@ -1056,7 +1125,7 @@ public class CameraTestService : ICameraService, IDisposable
 
     private async Task PreviewLoopInternal(CancellationToken ct)
     {
-        MfCameraSession? session;
+        ICameraCaptureSession? session;
         lock (_lock)
         {
             session = _session;
@@ -1192,7 +1261,7 @@ public class CameraTestService : ICameraService, IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        MfCameraSession? session;
+        ICameraCaptureSession? session;
         lock (_lock)
         {
             session = _session;

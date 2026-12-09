@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Management;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
 
@@ -162,42 +161,37 @@ public partial class SmartDataService
         var results = new List<SmartData>();
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_DiskDrive");
-            using var diskResults = searcher.Get();
-            foreach (ManagementObject disk in diskResults)
+            foreach (var disk in NativeWmiClient.Query("SELECT * FROM Win32_DiskDrive"))
             {
-                using (disk)
+                var index = Convert.ToInt32(disk.GetValueOrDefault("Index") ?? -1);
+                if (index < 0) continue;
+
+                var data = new SmartData();
+                data.Model = disk.GetValueOrDefault("Model")?.ToString()?.Trim() ?? "Unknown";
+                data.SerialNumber = disk.GetValueOrDefault("SerialNumber")?.ToString()?.Trim() ?? "Unknown";
+                data.FirmwareRevision = disk.GetValueOrDefault("FirmwareRevision")?.ToString()?.Trim() ?? "Unknown";
+                data.InterfaceType = disk.GetValueOrDefault("InterfaceType")?.ToString() ?? "Unknown";
+                data.MediaType = disk.GetValueOrDefault("MediaType")?.ToString() ?? "Unknown";
+                data.Size = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0);
+                data.DiskIndex = index;
+                data.PnpDeviceId = disk.GetValueOrDefault("PNPDeviceID")?.ToString();
+
+                // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
+                data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+
+                // Get SMART data
+                GetSmartAttributes(index, data);
+                if (data.IsNVMe && !string.IsNullOrEmpty(data.Model))
                 {
-                    var index = Convert.ToInt32(disk["Index"] ?? -1);
-                    if (index < 0) continue;
-                    
-                    var data = new SmartData();
-                    data.Model = disk["Model"]?.ToString()?.Trim() ?? "Unknown";
-                    data.SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "Unknown";
-                    data.FirmwareRevision = disk["FirmwareRevision"]?.ToString()?.Trim() ?? "Unknown";
-                    data.InterfaceType = disk["InterfaceType"]?.ToString() ?? "Unknown";
-                    data.MediaType = disk["MediaType"]?.ToString() ?? "Unknown";
-                    data.Size = Convert.ToInt64(disk["Size"] ?? 0);
-                    data.DiskIndex = index;
-                    data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
-                    
-                    // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
-                    data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
-                    
-                    // Get SMART data
-                    GetSmartAttributes(index, data);
-                    if (data.IsNVMe && !string.IsNullOrEmpty(data.Model))
-                    {
-                        GetNVMeDataFromLibreHardwareMonitor(data);
-                    }
-                    if (data.Temperature == 0 && !string.IsNullOrEmpty(data.Model))
-                    {
-                        data.Temperature = GetStorageTemperature(data.Model);
-                    }
-                    CalculateHealthScore(data);
-                    
-                    results.Add(data);
+                    GetNVMeDataFromLibreHardwareMonitor(data);
                 }
+                if (data.Temperature == 0 && !string.IsNullOrEmpty(data.Model))
+                {
+                    data.Temperature = GetStorageTemperature(data.Model);
+                }
+                CalculateHealthScore(data);
+
+                results.Add(data);
             }
         }
         catch {
@@ -220,6 +214,40 @@ public partial class SmartDataService
         return map.TryGetValue(key, out var idx) ? idx : -1;
     }
 
+    internal static char? TryExtractDriveLetter(object? dlObj)
+    {
+        if (dlObj == null)
+            return null;
+
+        int code = dlObj switch
+        {
+            char ch => ch,
+            ushort u16 => u16,
+            short i16 when i16 > 0 => i16,
+            int i32 when i32 > 0 => i32,
+            uint u32 when u32 <= char.MaxValue => (int)u32,
+            _ => -1
+        };
+
+        if (code >= 0)
+        {
+            if (code is >= 'A' and <= 'Z')
+                return (char)code;
+            if (code is >= 'a' and <= 'z')
+                return char.ToUpperInvariant((char)code);
+            return null;
+        }
+
+        var dlStr = dlObj.ToString()?.Trim().TrimEnd(':', '\\') ?? "";
+        if (dlStr.Length >= 1 && char.IsLetter(dlStr[0]) &&
+            (dlStr[0] is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z')))
+        {
+            return char.ToUpperInvariant(dlStr[0]);
+        }
+
+        return null;
+    }
+
     internal static Dictionary<string, int> GetDriveLetterToDiskIndexMap()
     {
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -227,30 +255,16 @@ public partial class SmartDataService
         // Path 1: Bulk MSFT_Partition query (single WMI call for all volumes)
         try
         {
-            using var partSearcher = new ManagementObjectSearcher(
-                @"root\Microsoft\Windows\Storage",
-                "SELECT DiskNumber, DriveLetter FROM MSFT_Partition WHERE DriveLetter IS NOT NULL");
-            using var partResults = partSearcher.Get();
-            foreach (ManagementObject part in partResults)
+            foreach (var part in NativeWmiClient.Query(
+                "SELECT DiskNumber, DriveLetter FROM MSFT_Partition WHERE DriveLetter IS NOT NULL",
+                @"root\Microsoft\Windows\Storage"))
             {
-                using (part)
-                {
-                    var dlObj = part["DriveLetter"];
-                    if (dlObj == null) continue;
+                var letter = TryExtractDriveLetter(part.GetValueOrDefault("DriveLetter"));
+                if (letter is null) continue;
 
-                    string dlStr;
-                    if (dlObj is char ch)
-                        dlStr = char.ToUpperInvariant(ch).ToString();
-                    else if (dlObj is ushort code && code > 0)
-                        dlStr = char.ToUpperInvariant((char)code).ToString();
-                    else
-                        dlStr = dlObj.ToString()?.Trim().TrimEnd(':', '\\') ?? "";
-
-                    if (dlStr.Length == 0 || dlStr[0] == '\0') continue;
-                    var num = Convert.ToInt32(part["DiskNumber"] ?? -1);
-                    if (num >= 0)
-                        map[$"{char.ToUpperInvariant(dlStr[0])}:"] = num;
-                }
+                var num = Convert.ToInt32(part.GetValueOrDefault("DiskNumber") ?? -1);
+                if (num >= 0)
+                    map[$"{letter.Value}:"] = num;
             }
         }
         catch (Exception ex)
@@ -264,28 +278,22 @@ public partial class SmartDataService
         // Path 2: Bulk Win32_LogicalDiskToPartition query (single WMI call fallback)
         try
         {
-            using var mapSearcher = new ManagementObjectSearcher(
-                "SELECT Antecedent, Dependent FROM Win32_LogicalDiskToPartition");
-            using var mapResults = mapSearcher.Get();
-            foreach (ManagementObject rel in mapResults)
+            foreach (var rel in NativeWmiClient.Query("SELECT Antecedent, Dependent FROM Win32_LogicalDiskToPartition"))
             {
-                using (rel)
+                var dependent = rel.GetValueOrDefault("Dependent")?.ToString() ?? "";
+                var antecedent = rel.GetValueOrDefault("Antecedent")?.ToString() ?? "";
+
+                var driveMatch = System.Text.RegularExpressions.Regex.Match(
+                    dependent, @"DeviceID=[""']([A-Za-z]:)[""']",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                var diskMatch = System.Text.RegularExpressions.Regex.Match(
+                    antecedent, @"Disk\s*#\s*(\d+)",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                if (driveMatch.Success && diskMatch.Success &&
+                    int.TryParse(diskMatch.Groups[1].Value, out var diskIdx))
                 {
-                    var dependent = rel["Dependent"]?.ToString() ?? "";
-                    var antecedent = rel["Antecedent"]?.ToString() ?? "";
-
-                    var driveMatch = System.Text.RegularExpressions.Regex.Match(
-                        dependent, @"DeviceID=[""']([A-Za-z]:)[""']",
-                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    var diskMatch = System.Text.RegularExpressions.Regex.Match(
-                        antecedent, @"Disk\s*#\s*(\d+)",
-                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
-                    if (driveMatch.Success && diskMatch.Success &&
-                        int.TryParse(diskMatch.Groups[1].Value, out var diskIdx))
-                    {
-                        map[driveMatch.Groups[1].Value.ToUpperInvariant()] = diskIdx;
-                    }
+                    map[driveMatch.Groups[1].Value.ToUpperInvariant()] = diskIdx;
                 }
             }
         }
@@ -301,25 +309,19 @@ public partial class SmartDataService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                $"SELECT * FROM Win32_DiskDrive WHERE Index={diskIndex}");
-            using var results = searcher.Get();
-            foreach (ManagementObject disk in results)
+            foreach (var disk in NativeWmiClient.Query($"SELECT * FROM Win32_DiskDrive WHERE Index={diskIndex}"))
             {
-                using (disk)
-                {
-                    data.Model = disk["Model"]?.ToString()?.Trim() ?? "Unknown";
-                    data.SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "Unknown";
-                    data.FirmwareRevision = disk["FirmwareRevision"]?.ToString()?.Trim() ?? "Unknown";
-                    data.InterfaceType = disk["InterfaceType"]?.ToString() ?? "Unknown";
-                    data.MediaType = disk["MediaType"]?.ToString() ?? "Unknown";
-                    data.Size = Convert.ToInt64(disk["Size"] ?? 0);
-                    data.DiskIndex = diskIndex;
-                    data.PnpDeviceId = disk["PNPDeviceID"]?.ToString();
-                    
-                    // Detect if NVMe based on interface or model
-                    data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
-                }
+                data.Model = disk.GetValueOrDefault("Model")?.ToString()?.Trim() ?? "Unknown";
+                data.SerialNumber = disk.GetValueOrDefault("SerialNumber")?.ToString()?.Trim() ?? "Unknown";
+                data.FirmwareRevision = disk.GetValueOrDefault("FirmwareRevision")?.ToString()?.Trim() ?? "Unknown";
+                data.InterfaceType = disk.GetValueOrDefault("InterfaceType")?.ToString() ?? "Unknown";
+                data.MediaType = disk.GetValueOrDefault("MediaType")?.ToString() ?? "Unknown";
+                data.Size = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0);
+                data.DiskIndex = diskIndex;
+                data.PnpDeviceId = disk.GetValueOrDefault("PNPDeviceID")?.ToString();
+
+                // Detect if NVMe based on interface or model
+                data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
             }
             
             // Always enrich from MSFT_PhysicalDisk (firmware, serial, bus type)
@@ -334,46 +336,39 @@ public partial class SmartDataService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                "root\\Microsoft\\Windows\\Storage",
-                "SELECT * FROM MSFT_PhysicalDisk");
-            using var results = searcher.Get();
-            foreach (ManagementObject disk in results)
+            foreach (var disk in NativeWmiClient.Query("SELECT * FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage"))
             {
-                using (disk)
+                var deviceId = disk.GetValueOrDefault("DeviceId")?.ToString() ?? "";
+                if (deviceId == diskIndex.ToString())
                 {
-                    var deviceId = disk["DeviceId"]?.ToString() ?? "";
-                    if (deviceId == diskIndex.ToString())
+                    // Get better serial number
+                    var sn = disk.GetValueOrDefault("SerialNumber")?.ToString()?.Trim();
+                    if (!string.IsNullOrEmpty(sn) && sn != "Unknown")
+                        data.SerialNumber = sn;
+
+                    // Get firmware version
+                    var fw = disk.GetValueOrDefault("FirmwareVersion")?.ToString()?.Trim();
+                    if (!string.IsNullOrEmpty(fw) && fw != "Unknown")
+                        data.FirmwareRevision = fw;
+
+                    // Get model if missing
+                    var model = disk.GetValueOrDefault("FriendlyName")?.ToString()?.Trim();
+                    if (!string.IsNullOrEmpty(model) && data.Model == "Unknown")
+                        data.Model = model;
+
+                    // Bus type for interface
+                    var busType = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0);
+                    if (busType == 17) // NVMe
                     {
-                        // Get better serial number
-                        var sn = disk["SerialNumber"]?.ToString()?.Trim();
-                        if (!string.IsNullOrEmpty(sn) && sn != "Unknown")
-                            data.SerialNumber = sn;
-                        
-                        // Get firmware version
-                        var fw = disk["FirmwareVersion"]?.ToString()?.Trim();
-                        if (!string.IsNullOrEmpty(fw) && fw != "Unknown")
-                            data.FirmwareRevision = fw;
-                        
-                        // Get model if missing
-                        var model = disk["FriendlyName"]?.ToString()?.Trim();
-                        if (!string.IsNullOrEmpty(model) && data.Model == "Unknown")
-                            data.Model = model;
-                        
-                        // Bus type for interface
-                        var busType = Convert.ToInt32(disk["BusType"] ?? 0);
-                        if (busType == 17) // NVMe
-                        {
-                            data.IsNVMe = true;
-                            data.InterfaceType = "NVMe";
-                        }
-                        else if (busType == 11) // SATA
-                        {
-                            data.InterfaceType = "SATA";
-                        }
-                        
-                        break;
+                        data.IsNVMe = true;
+                        data.InterfaceType = "NVMe";
                     }
+                    else if (busType == 11) // SATA
+                    {
+                        data.InterfaceType = "SATA";
+                    }
+
+                    break;
                 }
             }
         }
@@ -440,130 +435,78 @@ public partial class SmartDataService
 
     private static void TryReadMsftPhysicalDiskAndReliability(int diskIndex, SmartData data)
     {
-        bool reliabilityRead = false;
         try
         {
-            // 1) Query MSFT_PhysicalDisk -> health status + MSFT_StorageReliabilityCounter association
-            using var searcher = new ManagementObjectSearcher(
-                "root\\Microsoft\\Windows\\Storage",
-                "SELECT * FROM MSFT_PhysicalDisk");
-            using var results = searcher.Get();
-            foreach (ManagementObject disk in results)
+            // 1) Query MSFT_PhysicalDisk -> health status
+            foreach (var disk in NativeWmiClient.Query("SELECT * FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage"))
             {
-                using (disk)
+                var deviceId = disk.GetValueOrDefault("DeviceId")?.ToString() ?? "";
+                if (deviceId != diskIndex.ToString())
+                    continue;
+
+                // HealthStatus: 0=Healthy, 1=Warning, 2=Unhealthy, 5=Unknown
+                var healthStatus = Convert.ToInt32(disk.GetValueOrDefault("HealthStatus") ?? 5);
+                var mappedStatus = healthStatus switch
                 {
-                    var deviceId = disk["DeviceId"]?.ToString() ?? "";
-                    if (deviceId != diskIndex.ToString())
-                        continue;
+                    0 => "Healthy",
+                    1 => "Warning",
+                    2 => "Unhealthy",
+                    _ => "Unknown"
+                };
+                data.WmiHealthStatus = mappedStatus;
+                data.HealthStatus = mappedStatus;
 
-                    // HealthStatus: 0=Healthy, 1=Warning, 2=Unhealthy, 5=Unknown
-                    var healthStatus = Convert.ToInt32(disk["HealthStatus"] ?? 5);
-                    var mappedStatus = healthStatus switch
-                    {
-                        0 => "Healthy",
-                        1 => "Warning",
-                        2 => "Unhealthy",
-                        _ => "Unknown"
-                    };
-                    data.WmiHealthStatus = mappedStatus;
-                    data.HealthStatus = mappedStatus;
-
-                    // OperationalStatus hint — never override "Unhealthy" back to 100
-                    var opStatus = disk["OperationalStatus"] as ushort[];
-                    if (opStatus != null && opStatus.Length > 0)
-                    {
-                        var opHint = opStatus[0] == 2 ? 100 : opStatus[0] == 3 ? 70 : 50;
-                        if (string.Equals(mappedStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase))
-                            opHint = Math.Min(opHint, 30);
-                        else if (string.Equals(mappedStatus, "Warning", StringComparison.OrdinalIgnoreCase))
-                            opHint = Math.Min(opHint, 75);
-                        data.WmiHealthPercentHint = opHint;
-                    }
-
-                    // BusType 17 = NVMe, 11 = SATA
-                    var busType = Convert.ToInt32(disk["BusType"] ?? 0);
-                    if (busType == 17) data.IsNVMe = true;
-
-                    // Enrich FirmwareRevision if still missing
-                    var fw = disk["FirmwareVersion"]?.ToString()?.Trim();
-                    if (!string.IsNullOrEmpty(fw) && (string.IsNullOrEmpty(data.FirmwareRevision) || data.FirmwareRevision == "Unknown"))
-                        data.FirmwareRevision = fw;
-
-                    // Query MSFT_StorageReliabilityCounter via association (or GetReliabilityCounter method)
-                    reliabilityRead = TryReadReliabilityCounters(disk, data);
-                    break;
+                // OperationalStatus hint — never override "Unhealthy" back to 100
+                if (disk.GetValueOrDefault("OperationalStatus") is Array opArr && opArr.Length > 0)
+                {
+                    var op0 = Convert.ToInt32(opArr.GetValue(0));
+                    var opHint = op0 == 2 ? 100 : op0 == 3 ? 70 : 50;
+                    if (string.Equals(mappedStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase))
+                        opHint = Math.Min(opHint, 30);
+                    else if (string.Equals(mappedStatus, "Warning", StringComparison.OrdinalIgnoreCase))
+                        opHint = Math.Min(opHint, 75);
+                    data.WmiHealthPercentHint = opHint;
                 }
+
+                // BusType 17 = NVMe, 11 = SATA
+                var busType = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0);
+                if (busType == 17) data.IsNVMe = true;
+
+                // Enrich FirmwareRevision if still missing
+                var fw = disk.GetValueOrDefault("FirmwareVersion")?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(fw) && (string.IsNullOrEmpty(data.FirmwareRevision) || data.FirmwareRevision == "Unknown"))
+                    data.FirmwareRevision = fw;
+
+                break;
             }
         }
         catch {
             // Intentionally empty - WMI Storage namespace unavailable
         }
 
-        // Fallback: direct query on MSFT_StorageReliabilityCounter matching DeviceId
-        if (!reliabilityRead || data.PowerOnHours == 0)
+        // Query MSFT_StorageReliabilityCounter matching DeviceId
+        if (!data.HasSmartData || data.PowerOnHours == 0)
         {
             try
             {
-                using var counterSearcher = new ManagementObjectSearcher(
-                    "root\\Microsoft\\Windows\\Storage",
-                    $"SELECT * FROM MSFT_StorageReliabilityCounter WHERE DeviceId = '{diskIndex}'");
-                using var counterResults = counterSearcher.Get();
-                foreach (ManagementObject counter in counterResults)
+                foreach (var counter in NativeWmiClient.Query(
+                    $"SELECT * FROM MSFT_StorageReliabilityCounter WHERE DeviceId = '{diskIndex}'",
+                    @"root\Microsoft\Windows\Storage"))
                 {
-                    using (counter)
-                    {
-                        ApplyReliabilityCounterObject(counter, data);
-                        break;
-                    }
+                    ApplyReliabilityCounterObject(counter, data);
+                    break;
                 }
             }
             catch { /* Reliability counters direct query unavailable */ }
         }
     }
 
-    private static bool TryReadReliabilityCounters(ManagementObject physicalDisk, SmartData data)
-    {
-        try
-        {
-            // Path A: WMI Association MSFT_PhysicalDisk -> MSFT_StorageReliabilityCounter
-            using var related = physicalDisk.GetRelated("MSFT_StorageReliabilityCounter");
-            foreach (ManagementObject counter in related)
-            {
-                using (counter)
-                {
-                    if (ApplyReliabilityCounterObject(counter, data))
-                        return true;
-                }
-            }
-        }
-        catch
-        {
-            // Fall through to method invocation
-        }
-
-        try
-        {
-            // Path B: Invoke GetReliabilityCounter on MSFT_PhysicalDisk and read StorageReliabilityCounter out-param
-            using var outParams = physicalDisk.InvokeMethod("GetReliabilityCounter", null, null);
-            if (outParams?["StorageReliabilityCounter"] is ManagementBaseObject counterObj)
-            {
-                using (counterObj)
-                    return ApplyReliabilityCounterObject(counterObj, data);
-            }
-        }
-        catch
-        {
-            // Reliability counters unavailable
-        }
-        return false;
-    }
-
-    private static bool ApplyReliabilityCounterObject(ManagementBaseObject counter, SmartData data)
+    private static bool ApplyReliabilityCounterObject(Dictionary<string, object?> counter, SmartData data)
     {
         bool any = false;
         try
         {
-            var temp = counter["Temperature"];
+            var temp = counter.GetValueOrDefault("Temperature");
             if (temp != null)
             {
                 var t = Convert.ToInt32(temp);
@@ -574,7 +517,7 @@ public partial class SmartDataService
                 }
             }
 
-            var wear = counter["Wear"];
+            var wear = counter.GetValueOrDefault("Wear");
             if (wear != null)
             {
                 var w = Convert.ToInt32(wear);
@@ -585,7 +528,7 @@ public partial class SmartDataService
                 }
             }
 
-            var poh = counter["PowerOnHours"];
+            var poh = counter.GetValueOrDefault("PowerOnHours");
             if (poh != null)
             {
                 var h = ClampRawToInt32(Convert.ToInt64(poh));
@@ -594,7 +537,7 @@ public partial class SmartDataService
                 any = true;
             }
 
-            var cycles = counter["StartStopCycleCount"];
+            var cycles = counter.GetValueOrDefault("StartStopCycleCount");
             if (cycles != null)
             {
                 var c = ClampRawToInt32(Convert.ToInt64(cycles));
@@ -603,9 +546,9 @@ public partial class SmartDataService
                 any = true;
             }
 
-            var readUncorrected = counter["ReadErrorsUncorrected"] != null
+            var readUncorrected = counter.GetValueOrDefault("ReadErrorsUncorrected") != null
                 ? ClampRawToInt32(Convert.ToInt64(counter["ReadErrorsUncorrected"])) : 0;
-            var writeUncorrected = counter["WriteErrorsUncorrected"] != null
+            var writeUncorrected = counter.GetValueOrDefault("WriteErrorsUncorrected") != null
                 ? ClampRawToInt32(Convert.ToInt64(counter["WriteErrorsUncorrected"])) : 0;
             if (readUncorrected > 0 || writeUncorrected > 0)
             {
@@ -916,14 +859,11 @@ public partial class SmartDataService
         try
         {
             // Get SMART data from WMI
-            using var searcher = new ManagementObjectSearcher(
-                "root\\WMI",
-                "SELECT * FROM MSStorageDriver_ATAPISmartData");
-            using var results = searcher.Get();
-            using var smart = FindSmartWmiInstance(results, data.PnpDeviceId);
+            var results = NativeWmiClient.Query("SELECT * FROM MSStorageDriver_ATAPISmartData", @"root\WMI");
+            var smart = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (smart != null)
             {
-                var vendorSpecific = smart["VendorSpecific"] as byte[];
+                var vendorSpecific = smart.GetValueOrDefault("VendorSpecific") as byte[];
                 if (vendorSpecific != null)
                 {
                     ParseAtaVendorSpecificAttributes(vendorSpecific, data);
@@ -1037,14 +977,11 @@ public partial class SmartDataService
     {
         try
         {
-            using var thresholdSearcher = new ManagementObjectSearcher(
-                "root\\WMI",
-                "SELECT * FROM MSStorageDriver_FailurePredictThresholds");
-            using var results = thresholdSearcher.Get();
-            using var threshold = FindSmartWmiInstance(results, data.PnpDeviceId);
+            var results = NativeWmiClient.Query("SELECT * FROM MSStorageDriver_FailurePredictThresholds", @"root\WMI");
+            var threshold = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (threshold != null)
             {
-                var thresholdData = threshold["VendorSpecific"] as byte[];
+                var thresholdData = threshold.GetValueOrDefault("VendorSpecific") as byte[];
                 if (thresholdData != null && thresholdData.Length >= 362)
                 {
                     // Parse thresholds - 30 slots of 12 bytes starting at offset 2
@@ -1078,14 +1015,11 @@ public partial class SmartDataService
     {
         try
         {
-            using var statusSearcher = new ManagementObjectSearcher(
-                "root\\WMI",
-                "SELECT * FROM MSStorageDriver_FailurePredictStatus");
-            using var results = statusSearcher.Get();
-            using var status = FindSmartWmiInstance(results, data.PnpDeviceId);
+            var results = NativeWmiClient.Query("SELECT * FROM MSStorageDriver_FailurePredictStatus", @"root\WMI");
+            var status = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (status != null)
             {
-                var predictFailure = Convert.ToBoolean(status["PredictFailure"] ?? false);
+                var predictFailure = Convert.ToBoolean(status.GetValueOrDefault("PredictFailure") ?? false);
                 data.PredictFailure = predictFailure;
 
                 if (predictFailure)
@@ -1126,29 +1060,21 @@ public partial class SmartDataService
         return !string.IsNullOrEmpty(pnpTail) && inst.Contains(pnpTail, StringComparison.Ordinal);
     }
 
-    private static ManagementObject? FindSmartWmiInstance(ManagementObjectCollection collection, string? pnpDeviceId)
+    private static Dictionary<string, object?>? FindSmartWmiInstance(
+        List<Dictionary<string, object?>> collection, string? pnpDeviceId)
     {
-        ManagementObject? only = null;
+        Dictionary<string, object?>? only = null;
         var count = 0;
-        foreach (ManagementObject obj in collection)
+        foreach (var obj in collection)
         {
             count++;
-            if (SmartInstanceMatchesDisk(obj["InstanceName"]?.ToString(), pnpDeviceId))
-            {
-                if (only != null && !ReferenceEquals(only, obj))
-                    only.Dispose();
+            if (SmartInstanceMatchesDisk(obj.GetValueOrDefault("InstanceName")?.ToString(), pnpDeviceId))
                 return obj;
-            }
+
             if (count == 1)
-            {
                 only = obj;
-            }
             else
-            {
-                only?.Dispose();
                 only = null;
-                obj.Dispose();
-            }
         }
         return count == 1 ? only : null;
     }

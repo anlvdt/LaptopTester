@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -232,30 +231,26 @@ public class LicenseCheckService : ILicenseCheckService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
+            var results = NativeWmiClient.Query(
                 "SELECT Name, Description, LicenseStatus, PartialProductKey, GracePeriodRemaining " +
                 "FROM SoftwareLicensingProduct " +
                 "WHERE ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL");
 
             var rows = new List<LicensingProductRow>();
-            using var results = searcher.Get();
-            foreach (ManagementObject obj in results)
+            foreach (var obj in results)
             {
-                using (obj)
-                {
-                    var partialKey = obj["PartialProductKey"]?.ToString()?.Trim();
-                    if (string.IsNullOrEmpty(partialKey))
-                        continue;
+                var partialKey = obj.GetValueOrDefault("PartialProductKey")?.ToString()?.Trim();
+                if (string.IsNullOrEmpty(partialKey))
+                    continue;
 
-                    rows.Add(new LicensingProductRow(
-                        Name: obj["Name"]?.ToString() ?? "",
-                        Description: obj["Description"]?.ToString() ?? "",
-                        LicenseStatus: Convert.ToInt32(obj["LicenseStatus"] ?? 0),
-                        PartialProductKey: partialKey,
-                        GracePeriodRemaining: obj["GracePeriodRemaining"] != null
-                            ? Convert.ToInt64(obj["GracePeriodRemaining"])
-                            : 0L));
-                }
+                rows.Add(new LicensingProductRow(
+                    Name: obj.GetValueOrDefault("Name")?.ToString() ?? "",
+                    Description: obj.GetValueOrDefault("Description")?.ToString() ?? "",
+                    LicenseStatus: Convert.ToInt32(obj.GetValueOrDefault("LicenseStatus") ?? 0),
+                    PartialProductKey: partialKey,
+                    GracePeriodRemaining: obj.GetValueOrDefault("GracePeriodRemaining") is { } gp
+                        ? Convert.ToInt64(gp)
+                        : 0L));
             }
 
             var selected = SelectBestLicensingRow(rows);
@@ -423,16 +418,11 @@ public class LicenseCheckService : ILicenseCheckService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
-            using var osResults = searcher.Get();
-            foreach (ManagementObject obj in osResults)
+            foreach (var obj in NativeWmiClient.Query("SELECT Caption FROM Win32_OperatingSystem"))
             {
-                using (obj)
-                {
-                    var caption = obj["Caption"]?.ToString()?.Trim();
-                    if (!string.IsNullOrEmpty(caption))
-                        return caption;
-                }
+                var caption = obj.GetValueOrDefault("Caption")?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(caption))
+                    return caption;
             }
         }
         catch (Exception ex)

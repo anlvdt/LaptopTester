@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using LibreHardwareMonitor.Hardware;
@@ -152,18 +151,14 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         // === Get CPU Identity from WMI ===
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT Name, MaxClockSpeed, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
-            using var cpuResults = searcher.Get();
-            foreach (ManagementObject obj in cpuResults)
+            foreach (var obj in NativeWmiClient.Query(
+                "SELECT Name, MaxClockSpeed, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor"))
             {
-                using (obj)
-                {
-                    report.CpuName = obj["Name"]?.ToString()?.Trim() ?? "Unknown";
-                    report.SpecMaxClockMHz = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0);
-                    report.CoreCount = Convert.ToInt32(obj["NumberOfCores"] ?? 0);
-                    report.LogicalProcessors = Convert.ToInt32(obj["NumberOfLogicalProcessors"] ?? 0);
-                    break;
-                }
+                report.CpuName = obj.GetValueOrDefault("Name")?.ToString()?.Trim() ?? "Unknown";
+                report.SpecMaxClockMHz = Convert.ToUInt32(obj.GetValueOrDefault("MaxClockSpeed") ?? 0);
+                report.CoreCount = Convert.ToInt32(obj.GetValueOrDefault("NumberOfCores") ?? 0);
+                report.LogicalProcessors = Convert.ToInt32(obj.GetValueOrDefault("NumberOfLogicalProcessors") ?? 0);
+                break;
             }
         }
         catch (Exception ex)
@@ -564,16 +559,12 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
             try
             {
                 // Check Windows Power Plan
-                using var planSearcher = new ManagementObjectSearcher(
-                    "root\\cimv2\\power", "SELECT ElementName, IsActive FROM Win32_PowerPlan WHERE IsActive = TRUE");
-                using var planResults = planSearcher.Get();
-                foreach (ManagementObject obj in planResults)
+                foreach (var obj in NativeWmiClient.Query(
+                    "SELECT ElementName, IsActive FROM Win32_PowerPlan WHERE IsActive = TRUE",
+                    @"root\cimv2\power"))
                 {
-                    using (obj)
-                    {
-                        report.PowerPlan = obj["ElementName"]?.ToString() ?? "Unknown";
-                        break;
-                    }
+                    report.PowerPlan = obj.GetValueOrDefault("ElementName")?.ToString() ?? "Unknown";
+                    break;
                 }
             }
             catch

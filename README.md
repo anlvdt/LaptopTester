@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/anlvdt/LaptopTester/releases/latest">
-      <img src="https://img.shields.io/badge/release-v4.0.0-2563eb?style=flat-square" alt="Release v4.0.0" />
+      <img src="https://img.shields.io/badge/release-v4.0.2-2563eb?style=flat-square" alt="Release v4.0.2" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-GPL--3.0--only-16a34a?style=flat-square" alt="License: GPL-3.0-only" />
@@ -20,10 +20,34 @@
 
 ---
 
-**LaptopTester** is a free, open-source, portable Windows hardware inspection and diagnostics suite built for laptop buyers, technicians, refurbishers, and repair shops. Run it directly from a USB drive or local folder with zero installation—every check is unlocked out of the box with no ads, affiliate links, paywalls, license keys, watermarks, or telemetry walls.
+**Buying a used, open-box, or new laptop?** **LaptopTester** helps you inspect the entire machine in just a few minutes—so you know what you are really buying before you pay. Verify the real CPU, RAM, and SSD specs (and catch fake or altered listings), check battery wear and SSD health, test the screen, keyboard, touchpad, speakers, microphone, webcam, and Wi-Fi, then save a clean PDF or HTML report. It is **100% free, open-source, portable (no installation)**, and has zero ads, paywalls, or license keys.
+
+---
+
+## Quick Start (3 Steps)
+
+1. **Download & Extract:** Grab the latest portable `.zip` from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) and extract the `.exe` anywhere (Desktop, Downloads, or a USB drive).
+2. **Run as Administrator *(Recommended)*:** Right-click the `.exe` &rarr; **Run as administrator** so Windows allows full battery wear, SSD health, and fake-spec cross-checks *(also works in standard user mode for everyday checks)*.
+3. **Start Testing:** Choose **Shop / Buyer Checkout** for a quick 1-click overall score, or **Quick Test** for a guided 10-step checkup—then export your report to PDF or HTML.
+
+---
+
+## Quick Demo: Buyer Checkout &amp; Anti-Fake Check
+
+<p align="center">
+  <img src="docs/screenshots/demo-buyer-checkout.gif" alt="LaptopTester Buyer Checkout & Anti-Fake Demo Walkthrough" width="900" />
+</p>
+
+- **1-Click Overall Verdict:** **Shop / Buyer Checkout** automatically scans hardware, drivers, startup health, battery wear, and SSD health into one clear score (`0–100`) and highlights potential risks before you export a clean buyer sheet.
+- **Anti-Fake Cross-Check:** Compares what Windows reports against the underlying hardware signals so tampered CPU names, inflated storage/RAM, or mismatched display panels stand out immediately.
+- **Shareable Clean Report:** Export color or black-and-white **PDF / HTML** reports with sensitive serial numbers masked by default.
+
+---
 
 ## Table of Contents
 
+- [Quick Start (3 Steps)](#quick-start-3-steps)
+- [Quick Demo: Buyer Checkout &amp; Anti-Fake Check](#quick-demo-buyer-checkout--anti-fake-check)
 - [Overview &amp; Philosophy](#overview--philosophy)
 - [Screenshots](#screenshots)
 - [Download &amp; Verification](#download--verification)
@@ -39,19 +63,19 @@
 
 ## Overview & Philosophy
 
-Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardware components and firmware signals in minutes. LaptopTester consolidates guided buyer checkout workflows, interactive input/display/audio checks, safe stress tests, anti-tampering cross-checks, and shareable audit reports into a single self-contained `.exe`.
+LaptopTester combines guided buyer checklists, interactive screen/keyboard/audio/camera tests, performance benchmarks, anti-tampering checks, and printable reports into a single portable `.exe`.
 
-- **100% Unlocked & Free Forever:** Licensed under **GNU GPL v3.0** (`GPL-3.0-only`). Every module, benchmark, and export format is available to everyone without tiers or unlock codes.
-- **Zero-Install Portable Binary & WinPE Ready:** Ships as a lightweight self-contained single-file executable (~72 MB, ~40% smaller in v4.0.0) for `win-x64` and `win-arm64` on Windows 10, Windows 11, and **Windows PE (WinPE)**—automatically using portable `Data/` & `Reports/` fallback, `SoftwareOnly` WPF rendering, `X:\` RAM disk exclusion, and PCI ID GPU fallback.
-- **No Kernel Drivers / Safe User-Mode Diagnostics:** Operates safely under Windows Smart App Control, VBS/HVCI, and Windows Defender without installing vulnerable kernel drivers such as WinRing0.
-- **Offline-First:** All diagnostics, hardware verification, and report exports run completely offline. Optional online features (GitHub Releases update checks, opt-in anonymous metrics, and BYOK AI analysis) never block core testing.
+- **100% Unlocked &amp; Free Forever:** Licensed under **GNU GPL v3.0** (`GPL-3.0-only`). Every diagnostic tool, benchmark, and export format is unlocked out of the box with no tiers or unlock codes.
+- **Zero-Install &amp; USB / Recovery Ready:** Runs as a single portable executable (~72 MB) for Windows 10 and Windows 11 (`x64` and `ARM64`), and also boots cleanly inside **Windows PE (WinPE)** rescue USB environments without installing anything onto the tested laptop.
+- **Safe Without Risky Kernel Drivers:** Uses standard Windows diagnostic interfaces only—never installs third-party kernel drivers, keeping Windows Security and corporate policies happy.
+- **Offline-First:** Every hardware check and report export works 100% offline. Optional online tools (update checker and Bring-Your-Own-Key AI advisor) never get in the way.
 
 ---
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v4.0.0 Home Dashboard (Dark Theme)" width="900" />
+  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v4.0.2 Home Dashboard (Dark Theme)" width="900" />
 </p>
 
 | Light Theme &amp; System Overview | Guided Inspection Workflows |
@@ -61,17 +85,19 @@ Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardwar
 | <img src="docs/screenshots/hardware-hub.png" alt="Hardware Diagnostics Hub" width="440" /> | <img src="docs/screenshots/device-hub.png" alt="Peripherals &amp; Connectivity Hub" width="440" /> |
 | **Test Report &amp; Export Summary** | **Command Palette (`Ctrl+K`)** |
 | <img src="docs/screenshots/report.png" alt="Test Report &amp; Export Summary" width="440" /> | <img src="docs/screenshots/command-palette.png" alt="Quick Command Palette (Ctrl+K)" width="440" /> |
+| **WinPE Mode: S.M.A.R.T. &amp; SSD Speed Test** | **WinPE Mode: Automated Buyer/Shop Checkout** |
+| <img src="docs/screenshots/winpe-storage.png" alt="WinPE S.M.A.R.T. and SSD Speed Test" width="440" /> | <img src="docs/screenshots/winpe-shopcheckout.png" alt="WinPE Automated Buyer/Shop Checkout Verdict" width="440" /> |
 
 ---
 
 ## Download & Verification
 
-Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v4.0.0`):
+Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v4.0.2`):
 
 | Architecture | Package | Notes |
 | :--- | :--- | :--- |
-| **Windows 10/11 x64** | `LaptopTester-v4.0.0-win-x64.zip` | Standard Intel &amp; AMD laptops |
-| **Windows 10/11 ARM64** | `LaptopTester-v4.0.0-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
+| **Windows 10/11 x64** | `LaptopTester-v4.0.2-win-x64.zip` | Standard Intel &amp; AMD laptops |
+| **Windows 10/11 ARM64** | `LaptopTester-v4.0.2-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
 | **Checksums** | `SHA256SUMS.txt` | SHA-256 hashes for all release archives &amp; binaries |
 | **Malware Scan** | `MALWARE_SCAN_REPORT.txt` | ClamAV scan output published with every release |
 
@@ -80,7 +106,7 @@ Download the latest portable builds from [GitHub Releases](https://github.com/an
 Before running the downloaded archive, verify its SHA-256 hash against `SHA256SUMS.txt` in PowerShell:
 
 ```powershell
-Get-FileHash .\LaptopTester-v4.0.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\LaptopTester-v4.0.2-win-x64.zip -Algorithm SHA256
 ```
 
 ### Windows SmartScreen & Built-in Auto-Updater
@@ -92,39 +118,49 @@ Get-FileHash .\LaptopTester-v4.0.0-win-x64.zip -Algorithm SHA256
 
 ## Key Features
 
-### Guided Workflows & Hardware Anti-Tampering
-- **10-Step Quick Test Wizard:** Step-by-step guided inspection flow covering system identity, battery, storage, display, keyboard, touchpad, audio, camera, connectivity, and final verdict.
-- **Shop & Buyer Checkout Modes:** Streamlined inspection checklists tailored for retail pickups and used-laptop handoffs.
-- **Anti-Fake Hardware Verification:** Cross-checks WMI, Registry, SMBIOS, EDID, CPUID, and physical disk capacity to detect spoofed specs, mismatched panels, tampered storage capacities, or altered OS strings—with device-aware rules for Surface and Ultrabook hardware.
+### Easy Guided Checks &amp; Fake-Spec Protection
+- **Shop &amp; Buyer Checkout:** One-click pre-sale and used-laptop inspection producing an easy `0–100` score, top risk alerts, and a clean customer report.
+- **10-Step Quick Test Wizard:** Walks you step by step through system specs, SSD health, battery, screen, keyboard, touchpad, speakers, microphone, webcam, and a final score.
+- **Anti-Fake Hardware Check:** Verifies whether the advertised CPU, RAM, disk size, and screen match the real underlying hardware—helping spot tampered listings right away.
 
-### Power, Storage & Display Diagnostics
-- **Battery Health & Real Drain Stress Test:** Tracks design vs. full-charge capacity, wear percentage, cycle count, charge/discharge wattage, and controlled real-world drain rates.
-- **Charger Assessment:** Validates AC adapter wattage stability, charging behavior under load, and battery charge curve health.
-- **Storage S.M.A.R.T. & Speed Benchmarks:** Reads NVMe/SATA health via user-mode `IOCTL_STORAGE_QUERY_PROPERTY` and `MSFT_StorageReliabilityCounter` plus sequential/random read-write benchmarks.
-- **Fullscreen Display Test:** Dead-pixel, color uniformity, gradient banding, backlight bleed, refresh rate, resolution, and EDID panel identification checks.
+### Battery, Storage &amp; Screen Health
+- **Battery Health &amp; Real Drain Test:** Shows factory capacity vs. current remaining capacity, wear %, charge cycles, and optional real-world battery drain rate under load.
+- **Charger Check:** Checks AC adapter wattage and whether the battery charges smoothly without dropping power.
+- **SSD Health &amp; Speed Test:** Displays drive wear/health %, power-on hours, temperature, and measures real sequential and random read/write speeds.
+- **Fullscreen Screen Check:** Fullscreen color sheets and test patterns to spot dead pixels, color tinting, uneven backlighting, or banding, alongside resolution and refresh rate details.
 
-### Peripherals, Connectivity & Performance
-- **Input Testing:** Full keyboard matrix test (including layout detection and **no `Fn` lock required** for function keys) and multi-touch touchpad precision test.
-- **Audio & Video:** Left/right stereo speaker sweep & channel check, live microphone input level/loopback verification, and native **Windows Media Foundation** webcam preview/resolution check (supporting both `win-x64` and `win-arm64` without OpenCV bloat).
-- **Ports & Wireless:** Real-time USB port insertion/link-speed detection, Wi-Fi (including **6 GHz** band support), and Bluetooth adapter/pairing diagnostics.
-- **CPU, GPU, RAM & Thermals:** Multi-core CPU/RAM memory checks, GPU compute/DirectX benchmarks, thermal monitoring, driver health, startup program audit, Windows activation check (native WMI, Windows 11 24H2+ compatible), system stability, and game compatibility insights.
+### Keyboard, Audio, Camera, Ports &amp; Speed
+- **Keyboard &amp; Touchpad:** Full visual keyboard matrix check (including function keys **without needing `Fn` lock**) and multi-touch touchpad / gesture test.
+- **Speakers, Microphone &amp; Webcam:** Left/right stereo sound test, live microphone recording &amp; level meter, and instant webcam preview/obstruction check.
+- **USB Ports, Wi-Fi &amp; Bluetooth:** Detects plugged-in USB devices &amp; port speeds, nearby Wi-Fi networks (up to 6 GHz), Ethernet link status, and Bluetooth readiness.
+- **CPU, RAM, GPU Benchmarks &amp; System Health:** Quick real-world speed tests, live temperature monitoring, Windows license status check, faulty driver scan, startup program check, and game compatibility estimates.
 
-### Reporting, History & AI Advisor
-- **Multi-Format Reports & Print-Ready B&W:** Export comprehensive reports as **PDF**, **HTML**, **JSON**, or concise **Buyer Summary** sheets—featuring true Black & White (`B&W`) print styling (`ReportPalette` grayscale + `@media print`), bundled **Lato** fonts for WinPE, and optional **`MaskSensitiveData`** redaction for serial numbers, MAC addresses, and machine identifiers before sharing.
-- **History & Side-by-Side Comparison:** Save test sessions locally to compare multiple candidate laptops or track hardware degradation over time.
-- **BYOK AI Hardware Advisor:** Optional Bring-Your-Own-Key hardware verdict assistant supporting **Groq**, **Cloudflare Workers AI**, **OpenRouter**, **Google Gemini**, **OpenAI**, and local **Ollama** endpoints. API keys are encrypted locally using **Windows DPAPI**.
+### Reports, Machine Comparison &amp; Optional AI Advisor
+- **PDF, HTML &amp; JSON Reports:** Export colorful or printer-friendly black-and-white reports, plus concise **Buyer Summary** sheets—with an option to hide serial numbers and MAC addresses before sharing.
+- **Save &amp; Compare Laptops:** Save test sessions locally to compare two or more laptops side by side.
+- **Optional AI Hardware Advisor (BYOK):** Plug in your own key (Groq, Gemini, OpenAI, OpenRouter, Cloudflare AI, or local Ollama) for plain-English buying/repair recommendations.
 
-### Accessibility & Localization
-- **Bilingual UI (English & Vietnamese):** Instant switching across **2,855 localized XAML string keys** (`3,024` C# resource keys) with automated localization completeness and length validation in CI.
-- **Modern UI, Responsive & Accessibility:** WCAG AA Light and Dark themes, Per-Monitor V2 DPI scaling, compact-screen responsive adaptation (verified down to `1280×720` / `125%` DPI), standardized Windows UI Automation (`AutomationId`) coverage, and fast keyboard navigation (`Ctrl+K` Command Palette, `Ctrl+H` Home).
+### Bilingual &amp; Accessible UI
+- **English &amp; Vietnamese:** Switch languages instantly anywhere in the app.
+- **Light &amp; Dark Themes + Responsive Layout:** Fits comfortably on compact `1280×720` laptop displays as well as full desktop monitors, with quick `Ctrl+K` Command Search and `Ctrl+H` Home shortcuts.
+
+<details>
+<summary>Technical details (for technicians &amp; developers)</summary>
+
+- **Hardware &amp; Anti-Fake Telemetry:** Cross-checks WMI (via native COM `wbemprox.dll` interop with registry/Win32 fallbacks—no `wminet_utils.dll` / .NET Framework dependency), Windows Registry, raw **SMBIOS** firmware tables, **EDID** panel descriptors, and **CPUID** leaves, with device-aware rules for Surface and Ultrabook designs.
+- **Storage S.M.A.R.T. Engine:** Reads NVMe Log Page `0x02` (`IOCTL_STORAGE_QUERY_PROPERTY`), `MSFT_StorageReliabilityCounter`, and ATA WMI health/temperature attributes in user mode, alongside `MSFT_Partition` (`CIM_CHAR16`) disk mapping.
+- **WinPE &amp; Legacy Media Readiness:** Automatically engages `SoftwareOnly` WPF rendering, bundled Unicode symbol font fallback, portable `Data/` &amp; `Reports/` directories, `X:\` RAM-disk exclusion, PCI ID GPU naming fallback, **VFW (`avicap32.dll` / `msvfw32.dll`)** webcam fallback alongside **Windows Media Foundation**, and bundled **Lato** PDF fonts.
+- **Security &amp; Privacy Architecture:** `HardwareSensorPolicy.LegacyKernelSensorsEnabled =&gt; false` prevents loading risky kernel drivers (`WinRing0`) under VBS/HVCI or Smart App Control; optional AI keys are encrypted locally using **Windows DPAPI**; `MaskSensitiveData` redacts serial numbers and MAC addresses in shared exports; localization covers **2,855 XAML keys** and **3,024 C# keys** with CI parity checks.
+
+</details>
 
 ---
 
 ## Security, Privacy & Driver Policy
 
-- **Safe User-Mode Sensors (`LegacyKernelSensorsEnabled => false`):** Kernel-level hardware polling is disabled (`HardwareSensorPolicy.LegacyKernelSensorsEnabled => false`) so LaptopTester never loads `WinRing0` or similar drivers flagged by Windows Security or anti-cheat engines. CPU clocks, NVMe S.M.A.R.T., temperatures, and device states are gathered using `PerformanceCounter`, `IOCTL_STORAGE_QUERY_PROPERTY`, `MSFT_StorageReliabilityCounter`, WMI, SMBIOS, EDID, and CPUID.
-- **Local-First Telemetry Control:** Anonymous aggregate telemetry (`recordUsage`) and user feedback (`submitFeedback`) run against optional Firebase Cloud Functions (see [firebase/README.md](firebase/README.md)) and can be toggled cleanly via `EnableAnonymousUsageMetrics`. No personal files, browsing data, or unmasked credentials are collected.
-- **Code Signing Transparency:** Full build-to-release integrity controls, maintainer boundaries, and third-party license disclosures are documented in [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+- **Safe User-Mode Diagnostics (No Kernel Drivers):** LaptopTester intentionally avoids loading kernel-level drivers such as `WinRing0`, ensuring compatibility with Windows Security, Smart App Control, VBS/HVCI, and anti-cheat software.
+- **Local-First Privacy Controls:** All diagnostics and exports stay on your machine. Optional anonymous aggregate usage metrics (`EnableAnonymousUsageMetrics`) and user feedback run against Firebase Cloud Functions (see [firebase/README.md](firebase/README.md)) and never collect personal files, browsing history, or unmasked credentials.
+- **Code Signing Transparency:** Build-to-release integrity controls, checksums, malware scan reports, and third-party dependency licenses are documented in [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 ---
 
@@ -146,7 +182,7 @@ dotnet restore src/LaptopTesterPro.sln
 # Build in Release mode
 dotnet build src/LaptopTesterPro.sln -c Release --no-restore
 
-# Run the full test suite (1,801 tests verified — two passes for WPF UI Automation isolation)
+# Run the full test suite (1,825 tests verified — two passes for WPF UI Automation isolation)
 dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~MainWindowAutomation"
 dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~MainWindowAutomation"
 ```
@@ -193,19 +229,19 @@ LaptopTesterPro/
 │   ├── LaptopTesterPro.Core/    # Diagnostics, hardware sensors, benchmarks, AI advisor, exports
 │   ├── LaptopTesterPro.UI/      # .NET 8 WPF UI, Views, ViewModels, Themes, EN/VI Resources
 │   └── LaptopTesterPro.Tests/   # Unit, integration & UI automation test suites
-├── CHANGELOG.md             # Release history (through v4.0.0)
+├── CHANGELOG.md             # Release history (through v4.0.2)
 ├── CODE_OF_CONDUCT.md       # Contributor Covenant Code of Conduct
 ├── CODE_SIGNING_POLICY.md   # SignPath Foundation & artifact security policy
 ├── CONTRIBUTING.md          # Contribution workflow & verification guide
 ├── LICENSE                  # GNU General Public License v3.0 (GPL-3.0-only)
-└── VERSION                  # Current release version (4.0.0)
+└── VERSION                  # Current release version (4.0.2)
 ```
 
 ---
 
 ## Documentation & Community
 
-- [Changelog](CHANGELOG.md) — Version history and detailed `v4.0.0` improvements
+- [Changelog](CHANGELOG.md) — Version history and detailed `v4.0.2` improvements
 - [Contributing Guide](CONTRIBUTING.md) — Setup, coding guidelines, localization checks, and PR checklist
 - [Code Signing Policy](CODE_SIGNING_POLICY.md) — Release integrity, SignPath policy, privacy boundaries, and dependency licenses
 - [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards and reporting guidelines

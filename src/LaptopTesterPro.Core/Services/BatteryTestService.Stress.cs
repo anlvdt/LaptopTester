@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -56,20 +55,7 @@ public partial class BatteryTestService
                 _settingsManager.RunPowercfgQuery("/change standby-timeout-dc 0");
                 _settingsManager.RunPowercfgQuery("/change monitor-timeout-dc 0");
                 
-                try
-                {
-                    using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
-                    using var brightnessResults = searcher.Get();
-                    foreach (ManagementObject queryObj in brightnessResults)
-                    {
-                        using (queryObj)
-                        {
-                            queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, 75 });
-                            break;
-                        }
-                    }
-                }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Set brightness 75% failed: {ex.Message}"); }
+                _settingsManager.TrySetMonitorBrightness(75);
 
                 _settingsManager.MuteSystemVolume();
 
@@ -137,15 +123,10 @@ public partial class BatteryTestService
                     bool quickCapKnown = false;
                     try
                     {
-                        using var qs = new ManagementObjectSearcher("SELECT FullChargeCapacity FROM Win32_Battery");
-                        using var qResults = qs.Get();
-                        foreach (ManagementObject d in qResults)
+                        foreach (var d in NativeWmiClient.Query("SELECT FullChargeCapacity FROM Win32_Battery"))
                         {
-                            using (d)
-                            {
-                                var v = SanitizeWmiCapacityMWh(d["FullChargeCapacity"]);
-                                if (v > 0) { quickCapMWh = v; quickCapKnown = true; }
-                            }
+                            var v = SanitizeWmiCapacityMWh(d.GetValueOrDefault("FullChargeCapacity"));
+                            if (v > 0) { quickCapMWh = v; quickCapKnown = true; }
                         }
                     }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Quick FullChargeCapacity query failed: {ex.Message}"); }
@@ -272,15 +253,10 @@ public partial class BatteryTestService
                         {
                             try
                             {
-                                using var batSearcher = new ManagementObjectSearcher("SELECT FullChargeCapacity FROM Win32_Battery");
-                                using var batResults = batSearcher.Get();
-                                foreach (ManagementObject data in batResults)
+                                foreach (var data in NativeWmiClient.Query("SELECT FullChargeCapacity FROM Win32_Battery"))
                                 {
-                                    using (data)
-                                    {
-                                        var cap = SanitizeWmiCapacityMWh(data["FullChargeCapacity"]);
-                                        if (cap > 0) capacityMWh = cap;
-                                    }
+                                    var cap = SanitizeWmiCapacityMWh(data.GetValueOrDefault("FullChargeCapacity"));
+                                    if (cap > 0) capacityMWh = cap;
                                 }
                             }
                             catch (Exception ex) { Debug.WriteLine($"[BatteryTestService] Win32_Battery FullChargeCapacity query failed: {ex.Message}"); }
@@ -514,19 +490,14 @@ public partial class BatteryTestService
 
                 try
                 {
-                    using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_NetworkAdapter WHERE NetConnectionStatus = 2");
-                    using var results = searcher.Get();
-                    foreach (ManagementObject adapter in results)
+                    foreach (var adapter in NativeWmiClient.Query("SELECT * FROM Win32_NetworkAdapter WHERE NetConnectionStatus = 2"))
                     {
-                        using (adapter)
+                        var name = adapter.GetValueOrDefault("Name")?.ToString() ?? "";
+                        if (name.Contains("Wi-Fi", StringComparison.OrdinalIgnoreCase) ||
+                            name.Contains("Wireless", StringComparison.OrdinalIgnoreCase))
                         {
-                            var name = adapter["Name"]?.ToString() ?? "";
-                            if (name.Contains("Wi-Fi", StringComparison.OrdinalIgnoreCase) || 
-                                name.Contains("Wireless", StringComparison.OrdinalIgnoreCase))
-                            {
-                                wifiConnected = true;
-                                break;
-                            }
+                            wifiConnected = true;
+                            break;
                         }
                     }
                 }
@@ -534,38 +505,28 @@ public partial class BatteryTestService
 
                 try
                 {
-                    using var btSearcher = new ManagementObjectSearcher(
-                        "SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%Bluetooth%' OR Service = 'BTHUSB' OR Service = 'BthEnum'");
-                    using var btResults = btSearcher.Get();
-                    foreach (ManagementObject device in btResults)
+                    foreach (var device in NativeWmiClient.Query(
+                        "SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%Bluetooth%' OR Service = 'BTHUSB' OR Service = 'BthEnum'"))
                     {
-                        using (device)
+                        var deviceStatus = device.GetValueOrDefault("Status")?.ToString() ?? "";
+                        var configManagerErrorCode = Convert.ToInt32(device.GetValueOrDefault("ConfigManagerErrorCode") ?? 0);
+                        if (deviceStatus.Equals("OK", StringComparison.OrdinalIgnoreCase) && configManagerErrorCode == 0)
                         {
-                            var deviceStatus = device["Status"]?.ToString() ?? "";
-                            var configManagerErrorCode = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0);
-                            if (deviceStatus.Equals("OK", StringComparison.OrdinalIgnoreCase) && configManagerErrorCode == 0)
-                            {
-                                bluetoothEnabled = true;
-                                break;
-                            }
+                            bluetoothEnabled = true;
+                            break;
                         }
                     }
 
                     if (!bluetoothEnabled)
                     {
-                        using var btRadioSearcher = new ManagementObjectSearcher(
-                            "SELECT * FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
-                        using var btRadioResults = btRadioSearcher.Get();
-                        foreach (ManagementObject device in btRadioResults)
+                        foreach (var device in NativeWmiClient.Query(
+                            "SELECT * FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'"))
                         {
-                            using (device)
+                            var configManagerErrorCode = Convert.ToInt32(device.GetValueOrDefault("ConfigManagerErrorCode") ?? 0);
+                            if (configManagerErrorCode == 0)
                             {
-                                var configManagerErrorCode = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0);
-                                if (configManagerErrorCode == 0)
-                                {
-                                    bluetoothEnabled = true;
-                                    break;
-                                }
+                                bluetoothEnabled = true;
+                                break;
                             }
                         }
                     }

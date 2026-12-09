@@ -78,7 +78,7 @@ public class UpdateServiceUrlTests
     [Fact]
     public void ComputeVersionCode_IsStrictlyMonotonicAcrossMinorAndMajorBoundaries()
     {
-        var codes = new[] { "3.8.19", "3.8.20", "3.9.0", "4.0.0" }
+        var codes = new[] { "3.8.19", "3.8.20", "3.9.0", "4.0.0", "4.0.1", "4.0.2" }
             .Select(UpdateService.ComputeVersionCode)
             .ToArray();
 

@@ -8,6 +8,8 @@ namespace LaptopTesterPro.UI.ViewModels;
 
 public partial class CompareViewModel : ObservableObject
 {
+    private readonly ILocalizationService? _localization;
+
     [ObservableProperty]
     private ObservableCollection<TestSession> _sessions = new();
 
@@ -17,9 +19,28 @@ public partial class CompareViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasSessions;
 
-    public CompareViewModel()
+    public CompareViewModel(ILocalizationService? localization = null)
     {
+        _localization = localization ?? App.Services?.GetService(typeof(ILocalizationService)) as ILocalizationService;
         LoadCompareData();
+    }
+
+    public static string ResolveTestDisplayName(string rawName, ILocalizationService? localization)
+    {
+        if (string.IsNullOrWhiteSpace(rawName))
+            return rawName ?? "";
+
+        if (localization != null)
+        {
+            var translated = localization.Get(rawName);
+            if (!string.IsNullOrWhiteSpace(translated) &&
+                !string.Equals(translated, rawName, StringComparison.Ordinal))
+            {
+                return translated;
+            }
+        }
+
+        return rawName;
     }
 
     [RelayCommand]
@@ -47,7 +68,7 @@ public partial class CompareViewModel : ObservableObject
 
         foreach (var testName in allTestNames)
         {
-            var row = new CompareRow { TestName = testName };
+            var row = new CompareRow { TestName = ResolveTestDisplayName(testName, _localization) };
             
             foreach (var session in Sessions)
             {

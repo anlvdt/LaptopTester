@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly IQuickTestNavigationService? _quickTestNavigation;
     private readonly ILocalizationService? _localization;
     private MainViewModel? _mainVm;
+    private bool _isCloseRequested;
 
     public MainWindow()
     {
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
             {
                 ApplyResponsiveLayout(ActualWidth, ActualHeight);
                 UpdateMaximizeGlyph();
+                UpdateMaximizeChrome();
             };
 
             // Fade content on every navigation (UX-04) — Loaded-only animation never re-fired
@@ -117,8 +119,11 @@ public partial class MainWindow : Window
         MainContentHost.BeginAnimation(UIElement.OpacityProperty, anim);
     }
 
-    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
         ApplyResponsiveLayout(e.NewSize.Width, e.NewSize.Height);
+        UpdateMaximizeChrome();
+    }
 
     private void ApplyResponsiveLayout(double width, double height)
     {
@@ -341,13 +346,21 @@ public partial class MainWindow : Window
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        if (e.OriginalSource is DependencyObject src &&
+            FindAncestor<System.Windows.Controls.Primitives.ButtonBase>(src) != null)
+            return;
+
         if (e.ClickCount == 2)
         {
             MaximizeButton_Click(sender, e);
         }
         else
         {
-            DragMove();
+            try { DragMove(); }
+            catch (InvalidOperationException) { /* mouse released before DragMove */ }
         }
     }
 
@@ -366,6 +379,60 @@ public partial class MainWindow : Window
     {
         base.OnStateChanged(e);
         UpdateMaximizeGlyph();
+        UpdateMaximizeChrome();
+    }
+
+    /// <summary>
+    /// Computes padding for <see cref="RootGrid"/> when maximized so OS window frame overscan
+    /// (for example 1936x1066 on a 1920x1040 work area) never pushes the Close button off-screen.
+    /// </summary>
+    public static Thickness ComputeMaximizedOverscanMargin(
+        double windowWidth, double windowHeight, double workWidth, double workHeight)
+    {
+        if (windowWidth <= 0 || windowHeight <= 0 || workWidth <= 0 || workHeight <= 0)
+            return new Thickness(0);
+
+        double horiz = Math.Clamp((windowWidth - workWidth) / 2.0, 0.0, 12.0);
+        double vert = Math.Clamp((windowHeight - workHeight) / 2.0, 0.0, 12.0);
+        return new Thickness(horiz, vert, horiz, vert);
+    }
+
+    private void UpdateMaximizeChrome()
+    {
+        if (MainWindowChrome == null || RootGrid == null) return;
+
+        if (WindowState == WindowState.Maximized)
+        {
+            MainWindowChrome.ResizeBorderThickness = new Thickness(0);
+
+            double workW = SystemParameters.WorkArea.Width;
+            double workH = SystemParameters.WorkArea.Height;
+            try
+            {
+                var handle = new WindowInteropHelper(this).Handle;
+                var monitor = handle != IntPtr.Zero ? MonitorFromWindow(handle, 2) : IntPtr.Zero;
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
+                {
+                    var source = PresentationSource.FromVisual(this);
+                    double scaleX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
+                    double scaleY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+                    if (scaleX > 0 && scaleY > 0)
+                    {
+                        workW = (info.rcWork.Right - info.rcWork.Left) / scaleX;
+                        workH = (info.rcWork.Bottom - info.rcWork.Top) / scaleY;
+                    }
+                }
+            }
+            catch { /* keep SystemParameters.WorkArea fallback */ }
+
+            RootGrid.Margin = ComputeMaximizedOverscanMargin(ActualWidth, ActualHeight, workW, workH);
+        }
+        else
+        {
+            MainWindowChrome.ResizeBorderThickness = new Thickness(5);
+            RootGrid.Margin = new Thickness(0);
+        }
     }
 
     private void UpdateMaximizeGlyph()
@@ -382,6 +449,8 @@ public partial class MainWindow : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_isCloseRequested) return;
+        _isCloseRequested = true;
         Close();
     }
 
@@ -399,11 +468,14 @@ public partial class MainWindow : Window
             if (!confirmed)
             {
                 e.Cancel = true;
+                _isCloseRequested = false;
                 return;
             }
         }
 
         base.OnClosing(e);
+        if (e.Cancel)
+            _isCloseRequested = false;
     }
 
     // === Fix: WindowStyle=None + Maximized covers taskbar ===

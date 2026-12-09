@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Management;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -118,23 +117,17 @@ public class WiFiTestService : IWiFiTestService
                 catch { /* Native WiFi not available, try WMI */ }
 
                 // === Layer 2: WMI with AdapterTypeID=9 (language-independent) ===
-                using var searcher = new ManagementObjectSearcher(
+                foreach (var adapter in NativeWmiClient.Query(
                     "SELECT Name, MACAddress, NetEnabled FROM Win32_NetworkAdapter WHERE " +
                     "(AdapterTypeID = 9 OR Name LIKE '%Wi-Fi%' OR Name LIKE '%Wireless%' OR " +
                     "Name LIKE '%WLAN%' OR Name LIKE '%802.11%' OR Name LIKE '%WiFi%') " +
-                    "AND PhysicalAdapter = TRUE");
-                using var results = searcher.Get();
-
-                foreach (ManagementObject adapter in results)
+                    "AND PhysicalAdapter = TRUE"))
                 {
-                    using (adapter)
-                    {
-                        var name = adapter["Name"]?.ToString() ?? "Unknown";
-                        var mac = adapter["MACAddress"]?.ToString() ?? "Unknown";
-                        var enabled = Convert.ToBoolean(adapter["NetEnabled"] ?? false);
+                    var name = adapter.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                    var mac = adapter.GetValueOrDefault("MACAddress")?.ToString() ?? "Unknown";
+                    var enabled = Convert.ToBoolean(adapter.GetValueOrDefault("NetEnabled") ?? false);
 
-                        return new WiFiAdapterInfo(name, mac, enabled);
-                    }
+                    return new WiFiAdapterInfo(name, mac, enabled);
                 }
 
                 // === Layer 3: .NET NetworkInterface (prefer physical & Up, skip Wi-Fi Direct virtual adapters) ===

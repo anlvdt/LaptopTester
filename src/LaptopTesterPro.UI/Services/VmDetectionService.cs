@@ -1,4 +1,3 @@
-using System.Management;
 using System.Runtime.InteropServices;
 using LaptopTesterPro.Core.Services;
 
@@ -141,16 +140,11 @@ public static class VmDetectionService
         var manufacturer = "";
         var model = "";
 
-        using var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
-        using var results = searcher.Get();
-        foreach (ManagementObject obj in results)
+        foreach (var obj in NativeWmiClient.Query("SELECT Manufacturer, Model FROM Win32_ComputerSystem"))
         {
-            using (obj)
-            {
-                manufacturer = obj["Manufacturer"]?.ToString() ?? "";
-                model = obj["Model"]?.ToString() ?? "";
-                break;
-            }
+            manufacturer = obj.GetValueOrDefault("Manufacturer")?.ToString() ?? "";
+            model = obj.GetValueOrDefault("Model")?.ToString() ?? "";
+            break;
         }
 
         return (manufacturer, model);

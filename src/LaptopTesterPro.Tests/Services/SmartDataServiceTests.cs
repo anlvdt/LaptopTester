@@ -169,4 +169,16 @@ public class SmartDataServiceTests
         SmartDataService.CalculateHealthScore(timeouts);
         timeouts.HealthPercent.Should().BeLessThanOrEqualTo(75);
     }
+
+    [Fact]
+    public void TryExtractDriveLetter_HandlesShortAsciiCodesAndRejectsDigits()
+    {
+        SmartDataService.TryExtractDriveLetter((short)67).Should().Be('C');
+        SmartDataService.TryExtractDriveLetter((ushort)68).Should().Be('D');
+        SmartDataService.TryExtractDriveLetter('e').Should().Be('E');
+        SmartDataService.TryExtractDriveLetter("f:").Should().Be('F');
+        SmartDataService.TryExtractDriveLetter("67").Should().BeNull();
+        SmartDataService.TryExtractDriveLetter((short)0).Should().BeNull();
+        SmartDataService.TryExtractDriveLetter(null).Should().BeNull();
+    }
 }

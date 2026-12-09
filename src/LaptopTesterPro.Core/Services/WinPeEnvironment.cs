@@ -1,4 +1,3 @@
-using System.Management;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -187,20 +186,7 @@ public sealed class WindowsWinPeProbe : IWinPeProbe
 
     private static bool ProbeWmi()
     {
-        if (!OperatingSystem.IsWindows())
-            return false;
-
-        try
-        {
-            var scope = new ManagementScope(@"\\.\root\cimv2");
-            scope.Options.Timeout = TimeSpan.FromSeconds(2);
-            scope.Connect();
-            return scope.IsConnected;
-        }
-        catch
-        {
-            return false;
-        }
+        return NativeWmiClient.CanConnect(@"root\CIMV2");
     }
 
     [DllImport("winmm.dll")]

@@ -1,4 +1,3 @@
-using System.Management;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -81,36 +80,30 @@ public class BluetoothTestService : IBluetoothTestService
 
                 try
                 {
-                    using var searcher = new ManagementObjectSearcher(
-                        "SELECT Name, DeviceID, Status, Service FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
-                    using var results = searcher.Get();
-
-                    foreach (ManagementObject device in results)
+                    foreach (var device in NativeWmiClient.Query(
+                        "SELECT Name, DeviceID, Status, Service FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'"))
                     {
-                        using (device)
+                        var name = device.GetValueOrDefault("Name")?.ToString() ?? "";
+                        var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
+                        var service = device.GetValueOrDefault("Service")?.ToString() ?? "";
+                        var status = device.GetValueOrDefault("Status")?.ToString() ?? "";
+
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+
+                        // Skip child devices and Windows protocol enumerators — keep the actual hardware radio/controller
+                        if (IsBluetoothProtocolEnumeratorOrChild(name, deviceId)) continue;
+
+                        bool isHardwareBus = deviceId.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase) ||
+                                             deviceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase) ||
+                                             deviceId.StartsWith("ACPI\\", StringComparison.OrdinalIgnoreCase) ||
+                                             service.Equals("BTHUSB", StringComparison.OrdinalIgnoreCase);
+
+                        if (isHardwareBus || pnpName == null)
                         {
-                            var name = device["Name"]?.ToString() ?? "";
-                            var deviceId = device["DeviceID"]?.ToString() ?? "";
-                            var service = device["Service"]?.ToString() ?? "";
-                            var status = device["Status"]?.ToString() ?? "";
-
-                            if (string.IsNullOrWhiteSpace(name)) continue;
-
-                            // Skip child devices and Windows protocol enumerators — keep the actual hardware radio/controller
-                            if (IsBluetoothProtocolEnumeratorOrChild(name, deviceId)) continue;
-
-                            bool isHardwareBus = deviceId.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase) ||
-                                                 deviceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase) ||
-                                                 deviceId.StartsWith("ACPI\\", StringComparison.OrdinalIgnoreCase) ||
-                                                 service.Equals("BTHUSB", StringComparison.OrdinalIgnoreCase);
-
-                            if (isHardwareBus || pnpName == null)
-                            {
-                                pnpName = name;
-                                pnpDeviceId = deviceId;
-                                pnpEnabled = status.Equals("OK", StringComparison.OrdinalIgnoreCase);
-                                if (isHardwareBus) break;
-                            }
+                            pnpName = name;
+                            pnpDeviceId = deviceId;
+                            pnpEnabled = status.Equals("OK", StringComparison.OrdinalIgnoreCase);
+                            if (isHardwareBus) break;
                         }
                     }
                 }
@@ -159,23 +152,17 @@ public class BluetoothTestService : IBluetoothTestService
                 }
 
                 // === Layer 3: USB VID fallback ===
-                using var fallbackSearcher = new ManagementObjectSearcher(
-                    "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\\\VID_%' AND (Name LIKE '%Bluetooth%' OR Name LIKE '%BT%')");
-                using var fallbackResults = fallbackSearcher.Get();
-
-                foreach (ManagementObject device in fallbackResults)
+                foreach (var device in NativeWmiClient.Query(
+                    "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\\\VID_%' AND (Name LIKE '%Bluetooth%' OR Name LIKE '%BT%')"))
                 {
-                    using (device)
-                    {
-                        var name = device["Name"]?.ToString() ?? "Unknown";
-                        var deviceId = device["DeviceID"]?.ToString() ?? "";
-                        var mac = ExtractMacFromDeviceId(deviceId);
-                        var version = DetectBluetoothVersion(name, deviceId);
-                        var enabled = device["Status"]?.ToString() == "OK";
+                    var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                    var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
+                    var mac = ExtractMacFromDeviceId(deviceId);
+                    var version = DetectBluetoothVersion(name, deviceId);
+                    var enabled = device.GetValueOrDefault("Status")?.ToString() == "OK";
 
-                        var (supportsLe3, leNote3) = GetLeAudioInfo(version);
-                        return new BluetoothAdapterInfo(name, version, mac, enabled, supportsLe3, leNote3);
-                    }
+                    var (supportsLe3, leNote3) = GetLeAudioInfo(version);
+                    return new BluetoothAdapterInfo(name, version, mac, enabled, supportsLe3, leNote3);
                 }
 
                 // === Layer 4: Registry ===
@@ -211,27 +198,21 @@ public class BluetoothTestService : IBluetoothTestService
             try
             {
                 // Query paired Bluetooth devices
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth' AND Status = 'OK'");
-                using var results = searcher.Get();
-
-                foreach (ManagementObject device in results)
+                foreach (var device in NativeWmiClient.Query(
+                    "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth' AND Status = 'OK'"))
                 {
-                    using (device)
-                    {
-                        var name = device["Name"]?.ToString() ?? "Unknown";
-                        var deviceId = device["DeviceID"]?.ToString() ?? "";
+                    var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                    var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
 
-                        // Skip adapters, radios, and Windows Bluetooth PnP enumerators/protocol drivers
-                        if (IsSystemBluetoothComponent(name, deviceId))
-                            continue;
+                    // Skip adapters, radios, and Windows Bluetooth PnP enumerators/protocol drivers
+                    if (IsSystemBluetoothComponent(name, deviceId))
+                        continue;
 
-                        var mac = ExtractMacFromDeviceId(deviceId);
-                        var type = DetectDeviceType(name);
-                        var isConnected = device["Status"]?.ToString() == "OK";
+                    var mac = ExtractMacFromDeviceId(deviceId);
+                    var type = DetectDeviceType(name);
+                    var isConnected = device.GetValueOrDefault("Status")?.ToString() == "OK";
 
-                        devices.Add(new BluetoothDeviceInfo(name, mac, type, true, isConnected, -50));
-                    }
+                    devices.Add(new BluetoothDeviceInfo(name, mac, type, true, isConnected, -50));
                 }
 
                 // Also check registry for paired devices
@@ -279,28 +260,22 @@ public class BluetoothTestService : IBluetoothTestService
                 // Simulate scanning delay
                 await Task.Delay(timeoutSeconds * 100, ct);
 
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Name, DeviceID FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
-                using var results = searcher.Get();
-
-                foreach (ManagementObject device in results)
+                foreach (var device in NativeWmiClient.Query(
+                    "SELECT Name, DeviceID FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'"))
                 {
-                    using (device)
-                    {
-                        if (ct.IsCancellationRequested) break;
+                    if (ct.IsCancellationRequested) break;
 
-                        var name = device["Name"]?.ToString() ?? "Unknown";
-                        var deviceId = device["DeviceID"]?.ToString() ?? "";
+                    var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                    var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
 
-                        // Skip adapters, radios, and Windows Bluetooth PnP enumerators/protocol drivers
-                        if (IsSystemBluetoothComponent(name, deviceId))
-                            continue;
+                    // Skip adapters, radios, and Windows Bluetooth PnP enumerators/protocol drivers
+                    if (IsSystemBluetoothComponent(name, deviceId))
+                        continue;
 
-                        var mac = ExtractMacFromDeviceId(deviceId);
-                        var type = DetectDeviceType(name);
+                    var mac = ExtractMacFromDeviceId(deviceId);
+                    var type = DetectDeviceType(name);
 
-                        devices.Add(new BluetoothDeviceInfo(name, mac, type, false, false, -65));
-                    }
+                    devices.Add(new BluetoothDeviceInfo(name, mac, type, false, false, -65));
                 }
             }
             catch {
@@ -317,17 +292,11 @@ public class BluetoothTestService : IBluetoothTestService
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Status FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
-                using var results = searcher.Get();
-
-                foreach (ManagementObject device in results)
+                foreach (var device in NativeWmiClient.Query(
+                    "SELECT Status FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'"))
                 {
-                    using (device)
-                    {
-                        if (device["Status"]?.ToString() == "OK")
-                            return true;
-                    }
+                    if (device.GetValueOrDefault("Status")?.ToString() == "OK")
+                        return true;
                 }
 
                 // Also check registry

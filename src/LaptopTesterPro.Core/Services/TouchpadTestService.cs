@@ -1,5 +1,3 @@
-using System.Management;
-
 namespace LaptopTesterPro.Core.Services;
 
 public class TouchpadTestService : ITouchpadTestService
@@ -18,65 +16,54 @@ public class TouchpadTestService : ITouchpadTestService
             try
             {
                 // Query HID devices for touchpad
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Name, DeviceID FROM Win32_PnPEntity WHERE PNPClass = 'HIDClass' OR PNPClass = 'Mouse'");
-                using var results = searcher.Get();
-
-                foreach (ManagementObject device in results)
+                foreach (var device in NativeWmiClient.Query(
+                    "SELECT Name, DeviceID FROM Win32_PnPEntity WHERE PNPClass = 'HIDClass' OR PNPClass = 'Mouse'"))
                 {
-                    using (device)
+                    var name = device.GetValueOrDefault("Name")?.ToString() ?? "";
+                    var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
+
+                    if (name.Contains("Touchpad", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Precision", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("TrackPad", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("ClickPad", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("GlidePoint", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("SMBus Touchpad", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Touch Pad", StringComparison.OrdinalIgnoreCase) ||
+                        // Note: "I2C HID Device" removed — too broad, matches fingerprint readers, sensors, etc.
+                        deviceId.Contains("ELAN", StringComparison.OrdinalIgnoreCase) ||
+                        deviceId.Contains("SYNA", StringComparison.OrdinalIgnoreCase) ||
+                        deviceId.Contains("ALPS", StringComparison.OrdinalIgnoreCase) ||
+                        deviceId.Contains("GDIX", StringComparison.OrdinalIgnoreCase) || // Goodix (Surface, Dell)
+                        deviceId.Contains("GXTP", StringComparison.OrdinalIgnoreCase) || // Goodix alternate
+                        deviceId.Contains("CIRQ", StringComparison.OrdinalIgnoreCase) || // Cirque (ThinkPad)
+                        deviceId.Contains("FTSC", StringComparison.OrdinalIgnoreCase) || // FocalTech
+                        deviceId.Contains("MSFT", StringComparison.OrdinalIgnoreCase) || // Microsoft Precision
+                        deviceId.Contains("HTIX", StringComparison.OrdinalIgnoreCase) || // Hynitron (budget Acer/ASUS)
+                        deviceId.Contains("PNP0F13", StringComparison.OrdinalIgnoreCase) || // PS/2 compatible (legacy ThinkPad)
+                        name.Contains("Goodix", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Cirque", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("FocalTech", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Hynitron", StringComparison.OrdinalIgnoreCase))
                     {
-                        var name = device["Name"]?.ToString() ?? "";
-                        var deviceId = device["DeviceID"]?.ToString() ?? "";
+                        bool isPrecision = name.Contains("Precision", StringComparison.OrdinalIgnoreCase) ||
+                                          CheckPrecisionTouchpad();
+                        int maxTouch = isPrecision ? 5 : 2;
 
-                        if (name.Contains("Touchpad", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("Precision", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("TrackPad", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("ClickPad", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("GlidePoint", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("SMBus Touchpad", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("Touch Pad", StringComparison.OrdinalIgnoreCase) ||
-                            // Note: "I2C HID Device" removed — too broad, matches fingerprint readers, sensors, etc.
-                            deviceId.Contains("ELAN", StringComparison.OrdinalIgnoreCase) ||
-                            deviceId.Contains("SYNA", StringComparison.OrdinalIgnoreCase) ||
-                            deviceId.Contains("ALPS", StringComparison.OrdinalIgnoreCase) ||
-                            deviceId.Contains("GDIX", StringComparison.OrdinalIgnoreCase) || // Goodix (Surface, Dell)
-                            deviceId.Contains("GXTP", StringComparison.OrdinalIgnoreCase) || // Goodix alternate
-                            deviceId.Contains("CIRQ", StringComparison.OrdinalIgnoreCase) || // Cirque (ThinkPad)
-                            deviceId.Contains("FTSC", StringComparison.OrdinalIgnoreCase) || // FocalTech
-                            deviceId.Contains("MSFT", StringComparison.OrdinalIgnoreCase) || // Microsoft Precision
-                            deviceId.Contains("HTIX", StringComparison.OrdinalIgnoreCase) || // Hynitron (budget Acer/ASUS)
-                            deviceId.Contains("PNP0F13", StringComparison.OrdinalIgnoreCase) || // PS/2 compatible (legacy ThinkPad)
-                            name.Contains("Goodix", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("Cirque", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("FocalTech", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("Hynitron", StringComparison.OrdinalIgnoreCase))
-                        {
-                            bool isPrecision = name.Contains("Precision", StringComparison.OrdinalIgnoreCase) ||
-                                              CheckPrecisionTouchpad();
-                            int maxTouch = isPrecision ? 5 : 2;
-
-                            _cachedInfo = new TouchpadInfo(name, true, isPrecision, maxTouch);
-                            return _cachedInfo;
-                        }
+                        _cachedInfo = new TouchpadInfo(name, true, isPrecision, maxTouch);
+                        return _cachedInfo;
                     }
                 }
 
                 // Fallback: check for any pointing device
-                using var mouseSearcher = new ManagementObjectSearcher("SELECT Name, PointingType FROM Win32_PointingDevice");
-                using var mouseResults = mouseSearcher.Get();
-                foreach (ManagementObject device in mouseResults)
+                foreach (var device in NativeWmiClient.Query("SELECT Name, PointingType FROM Win32_PointingDevice"))
                 {
-                    using (device)
+                    var type = Convert.ToInt32(device.GetValueOrDefault("PointingType") ?? 0);
+                    // Type 4 = Touch Pad, Type 6 = Touch Finger
+                    if (type == 4 || type == 6)
                     {
-                        var type = Convert.ToInt32(device["PointingType"] ?? 0);
-                        // Type 4 = Touch Pad, Type 6 = Touch Finger
-                        if (type == 4 || type == 6)
-                        {
-                            var name = device["Name"]?.ToString() ?? "Touchpad";
-                            _cachedInfo = new TouchpadInfo(name, true, false, 2);
-                            return _cachedInfo;
-                        }
+                        var name = device.GetValueOrDefault("Name")?.ToString() ?? "Touchpad";
+                        _cachedInfo = new TouchpadInfo(name, true, false, 2);
+                        return _cachedInfo;
                     }
                 }
 

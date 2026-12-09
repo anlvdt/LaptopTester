@@ -770,24 +770,24 @@ public partial class ExpertAdvisorService
         try
         {
             // Check for accelerometer/gyroscope via WMI (convertible detection)
-            using var searcher = new System.Management.ManagementObjectSearcher(
+            var sensorRows = NativeWmiClient.Query(
                 "SELECT DeviceID FROM Win32_PnPEntity WHERE Name LIKE '%Accelerometer%' OR Name LIKE '%Gyroscope%' OR Name LIKE '%Sensor Hub%'");
-            using var results = searcher.Get();
-            hasAccelerometer = results.Count > 0;
-            
+            hasAccelerometer = sensorRows.Count > 0;
+
             // Check for convertible/tablet mode capability
-            using var chassisSearcher = new System.Management.ManagementObjectSearcher(
-                "SELECT ChassisTypes FROM Win32_SystemEnclosure");
-            using var chassisResults = chassisSearcher.Get();
-            foreach (System.Management.ManagementObject obj in chassisResults)
+            foreach (var obj in NativeWmiClient.Query("SELECT ChassisTypes FROM Win32_SystemEnclosure"))
             {
-                using (obj)
+                if (obj.GetValueOrDefault("ChassisTypes") is Array typesArr)
                 {
-                    var types = obj["ChassisTypes"] as ushort[];
-                    if (types != null)
+                    foreach (var item in typesArr)
                     {
+                        var t = Convert.ToInt32(item);
                         // Type 31 = Convertible, 32 = Detachable
-                        isConvertible = types.Any(t => t == 31 || t == 32);
+                        if (t == 31 || t == 32)
+                        {
+                            isConvertible = true;
+                            break;
+                        }
                     }
                 }
             }

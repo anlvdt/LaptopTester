@@ -56,6 +56,9 @@ public partial class App : Application
     private const string MutexName = "LaptopTesterPro_SingleInstance_Mutex";
     private ILocalizationService? _localization;
     private readonly CancellationTokenSource _shutdownCts = new();
+    private bool _isWinPeSelfTestMode;
+    private string? _selfTestOutDir;
+    private readonly List<string> _selfTestDispatcherFaults = new();
 
     /// <summary>
     /// Release single-instance mutex early (e.g. before update restart) so the new
@@ -132,6 +135,20 @@ public partial class App : Application
             string.Equals(a, "--force-start", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "/force", StringComparison.OrdinalIgnoreCase));
 
+        _isWinPeSelfTestMode = e.Args.Any(a =>
+            string.Equals(a, "--winpe-selftest", StringComparison.OrdinalIgnoreCase));
+        for (int i = 0; i < e.Args.Length; i++)
+        {
+            if (e.Args[i].StartsWith("--selftest-out=", StringComparison.OrdinalIgnoreCase))
+            {
+                _selfTestOutDir = e.Args[i]["--selftest-out=".Length..].Trim('"');
+            }
+            else if (string.Equals(e.Args[i], "--selftest-out", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
+            {
+                _selfTestOutDir = e.Args[++i].Trim('"');
+            }
+        }
+
         if (!AcquireSingleInstanceOrActivateOther(forceStart))
         {
             // Another live UI instance was activated — exit this process quietly
@@ -170,6 +187,12 @@ public partial class App : Application
             // A screen-level fault must not discard the inspection currently in progress.
             // The exception is logged above and a crash log is written for diagnosis.
             args.Handled = true;
+            if (_isWinPeSelfTestMode)
+            {
+                lock (_selfTestDispatcherFaults)
+                    _selfTestDispatcherFaults.Add($"{args.Exception.GetType().Name}: {args.Exception.Message}");
+                return;
+            }
             try
             {
                 var title = ResolveLocalizedText("app.unhandledErrorTitle", "LaptopTester");
@@ -282,8 +305,8 @@ public partial class App : Application
             mainWindow.Show();
             mainWindow.Activate();
             
-            // Skip automatic update check in WinPE (ephemeral/offline rescue environment)
-            if (!WinPeEnvironment.Current.IsWinPe)
+            // Skip automatic update check in WinPE or unattended self-test mode
+            if (!WinPeEnvironment.Current.IsWinPe && !_isWinPeSelfTestMode)
             {
                 // Check for updates after window shows (fire-and-forget with error handling)
                 _ = CheckForUpdatesAsync(_shutdownCts.Token).ContinueWith(t =>
@@ -293,6 +316,32 @@ public partial class App : Application
                         Log.Warning(t.Exception?.InnerException, "Update check failed");
                     }
                 }, TaskScheduler.Default);
+            }
+
+            if (_isWinPeSelfTestMode)
+            {
+                Dispatcher.BeginInvoke(async () =>
+                {
+                    try
+                    {
+                        await WinPeSelfTestRunner.RunAsync(
+                            mainWindow,
+                            Services,
+                            _selfTestOutDir,
+                            () =>
+                            {
+                                lock (_selfTestDispatcherFaults)
+                                    return _selfTestDispatcherFaults.ToList();
+                            });
+                    }
+                    catch (Exception stEx)
+                    {
+                        Log.Error(stEx, "[WinPeSelfTest] Runner failed");
+                        Environment.ExitCode = 1;
+                        Shutdown(1);
+                    }
+                }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
             }
 
             // What's New after version bump (skip while onboarding is open)

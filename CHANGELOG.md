@@ -1,5 +1,18 @@
 # Changelog
 
+## v4.0.2 (2026-12-09)
+
+- **WinPE Webcam Capture Fallback (`VfwCameraSession`) & PnP Camera Guard**: Added pure Win32 Video for Windows (`avicap32.dll` + `msvfw32.dll`) enumeration, preview stream capture, and `YUY2`/`UYVY`/`NV12`/`I420`/`RGB24`/`BGRA32`/`MJPG` decoding fallback inside `CameraTestService` when Media Foundation (`mf.dll` / `mfreadwrite.dll`) is unavailable on Windows PE (NHV BOOT & Anhdv Boot); fixed `IsLikelyCameraPnpDevice` case-sensitivity (`PNPClass == "MEDIA"`) so audio devices cannot appear as phantom cameras.
+- **Single-Click Close (`X`) Fix**: Fixed `WindowChrome` maximized hit-testing (`ResizeBorderThickness=0` when maximized, `WindowChrome.IsHitTestVisibleInChrome="True"` on titlebar controls, `Focusable="False"` on caption buttons, maximized overscan margin compensation, `TitleBar_MouseLeftButtonDown` button guard, and `ShutdownMode="OnMainWindowClose"` in `App.xaml`).
+- **Storage S.M.A.R.T. `CIM_CHAR16` Fix**: Added `CIM_CHAR16` (`103`) normalization in `NativeWmiClient` and `SmartDataService.TryExtractDriveLetter` so `MSFT_Partition.DriveLetter` maps `C:` accurately on both Windows and WinPE, restoring S.M.A.R.T. health, temperature, serial number, firmware, and power-on hours.
+- **`CompareView` Localized Test Names**: Injected `ILocalizationService` into `CompareViewModel` (`ResolveTestDisplayName`) so side-by-side comparison rows display localized labels instead of raw `testName.*` keys while preserving session result matching.
+- **Full ViewModel-Driven WinPE Self-Test & Documentation**: Added `--winpe-selftest` E2E verification (`WinPeSelfTestRunner`: 33 checks across real ViewModel commands, 32 PNG screenshots, 6 report exports, single-click close assertion) + pure `cmd.exe` launcher `scripts/Run-WinPE-SelfTest.cmd`; updated `README.md` with beginner-friendly Quick Start, 7-step `demo-buyer-checkout.gif` walkthrough, and real WinPE screenshots.
+
+## v4.0.1 (2026-12-09)
+
+- **WinPE Native COM WMI Fix (NHV BOOT & Anhdv Boot)**: Replaced all `System.Management.ManagementObjectSearcher` / `ManagementScope` calls across Core (`WindowsWmiService`, `WinPeEnvironment`, `AntiFakeService`, `BatteryTestService.Stress`, `BluetoothTestService`, `CameraTestService`, `ChargerTestService`, `CpuThrottleCheckService`, `DisplayTestService`, `LicenseCheckService`, `MicrophoneTestService`, `SmartDataService`, `SpeakerTestService`, `StorageTestService`, `SystemSettingsManager`, `TemperatureService`, `TouchpadTestService`, `USBTestService`, `WiFiTestService`) and UI (`DashboardViewModel`, `VmDetectionService`, `BenchmarkViewModel`, `ConnectivityViewModel`) with `NativeWmiClient` calling `wbemprox.dll` (`IWbemLocator`/`IWbemServices`) directly via COM interop — eliminating `.NET Framework 4.0` `wminet_utils.dll` (`Win32Exception 126`) failures on Windows PE.
+- **Win32 & Registry Defense-in-Depth Fallbacks**: Added `HardwareService` Registry fallbacks (`HKLM\HARDWARE\DESCRIPTION\System\BIOS` & `CentralProcessor\0`), `DashboardViewModel` `EnumDisplaySettings` + `GetSystemPowerStatus` + Registry `ProductName` fallbacks, and direct `MSFT_StorageReliabilityCounter WHERE DeviceId = '{diskIndex}'` querying in `SmartDataService`.
+
 ## v4.0.0 (2026-12-09)
 
 - **Author Attribution & Official Channels**: Unified attribution for **Lê Ẩn (`anlvdt`)** across `OfficialSources`, status bar chip, Dashboard brand card, Onboarding, Settings About card (GitHub / Facebook / Releases), What's New & Update dialogs, and PDF/HTML/JSON report metadata & clickable footer links

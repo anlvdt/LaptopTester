@@ -65,20 +65,13 @@ public class USBTestService : IUSBTestService, IDisposable
 
             try
             {
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Name FROM Win32_USBController");
-                using var results = searcher.Get();
-
-                foreach (ManagementObject controller in results)
+                foreach (var controller in NativeWmiClient.Query("SELECT Name FROM Win32_USBController"))
                 {
-                    using (controller)
-                    {
-                        var name = controller["Name"]?.ToString() ?? "Unknown";
-                        var type = DetectUSBType(name);
-                        var portCount = EstimatePortCount(name);
+                    var name = controller.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                    var type = DetectUSBType(name);
+                    var portCount = EstimatePortCount(name);
 
-                        controllers.Add(new USBControllerInfo(name, type, portCount));
-                    }
+                    controllers.Add(new USBControllerInfo(name, type, portCount));
                 }
             }
             catch (Exception ex)
@@ -102,67 +95,49 @@ public class USBTestService : IUSBTestService, IDisposable
                 var hubVersions = LoadUsbHubVersions();
 
                 // Get USB devices
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Dependent FROM Win32_USBControllerDevice");
-                using var controllerResults = searcher.Get();
-
                 var deviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (ManagementObject item in controllerResults)
+                foreach (var item in NativeWmiClient.Query("SELECT Dependent FROM Win32_USBControllerDevice"))
                 {
-                    using (item)
+                    var dependent = item.GetValueOrDefault("Dependent")?.ToString() ?? "";
+                    var match = System.Text.RegularExpressions.Regex.Match(dependent, @"DeviceID=""(.+?)""");
+                    if (match.Success)
                     {
-                        var dependent = item["Dependent"]?.ToString() ?? "";
-                        var match = System.Text.RegularExpressions.Regex.Match(dependent, @"DeviceID=""(.+?)""");
-                        if (match.Success)
-                        {
-                            deviceIds.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
-                        }
+                        deviceIds.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
                     }
                 }
 
                 // Projected columns + USB filter (full PnP scan is heavy on shop PCs)
-                using var deviceSearcher = new ManagementObjectSearcher(
-                    "SELECT DeviceID, Name, Manufacturer FROM Win32_PnPEntity WHERE PNPClass = 'USB' OR DeviceID LIKE 'USB%'");
-                using var deviceResults = deviceSearcher.Get();
-                foreach (ManagementObject device in deviceResults)
+                foreach (var device in NativeWmiClient.Query(
+                    "SELECT DeviceID, Name, Manufacturer FROM Win32_PnPEntity WHERE PNPClass = 'USB' OR DeviceID LIKE 'USB%'"))
                 {
-                    using (device)
-                    {
-                        var deviceId = device["DeviceID"]?.ToString() ?? "";
-                        if (!deviceIds.Contains(deviceId)) continue;
+                    var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
+                    if (!deviceIds.Contains(deviceId)) continue;
 
-                        var name = device["Name"]?.ToString() ?? "Unknown Device";
-                        var manufacturer = device["Manufacturer"]?.ToString() ?? "Unknown";
-                        var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
-                        var port = DetectPortName(deviceId);
+                    var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown Device";
+                    var manufacturer = device.GetValueOrDefault("Manufacturer")?.ToString() ?? "Unknown";
+                    var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
+                    var port = DetectPortName(deviceId);
 
-                        // Skip hubs and root hubs
-                        if (name.Contains("Hub", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("Root", StringComparison.OrdinalIgnoreCase))
-                            continue;
+                    // Skip hubs and root hubs
+                    if (name.Contains("Hub", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Root", StringComparison.OrdinalIgnoreCase))
+                        continue;
 
-                        devices.Add(new USBDeviceInfo(name, deviceId, port, speed, manufacturer));
-                    }
+                    devices.Add(new USBDeviceInfo(name, deviceId, port, speed, manufacturer));
                 }
 
                 // Also get USB storage devices
-                using var diskSearcher = new ManagementObjectSearcher(
-                    "SELECT Model, DeviceID, Manufacturer FROM Win32_DiskDrive WHERE InterfaceType = 'USB'");
-                using var diskResults = diskSearcher.Get();
-
-                foreach (ManagementObject disk in diskResults)
+                foreach (var disk in NativeWmiClient.Query(
+                    "SELECT Model, DeviceID, Manufacturer FROM Win32_DiskDrive WHERE InterfaceType = 'USB'"))
                 {
-                    using (disk)
-                    {
-                        var name = disk["Model"]?.ToString() ?? "USB Storage";
-                        var deviceId = disk["DeviceID"]?.ToString() ?? "";
-                        var manufacturer = disk["Manufacturer"]?.ToString() ?? "Unknown";
+                    var name = disk.GetValueOrDefault("Model")?.ToString() ?? "USB Storage";
+                    var deviceId = disk.GetValueOrDefault("DeviceID")?.ToString() ?? "";
+                    var manufacturer = disk.GetValueOrDefault("Manufacturer")?.ToString() ?? "Unknown";
 
-                        if (!devices.Any(d => d.Name == name))
-                        {
-                            var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
-                            devices.Add(new USBDeviceInfo(name, deviceId, "USB", speed, manufacturer));
-                        }
+                    if (!devices.Any(d => d.Name == name))
+                    {
+                        var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
+                        devices.Add(new USBDeviceInfo(name, deviceId, "USB", speed, manufacturer));
                     }
                 }
             }
@@ -356,18 +331,13 @@ public class USBTestService : IUSBTestService, IDisposable
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT DeviceID, USBVersion FROM Win32_USBHub");
-            using var results = searcher.Get();
-            foreach (ManagementObject hub in results)
+            foreach (var hub in NativeWmiClient.Query("SELECT DeviceID, USBVersion FROM Win32_USBHub"))
             {
-                using (hub)
+                var hubId = hub.GetValueOrDefault("DeviceID")?.ToString();
+                var usbVersion = hub.GetValueOrDefault("USBVersion")?.ToString();
+                if (!string.IsNullOrWhiteSpace(hubId) && !string.IsNullOrWhiteSpace(usbVersion))
                 {
-                    var hubId = hub["DeviceID"]?.ToString();
-                    var usbVersion = hub["USBVersion"]?.ToString();
-                    if (!string.IsNullOrWhiteSpace(hubId) && !string.IsNullOrWhiteSpace(usbVersion))
-                    {
-                        map[hubId] = usbVersion;
-                    }
+                    map[hubId] = usbVersion;
                 }
             }
         }
@@ -427,18 +397,12 @@ public class USBTestService : IUSBTestService, IDisposable
             if (!deviceId.Contains("USB\\", StringComparison.OrdinalIgnoreCase)) return null;
             
             // Check if device is connected via a USB 3.0 hub/root by checking parent controller
-            using var searcher = new ManagementObjectSearcher(
-                $"SELECT USBVersion FROM Win32_USBHub WHERE DeviceID LIKE '%{EscapeWmiString(deviceId.Replace("\\", "\\\\"))}%'");
-            using var results = searcher.Get();
-            
-            foreach (ManagementObject hub in results)
+            foreach (var hub in NativeWmiClient.Query(
+                $"SELECT USBVersion FROM Win32_USBHub WHERE DeviceID LIKE '%{EscapeWmiString(deviceId.Replace("\\", "\\\\"))}%'"))
             {
-                using (hub)
-                {
-                    var mapped = MapUsbVersionToSpeed(hub["USBVersion"]?.ToString());
-                    if (!string.IsNullOrEmpty(mapped))
-                        return mapped;
-                }
+                var mapped = MapUsbVersionToSpeed(hub.GetValueOrDefault("USBVersion")?.ToString());
+                if (!string.IsNullOrEmpty(mapped))
+                    return mapped;
             }
         }
         catch { /* Registry/WMI not available for this device */ }

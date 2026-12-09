@@ -4,7 +4,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>4.0.0</Version>
+    <Version>4.0.2</Version>
     <Authors>Lê Ẩn (anlvdt)</Authors>
     <Company>Lê Ẩn</Company>
     <Copyright>Copyright © Lê Ẩn (anlvdt)</Copyright>

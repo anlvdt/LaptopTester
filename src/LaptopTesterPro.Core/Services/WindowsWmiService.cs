@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Management;
 using System.Threading.Tasks;
 
 namespace LaptopTesterPro.Core.Services;
@@ -86,65 +84,10 @@ public class WindowsWmiService : IWmiService
 
     private static List<Dictionary<string, object?>> ExecuteQuery(string query, string scope)
     {
-        var results = new List<Dictionary<string, object?>>();
-
         if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
                 System.Runtime.InteropServices.OSPlatform.Windows))
-            return results;
+            return new List<Dictionary<string, object?>>();
 
-        try
-        {
-            var options = new System.Management.EnumerationOptions
-            {
-                ReturnImmediately = true,
-                Rewindable = false,
-                Timeout = QueryTimeout,
-                DirectRead = true
-            };
-
-            using var searcher = new ManagementObjectSearcher(
-                new ManagementScope(scope),
-                new ObjectQuery(query),
-                options);
-            using var collection = searcher.Get();
-
-            foreach (var item in collection)
-            {
-                if (item is not ManagementObject obj)
-                    continue;
-
-                try
-                {
-                    var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var prop in obj.Properties)
-                    {
-                        try
-                        {
-                            dict[prop.Name] = prop.Value;
-                        }
-                        catch (Exception propEx)
-                        {
-                            Debug.WriteLine(
-                                $"[WindowsWmiService] Property '{prop.Name}' failed: {propEx.Message}");
-                        }
-                    }
-                    results.Add(dict);
-                }
-                finally
-                {
-                    obj.Dispose();
-                }
-            }
-        }
-        catch (ManagementException mex)
-        {
-            Debug.WriteLine($"[WindowsWmiService] ManagementException ({scope}): {mex.Message}");
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[WindowsWmiService] Query failed ({scope}): {ex.Message}");
-        }
-
-        return results;
+        return NativeWmiClient.Query(query, scope, (int)QueryTimeout.TotalMilliseconds);
     }
 }

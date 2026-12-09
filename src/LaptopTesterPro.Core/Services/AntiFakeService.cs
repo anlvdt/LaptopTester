@@ -906,20 +906,18 @@ public class AntiFakeService : IAntiFakeService
             {
                 try
                 {
-                    using var searcher = new System.Management.ManagementObjectSearcher(
-                        @"root\wmi", "SELECT YearOfManufacture, UserFriendlyName, ManufacturerName FROM WmiMonitorID");
-                    using var panelResults = searcher.Get();
+                    var panelRows = NativeWmiClient.Query(
+                        "SELECT YearOfManufacture, UserFriendlyName, ManufacturerName FROM WmiMonitorID",
+                        @"root\wmi");
                     var monitorIndex = 0;
-                    foreach (System.Management.ManagementObject monitor in panelResults)
+                    foreach (var monitor in panelRows)
                     {
-                        using (monitor)
-                        {
                         monitorIndex++;
-                        var year = Convert.ToInt32(monitor["YearOfManufacture"] ?? 0);
+                        var year = Convert.ToInt32(monitor.GetValueOrDefault("YearOfManufacture") ?? 0);
                         
                         // Build descriptive label from EDID data
-                        var friendlyName = DecodeWmiCharArray(monitor["UserFriendlyName"]);
-                        var mfgName = DecodeWmiCharArray(monitor["ManufacturerName"]);
+                        var friendlyName = DecodeWmiCharArray(monitor.GetValueOrDefault("UserFriendlyName"));
+                        var mfgName = DecodeWmiCharArray(monitor.GetValueOrDefault("ManufacturerName"));
                         
                         string displayLabel;
                         if (!string.IsNullOrWhiteSpace(friendlyName))
@@ -950,7 +948,6 @@ public class AntiFakeService : IAntiFakeService
                                 displayLabel, $"Panel year: {year}", $"BIOS year: {biosYear}",
                                 plausibleYear, TrustLevel.Low,
                                 $"EDID metadata only; reported panel age: {panelAge} years — not proof of factory origin"));
-                        }
                         }
                     }
                 }

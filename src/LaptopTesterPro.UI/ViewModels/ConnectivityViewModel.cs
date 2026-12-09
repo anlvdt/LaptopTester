@@ -797,53 +797,49 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             try
             {
                 // Check via WMI for Bluetooth adapter
-                using var searcher = new System.Management.ManagementObjectSearcher(
+                var btRows = NativeWmiClient.Query(
                     "SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%Bluetooth%' OR Description LIKE '%Bluetooth%'");
-                using var results = searcher.Get();
-                
+
                 string? bestAdapterName = null;
                 string? bestVersion = null;
                 bool foundEnabled = false;
-                
-                foreach (System.Management.ManagementObject obj in results)
+
+                foreach (var obj in btRows)
                 {
-                    using (obj)
+                    var name = obj.GetValueOrDefault("Name")?.ToString() ?? "";
+                    var status = obj.GetValueOrDefault("Status")?.ToString() ?? "";
+                    var configManagerErrorCode = obj.GetValueOrDefault("ConfigManagerErrorCode");
+
+                    if (!string.IsNullOrEmpty(name) && name.ToLower().Contains("bluetooth"))
                     {
-                        var name = obj["Name"]?.ToString() ?? "";
-                        var status = obj["Status"]?.ToString() ?? "";
-                        var configManagerErrorCode = obj["ConfigManagerErrorCode"];
-                        
-                        if (!string.IsNullOrEmpty(name) && name.ToLower().Contains("bluetooth"))
+                        // Skip generic entries, prefer actual adapter
+                        if (name.ToLower().Contains("enumerator") || name.ToLower().Contains("driver"))
+                            continue;
+
+                        var version = DetectBluetoothVersion(name);
+
+                        // Device is enabled if:
+                        // 1. Status is OK/Degraded with no error code, OR
+                        // 2. ConfigManagerErrorCode is 0 (working properly), OR
+                        // 3. Status is not explicitly "Error" or "Disabled"
+                        var errorCode = configManagerErrorCode != null ? Convert.ToUInt32(configManagerErrorCode) : 0;
+                        var isEnabled = errorCode == 0 ||
+                                       status == "OK" ||
+                                       status == "Degraded" ||
+                                       (!status.Contains("Error") && !status.Contains("Disabled") && status != "");
+
+                        // Prefer adapter with version info
+                        if (version.Contains("5.") || version.Contains("4."))
                         {
-                            // Skip generic entries, prefer actual adapter
-                            if (name.ToLower().Contains("enumerator") || name.ToLower().Contains("driver"))
-                                continue;
-                                
-                            var version = DetectBluetoothVersion(name);
-                            
-                            // Device is enabled if:
-                            // 1. Status is OK/Degraded with no error code, OR
-                            // 2. ConfigManagerErrorCode is 0 (working properly), OR
-                            // 3. Status is not explicitly "Error" or "Disabled"
-                            var errorCode = configManagerErrorCode != null ? (uint)configManagerErrorCode : 0;
-                            var isEnabled = errorCode == 0 || 
-                                           status == "OK" || 
-                                           status == "Degraded" ||
-                                           (!status.Contains("Error") && !status.Contains("Disabled") && status != "");
-                            
-                            // Prefer adapter with version info
-                            if (version.Contains("5.") || version.Contains("4."))
-                            {
-                                return (true, name, version, isEnabled);
-                            }
-                            
-                            // Keep track of best found
-                            if (bestAdapterName == null || isEnabled)
-                            {
-                                bestAdapterName = name;
-                                bestVersion = version;
-                                foundEnabled = isEnabled;
-                            }
+                            return (true, name, version, isEnabled);
+                        }
+
+                        // Keep track of best found
+                        if (bestAdapterName == null || isEnabled)
+                        {
+                            bestAdapterName = name;
+                            bestVersion = version;
+                            foundEnabled = isEnabled;
                         }
                     }
                 }
@@ -870,9 +866,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             // Fallback 2: check if Bluetooth radio exists
             try
             {
-                using var radioSearcher = new System.Management.ManagementObjectSearcher(
+                var radioResults = NativeWmiClient.Query(
                     "SELECT * FROM Win32_PnPEntity WHERE Service = 'BTHUSB' OR Service = 'BthEnum'");
-                using var radioResults = radioSearcher.Get();
                 if (radioResults.Count > 0)
                 {
                     return (true, "Bluetooth Radio", "Bluetooth", true);

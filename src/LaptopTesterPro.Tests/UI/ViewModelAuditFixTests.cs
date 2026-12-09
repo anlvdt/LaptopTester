@@ -364,4 +364,51 @@ public class ViewModelAuditFixTests
             src.Should().NotContain(".Dispatcher?.Invoke(", $"{file} must not block calling thread with synchronous Dispatcher?.Invoke");
         }
     }
+
+    [Fact]
+    public void CompareViewModel_LocalizesTestNameKeys_WhilePreservingSessionLookup()
+    {
+        var loc = new LocalizationService();
+        loc.SetLanguage("vi");
+        CompareViewModel.ResolveTestDisplayName(TestNames.Hardware, loc).Should().NotBe(TestNames.Hardware);
+        CompareViewModel.ResolveTestDisplayName("Custom Test", loc).Should().Be("Custom Test");
+
+        var saved = CompareData.Sessions.ToList();
+        try
+        {
+            CompareData.Sessions = new List<TestSession>
+            {
+                new()
+                {
+                    Id = "cmp-a",
+                    Results = new List<TestResultItem>
+                    {
+                        new() { TestName = TestNames.Hardware, Status = "Passed", Details = "CPU OK" },
+                        new() { TestName = TestNames.Storage, Status = "Passed", Details = "SSD OK" }
+                    }
+                },
+                new()
+                {
+                    Id = "cmp-b",
+                    Results = new List<TestResultItem>
+                    {
+                        new() { TestName = TestNames.Hardware, Status = "Warning", Details = "RAM OK" }
+                    }
+                }
+            };
+
+            var vm = new CompareViewModel(loc);
+            vm.HasSessions.Should().BeTrue();
+            vm.CompareRows.Should().HaveCount(2);
+            vm.CompareRows[0].TestName.Should().Be(loc.Get(TestNames.Hardware));
+            vm.CompareRows[0].Results.Should().HaveCount(2);
+            vm.CompareRows[0].Results[1].Status.Should().Be("Warning");
+            vm.CompareRows[1].TestName.Should().Be(loc.Get(TestNames.Storage));
+            vm.CompareRows[1].Results[1].Status.Should().Be("N/A");
+        }
+        finally
+        {
+            CompareData.Sessions = saved;
+        }
+    }
 }

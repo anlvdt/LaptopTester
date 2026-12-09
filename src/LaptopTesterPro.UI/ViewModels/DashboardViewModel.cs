@@ -46,6 +46,48 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [DllImport("kernel32.dll")]
     private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
 
+    private const int ENUM_CURRENT_SETTINGS = -1;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    private struct DEVMODE
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmDeviceName;
+        public short dmSpecVersion;
+        public short dmDriverVersion;
+        public short dmSize;
+        public short dmDriverExtra;
+        public int dmFields;
+        public int dmPositionX;
+        public int dmPositionY;
+        public int dmDisplayOrientation;
+        public int dmDisplayFixedOutput;
+        public short dmColor;
+        public short dmDuplex;
+        public short dmYResolution;
+        public short dmTTOption;
+        public short dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmFormName;
+        public short dmLogPixels;
+        public int dmBitsPerPel;
+        public int dmPelsWidth;
+        public int dmPelsHeight;
+        public int dmDisplayFlags;
+        public int dmDisplayFrequency;
+        public int dmICMMethod;
+        public int dmICMIntent;
+        public int dmMediaType;
+        public int dmDitherType;
+        public int dmReserved1;
+        public int dmReserved2;
+        public int dmPanningWidth;
+        public int dmPanningHeight;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Ansi)]
+    private static extern bool EnumDisplaySettings(string? lpszDeviceName, int iModeNum, ref DEVMODE lpDevMode);
+
     public bool IsWinPe => _winPe.IsWinPe;
 
     [ObservableProperty] private string _winPeBadgeText = "";
@@ -459,21 +501,33 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     {
         try
         {
-            using var searcher = new System.Management.ManagementObjectSearcher(
-                "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController");
-            using var results = searcher.Get();
-            foreach (System.Management.ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query(
+                "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController"))
             {
-                using (obj)
-                {
-                    var width = obj["CurrentHorizontalResolution"]?.ToString() ?? "0";
-                    var height = obj["CurrentVerticalResolution"]?.ToString() ?? "0";
-                    if (width != "0" && height != "0")
-                        return $"{width} x {height}";
-                }
+                var width = obj.GetValueOrDefault("CurrentHorizontalResolution")?.ToString() ?? "0";
+                var height = obj.GetValueOrDefault("CurrentVerticalResolution")?.ToString() ?? "0";
+                if (width != "0" && height != "0")
+                    return $"{width} x {height}";
             }
         }
         catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Display query error"); }
+
+        // Win32 fallback when WinPE lacks WMI video controller resolution
+        return TryGetDisplayResolutionWin32();
+    }
+
+    public static string TryGetDisplayResolutionWin32()
+    {
+        try
+        {
+            var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
+            if (EnumDisplaySettings(null, ENUM_CURRENT_SETTINGS, ref dm) &&
+                dm.dmPelsWidth > 0 && dm.dmPelsHeight > 0)
+            {
+                return $"{dm.dmPelsWidth} x {dm.dmPelsHeight}";
+            }
+        }
+        catch { /* best-effort Win32 display query */ }
         return "";
     }
 
@@ -481,18 +535,27 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     {
         try
         {
-            using var osSearcher = new System.Management.ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
-            using var results = osSearcher.Get();
-            foreach (System.Management.ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query("SELECT Caption FROM Win32_OperatingSystem"))
             {
-                using (obj)
-                {
-                    var caption = obj["Caption"]?.ToString() ?? "";
-                    return caption.Replace("Microsoft ", "").Trim();
-                }
+                var caption = obj.GetValueOrDefault("Caption")?.ToString() ?? "";
+                var cleaned = caption.Replace("Microsoft ", "").Trim();
+                if (!string.IsNullOrEmpty(cleaned))
+                    return cleaned;
             }
         }
         catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] OS query error"); }
+
+        // Registry fallback when WMI Win32_OperatingSystem is unavailable (e.g., minimal WinPE)
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            var productName = key?.GetValue("ProductName")?.ToString()?.Replace("Microsoft ", "").Trim();
+            if (!string.IsNullOrEmpty(productName))
+                return productName;
+        }
+        catch { /* ignore registry error */ }
+
         return "";
     }
 
@@ -531,31 +594,42 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     {
         try
         {
-            using var searcher = new System.Management.ManagementObjectSearcher(
-                "SELECT EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery");
-            using var results = searcher.Get();
-            bool hasBattery = false;
-            foreach (System.Management.ManagementObject obj in results)
+            foreach (var obj in NativeWmiClient.Query(
+                "SELECT EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery"))
             {
-                using (obj)
+                var charge = obj.GetValueOrDefault("EstimatedChargeRemaining")?.ToString() ?? "0";
+                var status = Convert.ToInt32(obj.GetValueOrDefault("BatteryStatus") ?? 0);
+                var statusText = status == 2 ? ChargingText : BatteryText;
+
+                if (healthPercent.HasValue && healthPercent.Value > 0)
                 {
-                    hasBattery = true;
-                    var charge = obj["EstimatedChargeRemaining"]?.ToString() ?? "0";
-                    var status = Convert.ToInt32(obj["BatteryStatus"] ?? 0);
-                    var statusText = status == 2 ? ChargingText : BatteryText;
-                    
-                    if (healthPercent.HasValue && healthPercent.Value > 0)
-                    {
-                        var wearPercent = 100 - healthPercent.Value;
-                        return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
-                    }
-                    return $"{charge}% ({statusText})";
+                    var wearPercent = 100 - healthPercent.Value;
+                    return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
                 }
+                return $"{charge}% ({statusText})";
             }
-            if (!hasBattery) return NoBatteryText;
         }
         catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Battery query error"); }
-        return "";
+
+        // Win32 fallback via GetSystemPowerStatus (works on WinPE even if Win32_Battery is absent)
+        if (GetSystemPowerStatus(out var powerStatus))
+        {
+            if ((powerStatus.BatteryFlag & 128) != 0)
+                return NoBatteryText;
+
+            if (powerStatus.BatteryLifePercent <= 100)
+            {
+                var statusText = powerStatus.ACLineStatus == 1 ? ChargingText : BatteryText;
+                if (healthPercent.HasValue && healthPercent.Value > 0)
+                {
+                    var wearPercent = 100 - healthPercent.Value;
+                    return $"{powerStatus.BatteryLifePercent}% ({statusText}) · {WearText}: {wearPercent:F0}%";
+                }
+                return $"{powerStatus.BatteryLifePercent}% ({statusText})";
+            }
+        }
+
+        return NoBatteryText;
     }
 
     public void Dispose()

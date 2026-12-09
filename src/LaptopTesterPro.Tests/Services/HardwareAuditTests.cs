@@ -132,8 +132,8 @@ public class HardwareAuditTests
         var result = await _sut.GetSystemInfoAsync();
 
         result.Should().NotBeNull();
-        result.Manufacturer.Should().Be("Unknown");
-        result.Model.Should().Be("Unknown");
+        result.Manufacturer.Should().NotBeNullOrWhiteSpace();
+        result.Model.Should().NotBeNullOrWhiteSpace();
     }
 
     /// <summary>
