@@ -7,22 +7,23 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <!-- Version first so $(Version) expands in AssemblyName / Product -->
-    <Version>3.9.3</Version>
-    <FileVersion>3.9.3.0</FileVersion>
-    <InformationalVersion>3.9.3</InformationalVersion>
-    <!-- Versioned exe: LaptopTester-v3.8.6.exe (auto-update finds LaptopTester*.exe) -->
+    <Version>4.0.0</Version>
+    <FileVersion>4.0.0.0</FileVersion>
+    <InformationalVersion>4.0.0</InformationalVersion>
+    <!-- Versioned exe: LaptopTester-v4.0.0.exe (auto-update finds LaptopTester*.exe) -->
     <AssemblyName>LaptopTester-v$(Version)</AssemblyName>
     <Product>LaptopTester v$(Version)</Product>
     <AssemblyTitle>LaptopTester v$(Version)</AssemblyTitle>
     <Description>Portable open-source (GPL-3.0) laptop hardware diagnostic tool (CPU, battery, storage, sensors).</Description>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
-    <Company>anlvdt</Company>
-    <Authors>anlvdt</Authors>
-    <Copyright>Copyright © anlvdt</Copyright>
+    <Authors>Lê Ẩn (anlvdt)</Authors>
+    <Company>Lê Ẩn</Company>
+    <Copyright>Copyright © Lê Ẩn (anlvdt)</Copyright>
+    <RepositoryUrl>https://github.com/anlvdt/LaptopTester</RepositoryUrl>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
-    <!-- Bundle Content/Assets + native deps into the single-file exe -->
-    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <SatelliteResourceLanguages>en;vi</SatelliteResourceLanguages>
+    <PublishReadyToRun>false</PublishReadyToRun>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <!-- Customer builds: no PDB next to exe -->
@@ -39,7 +40,6 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <PackageReference Include="ModernWpfUI" Version="0.9.6" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
     <PackageReference Include="Serilog" Version="4.2.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
@@ -50,19 +50,44 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Bundled into single-file via IncludeAllContentForSelfExtract -->
-    <Content Include="Assets\**" Exclude="Assets\app-icon.ico">
+    <Content Include="Assets\**" Exclude="Assets\app-icon.ico;Assets\**\*.ps1;Assets\**\*.svg;Assets\**\AlbumArtSmall.jpg;Assets\**\Folder.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Battery stress test files from Duy Luân's laptop_battery_test repo -->
-    <Content Include="Assets\TestFiles\Office\**">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
-    </Content>
-  </ItemGroup>
+  <Target Name="PruneExtraQuestPdfFonts" AfterTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_PruneLatoFonts Include="@(_NoneWithTargetPath)"
+                       Condition="$([System.String]::Copy('%(_NoneWithTargetPath.TargetPath)').StartsWith('LatoFont\', System.StringComparison.OrdinalIgnoreCase))
+                                  AND '%(_NoneWithTargetPath.Extension)' == '.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-Regular.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-Bold.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-SemiBold.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-Italic.ttf'" />
+      <_NoneWithTargetPath Remove="@(_PruneLatoFonts)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PruneExtraQuestPdfFontsFromPublish"
+          AfterTargets="ComputeResolvedFilesToPublishList"
+          BeforeTargets="_ComputeFilesToBundle;_HandleFileConflictsForPublish">
+    <ItemGroup>
+      <_PruneLatoPublish Include="@(ResolvedFileToPublish)"
+                         Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('LatoFont\', System.StringComparison.OrdinalIgnoreCase))
+                                    AND '%(ResolvedFileToPublish.Extension)' == '.ttf'
+                                    AND '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' != 'Lato-Regular.ttf'
+                                    AND '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' != 'Lato-Bold.ttf'
+                                    AND '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' != 'Lato-SemiBold.ttf'
+                                    AND '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' != 'Lato-Italic.ttf'" />
+      <ResolvedFileToPublish Remove="@(_PruneLatoPublish)" />
+    </ItemGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('LatoFont\', System.StringComparison.OrdinalIgnoreCase))">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
 </Project>

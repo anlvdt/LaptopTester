@@ -395,19 +395,25 @@ public class GameCompatibilityService : IGameCompatibilityService
         if (name.Contains("A310")) return 3000;
         
         // Intel Integrated
+        if (name.Contains("ARC 140V")) return 4500;
+        if (name.Contains("ARC 130V")) return 4000;
         if (name.Contains("IRIS XE")) return 2500;
         if (name.Contains("IRIS PLUS")) return 1500;
-        if (name.Contains("UHD 7")) return 1200;
-        if (name.Contains("UHD 6")) return 1000;
-        if (name.Contains("UHD")) return 800;
-        if (name.Contains("HD 6")) return 600;
-        if (name.Contains("HD 5")) return 400;
-        if (name.Contains("HD 4")) return 300;
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\bUHD\s+(?:GRAPHICS\s+)?7\d{2}\b")) return 1200;
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\bUHD\s+(?:GRAPHICS\s+)?6\d{2}\b")) return 1000;
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\bUHD\b")) return 800;
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\bHD\s+(?:GRAPHICS\s+)?6\d{2,3}\b")) return 600;
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\bHD\s+(?:GRAPHICS\s+)?5\d{2,3}\b")) return 400;
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\bHD\s+(?:GRAPHICS\s+)?4\d{2,3}\b")) return 300;
+        if (name.Contains("HD GRAPHICS")) return 400;
         
         // AMD Integrated
+        if (name.Contains("RADEON 890M")) return 5000;
+        if (name.Contains("RADEON 880M")) return 4500;
         if (name.Contains("RADEON 780M")) return 4000;
         if (name.Contains("RADEON 760M")) return 3500;
         if (name.Contains("RADEON 680M")) return 3000;
+        if (name.Contains("RADEON 660M")) return 2500;
         if (name.Contains("RADEON VEGA")) return 1500;
         if (name.Contains("RADEON GRAPHICS")) return 1200;
         

@@ -1,25 +1,27 @@
 using System.Text;
-using System.Text.Json;
 using LaptopTesterPro.Core.Models;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 
 namespace LaptopTesterPro.Core.Services;
 
 public partial class ReportService
 {
-
     private string GenerateHtmlReport(
         FullTestReport report,
         string? notes,
         bool watermark = false,
         CpuInfo? cpuInfo = null,
-        RamInfo? ramInfo = null)
+        RamInfo? ramInfo = null,
+        bool blackAndWhite = false)
     {
+        var palette = ReportPalette.Get(blackAndWhite);
         var passRate = CalculatePassRate(report);
         var overallStatus = GetOverallStatus(report, passRate);
-        var statusColor = GetOverallStatusColor(report, passRate);
+        var statusColor = GetOverallStatusColor(report, passRate, palette);
+        var passRateColor = passRate >= VerdictBands.GoodMin
+            ? palette.Success
+            : passRate >= VerdictBands.PoorMin
+                ? palette.Warning
+                : palette.Error;
 
         var cpuHtml = cpuInfo != null
             ? $"<div class=\"device-item\"><span class=\"label\">CPU:</span><span class=\"value\">{EscapeHtml(cpuInfo.Name)}</span></div>"
@@ -29,6 +31,9 @@ public partial class ReportService
         {
             ramHtml = $"<div class=\"device-item\"><span class=\"label\">RAM:</span><span class=\"value\">{EscapeHtml(FormatRamSummary(ramInfo))}</span></div>";
         }
+
+        var generatedLabel = _localization.CurrentLanguage == "en" ? "Report generated" : "Báo cáo tạo lúc";
+        var footerHtml = BuildHtmlFooterLinks($"{generatedLabel} {report.GeneratedAt:dd/MM/yyyy HH:mm}", palette);
 
         var sb = new StringBuilder();
         sb.AppendLine($@"<!DOCTYPE html>
@@ -40,9 +45,9 @@ public partial class ReportService
 <style>
 * {{ margin: 0; padding: 0; box-sizing: border-box; }}
 body {{ 
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; 
-    background: #fff; 
-    color: {ReportColors.Text}; 
+    font-family: 'Lato', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; 
+    background: {palette.Surface}; 
+    color: {palette.Text}; 
     line-height: 1.5;
     font-size: 14px;
 }}
@@ -54,17 +59,17 @@ body {{
     justify-content: space-between;
     align-items: center;
     padding-bottom: 20px;
-    border-bottom: 2px solid {ReportColors.Text};
+    border-bottom: 2px solid {palette.Text};
     margin-bottom: 24px;
     gap: 16px;
 }}
 .header-brand {{ display: flex; align-items: center; gap: 12px; }}
 .header-brand .brand-logo {{ width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }}
 .header-left h1 {{ font-size: 20px; font-weight: 700; margin-bottom: 4px; }}
-.header-left .subtitle {{ font-size: 12px; color: {ReportColors.TextMuted}; }}
+.header-left .subtitle {{ font-size: 12px; color: {palette.TextMuted}; }}
 .header-right {{ text-align: right; }}
 .header-right .date {{ font-size: 13px; }}
-.header-right .serial {{ font-size: 11px; color: {ReportColors.TextMuted}; }}
+.header-right .serial {{ font-size: 11px; color: {palette.TextMuted}; }}
 
 /* Device Info */
 .device-info {{
@@ -73,7 +78,7 @@ body {{
 .device-info h2 {{
     font-size: 12px;
     font-weight: 600;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
@@ -84,16 +89,16 @@ body {{
     gap: 8px 24px;
 }}
 .device-item {{ display: flex; gap: 8px; font-size: 13px; }}
-.device-item .label {{ color: {ReportColors.TextMuted}; }}
+.device-item .label {{ color: {palette.TextMuted}; }}
 .device-item .value {{ font-weight: 500; }}
 
 /* Summary Box */
 .summary {{
-    border: 1px solid {ReportColors.Border};
+    border: 1px solid {palette.Border};
     margin-bottom: 24px;
 }}
 .summary-header {{
-    background: {ReportColors.Background};
+    background: {palette.Background};
     padding: 16px 20px;
     display: flex;
     justify-content: space-between;
@@ -103,7 +108,7 @@ body {{
 .summary-header .pass-rate {{
     font-size: 16px;
     font-weight: 700;
-    color: {(passRate >= VerdictBands.GoodMin ? ReportColors.Success : passRate >= VerdictBands.PoorMin ? ReportColors.Warning : ReportColors.Error)};
+    color: {passRateColor};
 }}
 .summary-header .status {{
     font-size: 18px;
@@ -117,16 +122,16 @@ body {{
     font-size: 13px;
 }}
 .summary-stats .stat {{ display: flex; align-items: center; gap: 6px; }}
-.summary-stats .passed {{ color: {ReportColors.Success}; }}
-.summary-stats .warning {{ color: {ReportColors.Warning}; }}
-.summary-stats .failed {{ color: {ReportColors.Error}; }}
+.summary-stats .passed {{ color: {palette.Success}; }}
+.summary-stats .warning {{ color: {palette.Warning}; }}
+.summary-stats .failed {{ color: {palette.Error}; }}
 
 /* Test Table */
 .test-section {{ margin-bottom: 24px; }}
 .test-section h2 {{
     font-size: 12px;
     font-weight: 600;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
@@ -137,27 +142,27 @@ body {{
     font-size: 13px;
 }}
 .test-table th {{
-    background: {ReportColors.Background};
-    border: 1px solid {ReportColors.Border};
+    background: {palette.Background};
+    border: 1px solid {palette.Border};
     padding: 10px 12px;
     text-align: left;
     font-weight: 600;
     font-size: 12px;
 }}
 .test-table td {{
-    border: 1px solid {ReportColors.Border};
+    border: 1px solid {palette.Border};
     padding: 10px 12px;
     vertical-align: top;
 }}
-.test-table tr:hover td {{ background: {ReportColors.Background}; }}
-.test-table .num {{ width: 40px; text-align: center; color: {ReportColors.TextMuted}; }}
+.test-table tr:hover td {{ background: {palette.Background}; }}
+.test-table .num {{ width: 40px; text-align: center; color: {palette.TextMuted}; }}
 .test-table .name {{ font-weight: 500; }}
 .test-table .status {{ white-space: nowrap; }}
-.test-table .status.passed {{ color: {ReportColors.Success}; }}
-.test-table .status.warning {{ color: {ReportColors.Warning}; }}
-.test-table .status.failed {{ color: {ReportColors.Error}; }}
-.test-table .status.notstarted, .test-table .status.skipped {{ color: {ReportColors.Neutral}; }}
-.test-table .details {{ color: {ReportColors.TextSecondary}; font-size: 12px; }}
+.test-table .status.passed {{ color: {palette.Success}; }}
+.test-table .status.warning {{ color: {palette.Warning}; }}
+.test-table .status.failed {{ color: {palette.Error}; }}
+.test-table .status.notstarted, .test-table .status.skipped {{ color: {palette.Neutral}; }}
+.test-table .details {{ color: {palette.TextSecondary}; font-size: 12px; }}
 
 /* Notes */
 .notes {{
@@ -166,14 +171,14 @@ body {{
 .notes h2 {{
     font-size: 12px;
     font-weight: 600;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
 }}
 .notes-content {{
-    border: 1px solid {ReportColors.Border};
-    background: {ReportColors.Background};
+    border: 1px solid {palette.Border};
+    background: {palette.Background};
     padding: 16px;
     font-size: 13px;
     line-height: 1.6;
@@ -184,17 +189,18 @@ body {{
 .footer {{
     margin-top: 32px;
     padding-top: 16px;
-    border-top: 1px solid {ReportColors.Border};
+    border-top: 1px solid {palette.Border};
     font-size: 11px;
-    color: {ReportColors.TextMuted};
+    color: {palette.TextMuted};
     text-align: center;
 }}
 
 /* Print Styles */
 @media print {{
-    body {{ font-size: 12px; }}
+    body {{ font-size: 12px; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
     .page {{ max-width: 100%; padding: 20px; }}
     .test-table tr:hover td {{ background: transparent; }}
+    a {{ color: #000 !important; text-decoration: underline; }}
 }}
 
 @media (max-width: 600px) {{
@@ -305,7 +311,7 @@ body {{
         sb.AppendLine($@"
     <!-- Footer -->
     <div class=""footer"">
-        {EscapeHtml(ReportFooterBrand)} • {(_localization.CurrentLanguage == "en" ? "Report generated" : "Báo cáo tạo lúc")} {report.GeneratedAt:dd/MM/yyyy HH:mm}
+        {footerHtml}
     </div>
 </div>
 </body>

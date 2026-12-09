@@ -51,5 +51,6 @@ public record ShopCheckoutSession(
     string VerdictBand,
     string VerdictBrushKey,
     IReadOnlyList<string> RiskBullets,
-    IReadOnlyList<string> ModuleErrors
+    IReadOnlyList<string> ModuleErrors,
+    StorageHealthInfo? Storage = null
 );

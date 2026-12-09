@@ -4,7 +4,11 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <UseWindowsForms Condition="'$(TargetFramework)' == 'net8.0-windows'">true</UseWindowsForms>
+    <Version>4.0.0</Version>
+    <Authors>Lê Ẩn (anlvdt)</Authors>
+    <Company>Lê Ẩn</Company>
+    <Copyright>Copyright © Lê Ẩn (anlvdt)</Copyright>
+    <RepositoryUrl>https://github.com/anlvdt/LaptopTester</RepositoryUrl>
     <NoWarn>$(NoWarn);NU1603;IL3000</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
@@ -15,13 +19,9 @@
 
   <ItemGroup>
     <PackageReference Include="ComputeSharp" Version="3.2.0" />
-
-    <PackageReference Include="Hardware.Info" Version="101.1.1" />
     <PackageReference Include="Krugertech.IO.Smart" Version="1.0.3" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
     <PackageReference Include="NAudio" Version="2.2.1" />
-    <PackageReference Include="OpenCvSharp4" Version="4.9.0.20240103" />
-    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.9.0.20240103" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <!-- 2026.7+ includes win-arm64 native (QuestPdfSkia); 2024.x only win-x64/x86 -->
     <PackageReference Include="QuestPDF" Version="2026.7.2" />
@@ -35,6 +35,9 @@
     <EmbeddedResource Include="Resources\usb.ids" LogicalName="usb.ids" />
     <EmbeddedResource Include="Resources\logo-mark-64.png" LogicalName="logo-mark-64.png" />
     <EmbeddedResource Include="Resources\logo-mark-256.png" LogicalName="logo-mark-256.png" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)questpdf\2026.7.2\LatoFont\Lato-Regular.ttf"
+                      LogicalName="Lato-Regular.ttf"
+                      Condition="Exists('$(NuGetPackageRoot)questpdf\2026.7.2\LatoFont\Lato-Regular.ttf')" />
   </ItemGroup>
   <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
     <!-- ComputeSharp source generator requires Windows SDK to emit IComputeShaderDescriptor implementations.
@@ -57,5 +60,18 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LaptopTesterPro.Tests" />
   </ItemGroup>
+
+  <Target Name="PruneExtraQuestPdfFonts" AfterTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_PruneLatoFonts Include="@(_NoneWithTargetPath)"
+                       Condition="$([System.String]::Copy('%(_NoneWithTargetPath.TargetPath)').StartsWith('LatoFont\', System.StringComparison.OrdinalIgnoreCase))
+                                  AND '%(_NoneWithTargetPath.Extension)' == '.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-Regular.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-Bold.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-SemiBold.ttf'
+                                  AND '%(_NoneWithTargetPath.Filename)%(_NoneWithTargetPath.Extension)' != 'Lato-Italic.ttf'" />
+      <_NoneWithTargetPath Remove="@(_PruneLatoFonts)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

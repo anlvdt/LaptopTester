@@ -499,4 +499,73 @@ public class QuickTestWizardViewModelTests
         sut.RamInfo.Should().Be("16 GB");
         sut.RamInfo.Should().NotContain("0 MHz");
     }
+
+    [Fact]
+    public async Task RunStep1HardwareAsync_SelectsDiscretePrimaryGpuOnHybridLaptop()
+    {
+        _hwMock.Setup(h => h.GetSystemInfoAsync()).ReturnsAsync(new SystemInfo("Lenovo", "Legion 5", "SN", "1.0", "Win11"));
+        _hwMock.Setup(h => h.GetCpuInfoAsync()).ReturnsAsync(new CpuInfo("Core i7-13700H", "Intel", 14, 20, 4800, "x64"));
+        _hwMock.Setup(h => h.GetRamInfoAsync()).ReturnsAsync(new RamInfo(16L * 1024 * 1024 * 1024, 4800, "DDR5", 2, "DDR5"));
+        _hwMock.Setup(h => h.GetStorageInfoAsync()).ReturnsAsync(new List<StorageInfo>());
+        _hwMock.Setup(h => h.GetGpuInfoAsync()).ReturnsAsync(new List<GpuInfo>
+        {
+            new("Intel(R) Iris(R) Xe Graphics", "Intel", 1024L * 1024 * 1024, "31.0"),
+            new("NVIDIA GeForce RTX 4060 Laptop GPU", "NVIDIA", 8L * 1024 * 1024 * 1024, "551.86")
+        });
+
+        using var sut = CreateSut();
+        var method = typeof(QuickTestWizardViewModel).GetMethod(
+            "RunStep1HardwareAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        method.Should().NotBeNull();
+
+        await (Task)method!.Invoke(sut, new object[] { CancellationToken.None })!;
+
+        sut.GpuName.Should().Contain("NVIDIA GeForce RTX 4060 Laptop GPU");
+    }
+
+    [Fact]
+    public async Task RunStep2StorageAsync_MatchesCDriveWithColon_AndMapsCannotReadSmartToWarning()
+    {
+        _storageMock.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo>
+            {
+                new("C:", "OS SSD", "NVMe", 512L * 1024 * 1024 * 1024, 200L * 1024 * 1024 * 1024, "NTFS")
+            });
+        _storageMock.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("C:", 0, 0, 0, "Cannot read"));
+
+        using var sut = CreateSut(storageService: _storageMock.Object);
+        var method = typeof(QuickTestWizardViewModel).GetMethod(
+            "RunStep2StorageAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        method.Should().NotBeNull();
+
+        await (Task)method!.Invoke(sut, new object[] { CancellationToken.None })!;
+
+        sut.StorageStatus.Should().Be("Warning");
+        sut.StorageResult.Should().Contain("quickTest.storage.cannotReadSmart");
+    }
+
+    [Fact]
+    public async Task RunStep2StorageAsync_RealFailingSmartTelemetry_MapsToFailed()
+    {
+        _storageMock.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo>
+            {
+                new("C:", "OS SSD", "NVMe", 512L * 1024 * 1024 * 1024, 200L * 1024 * 1024 * 1024, "NTFS")
+            });
+        _storageMock.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("C:", 0, 48, 15000, "Critical"));
+
+        using var sut = CreateSut(storageService: _storageMock.Object);
+        var method = typeof(QuickTestWizardViewModel).GetMethod(
+            "RunStep2StorageAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        method.Should().NotBeNull();
+
+        await (Task)method!.Invoke(sut, new object[] { CancellationToken.None })!;
+
+        sut.StorageStatus.Should().Be("Failed");
+    }
 }

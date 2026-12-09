@@ -10,6 +10,8 @@ public static class VerdictBands
     public const int GoodMin = 80;
     public const int FairMin = 60;
     public const int PoorMin = 40;
+    public const int CriticalScoreCeiling = PoorMin - 1; // 39 — critical failure numeric ceiling
+    public const int PoorScoreCeiling = FairMin - 1;     // 59 — poor/moderate floor ceiling
     public const double InsufficientCompletionPercent = 50;
 
     public const string ColorGood = "#16A34A";
@@ -109,5 +111,46 @@ public static class VerdictBands
         if (healthPercent >= 60)
             return "Warning";
         return "Failed";
+    }
+
+    public static string EvaluateStorageHealthStatus(int healthPercent, string? status = null)
+    {
+        if (IsStorageUnavailableStatus(status, healthPercent))
+            return "Warning";
+        if (IsStorageCriticalStatus(status) || healthPercent < 50)
+            return "Failed";
+        if (healthPercent >= 80)
+            return "Passed";
+        return "Warning";
+    }
+
+    public static bool IsStorageUnavailableStatus(string? status, int healthPercent)
+    {
+        if (string.Equals(status, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "Cannot read", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "Unknown", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return healthPercent <= 0 && !IsStorageCriticalStatus(status);
+    }
+
+    public static bool IsStorageCriticalStatus(string? status) =>
+        !string.IsNullOrWhiteSpace(status) &&
+        (status.Equals("Unhealthy", StringComparison.OrdinalIgnoreCase) ||
+         status.Contains("Critical", StringComparison.OrdinalIgnoreCase) ||
+         status.Equals("Bad", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Enforces a numeric score ceiling when a critical module failure occurs,
+    /// ensuring high weighted averages never conceal fatal hardware defects.
+    /// </summary>
+    public static int ApplyCriticalFloorCap(int rawScore, bool hasCriticalFailure, bool hasPoorFloor = false)
+    {
+        var clamped = Math.Clamp(rawScore, 0, 100);
+        if (hasCriticalFailure)
+            return Math.Min(clamped, CriticalScoreCeiling);
+        if (hasPoorFloor)
+            return Math.Min(clamped, PoorScoreCeiling);
+        return clamped;
     }
 }

@@ -26,6 +26,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsDeviceHub))]
     [NotifyPropertyChangedFor(nameof(IsReport))]
     [NotifyPropertyChangedFor(nameof(IsHistory))]
+    [NotifyPropertyChangedFor(nameof(IsSettings))]
     [NotifyPropertyChangedFor(nameof(CurrentPageTitle))]
     [NotifyPropertyChangedFor(nameof(BreadcrumbText))]
     [NotifyPropertyChangedFor(nameof(PageUsageHint))]
@@ -36,11 +37,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool _canGoBack;
 
     public bool IsDashboard => CurrentPage == NavigationPages.Dashboard;
-    public bool IsWorkflowSelection => CurrentPage == NavigationPages.WorkflowSelection;
-    public bool IsHardwareHub => CurrentPage == NavigationPages.HardwareHub;
-    public bool IsDeviceHub => CurrentPage == NavigationPages.DeviceHub;
+    public bool IsWorkflowSelection => CurrentPage is NavigationPages.WorkflowSelection
+        or "ShopCheckout" or NavigationPages.QuickTest or "Physical" or "ActiveWorkflow";
+    public bool IsHardwareHub => CurrentPage is NavigationPages.HardwareHub
+        or "Hardware" or "AntiFake" or "BIOS" or "Battery" or "Storage" or "Benchmark"
+        or "Temperature" or "DriverHealth" or "StartupAudit" or "GameCompatibility"
+        or "CpuThrottle" or "ChargerTest";
+    public bool IsDeviceHub => CurrentPage is NavigationPages.DeviceHub
+        or "Keyboard" or "Touchpad" or "Camera" or "Microphone" or "Speaker"
+        or "Display" or "USB" or "Connectivity" or "License";
     public bool IsReport => CurrentPage == NavigationPages.Report;
-    public bool IsHistory => CurrentPage == NavigationPages.History;
+    public bool IsHistory => CurrentPage is NavigationPages.History or "Compare";
+    public bool IsSettings => CurrentPage == NavigationPages.Settings;
 
     /// <summary>Localized title for status bar / orientation (UX-05).</summary>
     public string CurrentPageTitle => ResolvePageTitle(CurrentPage);
@@ -330,7 +338,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 => ResolvePageTitle(NavigationPages.DeviceHub),
             "ShopCheckout" or "QuickTest" or "Physical" or "ActiveWorkflow"
                 => ResolvePageTitle(NavigationPages.WorkflowSelection),
-            "Settings" or "Compare"
+            "Compare"
+                => ResolvePageTitle(NavigationPages.History),
+            "Settings"
                 => ResolvePageTitle(NavigationPages.Dashboard),
             _ => null
         };
@@ -667,6 +677,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void RunAutoTest()
     {
         NavigateTo("Report");
+    }
+
+    [RelayCommand]
+    private void OpenUrl(string? url)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+            UrlHelper.OpenUrl(url);
     }
 
     private object? GetViewModelForPage(string page)

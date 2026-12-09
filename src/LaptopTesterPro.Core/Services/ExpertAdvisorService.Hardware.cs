@@ -734,6 +734,15 @@ public partial class ExpertAdvisorService
 
     #region Lid / Hinge Sensor Detection
     /// <summary>
+    /// Detect lid sensor, accelerometer (for convertibles), and hinge reliability off-thread.
+    /// </summary>
+    public static Task<LidSensorInfo> DetectLidSensorAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.Run(DetectLidSensor, cancellationToken);
+    }
+
+    /// <summary>
     /// Detect lid sensor, accelerometer (for convertibles), and hinge reliability.
     /// </summary>
     public static LidSensorInfo DetectLidSensor()
@@ -762,20 +771,24 @@ public partial class ExpertAdvisorService
         {
             // Check for accelerometer/gyroscope via WMI (convertible detection)
             using var searcher = new System.Management.ManagementObjectSearcher(
-                "SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%Accelerometer%' OR Name LIKE '%Gyroscope%' OR Name LIKE '%Sensor Hub%'");
-            var results = searcher.Get();
+                "SELECT DeviceID FROM Win32_PnPEntity WHERE Name LIKE '%Accelerometer%' OR Name LIKE '%Gyroscope%' OR Name LIKE '%Sensor Hub%'");
+            using var results = searcher.Get();
             hasAccelerometer = results.Count > 0;
             
             // Check for convertible/tablet mode capability
             using var chassisSearcher = new System.Management.ManagementObjectSearcher(
-                "SELECT * FROM Win32_SystemEnclosure");
-            foreach (System.Management.ManagementObject obj in chassisSearcher.Get())
+                "SELECT ChassisTypes FROM Win32_SystemEnclosure");
+            using var chassisResults = chassisSearcher.Get();
+            foreach (System.Management.ManagementObject obj in chassisResults)
             {
-                var types = obj["ChassisTypes"] as ushort[];
-                if (types != null)
+                using (obj)
                 {
-                    // Type 31 = Convertible, 32 = Detachable
-                    isConvertible = types.Any(t => t == 31 || t == 32);
+                    var types = obj["ChassisTypes"] as ushort[];
+                    if (types != null)
+                    {
+                        // Type 31 = Convertible, 32 = Detachable
+                        isConvertible = types.Any(t => t == 31 || t == 32);
+                    }
                 }
             }
         }

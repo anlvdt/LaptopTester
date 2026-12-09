@@ -9,6 +9,7 @@ namespace LaptopTesterPro.Core.Services;
 public class WorkflowService : IWorkflowService
 {
     private const string StateFileName = "workflow_state.json";
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string _stateFilePath;
     private readonly object _stateLock = new();
     private WorkflowProgress? _currentProgress;
@@ -20,14 +21,14 @@ public class WorkflowService : IWorkflowService
     public event EventHandler<WorkflowCompletedEventArgs>? WorkflowCompleted;
     public event EventHandler? WorkflowCancelled;
 
-    public WorkflowService()
+    public WorkflowService(IAppDataPathResolver? pathResolver = null)
     {
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LaptopTesterPro"
-        );
-        Directory.CreateDirectory(appDataPath);
-        _stateFilePath = Path.Combine(appDataPath, StateFileName);
+        var resolver = pathResolver ?? AppDataPathResolver.Current;
+        var appDataPath = resolver.GetWritableDataDirectory();
+        if (!string.IsNullOrEmpty(appDataPath) && AppDataPathResolver.TryCreateDirectory(appDataPath))
+            _stateFilePath = Path.Combine(appDataPath, StateFileName);
+        else
+            _stateFilePath = string.Empty;
     }
 
     public WorkflowDefinition GetWorkflow(WorkflowType type)
@@ -139,7 +140,7 @@ public class WorkflowService : IWorkflowService
         {
             try
             {
-                if (!File.Exists(_stateFilePath)) return false;
+                if (string.IsNullOrEmpty(_stateFilePath) || !File.Exists(_stateFilePath)) return false;
 
                 var json = File.ReadAllText(_stateFilePath);
                 var state = JsonSerializer.Deserialize<WorkflowStateDto>(json);
@@ -180,7 +181,7 @@ public class WorkflowService : IWorkflowService
 
     private void SaveWorkflowStateLocked()
     {
-        if (_currentProgress == null) return;
+        if (_currentProgress == null || string.IsNullOrEmpty(_stateFilePath)) return;
 
         try
         {
@@ -199,7 +200,11 @@ public class WorkflowService : IWorkflowService
                 }).ToList()
             };
 
-            var json = JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true });
+            var dir = Path.GetDirectoryName(_stateFilePath);
+            if (!string.IsNullOrEmpty(dir))
+                AppDataPathResolver.TryCreateDirectory(dir);
+
+            var json = JsonSerializer.Serialize(state, JsonOptions);
             var tempPath = _stateFilePath + ".tmp";
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, _stateFilePath, overwrite: true);
@@ -212,6 +217,7 @@ public class WorkflowService : IWorkflowService
 
     private void ClearWorkflowStateLocked()
     {
+        if (string.IsNullOrEmpty(_stateFilePath)) return;
         try
         {
             if (File.Exists(_stateFilePath))

@@ -58,8 +58,8 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         AdapterAssessmentText = _loc.Get("charger.needData") ?? "";
         ChargingStatusText = _loc.Get("charger.notPlugged") ?? "";
 
-        _batteryCapacityWh = _chargerService.GetBatteryCapacityWh();
-        UpdatePowerStatus();
+        // Offload initial WMI battery capacity & power status probes off the UI thread
+        _ = InitializePowerStatusAsync();
 
         // Auto-update every 2 seconds (poll WMI off UI thread)
         _autoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -68,6 +68,51 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     }
 
     private string L(string key) => _loc.Get(key) ?? key;
+
+    private async Task InitializePowerStatusAsync()
+    {
+        if (_disposed) return;
+
+        try
+        {
+            var (capacityWh, power) = await Task.Run(() =>
+            {
+                var capacity = _chargerService.GetBatteryCapacityWh();
+                var status = _chargerService.GetPowerStatus();
+                return (capacity, status);
+            });
+
+            if (_disposed) return;
+            _batteryCapacityWh = capacityWh;
+
+            await RunOnUiAsync(() => ApplyPowerStatus(power));
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Charger] Initial power status unavailable");
+        }
+    }
+
+    private async Task RunOnUiAsync(Action action)
+    {
+        if (_disposed) return;
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            await dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed) action();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            action();
+        }
+    }
 
     private async Task PollPowerStatusAsync()
     {
@@ -79,21 +124,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             var power = await Task.Run(() => _chargerService.GetPowerStatus());
             if (_disposed) return;
 
-            var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher != null &&
-                !dispatcher.HasShutdownStarted &&
-                !dispatcher.HasShutdownFinished &&
-                !dispatcher.CheckAccess())
-            {
-                await dispatcher.InvokeAsync(() =>
-                {
-                    if (!_disposed) ApplyPowerStatus(power);
-                });
-            }
-            else if (dispatcher == null || dispatcher.CheckAccess())
-            {
-                ApplyPowerStatus(power);
-            }
+            await RunOnUiAsync(() => ApplyPowerStatus(power));
         }
         catch (Exception ex)
         {
@@ -103,16 +134,6 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         {
             Interlocked.Exchange(ref _pollBusy, 0);
         }
-    }
-
-    private void UpdatePowerStatus()
-    {
-        try
-        {
-            var power = _chargerService.GetPowerStatus();
-            ApplyPowerStatus(power);
-        }
-        catch (Exception ex) { Serilog.Log.Debug(ex, "[Charger] Power status unavailable"); }
     }
 
     private void ApplyPowerStatus(ChargerPowerStatus power)
@@ -206,11 +227,13 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void StartTest()
+    private async Task StartTestAsync()
     {
-        if (IsTesting) return;
+        if (_disposed || IsTesting) return;
 
-        var power = _chargerService.GetPowerStatus();
+        var power = await Task.Run(() => _chargerService.GetPowerStatus());
+        if (_disposed || IsTesting) return;
+
         ApplyPowerStatus(power);
         if (!power.HasBattery)
         {

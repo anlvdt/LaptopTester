@@ -60,7 +60,7 @@ internal static class ServiceCollectionExtensions
     // ─── Storage & Power ─────────────────────────────────────────────────────
     internal static IServiceCollection AddStoragePowerServices(this IServiceCollection services)
     {
-        services.AddSingleton<IStorageTestService, StorageTestService>();
+        services.AddSingleton<IStorageTestService>(sp => new StorageTestService(sp.GetService<IWinPeEnvironment>()));
         services.AddSingleton<IBatteryTestService, BatteryTestService>();
         services.AddSingleton<IChargerTestService, ChargerTestService>();
         return services;
@@ -106,7 +106,7 @@ internal static class ServiceCollectionExtensions
     // ─── Workflow & Game Compatibility ───────────────────────────────────────
     internal static IServiceCollection AddWorkflowServices(this IServiceCollection services)
     {
-        services.AddSingleton<IWorkflowService, WorkflowService>();
+        services.AddSingleton<IWorkflowService>(sp => new WorkflowService(sp.GetService<IAppDataPathResolver>()));
         services.AddSingleton<IGameCompatibilityService, GameCompatibilityService>();
         return services;
     }
@@ -114,10 +114,17 @@ internal static class ServiceCollectionExtensions
     // ─── Settings, History & Localization ────────────────────────────────────
     internal static IServiceCollection AddAppServices(this IServiceCollection services)
     {
-        services.AddSingleton<ISettingsService, SettingsService>();
-        services.AddSingleton<IUsageMetricsService>(sp => new UsageMetricsService(sp.GetService<ISettingsService>()));
+        services.AddSingleton<IWinPeEnvironment>(_ => WinPeEnvironment.Current);
+        services.AddSingleton<IAppDataPathResolver>(_ => AppDataPathResolver.Current);
+        services.AddSingleton<ISettingsService>(sp => new SettingsService(sp.GetService<IAppDataPathResolver>()));
+        services.AddSingleton<IUsageMetricsService>(sp => new UsageMetricsService(
+            sp.GetService<ISettingsService>(),
+            sp.GetService<IAppDataPathResolver>(),
+            sp.GetService<IWinPeEnvironment>()));
         services.AddSingleton<IFeedbackService, FeedbackService>();
-        services.AddSingleton<ITestHistoryService, TestHistoryService>();
+        services.AddSingleton<ITestHistoryService>(sp => new TestHistoryService(
+            sp.GetService<IUsageMetricsService>(),
+            sp.GetService<IAppDataPathResolver>()));
         services.AddSingleton<ILocalizationService, LocalizationService>();
         services.AddSingleton<IQuickTestNavigationService, QuickTestNavigationService>();
         services.AddSingleton<IDialogService, DialogService>();
@@ -125,7 +132,13 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ISystemStabilityService, SystemStabilityService>();
         services.AddSingleton<IDriverHealthService, DriverHealthService>();
         services.AddSingleton<IStartupAuditService>(sp => new StartupAuditService(sp.GetService<IWmiService>()));
-        services.AddSingleton<IShopCheckoutService, ShopCheckoutService>();
+        services.AddSingleton<IShopCheckoutService>(sp => new ShopCheckoutService(
+            sp.GetRequiredService<IHardwareService>(),
+            sp.GetRequiredService<IAntiFakeService>(),
+            sp.GetRequiredService<IDriverHealthService>(),
+            sp.GetRequiredService<IStartupAuditService>(),
+            sp.GetService<IStorageTestService>(),
+            sp.GetService<IWinPeEnvironment>()));
         return services;
     }
 
@@ -147,7 +160,8 @@ internal static class ServiceCollectionExtensions
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetService<HardwareViewModel>(),
             sp,
-            sp.GetService<IUsageMetricsService>()
+            sp.GetService<IUsageMetricsService>(),
+            sp.GetService<IWinPeEnvironment>()
         ));
         services.AddSingleton<AntiFakeViewModel>(sp => new AntiFakeViewModel(
             sp.GetRequiredService<IHardwareService>(),
@@ -168,7 +182,9 @@ internal static class ServiceCollectionExtensions
             sp.GetService<IHardwareService>(),
             sp.GetService<IWorkflowService>(),
             sp.GetService<ISettingsService>(),
-            sp.GetService<ILocalizationService>()
+            sp.GetService<ILocalizationService>(),
+            sp.GetService<IAppDataPathResolver>(),
+            sp.GetService<IWinPeEnvironment>()
         ));
         services.AddSingleton<LicenseCheckViewModel>(sp => new LicenseCheckViewModel(
             sp.GetService<ILicenseCheckService>(),
@@ -277,7 +293,9 @@ internal static class ServiceCollectionExtensions
             sp.GetRequiredService<ISettingsService>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetService<ITestHistoryService>(),
-            sp.GetRequiredService<IFeedbackService>()
+            sp.GetRequiredService<IFeedbackService>(),
+            sp.GetService<IAppDataPathResolver>(),
+            sp.GetService<IWinPeEnvironment>()
         ));
         services.AddSingleton<HistoryViewModel>(sp => new HistoryViewModel(
             sp.GetRequiredService<ITestHistoryService>(),
@@ -296,7 +314,9 @@ internal static class ServiceCollectionExtensions
             sp.GetRequiredService<IShopCheckoutService>(),
             sp.GetService<IReportService>(),
             sp.GetService<ITestHistoryService>(),
-            sp.GetService<ILocalizationService>()
+            sp.GetService<ILocalizationService>(),
+            sp.GetService<IAppDataPathResolver>(),
+            sp.GetService<IWinPeEnvironment>()
         ));
 
         // QuickTestWizardViewModel: Transient — each session needs fresh state
@@ -316,7 +336,9 @@ internal static class ServiceCollectionExtensions
             sp.GetService<IReportService>(),
             sp.GetService<IKeyboardTestService>(),
             sp.GetRequiredService<IQuickTestScoreEngine>(),
-            sp.GetService<ISettingsService>()
+            sp.GetService<ISettingsService>(),
+            sp.GetService<IAppDataPathResolver>(),
+            sp.GetService<IWinPeEnvironment>()
         ));
 
         return services;

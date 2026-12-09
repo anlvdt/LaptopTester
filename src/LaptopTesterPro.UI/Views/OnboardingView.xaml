@@ -1,6 +1,8 @@
 <UserControl x:Class="LaptopTesterPro.UI.Views.OnboardingView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
+             xmlns:core="clr-namespace:LaptopTesterPro.Core.Services;assembly=LaptopTesterPro.Core"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="OnboardingView">
 
@@ -20,7 +22,19 @@
                 MinWidth="320" MaxWidth="720">
             <StackPanel>
                 <!-- Icon -->
+                <controls:AppLogoMark Width="76" Height="76" Margin="0,0,0,24" HorizontalAlignment="Center"
+                                      Visibility="{Binding CurrentStep, Converter={StaticResource StepToVisibilityConverter}, ConverterParameter=0}"/>
                 <Border Background="{DynamicResource AccentSubtle}" Width="80" Height="80" CornerRadius="20" Margin="0,0,0,24" HorizontalAlignment="Center">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
                     <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource HeroIconFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -228,6 +242,51 @@
                         <Run Text="{DynamicResource Onboarding.Tip4}"/>
                     </TextBlock>
                 </StackPanel>
+
+                <!-- Author Attribution & Official Channels (Welcome & Final Steps) -->
+                <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="12,10" Margin="0,0,0,20">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="4">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{x:Static core:OfficialSources.BrandAttribution}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="{DynamicResource Attribution.DevelopedByGpl}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{x:Static core:OfficialSources.GitHubUrl}"
+                                    Style="{DynamicResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" MinHeight="32"
+                                    ToolTip="{x:Static core:OfficialSources.GitHubDisplay}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
+                                    AutomationProperties.AutomationId="OnboardingGitHubButton">
+                                <TextBlock Text="{DynamicResource Attribution.GitHub}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
+                            </Button>
+                            <Button Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{x:Static core:OfficialSources.FacebookUrl}"
+                                    Style="{DynamicResource SecondaryButton}" Padding="10,5" MinHeight="32"
+                                    ToolTip="{x:Static core:OfficialSources.FacebookDisplay}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                    AutomationProperties.AutomationId="OnboardingFacebookButton">
+                                <TextBlock Text="{DynamicResource Attribution.Facebook}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
                 <!-- Step Indicators — real buttons with clear inactive outline for keyboard / screen reader -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,24">

@@ -49,30 +49,27 @@ public static class DiskSpdHelper
             return null;
 
         var testFile = Path.Combine(workDir, $"LTP_diskspd_{Guid.NewGuid():N}.dat");
-        // Pre-create 256MB file on target volume: -c256M
-        const string fileSizeArg = "-c256M";
-
         try
         {
-            // Sequential read/write mix: -b1M -t2 -o16 -d{duration} -w50 -Sh -L
-            var seqResult = await RunDiskSpdCommandAsync(diskspdPath,
-                $"{fileSizeArg} -b1M -t2 -o16 -d{durationSeconds} -w50 -Sh -L -Rxml \"{testFile}\"", ct)
-                .ConfigureAwait(false);
+            var passSeconds = Math.Max(2, durationSeconds / 2);
+            var (seqWriteArgs, seqReadArgs, randWriteArgs, randReadArgs) = BuildCommandArgs(testFile, passSeconds);
 
-            // Random 4K: -b4K -t4 -o32 -d{duration} -r -w30 -Sh -L
-            var randResult = await RunDiskSpdCommandAsync(diskspdPath,
-                $"{fileSizeArg} -b4K -t4 -o32 -d{durationSeconds} -r -w30 -Sh -L -Rxml \"{testFile}\"", ct)
-                .ConfigureAwait(false);
+            // Separate pure write (-w100) and pure read (-w0) passes so reads/writes don't distort each other
+            var seqWrite = await RunDiskSpdCommandAsync(diskspdPath, seqWriteArgs, ct).ConfigureAwait(false);
+            var seqRead = await RunDiskSpdCommandAsync(diskspdPath, seqReadArgs, ct).ConfigureAwait(false);
+            var randWrite = await RunDiskSpdCommandAsync(diskspdPath, randWriteArgs, ct).ConfigureAwait(false);
+            var randRead = await RunDiskSpdCommandAsync(diskspdPath, randReadArgs, ct).ConfigureAwait(false);
 
-            if (seqResult == null && randResult == null) return null;
+            if (seqRead == null && seqWrite == null && randRead == null && randWrite == null)
+                return null;
 
             return new DiskSpdResult(
                 DriveLetter: driveLetter,
-                SeqReadMBps: seqResult?.ReadMBps ?? 0,
-                SeqWriteMBps: seqResult?.WriteMBps ?? 0,
-                RandomReadIOPS: randResult?.ReadIOPS ?? 0,
-                RandomWriteIOPS: randResult?.WriteIOPS ?? 0,
-                AvgLatencyMs: randResult?.AvgLatencyMs ?? 0,
+                SeqReadMBps: seqRead?.ReadMBps ?? 0,
+                SeqWriteMBps: seqWrite?.WriteMBps ?? 0,
+                RandomReadIOPS: randRead?.ReadIOPS ?? 0,
+                RandomWriteIOPS: randWrite?.WriteIOPS ?? 0,
+                AvgLatencyMs: randRead?.AvgLatencyMs ?? 0,
                 Source: "Diskspd (Microsoft)"
             );
         }
@@ -81,6 +78,19 @@ public static class DiskSpdHelper
             try { if (File.Exists(testFile)) File.Delete(testFile); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[DiskSpdHelper] Test file delete failed: {ex.Message}"); }
         }
+    }
+
+    internal static (string SeqWriteArgs, string SeqReadArgs, string RandWriteArgs, string RandReadArgs) BuildCommandArgs(
+        string testFile, int passDurationSeconds)
+    {
+        const string fileSizeArg = "-c256M";
+        var d = Math.Max(1, passDurationSeconds);
+        return (
+            SeqWriteArgs: $"{fileSizeArg} -b1M -t2 -o16 -d{d} -w100 -Sh -L -Rxml \"{testFile}\"",
+            SeqReadArgs: $"{fileSizeArg} -b1M -t2 -o16 -d{d} -w0 -Sh -L -Rxml \"{testFile}\"",
+            RandWriteArgs: $"{fileSizeArg} -b4K -t4 -o32 -d{d} -r -w100 -Sh -L -Rxml \"{testFile}\"",
+            RandReadArgs: $"{fileSizeArg} -b4K -t4 -o32 -d{d} -r -w0 -Sh -L -Rxml \"{testFile}\""
+        );
     }
 
     private static async Task<DiskSpdRaw?> RunDiskSpdCommandAsync(string exePath, string args, CancellationToken ct)

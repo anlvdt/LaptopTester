@@ -2,6 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
+             xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
+             xmlns:core="clr-namespace:LaptopTesterPro.Core.Services;assembly=LaptopTesterPro.Core"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="DashboardView">
 
@@ -27,67 +29,84 @@
             <StackPanel x:Name="HeaderText">
                 <TextBlock Text="{DynamicResource Dashboard.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Dashboard.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
-                <!-- Compact scan state: restrained radius, balanced icon and label. -->
-                <Border Margin="0,10,0,0" HorizontalAlignment="Left"
-                        MaxWidth="280" ClipToBounds="True"
-                        CornerRadius="7" Padding="9,5" BorderThickness="1"
-                        ToolTip="{Binding ScanStatusText}">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="Background" Value="{DynamicResource Surface}"/>
-                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
-                                    <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
-                                </DataTrigger>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsLoading}" Value="False"/>
-                                        <Condition Binding="{Binding HasHardwareScan}" Value="False"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Width="20" Height="20" CornerRadius="5" Margin="0,0,7,0">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource Success}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextOnAccent}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="&#xE895;"/>
+                <!-- Compact scan state + WinPE badge -->
+                <WrapPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Border HorizontalAlignment="Left"
+                            MaxWidth="280" ClipToBounds="True"
+                            CornerRadius="7" Padding="9,5" BorderThickness="1"
+                            Margin="0,0,8,0"
+                            ToolTip="{Binding ScanStatusText}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                            <Condition Binding="{Binding HasHardwareScan}" Value="False"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="20" Height="20" CornerRadius="5" Margin="0,0,7,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
-                                                <Setter Property="Text" Value="&#xE73E;"/>
+                                                <Setter Property="Background" Value="{DynamicResource Success}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Border>
-                        <TextBlock Grid.Column="1" Text="{Binding ScanStatusText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-                </Border>
+                                </Border.Style>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextOnAccent}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="&#xE895;"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasHardwareScan}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE73E;"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding ScanStatusText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </Border>
+                    <Border Visibility="{Binding IsWinPe, Converter={StaticResource BoolToVisibilityConverter}}"
+                            Background="{DynamicResource InfoSubtle}"
+                            BorderBrush="{DynamicResource Info}"
+                            BorderThickness="1"
+                            CornerRadius="7" Padding="9,5"
+                            ToolTip="{Binding WinPeTooltipText}"
+                            AutomationProperties.Name="{Binding WinPeBadgeText}"
+                            AutomationProperties.AutomationId="DashboardWinPeBadge">
+                        <TextBlock Text="{Binding WinPeBadgeText}"
+                                   FontSize="{DynamicResource SmallFontSize}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource InfoLight}"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                </WrapPanel>
             </StackPanel>
             <WrapPanel x:Name="HeaderActions" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <Button Style="{DynamicResource TestPrimaryAction}"
@@ -308,18 +327,16 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource Accent}" Width="44" Height="44" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top">
-                            <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets"
-                                       FontSize="{DynamicResource IconFontSizeLarge}"
-                                       Foreground="{DynamicResource TextOnAccent}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <controls:AppLogoMark Width="44" Height="44" Margin="0,0,12,0" VerticalAlignment="Top"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding AppVersion}" FontSize="{DynamicResource IconFontSize}"
                                        FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
                             <TextBlock Text="{DynamicResource Dashboard.AppTagline}"
                                        FontSize="{DynamicResource SmallFontSize}"
                                        Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource Attribution.DevelopedByGpl}"
+                                       FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Grid>
 
@@ -402,6 +419,36 @@
                             </StackPanel>
                         </Border>
                     </UniformGrid>
+
+                    <WrapPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Command="{Binding OpenUrlCommand}"
+                                CommandParameter="{x:Static core:OfficialSources.GitHubUrl}"
+                                Style="{DynamicResource SecondaryButton}"
+                                Padding="12,6" Margin="0,0,8,4" MinHeight="34"
+                                ToolTip="{x:Static core:OfficialSources.GitHubDisplay}"
+                                AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
+                                AutomationProperties.AutomationId="DashboardGitHubButton">
+                            <TextBlock Text="{DynamicResource Attribution.GitHub}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" IsHitTestVisible="False"/>
+                        </Button>
+                        <Button Command="{Binding OpenUrlCommand}"
+                                CommandParameter="{x:Static core:OfficialSources.FacebookUrl}"
+                                Cursor="Hand" BorderThickness="0" Padding="12,6" Margin="0,0,0,4" MinHeight="34"
+                                Background="{DynamicResource BrandFacebook}"
+                                Foreground="{DynamicResource TextOnAccent}"
+                                FocusVisualStyle="{DynamicResource FocusVisual}"
+                                ToolTip="{x:Static core:OfficialSources.FacebookDisplay}"
+                                AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                AutomationProperties.AutomationId="DashboardFacebookButton">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <TextBlock Text="{DynamicResource Attribution.Facebook}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccent}" IsHitTestVisible="False"/>
+                        </Button>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
         </Grid>

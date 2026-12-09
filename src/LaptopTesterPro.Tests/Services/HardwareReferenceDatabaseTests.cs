@@ -390,4 +390,35 @@ public class HardwareReferenceDatabaseTests
     }
 
     #endregion
+
+    #region Word-Boundary & Laptop vs Desktop SKU Matching
+
+    [Theory]
+    [InlineData("NVIDIA GeForce RTX 4060 Laptop GPU", "NVIDIA GeForce RTX 4060 Mobile")]
+    [InlineData("NVIDIA GeForce RTX 4060 Max-Q", "NVIDIA GeForce RTX 4060 Mobile")]
+    [InlineData("NVIDIA GeForce RTX 4060", "NVIDIA GeForce RTX 4060")]
+    [InlineData("NVIDIA GeForce RTX 3050 Ti Laptop GPU", "NVIDIA GeForce RTX 3050 Ti Mobile")]
+    public void GetGpuReference_DistinguishesLaptopVsDesktopSkus(string input, string expectedName)
+    {
+        var result = _sut.GetGpuReference(input);
+        result.Should().NotBeNull();
+        result!.Name.Should().Be(expectedName);
+    }
+
+    [Fact]
+    public void GetGpuReference_MobileGpuNotInDb_DoesNotFallBackToDesktopSku()
+    {
+        // RTX 4070 Ti only exists as Desktop in GpuDb; Laptop GPU must NOT mismatch Desktop 285W TDP SKU
+        _sut.GetGpuReference("NVIDIA GeForce RTX 4070 Ti Laptop GPU").Should().BeNull();
+    }
+
+    [Fact]
+    public void GetCpuReference_WordBoundaryPreventsPartialSkuMatches()
+    {
+        _sut.GetCpuReference("Intel Core i5-11400U").Should().BeNull();
+        _sut.GetCpuReference("Intel Core i5-11400")?.Name.Should().Be("Intel Core i5-11400");
+        _sut.GetCpuReference("Intel Core i5-11400F")?.Name.Should().Be("Intel Core i5-11400F");
+    }
+
+    #endregion
 }

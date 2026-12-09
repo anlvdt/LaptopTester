@@ -115,7 +115,7 @@
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
-                                                <TextBlock Text="{Binding Status}" FontWeight="SemiBold" HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToVietnameseConverter}}" FontWeight="SemiBold" HorizontalAlignment="Center">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>

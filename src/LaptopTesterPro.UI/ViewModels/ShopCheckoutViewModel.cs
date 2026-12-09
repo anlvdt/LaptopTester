@@ -25,6 +25,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     private readonly IReportService? _reportService;
     private readonly ITestHistoryService? _historyService;
     private readonly ILocalizationService? _localization;
+    private readonly IAppDataPathResolver _pathResolver;
+    private readonly IWinPeEnvironment _winPe;
     private readonly Dispatcher _dispatcher;
 
     private CancellationTokenSource? _cts;
@@ -74,6 +76,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _detailStartup = "";
     [ObservableProperty] private string _detailAntiFake = "";
     [ObservableProperty] private string _detailBattery = "";
+    [ObservableProperty] private string _detailStorage = "";
     [ObservableProperty] private string _moduleErrorsText = "";
 
     // Step 4 — Export
@@ -96,12 +99,16 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         IShopCheckoutService checkoutService,
         IReportService? reportService = null,
         ITestHistoryService? historyService = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IAppDataPathResolver? pathResolver = null,
+        IWinPeEnvironment? winPe = null)
     {
         _checkoutService = checkoutService ?? throw new ArgumentNullException(nameof(checkoutService));
         _reportService = reportService;
         _historyService = historyService;
         _localization = localization;
+        _pathResolver = pathResolver ?? AppDataPathResolver.Current;
+        _winPe = winPe ?? WinPeEnvironment.Current;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         StatusText = L("shopCheckout.ready");
@@ -140,6 +147,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         Modules.Add(new ShopCheckoutModuleItem("drivers", L("shopCheckout.module.drivers")));
         Modules.Add(new ShopCheckoutModuleItem("startup", L("shopCheckout.module.startup")));
         Modules.Add(new ShopCheckoutModuleItem("battery", L("shopCheckout.module.battery")));
+        Modules.Add(new ShopCheckoutModuleItem("storage", L("shopCheckout.module.storage")));
         Modules.Add(new ShopCheckoutModuleItem("score", L("shopCheckout.module.score")));
     }
 
@@ -154,6 +162,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
                 "drivers" => L("shopCheckout.module.drivers"),
                 "startup" => L("shopCheckout.module.startup"),
                 "battery" => L("shopCheckout.module.battery"),
+                "storage" => L("shopCheckout.module.storage"),
                 "score" => L("shopCheckout.module.score"),
                 _ => m.Title
             };
@@ -275,27 +284,44 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             ProgressPercent = Math.Clamp(p.PercentComplete, 0, 100);
             StatusText = MapProgressMessage(p.ModuleKey, p.Message);
 
-            // Mark previous modules done when a new one starts
-            var keys = new[] { "hardware", "antifake", "drivers", "startup", "battery", "score", "done" };
-            var idx = Array.IndexOf(keys, p.ModuleKey);
-            for (var i = 0; i < Modules.Count; i++)
+            if (p.ModuleKey == "parallel")
             {
-                var m = Modules[i];
-                var mIdx = Array.IndexOf(keys, m.Key);
-                if (mIdx < 0) continue;
-
-                if (p.ModuleKey == "done" || (idx >= 0 && mIdx < idx))
+                foreach (var m in Modules)
                 {
-                    if (m.Status != "Error")
+                    if (m.Key == "hardware" && m.Status != "Error")
                         m.Status = "Done";
+                    else if (m.Key is "antifake" or "drivers" or "startup" or "battery" or "storage")
+                    {
+                        m.Status = "Running";
+                        m.Message = p.Message;
+                    }
+                    m.NotifyStatusText(L);
                 }
-                else if (m.Key == p.ModuleKey)
+            }
+            else
+            {
+                // Mark previous modules done when a new one starts
+                var keys = new[] { "hardware", "antifake", "drivers", "startup", "battery", "storage", "score", "done" };
+                var idx = Array.IndexOf(keys, p.ModuleKey);
+                for (var i = 0; i < Modules.Count; i++)
                 {
-                    m.Status = "Running";
-                    m.Message = p.Message;
-                }
+                    var m = Modules[i];
+                    var mIdx = Array.IndexOf(keys, m.Key);
+                    if (mIdx < 0) continue;
 
-                m.NotifyStatusText(L);
+                    if (p.ModuleKey == "done" || (idx >= 0 && mIdx < idx))
+                    {
+                        if (m.Status != "Error")
+                            m.Status = "Done";
+                    }
+                    else if (m.Key == p.ModuleKey)
+                    {
+                        m.Status = "Running";
+                        m.Message = p.Message;
+                    }
+
+                    m.NotifyStatusText(L);
+                }
             }
         }
 
@@ -311,6 +337,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         "drivers" => L("shopCheckout.progress.drivers"),
         "startup" => L("shopCheckout.progress.startup"),
         "battery" => L("shopCheckout.progress.battery"),
+        "storage" => L("shopCheckout.progress.storage"),
         "score" => L("shopCheckout.progress.score"),
         "done" => L("shopCheckout.progress.done"),
         _ => fallback
@@ -349,6 +376,11 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         DetailBattery = session.Battery == null
             ? L("shopCheckout.detail.noBattery")
             : string.Format(L("shopCheckout.detail.battery"), session.Battery.HealthPercent, session.Battery.CycleCount);
+        DetailStorage = session.Storage == null
+            ? L("shopCheckout.detail.unavailable")
+            : IsStorageSmartUnavailable(session.Storage)
+                ? string.Format(L("shopCheckout.risk.storageUnavailable"), session.Storage.DriveLetter)
+                : string.Format(L("shopCheckout.detail.storage"), session.Storage.DriveLetter, session.Storage.HealthPercent, session.Storage.Status);
         ModuleErrorsText = session.ModuleErrors.Count == 0
             ? ""
             : string.Join(Environment.NewLine, session.ModuleErrors);
@@ -385,6 +417,31 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         {
             store.UpdateResult(TestNames.Battery, TestStatus.Skipped, DetailBattery, TestSource.Workflow);
         }
+
+        if (session.Storage != null)
+        {
+            store.UpdateResult(
+                TestNames.Storage,
+                GetStorageHealthStatus(session.Storage),
+                DetailStorage,
+                TestSource.Workflow);
+        }
+    }
+
+    private static bool IsStorageSmartUnavailable(StorageHealthInfo storage)
+    {
+        var status = storage.Status ?? string.Empty;
+        return storage.HealthPercent <= 0 &&
+               (status.Contains("Unavailable", StringComparison.OrdinalIgnoreCase) ||
+                status.Contains("Cannot read", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static TestStatus GetStorageHealthStatus(StorageHealthInfo storage)
+    {
+        if (IsStorageSmartUnavailable(storage)) return TestStatus.Warning;
+        return storage.HealthPercent >= 80 ? TestStatus.Passed
+            : storage.HealthPercent >= 50 ? TestStatus.Warning
+            : TestStatus.Failed;
     }
 
     private static TestStatus GetBatteryHealthStatus(double healthPercent)
@@ -468,9 +525,56 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         @"^Battery:\s*OK\s*\((\d+(?:\.\d+)?)%,\s*(\d+)\s*cycles\)$",
         RegexOptions.Compiled);
 
+    private static readonly Regex StorageHealthBulletRegex = new(
+        @"^Storage:\s*(\d+)%\s*health\s*\((.+)\)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private string ResolvePipeBullet(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return raw;
+        var sepIdx = raw.IndexOf('|');
+        if (sepIdx <= 0) return raw;
+
+        var key = raw[..sepIdx].Trim();
+        var arg = raw[(sepIdx + 1)..];
+        var template = LOr(key, "");
+        if (string.IsNullOrEmpty(template) || string.Equals(template, key, StringComparison.Ordinal))
+            return raw;
+
+        try
+        {
+            return string.Format(template, arg);
+        }
+        catch (FormatException)
+        {
+            return $"{template}: {arg}";
+        }
+    }
+
+    private string LocalizeAntiFakeSuffix(string suffix)
+    {
+        if (string.IsNullOrWhiteSpace(suffix)) return "";
+        var trimmed = suffix.Trim();
+        if (trimmed.StartsWith('(') && trimmed.EndsWith(')'))
+        {
+            var inner = trimmed[1..^1];
+            var parts = inner.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                             .Select(ResolvePipeBullet);
+            return $" ({string.Join(", ", parts)})";
+        }
+        return suffix;
+    }
+
     private string LocalizeRiskBullet(string bullet)
     {
         if (string.IsNullOrWhiteSpace(bullet)) return bullet;
+
+        if (bullet.Contains('|') &&
+            (bullet.StartsWith("antifake.", StringComparison.OrdinalIgnoreCase) ||
+             bullet.StartsWith("shop", StringComparison.OrdinalIgnoreCase)))
+        {
+            return ResolvePipeBullet(bullet);
+        }
 
         var mDriver = DriverBulletRegex.Match(bullet);
         if (mDriver.Success && uint.TryParse(mDriver.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var code))
@@ -503,10 +607,27 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         var mAf = AntiFakeBulletRegex.Match(bullet);
         if (mAf.Success && Enum.TryParse<SpoofingRisk>(mAf.Groups[1].Value, true, out var risk))
         {
-            var suffix = mAf.Groups[2].Success ? mAf.Groups[2].Value : "";
+            var suffix = mAf.Groups[2].Success ? LocalizeAntiFakeSuffix(mAf.Groups[2].Value) : "";
             return string.Format(
                 LOr("shopCheckout.risk.antifake", "Anti-fake: risk {0}"),
                 LocalizeRisk(risk)) + suffix;
+        }
+
+        if (bullet.StartsWith("Storage: SMART health unavailable", StringComparison.OrdinalIgnoreCase))
+        {
+            var drive = string.IsNullOrWhiteSpace(_session?.Storage?.DriveLetter) ? "C:" : _session!.Storage!.DriveLetter;
+            return string.Format(
+                LOr("shopCheckout.risk.storageUnavailable", "Storage ({0}): SMART unavailable"),
+                drive);
+        }
+
+        var mStorage = StorageHealthBulletRegex.Match(bullet);
+        if (mStorage.Success && int.TryParse(mStorage.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var storagePct))
+        {
+            var drive = string.IsNullOrWhiteSpace(_session?.Storage?.DriveLetter) ? "C:" : _session!.Storage!.DriveLetter;
+            return string.Format(
+                LOr("shopCheckout.risk.storageLow", "Storage ({0}): {1}% health ({2})"),
+                drive, storagePct, mStorage.Groups[2].Value);
         }
 
         var mBatLow = BatteryLowBulletRegex.Match(bullet);
@@ -533,6 +654,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         if (bullet.Equals("No major risks flagged in suite modules.", StringComparison.OrdinalIgnoreCase))
             return LOr("shopCheckout.risk.none", bullet);
 
+        if (bullet.StartsWith("WinPE:", StringComparison.OrdinalIgnoreCase))
+            return LOr("ShopCheckout.WinPeReweighted", bullet);
+
         return bullet;
     }
 
@@ -542,7 +666,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         if (hw == null) return L("shopCheckout.detail.unavailable");
         var cpu = hw.Cpu?.Name ?? "—";
         var ramGb = hw.Ram != null ? hw.Ram.TotalCapacity / (1024.0 * 1024 * 1024) : 0;
-        var gpu = hw.Gpus?.FirstOrDefault()?.Name ?? "—";
+        var gpu = HardwareService.SelectPrimaryGpu(hw.Gpus)?.Name ?? "—";
         return string.Format(L("shopCheckout.detail.hardware"),
             hw.System.Manufacturer, hw.System.Model, cpu, ramGb, gpu);
     }
@@ -624,11 +748,12 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
                 ? $"LaptopTester-Buyer-{model}-{stamp}.pdf"
                 : $"LaptopTester-Buyer-{model}-{stamp}.html";
 
+            var initialDir = ResolveExportInitialDirectory();
             var dialog = new SaveFileDialog
             {
                 Filter = pdf ? "PDF (*.pdf)|*.pdf" : "HTML (*.html)|*.html",
                 FileName = defaultName,
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
+                InitialDirectory = initialDir
             };
 
             if (dialog.ShowDialog() != true)
@@ -655,15 +780,22 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
             _lastExportPath = path;
             HasExportPath = true;
-            ExportMessage = string.Format(L("shopCheckout.export.success"), path);
 
-            try
+            if (_winPe.IsWinPe)
             {
-                Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+                ExportMessage = string.Format(LOr("Report.SavedWinPeNoPreview", "Saved: {0}"), path);
             }
-            catch
+            else
             {
-                // Fail soft — file still saved
+                ExportMessage = string.Format(L("shopCheckout.export.success"), path);
+                try
+                {
+                    Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+                }
+                catch
+                {
+                    // Fail soft — file still saved
+                }
             }
 
             SaveHistory(path);
@@ -678,12 +810,38 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         }
     }
 
+    private string ResolveExportInitialDirectory()
+    {
+        if (_winPe.IsWinPe)
+        {
+            var reportsDir = _pathResolver.GetReportsDirectory();
+            if (!string.IsNullOrEmpty(reportsDir) && AppDataPathResolver.TryCreateDirectory(reportsDir))
+                return reportsDir;
+        }
+
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+        if (!string.IsNullOrWhiteSpace(desktop) && Directory.Exists(desktop))
+            return desktop;
+
+        var fallbackReports = _pathResolver.GetReportsDirectory();
+        if (!string.IsNullOrEmpty(fallbackReports) && AppDataPathResolver.TryCreateDirectory(fallbackReports))
+            return fallbackReports;
+
+        return Path.GetTempPath();
+    }
+
     [RelayCommand]
     private void OpenExportFolder()
     {
         if (string.IsNullOrEmpty(_lastExportPath) || !File.Exists(_lastExportPath))
         {
             ExportMessage = L("shopCheckout.export.noFile");
+            return;
+        }
+
+        if (_winPe.IsWinPe && !_winPe.Capabilities.HasShell)
+        {
+            ExportMessage = string.Format(LOr("Report.SavedWinPeNoPreview", "Saved: {0}"), _lastExportPath);
             return;
         }
 
@@ -699,9 +857,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
                 UseShellExecute = true
             });
         }
-        catch (Exception ex)
+        catch
         {
-            ExportMessage = string.Format(L("shopCheckout.export.failed"), ex.Message);
+            ExportMessage = string.Format(LOr("Report.SavedWinPeNoPreview", "Saved: {0}"), _lastExportPath);
         }
     }
 
@@ -741,7 +899,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         VerdictBrushKey = "TextPrimary";
         RiskBullets.Clear();
         ExportMessage = "";
-        DetailHardware = DetailDrivers = DetailStartup = DetailAntiFake = DetailBattery = "";
+        DetailHardware = DetailDrivers = DetailStartup = DetailAntiFake = DetailBattery = DetailStorage = "";
         ModuleErrorsText = "";
         ResetModules();
         CurrentStep = 1;
@@ -791,6 +949,16 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             }
         };
 
+        if (session.Storage != null)
+        {
+            results.Add(new TestResultItem
+            {
+                TestName = L("shopCheckout.module.storage"),
+                Status = GetStorageHealthStatus(session.Storage).ToString(),
+                Details = DetailStorage
+            });
+        }
+
         var history = new TestSession
         {
             Id = session.SessionId,
@@ -812,7 +980,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
                     ? ReportPrivacyHelper.MaskSerial(hw?.System.SerialNumber ?? "")
                     : hw?.System.SerialNumber ?? "",
                 CPU = hw?.Cpu?.Name ?? "",
-                GPU = hw?.Gpus?.FirstOrDefault()?.Name ?? "",
+                GPU = HardwareService.SelectPrimaryGpu(hw?.Gpus)?.Name ?? "",
                 RAM = hw?.Ram != null ? $"{hw.Ram.TotalCapacity / (1024.0 * 1024 * 1024):F0} GB" : "",
                 Storage = hw?.Storages?.FirstOrDefault()?.Model ?? "",
                 Battery = session.Battery != null
@@ -907,6 +1075,15 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         }
         else
             Add("Battery", TestStatus.Skipped, "No battery");
+
+        if (session.Storage != null)
+        {
+            var st = GetStorageHealthStatus(session.Storage);
+            var msg = IsStorageSmartUnavailable(session.Storage)
+                ? "SMART health unavailable"
+                : $"{session.Storage.DriveLetter} {session.Storage.HealthPercent}% ({session.Storage.Status})";
+            Add("Storage", st, msg);
+        }
 
         var scoreStatus = session.VerdictBand switch
         {

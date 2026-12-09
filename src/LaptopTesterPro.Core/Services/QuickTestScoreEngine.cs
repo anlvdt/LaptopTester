@@ -57,6 +57,9 @@ public class QuickTestScoreEngine : IQuickTestScoreEngine
     public string GetVerdictColor(int score, bool hasFailedTests) =>
         EvaluationService.GetVerdictColorCore(score, hasFailedTests);
 
+    public static int ApplyCriticalFloorCap(int score, bool hasFailedCritical) =>
+        VerdictBands.ApplyCriticalFloorCap(score, hasFailedCritical);
+
     /// <summary>
     /// Calculate point deductions for each test.
     /// Passed = 0 deduction, Warning = 50% deduction, Failed = 100% deduction, Skipped = 0 (no penalty)

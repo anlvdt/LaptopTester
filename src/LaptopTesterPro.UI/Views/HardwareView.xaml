@@ -1,7 +1,6 @@
 ﻿<UserControl x:Class="LaptopTesterPro.UI.Views.HardwareView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.modernwpf.com/2019"
              xmlns:converters="clr-namespace:LaptopTesterPro.UI.Converters"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
              Background="{DynamicResource AppBackground}"
@@ -941,7 +940,7 @@
                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}" Panel.ZIndex="10">
             <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="32,24" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel HorizontalAlignment="Center">
-                    <ui:ProgressRing IsActive="True" Width="48" Height="48" Foreground="{DynamicResource AccentLight}"/>
+                    <ProgressBar Style="{DynamicResource PureWpfProgressRingStyle}" Width="48" Height="48" Foreground="{DynamicResource AccentLight}"/>
                     <TextBlock Text="{DynamicResource Hardware.Scanning}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" Margin="0,16,0,0" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Border>

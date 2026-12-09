@@ -1,6 +1,8 @@
 <UserControl x:Class="LaptopTesterPro.UI.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
+             xmlns:core="clr-namespace:LaptopTesterPro.Core.Services;assembly=LaptopTesterPro.Core"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="SettingsView">
     <Grid>
@@ -14,11 +16,20 @@
         </StackPanel>
         <ScrollViewer x:Name="SettingsScrollViewer" Grid.Row="1"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <WrapPanel x:Name="SettingsGrid"
-                   Width="{Binding ViewportWidth, ElementName=SettingsScrollViewer}"
-                   MaxWidth="1440" HorizontalAlignment="Center">
-            <!-- Column 1: Interface + Shortcuts -->
-            <StackPanel x:Name="SettingsGeneralColumn" MinWidth="260" Margin="0,0,16,16">
+        <Grid x:Name="SettingsGrid"
+              Width="{Binding ViewportWidth, ElementName=SettingsScrollViewer}"
+              MaxWidth="1440" HorizontalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SettingsLeftCol" Width="*"/>
+                <ColumnDefinition x:Name="SettingsGapCol" Width="20"/>
+                <ColumnDefinition x:Name="SettingsRightCol" Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <!-- Column 1: Interface + Shortcuts (+ Data moved in code-behind) -->
+            <StackPanel x:Name="SettingsGeneralColumn" Grid.Row="0" Grid.Column="0" MinWidth="260" Margin="0,0,0,16">
                 <TextBlock Text="{DynamicResource Settings.General}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
                 <Border Style="{DynamicResource Card}" Margin="0,0,0,16">
                     <StackPanel>
@@ -117,8 +128,8 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
-            <!-- Column 2: Support + Buy License -->
-            <StackPanel x:Name="SettingsAiColumn" MinWidth="260" Margin="0,0,16,16">
+            <!-- Column 2: About/Updates + Feedback + AI Settings -->
+            <StackPanel x:Name="SettingsAiColumn" Grid.Row="0" Grid.Column="2" MinWidth="260" Margin="0,0,0,16">
                 <TextBlock Text="{DynamicResource Settings.Feedback}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
                 <Border Style="{DynamicResource Card}" Margin="0,0,0,16">
                     <StackPanel>
@@ -245,6 +256,13 @@
                             <PasswordBox x:Name="ApiTokenBox" Style="{DynamicResource KiroPasswordBox}" PasswordChanged="ApiTokenBox_PasswordChanged"
                                          Padding="10,8"
                                          AutomationProperties.Name="{DynamicResource Settings.AiApiToken}"/>
+                            <Border Visibility="{Binding HasUnreadableDpapiTokens, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                    CornerRadius="6" Padding="8,6" Margin="0,6,0,0"
+                                    AutomationProperties.AutomationId="SettingsDpapiWarningBanner">
+                                <TextBlock Text="{Binding DpapiWarningText}" Style="{DynamicResource SmallText}"
+                                           Foreground="{DynamicResource Warning}" TextWrapping="Wrap"/>
+                            </Border>
                         </StackPanel>
 
                         <StackPanel Margin="0,0,0,6"
@@ -308,24 +326,37 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource Accent}" Width="48" Height="48" CornerRadius="10" Margin="0,0,12,0">
-                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <controls:AppLogoMark Width="48" Height="48" Margin="0,0,12,0" VerticalAlignment="Top"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding AppDisplayName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
                             <TextBlock Text="{Binding VersionDisplay}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}"/>
                             <!-- Single TextBlock: trailing space in Settings.By is trimmed by XAML parser -->
                             <TextBlock Style="{DynamicResource SmallText}" Margin="0,6,0,0">
-                                <Run Text="{DynamicResource Settings.By}" Foreground="{DynamicResource TextMuted}"/><Run Text=" "/><Run Text="Laptop Lê Ẩn" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                <Run Text="{DynamicResource Settings.By}" Foreground="{DynamicResource TextMuted}"/><Run Text=" "/><Run Text="{x:Static core:OfficialSources.AuthorName}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                             </TextBlock>
-                            <TextBlock Margin="0,4,0,0" Style="{DynamicResource SmallText}">
-                                <Hyperlink Click="OpenGitHub" Foreground="{DynamicResource AccentLight}"
-                                           AutomationProperties.Name="GitHub github.com/anlvdt/LaptopTester">github.com/anlvdt/LaptopTester</Hyperlink>
-                            </TextBlock>
-                            <TextBlock Margin="0,2,0,0" Style="{DynamicResource SmallText}">
-                                <Hyperlink Click="OpenFacebook" Foreground="{DynamicResource AccentLight}"
-                                           AutomationProperties.Name="Facebook fb.com/anlvdt">fb.com/anlvdt</Hyperlink>
-                            </TextBlock>
+                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Click="OpenGitHub" Style="{DynamicResource SecondaryButton}"
+                                        Padding="10,4" Margin="0,0,6,4" MinHeight="30"
+                                        ToolTip="{x:Static core:OfficialSources.GitHubDisplay}"
+                                        AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
+                                        AutomationProperties.AutomationId="SettingsGitHubBadge">
+                                    <TextBlock Text="{DynamicResource Attribution.GitHub}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
+                                </Button>
+                                <Button Click="OpenFacebook" Style="{DynamicResource SecondaryButton}"
+                                        Padding="10,4" Margin="0,0,6,4" MinHeight="30"
+                                        ToolTip="{x:Static core:OfficialSources.FacebookDisplay}"
+                                        AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                        AutomationProperties.AutomationId="SettingsFacebookBadge">
+                                    <TextBlock Text="{DynamicResource Attribution.Facebook}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
+                                </Button>
+                                <Button Click="OpenReleases" Style="{DynamicResource SecondaryButton}"
+                                        Padding="10,4" Margin="0,0,0,4" MinHeight="30"
+                                        ToolTip="{x:Static core:OfficialSources.ReleasesUrl}"
+                                        AutomationProperties.Name="{DynamicResource Attribution.Releases}"
+                                        AutomationProperties.AutomationId="SettingsReleasesBadge">
+                                    <TextBlock Text="{DynamicResource Attribution.Releases}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
+                                </Button>
+                            </WrapPanel>
                             <TextBlock Text="{DynamicResource Settings.OpenSourceLicense}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondary}" Style="{DynamicResource SmallText}" Margin="0,6,0,0" LineHeight="16"/>
                             <Button Content="{DynamicResource Settings.CheckForUpdate}"
@@ -430,12 +461,15 @@
                                     AutomationProperties.Name="{DynamicResource Settings.ClearHistory}"
                                     AutomationProperties.AutomationId="SettingsClearHistoryButton"/>
                         </StackPanel>
+                        <TextBlock Text="{Binding PortableStorageText}" Style="{DynamicResource SmallText}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   AutomationProperties.AutomationId="SettingsPortableStorageText"/>
                     </StackPanel>
                 </Border>
                </StackPanel>
               </WrapPanel>
             </StackPanel>
-        </WrapPanel>
+        </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>

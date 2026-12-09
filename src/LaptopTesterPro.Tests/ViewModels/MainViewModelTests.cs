@@ -152,4 +152,34 @@ public class MainViewModelTests
         sut.CurrentPage.Should().Be("ShopCheckout");
         sut.CanGoBack.Should().BeFalse("leaving Onboarding should not keep Dashboard/Onboarding on back stack");
     }
+
+    [Fact]
+    public void NavigateTo_PreservesActiveNavStateOnChildPages_AndTogglesIsSettings()
+    {
+        using var sp = CreateServiceProvider();
+        using var sut = new MainViewModel(sp);
+
+        sut.IsSettings.Should().BeFalse();
+
+        sut.NavigateToCommand.Execute("Settings");
+        sut.IsSettings.Should().BeTrue();
+        sut.IsHardwareHub.Should().BeFalse();
+        sut.IsDeviceHub.Should().BeFalse();
+        sut.IsWorkflowSelection.Should().BeFalse();
+
+        sut.NavigateToCommand.Execute("Hardware");
+        sut.IsSettings.Should().BeFalse();
+        sut.IsHardwareHub.Should().BeTrue();
+
+        sut.NavigateToCommand.Execute("Battery");
+        sut.IsHardwareHub.Should().BeTrue();
+        sut.IsDeviceHub.Should().BeFalse();
+
+        sut.NavigateToCommand.Execute("Connectivity");
+        sut.IsDeviceHub.Should().BeTrue();
+        sut.IsHardwareHub.Should().BeFalse();
+
+        sut.NavigateToCommand.Execute("WorkflowSelection");
+        sut.IsWorkflowSelection.Should().BeTrue();
+    }
 }

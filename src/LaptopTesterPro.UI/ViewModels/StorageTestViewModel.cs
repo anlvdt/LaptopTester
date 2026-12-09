@@ -268,7 +268,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
                     IsNVMe = SelectedDrive.Type.Contains("NVMe");
                     IsHDD = SelectedDrive.Type.Contains("HDD");
                     await ReadRealSMARTDataAsync();
-                    if (!_disposed && (FirmwareVersion != "---" || PowerOnHours != "---" || HealthPercent > 0))
+                    if (!_disposed && (FirmwareVersion != "---" || PowerOnHours != "---" || HealthPercent > 0) && HasSMARTData)
                         HasSMARTData = true;
                 }
                 catch { /* Keep basic drive info if SMART read unavailable */ }
@@ -445,10 +445,17 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             cts.Token.ThrowIfCancellationRequested();
             if (_disposed) return;
 
-            HasSMARTData = true;
+            var smartUnavailable = IsSmartUnavailable();
 
             // Generate Expert Assessment
-            if (_expertAdvisor != null && SelectedDrive != null)
+            if (smartUnavailable)
+            {
+                StorageAssessment = null;
+                StatusMessage = string.IsNullOrWhiteSpace(HealthStatus)
+                    ? L("storage.smartUnavailable")
+                    : HealthStatus;
+            }
+            else if (_expertAdvisor != null && SelectedDrive != null)
             {
                 StorageAssessment = _expertAdvisor.AnalyzeStorage(
                     SelectedDrive.Model,
@@ -487,8 +494,19 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool IsSmartUnavailable()
+    {
+        var status = HealthStatus ?? string.Empty;
+        return string.Equals(status, L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
+            || (HealthPercent <= 0 && !HasSMARTData);
+    }
+
     private void UpdateStoreFromSmartHealth()
     {
+        var smartUnavailable = IsSmartUnavailable();
+
         var isCritical = UncorrectableSectors > 0
                          || PendingSectors > 0
                          || ReallocatedSectors > 10
@@ -501,21 +519,18 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
                         || (IsNVMe && (NvmePercentageUsed >= 80 || NvmeAvailableSpare <= 20))
                         || string.Equals(FailureRiskLevel, "Medium", StringComparison.OrdinalIgnoreCase);
 
-        var smartUnavailable = string.Equals(HealthStatus, L("storage.smartUnavailable"), StringComparison.Ordinal);
-
         TestStatus status;
         if (isCritical)
         {
             status = TestStatus.Failed;
         }
-        else if (isWarning || _lastSpeedTestSlow)
+        else if (smartUnavailable)
         {
             status = TestStatus.Warning;
         }
-        else if (smartUnavailable)
+        else if (isWarning || _lastSpeedTestSlow)
         {
-            var existing = TestResultsStore.Instance.GetResult(TestNames.Storage);
-            status = existing?.Status ?? TestStatus.Warning;
+            status = TestStatus.Warning;
         }
         else
         {
@@ -523,7 +538,9 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         }
 
         var speedPart = ReadSpeed > 0 ? $"R:{ReadSpeed:F0} W:{WriteSpeed:F0} MB/s | " : "";
-        var healthPart = smartUnavailable ? HealthStatus : $"SMART {HealthPercent}% ({FailureRiskLevel})";
+        var healthPart = smartUnavailable
+            ? (string.IsNullOrWhiteSpace(HealthStatus) ? L("storage.smartUnavailable") : HealthStatus)
+            : $"SMART {HealthPercent}% ({FailureRiskLevel})";
         TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, $"{speedPart}{healthPart}");
     }
 
@@ -566,6 +583,21 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         HealthStatus = smartData.HealthStatus;
         FailureRiskLevel = smartData.FailureRiskLevel;
         Temperature = smartData.Temperature;
+
+        var statusUnavailable = string.IsNullOrWhiteSpace(smartData.HealthStatus)
+            || smartData.HealthStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
+            || smartData.HealthStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(smartData.HealthStatus, L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase);
+        var hasTelemetry = smartData.HealthPercent > 0
+            || smartData.Temperature > 0
+            || smartData.PowerOnHours > 0
+            || smartData.PowerCycleCount > 0
+            || smartData.TotalBytesWritten > 0
+            || smartData.TotalBytesRead > 0
+            || smartData.ReallocatedSectors > 0
+            || smartData.PendingSectors > 0
+            || smartData.UncorrectableSectors > 0;
+        HasSMARTData = !statusUnavailable && hasTelemetry;
         
         // Power on stats
         if (smartData.PowerOnHours > 0)
@@ -655,6 +687,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         RotationRate = IsHDD ? "---" : "";
         HealthPercent = 0;
         HealthStatus = L("storage.smartUnavailable");
+        HasSMARTData = false;
         FailureRiskLevel = "Low";
         Temperature = 0;
         ReallocatedSectors = 0;

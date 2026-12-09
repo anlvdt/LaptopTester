@@ -84,4 +84,69 @@ public class BatteryTestServiceTests
         };
         act.Should().NotThrow();
     }
+
+    [Theory]
+    [InlineData(80, false, 7.6, false)]  // Healthy 2-cell 7.6V battery
+    [InlineData(50, false, 7.4, false)]  // Healthy 2-cell 7.4V battery
+    [InlineData(50, false, 5.5, true)]   // Critically low < 6.0V
+    [InlineData(0, true, 11.4, true)]    // Stuck at 0% on AC
+    public void IsAbnormalBatteryState_Supports2CellBatteriesAndFlagsBelow6V(
+        int charge, bool onAc, double voltage, bool expectedAbnormal)
+    {
+        BatteryTestService.IsAbnormalBatteryState(charge, onAc, voltage).Should().Be(expectedAbnormal);
+    }
+
+    [Fact]
+    public async Task GetBatteryInfoAsync_GuardsUnknownWmiSentinelsWithoutOverflowOrMwSpikes()
+    {
+        var wmi = new Mock<IWmiService>();
+        wmi.Setup(w => w.QueryAsync(It.Is<string>(q => q.Contains("Win32_Battery"))))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new()
+                {
+                    ["DesignCapacity"] = uint.MaxValue,
+                    ["FullChargeCapacity"] = uint.MaxValue,
+                    ["EstimatedRunTime"] = uint.MaxValue,
+                    ["Chemistry"] = 6
+                }
+            });
+        wmi.Setup(w => w.QueryAsync(It.Is<string>(q => q.Contains("BatteryStaticData")), It.IsAny<string>()))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new() { ["DesignedCapacity"] = uint.MaxValue, ["ManufactureName"] = "OEM" }
+            });
+        wmi.Setup(w => w.QueryAsync(It.Is<string>(q => q.Contains("BatteryFullChargedCapacity")), It.IsAny<string>()))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new() { ["FullChargedCapacity"] = uint.MaxValue }
+            });
+        wmi.Setup(w => w.QueryAsync(It.Is<string>(q => q.Contains("BatteryStatus")), It.IsAny<string>()))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new()
+                {
+                    ["Voltage"] = uint.MaxValue,
+                    ["DischargeRate"] = uint.MaxValue,
+                    ["RemainingCapacity"] = uint.MaxValue,
+                    ["ChargeRate"] = uint.MaxValue
+                }
+            });
+        wmi.Setup(w => w.QueryAsync(It.Is<string>(q => q.Contains("BatteryCycleCount")), It.IsAny<string>()))
+            .ReturnsAsync(new List<Dictionary<string, object?>>
+            {
+                new() { ["CycleCount"] = ushort.MaxValue }
+            });
+
+        using var sut = new BatteryTestService(CreateLocMock().Object, wmiService: wmi.Object);
+        var info = await sut.GetBatteryInfoAsync();
+
+        info.Should().NotBeNull();
+        info.DesignCapacityMWh.Should().Be(0);
+        info.FullChargeCapacityMWh.Should().Be(0);
+        info.CurrentChargeMWh.Should().Be(0);
+        info.CycleCount.Should().Be(0);
+        info.VoltageV.Should().Be(0);
+        info.CurrentRateW.Should().Be(0);
+    }
 }

@@ -536,25 +536,52 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static async Task<string> RunNetshWithTimeoutAsync(
+        string arguments, CancellationToken ct = default, int timeoutMs = 5000)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "netsh",
+            Arguments = arguments,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        using var process = System.Diagnostics.Process.Start(psi);
+        if (process == null)
+            return "";
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(timeoutMs);
+
+        try
+        {
+            var outputTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            await process.WaitForExitAsync(timeoutCts.Token);
+            return await outputTask;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch { /* ignore process cleanup failures */ }
+
+            Serilog.Log.Warning("[Connectivity] netsh {Args} timed out after {TimeoutMs}ms", arguments, timeoutMs);
+            return "";
+        }
+    }
+
     private static async Task<string> GetConnectedSsidAsync(CancellationToken ct = default)
     {
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "netsh",
-                Arguments = "wlan show interfaces",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            
-            using var process = System.Diagnostics.Process.Start(psi);
-            if (process == null) return "";
-            
-            var output = await process.StandardOutput.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
-            
+            var output = await RunNetshWithTimeoutAsync("wlan show interfaces", ct);
+            if (string.IsNullOrEmpty(output)) return "";
+
             // Parse SSID from output
             foreach (var line in output.Split('\n'))
             {
@@ -579,20 +606,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         var networks = new List<WiFiNetworkDisplay>();
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "netsh",
-                Arguments = "wlan show networks mode=bssid",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            
-            using var process = System.Diagnostics.Process.Start(psi);
-            if (process == null) return networks;
-            
-            var output = await process.StandardOutput.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
+            var output = await RunNetshWithTimeoutAsync("wlan show networks mode=bssid", ct);
+            if (string.IsNullOrEmpty(output)) return networks;
             
             string? currentSsid = null;
             string? currentAuth = null;
@@ -784,47 +799,51 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 // Check via WMI for Bluetooth adapter
                 using var searcher = new System.Management.ManagementObjectSearcher(
                     "SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%Bluetooth%' OR Description LIKE '%Bluetooth%'");
+                using var results = searcher.Get();
                 
                 string? bestAdapterName = null;
                 string? bestVersion = null;
                 bool foundEnabled = false;
                 
-                foreach (var obj in searcher.Get())
+                foreach (System.Management.ManagementObject obj in results)
                 {
-                    var name = obj["Name"]?.ToString() ?? "";
-                    var status = obj["Status"]?.ToString() ?? "";
-                    var configManagerErrorCode = obj["ConfigManagerErrorCode"];
-                    
-                    if (!string.IsNullOrEmpty(name) && name.ToLower().Contains("bluetooth"))
+                    using (obj)
                     {
-                        // Skip generic entries, prefer actual adapter
-                        if (name.ToLower().Contains("enumerator") || name.ToLower().Contains("driver"))
-                            continue;
+                        var name = obj["Name"]?.ToString() ?? "";
+                        var status = obj["Status"]?.ToString() ?? "";
+                        var configManagerErrorCode = obj["ConfigManagerErrorCode"];
+                        
+                        if (!string.IsNullOrEmpty(name) && name.ToLower().Contains("bluetooth"))
+                        {
+                            // Skip generic entries, prefer actual adapter
+                            if (name.ToLower().Contains("enumerator") || name.ToLower().Contains("driver"))
+                                continue;
+                                
+                            var version = DetectBluetoothVersion(name);
                             
-                        var version = DetectBluetoothVersion(name);
-                        
-                        // Device is enabled if:
-                        // 1. Status is OK/Degraded with no error code, OR
-                        // 2. ConfigManagerErrorCode is 0 (working properly), OR
-                        // 3. Status is not explicitly "Error" or "Disabled"
-                        var errorCode = configManagerErrorCode != null ? (uint)configManagerErrorCode : 0;
-                        var isEnabled = errorCode == 0 || 
-                                       status == "OK" || 
-                                       status == "Degraded" ||
-                                       (!status.Contains("Error") && !status.Contains("Disabled") && status != "");
-                        
-                        // Prefer adapter with version info
-                        if (version.Contains("5.") || version.Contains("4."))
-                        {
-                            return (true, name, version, isEnabled);
-                        }
-                        
-                        // Keep track of best found
-                        if (bestAdapterName == null || isEnabled)
-                        {
-                            bestAdapterName = name;
-                            bestVersion = version;
-                            foundEnabled = isEnabled;
+                            // Device is enabled if:
+                            // 1. Status is OK/Degraded with no error code, OR
+                            // 2. ConfigManagerErrorCode is 0 (working properly), OR
+                            // 3. Status is not explicitly "Error" or "Disabled"
+                            var errorCode = configManagerErrorCode != null ? (uint)configManagerErrorCode : 0;
+                            var isEnabled = errorCode == 0 || 
+                                           status == "OK" || 
+                                           status == "Degraded" ||
+                                           (!status.Contains("Error") && !status.Contains("Disabled") && status != "");
+                            
+                            // Prefer adapter with version info
+                            if (version.Contains("5.") || version.Contains("4."))
+                            {
+                                return (true, name, version, isEnabled);
+                            }
+                            
+                            // Keep track of best found
+                            if (bestAdapterName == null || isEnabled)
+                            {
+                                bestAdapterName = name;
+                                bestVersion = version;
+                                foundEnabled = isEnabled;
+                            }
                         }
                     }
                 }
@@ -853,7 +872,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             {
                 using var radioSearcher = new System.Management.ManagementObjectSearcher(
                     "SELECT * FROM Win32_PnPEntity WHERE Service = 'BTHUSB' OR Service = 'BthEnum'");
-                if (radioSearcher.Get().Count > 0)
+                using var radioResults = radioSearcher.Get();
+                if (radioResults.Count > 0)
                 {
                     return (true, "Bluetooth Radio", "Bluetooth", true);
                 }

@@ -5,6 +5,8 @@ using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace LaptopTesterPro.UI.ViewModels;
@@ -18,6 +20,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
     private readonly SemaphoreSlim _detectLock = new(1, 1);
     private int _frameRenderPending;
+    private WriteableBitmap? _previewBitmap;
     private int _isStarting;
     private int _isRunningFullTest;
     private volatile bool _deactivated;
@@ -114,13 +117,17 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         
         if (_cameraService != null)
         {
-            _cameraService.FrameCaptured += OnFrameCaptured;
+            _cameraService.RawFrameCaptured += OnRawFrameCaptured;
             
             // Kết nối speaker service để phát âm thanh cảnh báo
-            if (_cameraService is CameraTestService cameraTestService && _speakerService != null)
+            if (_cameraService is CameraTestService cameraTestService)
             {
-                cameraTestService.SetSpeakerService(_speakerService);
+                if (_speakerService != null)
+                {
+                    cameraTestService.SetSpeakerService(_speakerService);
+                }
                 cameraTestService.ObstructionDetected += OnObstructionDetected;
+                cameraTestService.PreviewError += OnPreviewError;
             }
         }
         
@@ -195,9 +202,12 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         await DetectCamerasAsync();
     }
 
-    private void OnFrameCaptured(object? sender, byte[] frameData)
+    private void OnRawFrameCaptured(object? sender, CameraRawFrame frame)
     {
         if (_disposed || !IsCameraActive) return;
+        if (frame.BgraPixels == null || frame.Width <= 0 || frame.Height <= 0 || frame.Stride < frame.Width * 4)
+            return;
+
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) return;
         if (Interlocked.CompareExchange(ref _frameRenderPending, 1, 0) != 0) return;
@@ -209,21 +219,37 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 try
                 {
                     if (_disposed || !IsCameraActive) return;
-                    PreviewImage = BytesToBitmapImage(frameData);
 
-                    // Update live FPS from service
+                    if (_previewBitmap == null ||
+                        _previewBitmap.PixelWidth != frame.Width ||
+                        _previewBitmap.PixelHeight != frame.Height)
+                    {
+                        _previewBitmap = new WriteableBitmap(
+                            frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null);
+                        PreviewImage = _previewBitmap;
+                    }
+                    else if (!ReferenceEquals(PreviewImage, _previewBitmap))
+                    {
+                        PreviewImage = _previewBitmap;
+                    }
+
+                    _previewBitmap.WritePixels(
+                        new Int32Rect(0, 0, frame.Width, frame.Height),
+                        frame.BgraPixels,
+                        frame.Stride,
+                        0);
+
                     if (_cameraService is CameraTestService cts && cts.CurrentFps > 0)
                     {
                         CameraFps = $"{cts.CurrentFps:F0} FPS";
                     }
-                    
-                    // Auto-detect obstruction every frame
-                    if (IsCameraActive && _cameraService != null)
+
+                    if (IsCameraActive && _cameraService is CameraTestService svc)
                     {
-                        _ = AutoCheckObstructionAsync(frameData);
+                        AutoCheckRawObstruction(svc, frame);
                     }
                 }
-                catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Frame processing failed"); }
+                catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Raw frame render failed"); }
                 finally { Interlocked.Exchange(ref _frameRenderPending, 0); }
             });
         }
@@ -233,44 +259,71 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnPreviewError(object? sender, string errorMessage)
+    {
+        if (_disposed) return;
+
+        void Apply()
+        {
+            if (_disposed) return;
+            IsCameraActive = false;
+            PreviewImage = null;
+            _previewBitmap = null;
+            CameraButtonText = L("camera.startBtn");
+            StatusMessage = $"⚠ {L("camera.cannotOpen")}";
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+    }
+
     private DateTime _lastObstructionCheck = DateTime.MinValue;
     private bool _hasCheckedObstruction = false;
-    
-    private async Task AutoCheckObstructionAsync(byte[] frameData)
+
+    private void AutoCheckRawObstruction(CameraTestService svc, CameraRawFrame frame)
     {
         if (_disposed || !IsCameraActive) return;
-        // Only check every 2 seconds to avoid spam
         if ((DateTime.Now - _lastObstructionCheck).TotalSeconds < 2) return;
         _lastObstructionCheck = DateTime.Now;
-        
+
         try
         {
-            if (_cameraService != null)
+            var isObstructed = svc.AnalyzeFrameForObstruction(frame);
+            ApplyObstructionState(isObstructed);
+        }
+        catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Auto raw obstruction check failed"); }
+    }
+
+    private void ApplyObstructionState(bool isObstructed)
+    {
+        if (isObstructed != ObstructionDetected || !_hasCheckedObstruction)
+        {
+            _hasCheckedObstruction = true;
+            ObstructionDetected = isObstructed;
+            if (isObstructed)
             {
-                var isObstructed = await _cameraService.AnalyzeFrameForObstructionAsync(frameData);
-                if (_disposed || !IsCameraActive) return;
-                
-                if (isObstructed != ObstructionDetected || !_hasCheckedObstruction)
-                {
-                    _hasCheckedObstruction = true;
-                    ObstructionDetected = isObstructed;
-                    if (isObstructed)
-                    {
-                        ObstructionStatus = $"⚠ {L("camera.obstructionFound")}";
-                        ObstructionStatusColor = "Error";
-                        Brightness = 0.1;
-                        ShowTestResult = true;
-                    }
-                    else
-                    {
-                        ObstructionStatus = $"✓ {L("camera.noObstruction")}";
-                        ObstructionStatusColor = "Success";
-                        Brightness = 0.7;
-                    }
-                }
+                ObstructionStatus = $"⚠ {L("camera.obstructionFound")}";
+                ObstructionStatusColor = "Error";
+                Brightness = 0.1;
+                ShowTestResult = true;
+            }
+            else
+            {
+                ObstructionStatus = $"✓ {L("camera.noObstruction")}";
+                ObstructionStatusColor = "Success";
+                Brightness = 0.7;
             }
         }
-        catch (Exception ex) { Serilog.Log.Debug(ex, "[Camera] Auto obstruction check failed"); }
     }
 
     private static BitmapImage? BytesToBitmapImage(byte[] bytes)
@@ -324,8 +377,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             {
                 timeoutCts.Cancel();
                 _ = detectTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                // Timeout - add default camera
-                cameras = new List<CameraInfo> { new CameraInfo(L("common.defaultCamera"), "0", true) };
+                cameras = new List<CameraInfo>();
             }
 
             if (_disposed) return;
@@ -348,7 +400,9 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 }
                 else
                 {
+                    SelectedCamera = null;
                     CameraDetected = false;
+                    HasMultipleCameras = false;
                     CameraName = L("camera.noCameraFound");
                     StatusMessage = $"⚠ {L("camera.noCameraWarning")}";
                 }
@@ -359,15 +413,10 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             await RunOnUiAsync(() =>
             {
                 StatusMessage = $"{L("common.error")}: {ex.Message}";
+                SelectedCamera = null;
                 CameraDetected = false;
-                // Add default camera anyway
-                if (AvailableCameras.Count == 0)
-                {
-                    AvailableCameras.Add(new CameraInfo(L("common.defaultCamera"), "0", true));
-                    SelectedCamera = AvailableCameras[0];
-                    CameraDetected = true;
-                    CameraName = L("common.defaultCamera");
-                }
+                HasMultipleCameras = false;
+                CameraName = L("camera.noCameraFound");
             });
         }
         finally
@@ -479,6 +528,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         IsCameraActive = false;
         CameraButtonText = L("camera.startBtn");
         PreviewImage = null;
+        _previewBitmap = null;
         CapturedImage = null;
         HasCapturedImage = false;
         StatusMessage = L("camera.stopped");
@@ -510,6 +560,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         {
             IsCameraActive = false;
             PreviewImage = null;
+            _previewBitmap = null;
             CameraButtonText = L("camera.startBtn");
             StatusMessage = L("camera.stopped");
         });
@@ -719,6 +770,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         CapturedImage = null;
         HasCapturedImage = false;
         PreviewImage = null;
+        _previewBitmap = null;
         ObstructionDetected = false;
         _hasCheckedObstruction = false;
         ObstructionStatus = L("camera.notChecked");
@@ -775,11 +827,12 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         
         if (_cameraService != null)
         {
-            _cameraService.FrameCaptured -= OnFrameCaptured;
+            _cameraService.RawFrameCaptured -= OnRawFrameCaptured;
             
             if (_cameraService is CameraTestService cameraTestService)
             {
                 cameraTestService.ObstructionDetected -= OnObstructionDetected;
+                cameraTestService.PreviewError -= OnPreviewError;
             }
             
             // Don't await - just fire and forget to avoid deadlock

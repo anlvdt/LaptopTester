@@ -42,15 +42,14 @@ public partial class AIAdvisorService
     private string GetBuyingAdvice() => IsVietnamese ? "TƯ VẤN MUA SẮM" : "BUYING ADVICE";
     private string GetStatus() => IsVietnamese ? "TÌNH TRẠNG" : "STATUS";
     
-    private string GetAntiHallucinationRules() => $@"
+    private string GetAntiHallucinationRules() => IsVietnamese ? $@"
 ⚠️ MANDATORY RULES (AI must follow strictly):
 
 📋 GENERAL:
-- Do NOT fabricate any information not in the provided data
+- Do NOT fabricate any metrics, specs, or test results not present in the data above
 - Do NOT mention laptop prices
-- Do NOT say 'missing info', 'no data', 'cannot evaluate' about ANYTHING
-- SKIP these topics completely: temperature, display quality, webcam, speakers
-- If [HẠN CHẾ] section has nothing real to report, write 'Không có' or 'None'
+- Do NOT speculate on unmeasured topics (skip temperature, display quality, webcam, speakers unless provided above)
+- If [{GetWarnings()}] or [HẠN CHẾ] has no real issues in the provided data, write 'Không có'
 
 📊 CONSISTENT EVALUATION STANDARDS (apply same across ALL pages):
 - RAM ≥16GB = MUST say 'Dư dả cho mọi tác vụ' (NEVER say 'đủ dùng' or suggest upgrade)
@@ -67,13 +66,44 @@ public partial class AIAdvisorService
 - Storage: round to standard sizes (477GB→512GB, 238GB→256GB, 119GB→128GB)
 
 🚫 [LỜI KHUYÊN] ANTI-CONFLICT RULES:
-- NEVER suggest upgrading RAM if RAM ≥16GB (already praised in ĐIỂM MẠNH)
+- NEVER suggest upgrading RAM if RAM ≥16GB (already praised in [ĐIỂM MẠNH])
 - NEVER suggest 'use NVMe SSD' if laptop already HAS NVMe SSD
 - NEVER say 'use CPU X' when that is the CURRENT CPU
 - NEVER give advice that contradicts what you praised in [ĐIỂM MẠNH]
 - If laptop has excellent specs, [LỜI KHUYÊN] should focus on USE CASES, not upgrades
 
-🌐 IMPORTANT: {(IsVietnamese ? "Respond in Vietnamese with proper diacritics (tiếng Việt có dấu)" : "Respond in English")}";
+🌐 IMPORTANT: Respond in Vietnamese with proper diacritics (tiếng Việt có dấu)"
+    : $@"
+⚠️ MANDATORY RULES (AI must follow strictly):
+
+📋 GENERAL:
+- Do NOT fabricate any metrics, specs, or test results not present in the data above
+- Do NOT mention laptop prices
+- Do NOT speculate on unmeasured topics (skip temperature, display quality, webcam, speakers unless provided above)
+- If [{GetWarnings()}] or [{GetCons()}] has no real issues in the provided data, write 'None'
+
+📊 CONSISTENT EVALUATION STANDARDS (apply same across ALL pages):
+- RAM ≥16GB = MUST state 'Plentiful for all tasks' (NEVER suggest a RAM upgrade for ≥16GB)
+- RAM 8GB = 'Sufficient for office work and light programming'
+- RAM <8GB = 'Limited, upgrade recommended'
+- Battery ≥90% = 'Excellent, like new'
+- Battery 80-89% = 'Good, suitable for long-term use'
+- Battery 70-79% = 'Fair, monitor over time'
+- Battery <70% = 'Weak, replacement needed soon'
+- SSD NVMe = 'Fast, modern standard'
+- SSD SATA = 'Good, much faster than HDD'
+- CPU 2022+ = 'Modern generation, well supported'
+- CPU 2019-2021 = 'Still capable for everyday tasks'
+- Storage: round to standard marketing sizes (477GB→512GB, 238GB→256GB, 119GB→128GB)
+
+🚫 [{GetRecommendation()}] ANTI-CONFLICT RULES:
+- NEVER suggest upgrading RAM if RAM ≥16GB (already praised in [{GetPros()}])
+- NEVER suggest 'use NVMe SSD' if the laptop already HAS an NVMe SSD
+- NEVER suggest switching to CPU X when that is already the CURRENT CPU
+- NEVER give advice that contradicts what you praised in [{GetPros()}]
+- If the laptop has strong specs, [{GetRecommendation()}] should focus on USE CASES rather than unnecessary upgrades
+
+🌐 IMPORTANT: Respond strictly in English using the English section headers above.";
     
     // Helper function to round storage capacity to standard sizes
     private static string RoundStorageCapacity(string storageDetails)

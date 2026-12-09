@@ -334,4 +334,150 @@ public class ShopCheckoutServiceTests
         Battery: new BatteryInfo(80000, 72000, 90, 120, 90.0, "OK"),
         ScanTime: DateTime.UtcNow
     );
+
+    [Fact]
+    public async Task RunAsync_IncludesStorageSmartAndCapsVerdictOnCriticalStorageFailure()
+    {
+        var hw = new Mock<IHardwareService>();
+        hw.Setup(h => h.GetFullReportAsync()).ReturnsAsync(MakeHardware());
+
+        var af = new Mock<IAntiFakeService>();
+        af.Setup(a => a.ScanForSpoofingAsync(It.IsAny<HardwareReport>()))
+            .ReturnsAsync(new AntiFakeReport(false, SpoofingRisk.None, new(), new(), new(), DateTime.UtcNow));
+
+        var drv = new Mock<IDriverHealthService>();
+        drv.Setup(d => d.AnalyzeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DriverHealthReport(10, 0, 100, "Good", Array.Empty<DriverDeviceIssue>(), DateTime.UtcNow, null));
+
+        var st = new Mock<IStartupAuditService>();
+        st.Setup(s => s.AnalyzeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StartupAuditReport(2, 0, 2, 0, 100, "Good", Array.Empty<StartupAuditItem>(), DateTime.UtcNow, null));
+
+        var sto = new Mock<IStorageTestService>();
+        sto.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo> { new("C:", "Samsung 980", "NVMe SSD", 512_000_000_000, 200_000_000_000, "NTFS") });
+        sto.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("C:", 30, 55, 12000, "Critical"));
+
+        var sut = new ShopCheckoutService(hw.Object, af.Object, drv.Object, st.Object, sto.Object);
+        var session = await sut.RunAsync(new ShopCheckoutRequest());
+
+        session.Storage.Should().NotBeNull();
+        session.Storage!.HealthPercent.Should().Be(30);
+        session.VerdictBand.Should().Be("Critical");
+        session.OverallScore.Should().BeLessThanOrEqualTo(VerdictBands.CriticalScoreCeiling);
+        session.RiskBullets.Should().Contain(b => b.Contains("Storage:") && b.Contains("30%"));
+    }
+
+    [Fact]
+    public async Task RunAsync_StorageUnavailableSmart_ExcludedFromDenominatorNotZero()
+    {
+        var hw = new Mock<IHardwareService>();
+        hw.Setup(h => h.GetFullReportAsync()).ReturnsAsync(MakeHardware());
+
+        var af = new Mock<IAntiFakeService>();
+        af.Setup(a => a.ScanForSpoofingAsync(It.IsAny<HardwareReport>()))
+            .ReturnsAsync(new AntiFakeReport(false, SpoofingRisk.None, new(), new(), new(), DateTime.UtcNow));
+
+        var drv = new Mock<IDriverHealthService>();
+        drv.Setup(d => d.AnalyzeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DriverHealthReport(10, 0, 100, "Good", Array.Empty<DriverDeviceIssue>(), DateTime.UtcNow, null));
+
+        var st = new Mock<IStartupAuditService>();
+        st.Setup(s => s.AnalyzeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StartupAuditReport(2, 0, 2, 0, 100, "Good", Array.Empty<StartupAuditItem>(), DateTime.UtcNow, null));
+
+        var sto = new Mock<IStorageTestService>();
+        sto.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo> { new("C:", "VM Disk", "SATA SSD", 256_000_000_000, 100_000_000_000, "NTFS") });
+        sto.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("C:", 0, 0, 0, "Unavailable"));
+
+        var sut = new ShopCheckoutService(hw.Object, af.Object, drv.Object, st.Object, sto.Object);
+        var session = await sut.RunAsync(new ShopCheckoutRequest());
+
+        session.VerdictBand.Should().Be("Healthy");
+        session.OverallScore.Should().BeGreaterThanOrEqualTo(95);
+        session.RiskBullets.Should().Contain(b => b.Contains("Storage: SMART health unavailable"));
+    }
+
+    [Fact]
+    public void CriticalBatteryAndHardware_EnforceCriticalVerdictAndNumericCeiling()
+    {
+        var badBattery = new BatteryInfo(50000, 20000, 50, 800, 40.0, "Weak");
+        ShopCheckoutService.GetVerdictBand(90, battery: badBattery).Should().Be("Critical");
+        VerdictBands.ApplyCriticalFloorCap(90, hasCriticalFailure: true).Should().BeLessThanOrEqualTo(39);
+
+        var brokenHw = MakeHardware() with { Ram = new RamInfo(0, 0, "Unknown", 0) };
+        ShopCheckoutService.GetVerdictBand(85, hardware: brokenHw).Should().Be("Critical");
+    }
+
+    [Fact]
+    public async Task RunAsync_InWinPe_SkipsDriverAndStartupAndReweightsHealthyHardware()
+    {
+        var hw = new Mock<IHardwareService>();
+        hw.Setup(h => h.GetFullReportAsync()).ReturnsAsync(MakeHardware());
+
+        var af = new Mock<IAntiFakeService>();
+        af.Setup(a => a.ScanForSpoofingAsync(It.IsAny<HardwareReport>()))
+            .ReturnsAsync(new AntiFakeReport(false, SpoofingRisk.None, new(), new(), new(), DateTime.UtcNow));
+
+        var drv = new Mock<IDriverHealthService>();
+        var st = new Mock<IStartupAuditService>();
+
+        var sto = new Mock<IStorageTestService>();
+        sto.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo> { new("C:", "Samsung 980", "NVMe SSD", 512_000_000_000, 200_000_000_000, "NTFS") });
+        sto.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("C:", 98, 35, 100, "Healthy"));
+
+        var winPe = new Mock<IWinPeEnvironment>();
+        winPe.Setup(w => w.IsWinPe).Returns(true);
+
+        var sut = new ShopCheckoutService(hw.Object, af.Object, drv.Object, st.Object, sto.Object, winPe.Object);
+        var session = await sut.RunAsync(new ShopCheckoutRequest());
+
+        drv.Verify(d => d.AnalyzeAsync(It.IsAny<CancellationToken>()), Times.Never);
+        st.Verify(s => s.AnalyzeAsync(It.IsAny<CancellationToken>()), Times.Never);
+
+        session.Drivers.Should().BeNull();
+        session.Startup.Should().BeNull();
+        session.ModuleErrors.Should().BeEmpty();
+        session.VerdictBand.Should().Be("Healthy");
+        session.OverallScore.Should().BeGreaterThanOrEqualTo(95);
+        session.RiskBullets.Should().Contain(b => b.StartsWith("WinPE:", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task RunAsync_InWinPe_WithCriticalStorage_StillEnforcesCriticalFloorCap()
+    {
+        var hw = new Mock<IHardwareService>();
+        hw.Setup(h => h.GetFullReportAsync()).ReturnsAsync(MakeHardware());
+
+        var af = new Mock<IAntiFakeService>();
+        af.Setup(a => a.ScanForSpoofingAsync(It.IsAny<HardwareReport>()))
+            .ReturnsAsync(new AntiFakeReport(false, SpoofingRisk.None, new(), new(), new(), DateTime.UtcNow));
+
+        var sto = new Mock<IStorageTestService>();
+        sto.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo> { new("C:", "Bad SSD", "NVMe SSD", 512_000_000_000, 200_000_000_000, "NTFS") });
+        sto.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("C:", 25, 65, 5000, "Critical"));
+
+        var winPe = new Mock<IWinPeEnvironment>();
+        winPe.Setup(w => w.IsWinPe).Returns(true);
+
+        var sut = new ShopCheckoutService(
+            hw.Object,
+            af.Object,
+            new Mock<IDriverHealthService>().Object,
+            new Mock<IStartupAuditService>().Object,
+            sto.Object,
+            winPe.Object);
+
+        var session = await sut.RunAsync(new ShopCheckoutRequest());
+
+        session.VerdictBand.Should().Be("Critical");
+        session.OverallScore.Should().BeLessThanOrEqualTo(VerdictBands.CriticalScoreCeiling);
+    }
 }

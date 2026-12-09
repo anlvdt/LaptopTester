@@ -608,7 +608,7 @@
     <system:String x:Key="Settings.Credits">Credits</system:String>
     <system:String x:Key="Settings.CreditsBatteryTitle">Real battery test — source credit</system:String>
     <system:String x:Key="Settings.CreditsBatteryDesc">Battery stress checklist / drain workflow references Duy Luân’s open-source laptop_battery_test project.</system:String>
-    <system:String x:Key="Settings.CreditsLibraries">Libraries: LibreHardwareMonitor, ModernWpf, QuestPDF.</system:String>
+    <system:String x:Key="Settings.CreditsLibraries">Libraries: LibreHardwareMonitor, QuestPDF, ComputeSharp.</system:String>
     <system:String x:Key="Settings.CheckForUpdate">Check for updates</system:String>
     <system:String x:Key="Settings.UpdateChecking">Checking…</system:String>
     <system:String x:Key="Settings.UpdateLatest">You are on the latest version (v{0}).</system:String>
@@ -2459,7 +2459,7 @@
     <system:String x:Key="Report.TestResults">Test Results</system:String>
     <system:String x:Key="Report.TestResult">Test Result</system:String>
     <system:String x:Key="Report.PassRate">Pass Rate</system:String>
-    <system:String x:Key="Settings.CreditsDesc">Battery test: Duy Luân (laptop_battery_test). UI: LibreHardwareMonitor, ModernWpf, QuestPDF.</system:String>
+    <system:String x:Key="Settings.CreditsDesc">Battery test: Duy Luân (laptop_battery_test). UI: LibreHardwareMonitor, QuestPDF, ComputeSharp.</system:String>
     <system:String x:Key="Settings.DarkMode">Dark Mode</system:String>
     <system:String x:Key="Settings.DarkModeDesc">Dark, light, or follow Windows</system:String>
     <system:String x:Key="Settings.EnableShortcutsDesc">Use keyboard shortcuts for quick navigation</system:String>
@@ -3131,5 +3131,26 @@
     <system:String x:Key="antifake.yearsOld">{0} years old</system:String>
     <system:String x:Key="connectivity.statusReady">Ready</system:String>
     <system:String x:Key="connectivity.pairedShort">{0} paired</system:String>
+
+    <!-- v4.0.0 Attribution & UrlHelper -->
+    <system:String x:Key="Attribution.ByAuthor">by Lê Ẩn</system:String>
+    <system:String x:Key="Attribution.DevelopedByGpl">Developed by Lê Ẩn · Open-source GPL-3.0</system:String>
+    <system:String x:Key="Attribution.OfficialChannels">Official channels</system:String>
+    <system:String x:Key="Attribution.Facebook">Facebook</system:String>
+    <system:String x:Key="Attribution.GitHub">GitHub</system:String>
+    <system:String x:Key="Attribution.Releases">Releases</system:String>
+    <system:String x:Key="UrlHelper.OpenErrorTitle">Cannot open link</system:String>
+    <system:String x:Key="UrlHelper.CopiedToClipboard">URL has been copied to clipboard:&#10;&#10;{0}</system:String>
+
+    <!-- v4.0.0 Wave 2: WinPE First-Class Support -->
+    <system:String x:Key="Common.WinPeBadge">WinPE Mode</system:String>
+    <system:String x:Key="Common.WinPeTooltip">Running in Windows PE — hardware diagnostics active; OS-specific driver/startup checks and auto-updates are skipped.</system:String>
+    <system:String x:Key="License.OemMsdmPresent">OEM Windows license key embedded in BIOS/UEFI (MSDM)</system:String>
+    <system:String x:Key="License.WinPeOemNote">Running in WinPE — reading OEM license from ACPI MSDM firmware table.</system:String>
+    <system:String x:Key="ShopCheckout.WinPeReweighted">WinPE: Driver Health &amp; Startup Audit skipped; score reweighted across active hardware modules.</system:String>
+    <system:String x:Key="Settings.PortableModeDesc">Portable / WinPE storage: {0}</system:String>
+    <system:String x:Key="Settings.DpapiMachineBoundWarning">Saved API key was encrypted on another Windows PC/user and cannot be decrypted here. The encrypted key on disk is preserved untouched; enter a new key only if you want to replace it.</system:String>
+    <system:String x:Key="Report.SavedWinPeNoPreview">Report saved to: {0} (auto-preview skipped in WinPE)</system:String>
+    <system:String x:Key="Connectivity.NetshTimeout">Wi-Fi command timed out after 5s</system:String>
 
 </ResourceDictionary>

@@ -94,4 +94,48 @@ public class SettingsServiceTests
             Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task SaveDebounced_Flush_AndDispose_UnderConcurrency_LeavesNoInFlightWriteAfterDispose()
+    {
+        for (int round = 0; round < 5; round++)
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), "ltp-settings-dispose-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                var path = Path.Combine(tempDir, "settings.json");
+                var sut = CreateIsolatedService(path);
+                sut.Settings.CloudflareApiToken = "";
+                sut.Settings.Language = "en";
+
+                var workers = Enumerable.Range(0, 12).Select(i => Task.Run(() =>
+                {
+                    sut.SaveDebounced(delayMs: 10);
+                    if (i % 3 == 0) sut.Flush();
+                    if (i % 4 == 0) sut.Save();
+                })).ToArray();
+
+                await Task.Delay(5);
+                var disposeTask = Task.Run(() => sut.Dispose());
+                await Task.WhenAll(workers.Append(disposeTask));
+
+                // After Dispose() returns, no timer callback may still be writing;
+                // deleting the directory immediately must succeed without IOException/UnauthorizedAccess.
+                if (File.Exists(path))
+                {
+                    var json = File.ReadAllText(path);
+                    System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json).Should().NotBeNull();
+                }
+
+                Directory.Delete(tempDir, recursive: true);
+            }
+            catch
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+                throw;
+            }
+        }
+    }
 }

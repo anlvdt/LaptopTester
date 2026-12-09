@@ -123,14 +123,18 @@ public class WiFiTestService : IWiFiTestService
                     "(AdapterTypeID = 9 OR Name LIKE '%Wi-Fi%' OR Name LIKE '%Wireless%' OR " +
                     "Name LIKE '%WLAN%' OR Name LIKE '%802.11%' OR Name LIKE '%WiFi%') " +
                     "AND PhysicalAdapter = TRUE");
+                using var results = searcher.Get();
 
-                foreach (var adapter in searcher.Get().Cast<ManagementObject>())
+                foreach (ManagementObject adapter in results)
                 {
-                    var name = adapter["Name"]?.ToString() ?? "Unknown";
-                    var mac = adapter["MACAddress"]?.ToString() ?? "Unknown";
-                    var enabled = Convert.ToBoolean(adapter["NetEnabled"] ?? false);
+                    using (adapter)
+                    {
+                        var name = adapter["Name"]?.ToString() ?? "Unknown";
+                        var mac = adapter["MACAddress"]?.ToString() ?? "Unknown";
+                        var enabled = Convert.ToBoolean(adapter["NetEnabled"] ?? false);
 
-                    return new WiFiAdapterInfo(name, mac, enabled);
+                        return new WiFiAdapterInfo(name, mac, enabled);
+                    }
                 }
 
                 // === Layer 3: .NET NetworkInterface (prefer physical & Up, skip Wi-Fi Direct virtual adapters) ===

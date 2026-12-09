@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Management;
@@ -8,6 +9,77 @@ namespace LaptopTesterPro.Core.Services;
 
 public class StorageTestService : IStorageTestService
 {
+    private readonly IWinPeEnvironment _winPe;
+
+    public StorageTestService(IWinPeEnvironment? winPe = null)
+    {
+        _winPe = winPe ?? WinPeEnvironment.Current;
+    }
+
+    internal static bool ShouldExcludeDrive(string? driveNameOrLetter, DriveType driveType, IWinPeEnvironment? winPe = null)
+    {
+        if (driveType == DriveType.Ram)
+            return true;
+
+        var env = winPe ?? WinPeEnvironment.Current;
+        if (!env.IsWinPe || string.IsNullOrWhiteSpace(driveNameOrLetter))
+            return false;
+
+        var normalized = NormalizeDriveKey(driveNameOrLetter);
+        if (string.IsNullOrEmpty(normalized))
+            return false;
+
+        var sysDrive = NormalizeDriveKey(env.SystemDrive);
+        return string.Equals(normalized, "X:", StringComparison.OrdinalIgnoreCase)
+               || (!string.IsNullOrEmpty(sysDrive) && string.Equals(normalized, sysDrive, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static bool ShouldExcludeDriveLetter(string? driveLetter, IWinPeEnvironment? winPe = null)
+    {
+        if (string.IsNullOrWhiteSpace(driveLetter))
+            return false;
+
+        var env = winPe ?? WinPeEnvironment.Current;
+        var normalized = NormalizeDriveKey(driveLetter);
+        if (string.IsNullOrEmpty(normalized))
+            return false;
+
+        if (env.IsWinPe)
+        {
+            var sysDrive = NormalizeDriveKey(env.SystemDrive);
+            if (string.Equals(normalized, "X:", StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrEmpty(sysDrive) && string.Equals(normalized, sysDrive, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        try
+        {
+            var info = new DriveInfo(normalized + "\\");
+            if (info.DriveType == DriveType.Ram)
+                return true;
+        }
+        catch
+        {
+            // Ignore DriveInfo failures on synthetic letters
+        }
+
+        return false;
+    }
+
+    private static string NormalizeDriveKey(string? driveNameOrLetter)
+    {
+        if (string.IsNullOrWhiteSpace(driveNameOrLetter))
+            return string.Empty;
+
+        var trimmed = driveNameOrLetter.Trim().TrimEnd('\\', '/');
+        if (trimmed.Length == 1 && char.IsLetter(trimmed[0]))
+            return char.ToUpperInvariant(trimmed[0]) + ":";
+        if (trimmed.Length >= 2 && char.IsLetter(trimmed[0]) && trimmed[1] == ':')
+            return char.ToUpperInvariant(trimmed[0]) + ":";
+        return trimmed;
+    }
     // === Storage IOCTL P/Invoke for direct SMART ===
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
     private static extern IntPtr CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode,
@@ -158,7 +230,8 @@ public class StorageTestService : IStorageTestService
                     using var msftSearcher = new ManagementObjectSearcher(
                         @"root\Microsoft\Windows\Storage",
                         "SELECT DeviceId, MediaType, SpindleSpeed, FriendlyName, BusType FROM MSFT_PhysicalDisk");
-                    foreach (ManagementObject disk in msftSearcher.Get())
+                    using var msftResults = msftSearcher.Get();
+                    foreach (ManagementObject disk in msftResults)
                     {
                         using (disk)
                         {
@@ -177,19 +250,22 @@ public class StorageTestService : IStorageTestService
                 }
                 catch { /* MSFT_PhysicalDisk not available on older systems */ }
 
+                // Bulk volume -> physical disk mapping (single WMI query, zero N+1 ASSOCIATORS loops)
+                var volumeToDisk = SmartDataService.GetDriveLetterToDiskIndexMap();
+
                 try
                 {
                     // === Layer 2: Win32_DiskDrive for model, physical size, and interface ===
                     using var diskSearcher = new ManagementObjectSearcher(
                         "SELECT DeviceID, Model, MediaType, InterfaceType, Index, Size FROM Win32_DiskDrive");
-                    
-                    foreach (ManagementObject disk in diskSearcher.Get())
+                    using var diskResults = diskSearcher.Get();
+
+                    foreach (ManagementObject disk in diskResults)
                     {
                         using (disk)
                         {
                             if (cts.Token.IsCancellationRequested) break;
 
-                            var deviceId = disk["DeviceID"]?.ToString() ?? "";
                             var model = disk["Model"]?.ToString() ?? "";
                             var mediaType = disk["MediaType"]?.ToString() ?? "";
                             var interfaceType = disk["InterfaceType"]?.ToString() ?? "";
@@ -212,38 +288,14 @@ public class StorageTestService : IStorageTestService
 
                             var diskEntry = (model, mediaType, interfaceType, msftMt, msftSs, busType, physicalSize);
                             if (diskIndex >= 0)
-                                diskByIndex[diskIndex] = diskEntry;
-                            
-                            // Map physical disk to logical drives
-                            try
                             {
-                                var escapedDeviceId = deviceId.Replace("\\", "\\\\").Replace("'", "\\'");
-                                using var partitionSearcher = new ManagementObjectSearcher(
-                                    $"ASSOCIATORS OF {{Win32_DiskDrive.DeviceID='{escapedDeviceId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
-                                
-                                foreach (ManagementObject partition in partitionSearcher.Get())
+                                diskByIndex[diskIndex] = diskEntry;
+                                foreach (var kv in volumeToDisk)
                                 {
-                                    using (partition)
-                                    {
-                                        var partId = partition["DeviceID"]?.ToString()?.Replace("\\", "\\\\").Replace("'", "\\'") ?? "";
-                                        using var logicalSearcher = new ManagementObjectSearcher(
-                                            $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partId}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
-
-                                        foreach (ManagementObject logical in logicalSearcher.Get())
-                                        {
-                                            using (logical)
-                                            {
-                                                var driveLetter = logical["DeviceID"]?.ToString() ?? "";
-                                                if (!string.IsNullOrEmpty(driveLetter))
-                                                {
-                                                    diskInfoMap[driveLetter] = diskEntry;
-                                                }
-                                            }
-                                        }
-                                    }
+                                    if (kv.Value == diskIndex)
+                                        diskInfoMap[kv.Key] = diskEntry;
                                 }
                             }
-                            catch { /* Skip if can't map */ }
                         }
                     }
                 }
@@ -251,9 +303,11 @@ public class StorageTestService : IStorageTestService
 
                 try
                 {
-                    // Get basic drive info
+                    // Get basic drive info (exclude RAM disks and WinPE X:\ system RAM drive)
                     var driveInfos = DriveInfo.GetDrives()
-                        .Where(d => d.IsReady && d.DriveType == DriveType.Fixed)
+                        .Where(d => d.IsReady
+                                    && d.DriveType == DriveType.Fixed
+                                    && !ShouldExcludeDrive(d.Name, d.DriveType, _winPe))
                         .ToList();
 
                     foreach (var drive in driveInfos)
@@ -346,6 +400,9 @@ public class StorageTestService : IStorageTestService
 
     public async Task<StorageSpeedResult> RunSpeedTestAsync(string driveLetter, CancellationToken ct = default)
     {
+        if (ShouldExcludeDriveLetter(driveLetter, _winPe))
+            throw new InvalidOperationException($"Drive '{driveLetter}' is a RAM disk or WinPE system RAM drive and is excluded from storage speed tests.");
+
         // Prefer Microsoft Diskspd when present (industry-comparable numbers)
         try
         {
@@ -369,68 +426,139 @@ public class StorageTestService : IStorageTestService
 
         if (!DiskSpdHelper.TryCreateTargetWorkDirectory(driveLetter, out var tempFolder))
             throw new IOException($"Cannot create a benchmark file on target volume {driveLetter}.");
-        
+
+        long availableFreeBytes = GetAvailableFreeSpaceBytes(driveLetter, tempFolder);
+        int testSize = ComputeSafeFallbackTestSizeBytes(availableFreeBytes, DefaultFallbackTestSizeBytes);
+        if (testSize <= 0)
+            throw new IOException($"Insufficient free space on drive {driveLetter} (at least 16 MB free required).");
+
+        return await RunUnbufferedFallbackInDirectoryAsync(tempFolder, driveLetter, testSize, ct)
+            .ConfigureAwait(false);
+    }
+
+    internal const FileOptions FileFlagNoBuffering = (FileOptions)0x20000000;
+    internal const int SectorSizeBytes = 4096;
+    internal const int DefaultFallbackTestSizeBytes = 128 * 1024 * 1024;
+    internal const long MinAvailableFreeSpaceBytes = 16L * 1024 * 1024;
+    internal const long LowSpaceThresholdBytes = 160L * 1024 * 1024;
+
+    internal static int ComputeSafeFallbackTestSizeBytes(
+        long availableFreeSpaceBytes,
+        int requestedSizeBytes = DefaultFallbackTestSizeBytes)
+    {
+        const int blockUnit = 1024 * 1024; // 1 MB (multiple of 4 KB sector size)
+        if (availableFreeSpaceBytes < MinAvailableFreeSpaceBytes)
+            return 0;
+
+        long cap = requestedSizeBytes;
+        if (availableFreeSpaceBytes < LowSpaceThresholdBytes)
+        {
+            cap = Math.Min(cap, availableFreeSpaceBytes / 2);
+        }
+
+        long aligned = (cap / blockUnit) * blockUnit;
+        return (int)Math.Clamp(aligned, blockUnit, requestedSizeBytes);
+    }
+
+    internal static bool IsUnbufferedFallbackRetryableIOException(IOException ex)
+    {
+        const int ErrorInvalidFunction = unchecked((int)0x80070001);
+        const int ErrorNotSupported = unchecked((int)0x80070032);
+        const int ErrorInvalidParameter = unchecked((int)0x80070057);
+
+        return ex.HResult is ErrorInvalidParameter or ErrorInvalidFunction or ErrorNotSupported;
+    }
+
+    private static long GetAvailableFreeSpaceBytes(string driveLetter, string tempFolder)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(tempFolder));
+            if (string.IsNullOrWhiteSpace(root))
+                root = driveLetter;
+
+            var di = new DriveInfo(root);
+            return di.AvailableFreeSpace;
+        }
+        catch
+        {
+            return DefaultFallbackTestSizeBytes * 2L;
+        }
+    }
+
+    internal static async Task<StorageSpeedResult> RunUnbufferedFallbackInDirectoryAsync(
+        string tempFolder, string driveLetter, int testSizeBytes, CancellationToken ct)
+    {
+        const int bufferSize = 1024 * 1024; // 1 MB (multiple of 4 KB sector size)
+        int alignedTestSize = Math.Max(bufferSize, (testSizeBytes / bufferSize) * bufferSize);
         var testPath = Path.Combine(tempFolder, $"LaptopTesterPro_SpeedTest_{Guid.NewGuid():N}.tmp");
-        var testSize = 128 * 1024 * 1024; // 128 MB - better for cache bypass
-        var bufferSize = 1024 * 1024; // 1 MB buffer
-        var buffer = new byte[bufferSize];
+
+        using var seqAligned = new SectorAlignedBuffer(bufferSize, SectorSizeBytes);
+        using var randAligned = new SectorAlignedBuffer(SectorSizeBytes, SectorSizeBytes);
         var random = new Random();
-        random.NextBytes(buffer);
+        random.NextBytes(seqAligned.Memory.Span);
+        random.NextBytes(randAligned.Memory.Span);
 
         double readSpeed = 0, writeSpeed = 0;
         double randomReadIOPS = 0, randomWriteIOPS = 0;
 
         try
         {
+            bool useNoBuffering = OperatingSystem.IsWindows();
+            FileOptions writeOptions = useNoBuffering
+                ? (FileFlagNoBuffering | FileOptions.WriteThrough | FileOptions.SequentialScan)
+                : (FileOptions.WriteThrough | FileOptions.SequentialScan);
+
             // ============================================
-            // Sequential Write Test with WriteThrough for accuracy
+            // 1) Sequential Write Test (unbuffered + WriteThrough)
             // ============================================
             var sw = Stopwatch.StartNew();
-            await using (var fs = new FileStream(testPath, FileMode.Create, FileAccess.Write, FileShare.None, 
-                bufferSize, FileOptions.SequentialScan | FileOptions.WriteThrough))
+            try
             {
-                for (int i = 0; i < testSize / bufferSize; i++)
+                await using var fs = new FileStream(testPath, FileMode.Create, FileAccess.Write, FileShare.None,
+                    SectorSizeBytes, writeOptions);
+                for (int i = 0; i < alignedTestSize / bufferSize; i++)
                 {
                     ct.ThrowIfCancellationRequested();
-                    await fs.WriteAsync(buffer, ct);
+                    await fs.WriteAsync(seqAligned.Memory, ct).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (IOException ex) when (useNoBuffering && IsUnbufferedFallbackRetryableIOException(ex))
+            {
+                // Some virtual/RAM filesystems reject FILE_FLAG_NO_BUFFERING; fall back cleanly to WriteThrough
+                useNoBuffering = false;
+                sw.Restart();
+                await using var fs = new FileStream(testPath, FileMode.Create, FileAccess.Write, FileShare.None,
+                    bufferSize, FileOptions.SequentialScan | FileOptions.WriteThrough);
+                for (int i = 0; i < alignedTestSize / bufferSize; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    await fs.WriteAsync(seqAligned.Memory, ct).ConfigureAwait(false);
                 }
             }
             sw.Stop();
             ct.ThrowIfCancellationRequested();
             writeSpeed = sw.Elapsed.TotalSeconds > 0
-                ? (testSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+                ? (alignedTestSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
                 : 0;
 
             // ============================================
-            // Flush OS file cache before read test
+            // 2) Sequential Read Test (unbuffered FILE_FLAG_NO_BUFFERING bypasses OS RAM page cache)
             // ============================================
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            
-            // Force cache flush by reopening with NoBuffering flag
-            // Read once with NoBuffering to clear cache, then do actual test
-            try
-            {
-                await using var flushFs = new FileStream(testPath, FileMode.Open, FileAccess.Read, FileShare.None,
-                    4096, FileOptions.SequentialScan | (FileOptions)0x20000000); // FILE_FLAG_NO_BUFFERING
-                var flushBuffer = new byte[4096];
-                await flushFs.ReadAsync(flushBuffer, ct);
-            }
-            catch (OperationCanceledException) { throw; }
-            catch { /* NoBuffering may fail on some systems, continue anyway */ }
+            FileOptions seqReadOptions = useNoBuffering
+                ? (FileFlagNoBuffering | FileOptions.SequentialScan)
+                : FileOptions.SequentialScan;
 
-            // ============================================
-            // Sequential Read Test - multiple passes for accuracy
-            // ============================================
             var readSpeeds = new List<double>();
             for (int pass = 0; pass < 3; pass++)
             {
                 ct.ThrowIfCancellationRequested();
                 sw.Restart();
                 await using (var fs = new FileStream(testPath, FileMode.Open, FileAccess.Read, FileShare.None,
-                    bufferSize, FileOptions.SequentialScan))
+                    SectorSizeBytes, seqReadOptions))
                 {
-                    while (await fs.ReadAsync(buffer, ct) > 0)
+                    while (await fs.ReadAsync(seqAligned.Memory, ct).ConfigureAwait(false) > 0)
                     {
                         ct.ThrowIfCancellationRequested();
                     }
@@ -438,35 +566,37 @@ public class StorageTestService : IStorageTestService
                 sw.Stop();
                 ct.ThrowIfCancellationRequested();
                 if (sw.Elapsed.TotalSeconds > 0)
-                    readSpeeds.Add((testSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds);
+                    readSpeeds.Add((alignedTestSize / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds);
             }
-            // Use median to avoid outliers
             readSpeeds.Sort();
             readSpeed = readSpeeds.Count > 0 ? readSpeeds[readSpeeds.Count / 2] : 0;
 
             // ============================================
-            // Random 4K Read Test - increased iterations
+            // 3) Random 4K Read Test (4 KB sector-aligned offsets + FILE_FLAG_NO_BUFFERING)
             // ============================================
-            var smallBuffer = new byte[4096];
             var fileSize = new FileInfo(testPath).Length;
-            var iterations = 1000; // Increased from 500 for better accuracy
-            
-            // Pre-generate random positions to avoid measuring random generation
+            long sectorBlocks = Math.Max(1, fileSize / SectorSizeBytes);
+            const int iterations = 1000;
+
             var readPositions = new long[iterations];
             for (int i = 0; i < iterations; i++)
             {
-                readPositions[i] = random.NextInt64(0, fileSize - smallBuffer.Length);
+                readPositions[i] = random.NextInt64(0, sectorBlocks) * SectorSizeBytes;
             }
+
+            FileOptions randReadOptions = useNoBuffering
+                ? (FileFlagNoBuffering | FileOptions.RandomAccess)
+                : FileOptions.RandomAccess;
 
             sw.Restart();
             await using (var fs = new FileStream(testPath, FileMode.Open, FileAccess.Read, FileShare.None,
-                smallBuffer.Length, FileOptions.RandomAccess))
+                SectorSizeBytes, randReadOptions))
             {
                 for (int i = 0; i < iterations; i++)
                 {
                     ct.ThrowIfCancellationRequested();
                     fs.Seek(readPositions[i], SeekOrigin.Begin);
-                    await fs.ReadAsync(smallBuffer, ct);
+                    await fs.ReadAsync(randAligned.Memory, ct).ConfigureAwait(false);
                 }
             }
             sw.Stop();
@@ -474,27 +604,27 @@ public class StorageTestService : IStorageTestService
             randomReadIOPS = sw.Elapsed.TotalSeconds > 0 ? iterations / sw.Elapsed.TotalSeconds : 0;
 
             // ============================================
-            // Random 4K Write Test with WriteThrough
+            // 4) Random 4K Write Test (4 KB sector-aligned offsets + WriteThrough + NoBuffering)
             // ============================================
-            // Pre-generate random data and positions
             var writePositions = new long[iterations];
-            var writeData = new byte[iterations][];
             for (int i = 0; i < iterations; i++)
             {
-                writePositions[i] = random.NextInt64(0, fileSize - smallBuffer.Length);
-                writeData[i] = new byte[4096];
-                random.NextBytes(writeData[i]);
+                writePositions[i] = random.NextInt64(0, sectorBlocks) * SectorSizeBytes;
             }
+
+            FileOptions randWriteOptions = useNoBuffering
+                ? (FileFlagNoBuffering | FileOptions.WriteThrough | FileOptions.RandomAccess)
+                : (FileOptions.RandomAccess | FileOptions.WriteThrough);
 
             sw.Restart();
             await using (var fs = new FileStream(testPath, FileMode.Open, FileAccess.Write, FileShare.None,
-                smallBuffer.Length, FileOptions.RandomAccess | FileOptions.WriteThrough))
+                SectorSizeBytes, randWriteOptions))
             {
                 for (int i = 0; i < iterations; i++)
                 {
                     ct.ThrowIfCancellationRequested();
                     fs.Seek(writePositions[i], SeekOrigin.Begin);
-                    await fs.WriteAsync(writeData[i], ct);
+                    await fs.WriteAsync(randAligned.Memory, ct).ConfigureAwait(false);
                 }
             }
             sw.Stop();
@@ -503,10 +633,8 @@ public class StorageTestService : IStorageTestService
         }
         finally
         {
-            // Cleanup
-            try { File.Delete(testPath); } catch {
-                    // Intentionally empty - exception swallowed
-                }
+            try { if (File.Exists(testPath)) File.Delete(testPath); }
+            catch { /* Intentionally empty - cleanup */ }
         }
 
         return new StorageSpeedResult(
@@ -516,6 +644,38 @@ public class StorageTestService : IStorageTestService
             Math.Round(randomReadIOPS, 0),
             Math.Round(randomWriteIOPS, 0)
         );
+    }
+
+    private sealed unsafe class SectorAlignedBuffer : MemoryManager<byte>
+    {
+        private void* _ptr;
+        private readonly int _length;
+
+        public SectorAlignedBuffer(int length, int alignment)
+        {
+            _length = length;
+            _ptr = NativeMemory.AlignedAlloc((nuint)length, (nuint)alignment);
+        }
+
+        public override Span<byte> GetSpan() =>
+            _ptr == null ? throw new ObjectDisposedException(nameof(SectorAlignedBuffer)) : new Span<byte>(_ptr, _length);
+
+        public override MemoryHandle Pin(int elementIndex = 0)
+        {
+            if (_ptr == null) throw new ObjectDisposedException(nameof(SectorAlignedBuffer));
+            return new MemoryHandle((byte*)_ptr + elementIndex);
+        }
+
+        public override void Unpin() { }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (_ptr != null)
+            {
+                NativeMemory.AlignedFree(_ptr);
+                _ptr = null;
+            }
+        }
     }
 
     public async Task<StorageHealthInfo> GetHealthInfoAsync(string driveLetter, CancellationToken cancellationToken = default)

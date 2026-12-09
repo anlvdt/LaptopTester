@@ -218,7 +218,8 @@ public class PhysicalHardwareFixesTests
     public async Task Battery_AbnormalZeroOnAcOrLowVoltage_TriggersWarningInsteadOfGreenExcellent()
     {
         BatteryTestService.IsAbnormalBatteryState(chargePercent: 0, isOnAcPower: true, voltageV: 6.735).Should().BeTrue();
-        BatteryTestService.IsAbnormalBatteryState(chargePercent: 50, isOnAcPower: false, voltageV: 6.7).Should().BeTrue();
+        BatteryTestService.IsAbnormalBatteryState(chargePercent: 50, isOnAcPower: false, voltageV: 5.5).Should().BeTrue();
+        BatteryTestService.IsAbnormalBatteryState(chargePercent: 50, isOnAcPower: false, voltageV: 7.4).Should().BeFalse();
         BatteryTestService.IsAbnormalBatteryState(chargePercent: 80, isOnAcPower: false, voltageV: 11.4).Should().BeFalse();
 
         var loc = new LocalizationService();
@@ -432,6 +433,32 @@ public class PhysicalHardwareFixesTests
         var deviceHubTitle = loc.Get("nav.devices");
         vm.BreadcrumbText.Should().StartWith(deviceHubTitle);
         vm.BreadcrumbText.Should().Contain("›");
+    }
+
+    [Fact]
+    public void MainViewModel_CompareBreadcrumb_GroupsUnderHistory()
+    {
+        var loc = new LocalizationService();
+        var spMock = new Mock<IServiceProvider>();
+        spMock.Setup(sp => sp.GetService(typeof(ILocalizationService))).Returns(loc);
+
+        var vm = new MainViewModel(spMock.Object);
+        vm.CurrentPage = "Compare";
+
+        var historyTitle = loc.Get("nav.history");
+        vm.BreadcrumbText.Should().StartWith(historyTitle);
+        vm.BreadcrumbText.Should().Contain("›");
+    }
+
+    [Theory]
+    [InlineData("Windows 10 Pro", "26200", "fallback", "Windows 11 Pro")]
+    [InlineData("Microsoft Windows 10 Enterprise", "22631", "fallback", "Windows 11 Enterprise")]
+    [InlineData("Windows 10 Pro", "19045", "fallback", "Windows 10 Pro")]
+    [InlineData(null, null, "Microsoft Windows NT 10.0.26200.0", "Microsoft Windows NT 10.0.26200.0")]
+    public void HardwareService_FormatFriendlyOsName_FormatsWin11AndFallbacks(
+        string? productName, string? build, string fallback, string expected)
+    {
+        HardwareService.FormatFriendlyOsName(productName, build, fallback).Should().Be(expected);
     }
 
     #endregion

@@ -12,9 +12,16 @@ public partial class ReportService
     /// handed to the person buying the machine.
     /// </summary>
     public string GenerateBuyerSummaryHtml(FullTestReport report)
+        => GenerateBuyerSummaryHtml(report, blackAndWhite: false);
+
+    public string GenerateBuyerSummaryHtmlBW(FullTestReport report)
+        => GenerateBuyerSummaryHtml(report, blackAndWhite: true);
+
+    public string GenerateBuyerSummaryHtml(FullTestReport report, bool blackAndWhite)
     {
         // Buyer copies are shared with a third party — always mask, regardless of settings.
         report = ReportPrivacyHelper.ApplyMasking(report);
+        var palette = ReportPalette.Get(blackAndWhite);
 
         var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
         var (verdictText, verdictColor) = BuyerVerdict(report, isEn);
@@ -33,14 +40,28 @@ public partial class ReportService
         var passedLabel = isEn ? "Passed" : "Đạt";
         var warningLabel = isEn ? "Warning" : "Cảnh báo";
         var failedLabel = isEn ? "Failed" : "Không đạt";
+
+        var brandLinkHtml =
+            $"<a href=\"{EscapeHtml(OfficialSources.GitHubUrl)}\" target=\"_blank\" rel=\"noopener noreferrer\" " +
+            $"style=\"color:{palette.TextSecondary};text-decoration:underline\">{EscapeHtml(ReportFooterBrand)}</a>" +
+            $" (<a href=\"{EscapeHtml(OfficialSources.FacebookUrl)}\" target=\"_blank\" rel=\"noopener noreferrer\" " +
+            $"style=\"color:{palette.TextMuted};text-decoration:underline\">{EscapeHtml(OfficialSources.FacebookDisplay)}</a>)";
+
         var footerHtml = isEn
-            ? $"Generated on {report.GeneratedAt:dd/MM/yyyy HH:mm} by {EscapeHtml(ReportFooterBrand)}. This summary is for purchase reference only; please verify hardware in person before deciding."
-            : $"Tạo lúc {report.GeneratedAt:dd/MM/yyyy HH:mm} bởi {EscapeHtml(ReportFooterBrand)}. Đây là bản tóm tắt để tham khảo khi mua bán; vui lòng kiểm tra thực tế trước khi quyết định.";
+            ? $"Generated on {report.GeneratedAt:dd/MM/yyyy HH:mm} by {brandLinkHtml}. This summary is for purchase reference only; please verify hardware in person before deciding."
+            : $"Tạo lúc {report.GeneratedAt:dd/MM/yyyy HH:mm} bởi {brandLinkHtml}. Đây là bản tóm tắt để tham khảo khi mua bán; vui lòng kiểm tra thực tế trước khi quyết định.";
+
+        var verdictStyle = palette.IsBlackAndWhite
+            ? $"background:{palette.Background};color:{palette.Text};border:2px solid {palette.BorderDark}"
+            : $"background:{verdictColor};color:#ffffff";
+        var passColor = palette.IsBlackAndWhite ? palette.Text : VerdictBands.ColorGood;
+        var warnColor = palette.IsBlackAndWhite ? palette.TextSecondary : "#F59E0B";
+        var failColor = palette.IsBlackAndWhite ? palette.Text : "#EF4444";
 
         var rows = new StringBuilder();
         foreach (var result in report.TestResults)
         {
-            var (badge, badgeColor) = BuyerStatusBadge(result.Status, isEn);
+            var (badge, badgeColor) = BuyerStatusBadge(result.Status, isEn, palette);
             rows.Append(
                 $"<tr><td class=\"name\">{EscapeHtml(result.TestName)}</td>" +
                 $"<td class=\"status\" style=\"color:{badgeColor}\">{badge}</td></tr>");
@@ -54,23 +75,28 @@ public partial class ReportService
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{EscapeHtml(titleText)}} - {{EscapeHtml(report.System.Model)}}</title>
         <style>
-            body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px; color: #1f2937; }
+            body { font-family: 'Lato', 'Segoe UI', Arial, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px; color: {{palette.Text}}; background: {{palette.Surface}}; }
             .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
             .brand img { width: 40px; height: 40px; border-radius: 10px; }
-            .brand .name { font-size: 18px; font-weight: 700; color: #111827; }
-            .brand .tag { font-size: 12px; color: #6b7280; }
-            .verdict { border-radius: 12px; padding: 20px 24px; color: #fff; margin-bottom: 20px; }
+            .brand .name { font-size: 18px; font-weight: 700; color: {{palette.Text}}; }
+            .brand .tag { font-size: 12px; color: {{palette.TextMuted}}; }
+            .verdict { border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
             .verdict h1 { margin: 0 0 4px; font-size: 22px; }
             .verdict .rate { font-size: 14px; opacity: 0.9; }
-            h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280; margin: 24px 0 8px; }
-            .specs div { padding: 6px 0; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; }
-            .specs .label { color: #6b7280; }
+            h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; color: {{palette.TextMuted}}; margin: 24px 0 8px; }
+            .specs div { padding: 6px 0; border-bottom: 1px solid {{palette.Border}}; display: flex; justify-content: space-between; }
+            .specs .label { color: {{palette.TextMuted}}; }
             table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-            td { padding: 8px 6px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+            td { padding: 8px 6px; border-bottom: 1px solid {{palette.Border}}; font-size: 14px; }
             td.status { text-align: right; font-weight: 600; white-space: nowrap; }
-            .footer { margin-top: 24px; font-size: 12px; color: #9ca3af; }
+            .footer { margin-top: 24px; font-size: 12px; color: {{palette.TextMuted}}; }
             .summary { display: flex; gap: 16px; margin-top: 8px; font-size: 14px; }
             .summary span { font-weight: 600; }
+            @media print {
+                body { color: #000; background: #fff; }
+                .verdict { background: #fff !important; color: #000 !important; border: 2px solid #000; }
+                a { color: #000 !important; text-decoration: underline; }
+            }
         </style>
         </head>
         <body>
@@ -81,7 +107,7 @@ public partial class ReportService
                     <div class="tag">{{EscapeHtml(ReportBrandSubtitle(titleText, titleText))}}</div>
                 </div>
             </div>
-            <div class="verdict" style="background:{{verdictColor}}">
+            <div class="verdict" style="{{verdictStyle}}">
                 <h1>{{EscapeHtml(verdictText)}}</h1>
                 <div class="rate">{{EscapeHtml(rateText)}}</div>
             </div>
@@ -96,9 +122,9 @@ public partial class ReportService
 
             <h2>{{EscapeHtml(resultsHeading)}}</h2>
             <div class="summary">
-                <div>{{EscapeHtml(passedLabel)}}: <span style="color:{{VerdictBands.ColorGood}}">{{report.PassedTests}}</span></div>
-                <div>{{EscapeHtml(warningLabel)}}: <span style="color:#F59E0B">{{report.WarningTests}}</span></div>
-                <div>{{EscapeHtml(failedLabel)}}: <span style="color:#EF4444">{{report.FailedTests}}</span></div>
+                <div>{{EscapeHtml(passedLabel)}}: <span style="color:{{passColor}}">{{report.PassedTests}}</span></div>
+                <div>{{EscapeHtml(warningLabel)}}: <span style="color:{{warnColor}}">{{report.WarningTests}}</span></div>
+                <div>{{EscapeHtml(failedLabel)}}: <span style="color:{{failColor}}">{{report.FailedTests}}</span></div>
             </div>
             <table>
                 {{rows}}
@@ -129,12 +155,28 @@ public partial class ReportService
         return (isEnglish ? "Good — all tested items passed" : "Tốt — tất cả các mục đều đạt", VerdictBands.ColorGood);
     }
 
-    private static (string Badge, string Color) BuyerStatusBadge(TestStatus status, bool isEnglish = false) => status switch
+    private static (string Badge, string Color) BuyerStatusBadge(TestStatus status, bool isEnglish = false, ReportPalette? palette = null)
     {
-        TestStatus.Passed => (isEnglish ? "Passed" : "Đạt", VerdictBands.ColorGood),
-        TestStatus.Warning => (isEnglish ? "Warning" : "Cảnh báo", VerdictBands.ColorFair),
-        TestStatus.Failed => (isEnglish ? "Failed" : "Không đạt", VerdictBands.ColorBad),
-        TestStatus.Skipped => (isEnglish ? "Skipped" : "Bỏ qua", "#9CA3AF"),
-        _ => ("—", "#9CA3AF")
-    };
+        var p = palette ?? ReportPalette.Color;
+        if (p.IsBlackAndWhite)
+        {
+            return status switch
+            {
+                TestStatus.Passed => (isEnglish ? "Passed" : "Đạt", p.Text),
+                TestStatus.Warning => (isEnglish ? "Warning" : "Cảnh báo", p.TextSecondary),
+                TestStatus.Failed => (isEnglish ? "Failed" : "Không đạt", p.Text),
+                TestStatus.Skipped => (isEnglish ? "Skipped" : "Bỏ qua", p.Neutral),
+                _ => ("—", p.Neutral)
+            };
+        }
+
+        return status switch
+        {
+            TestStatus.Passed => (isEnglish ? "Passed" : "Đạt", VerdictBands.ColorGood),
+            TestStatus.Warning => (isEnglish ? "Warning" : "Cảnh báo", VerdictBands.ColorFair),
+            TestStatus.Failed => (isEnglish ? "Failed" : "Không đạt", VerdictBands.ColorBad),
+            TestStatus.Skipped => (isEnglish ? "Skipped" : "Bỏ qua", "#9CA3AF"),
+            _ => ("—", "#9CA3AF")
+        };
+    }
 }

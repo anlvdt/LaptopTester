@@ -31,18 +31,26 @@ public sealed class UsageMetricsService : IUsageMetricsService
     private const int MaxSessionsPerRequest = 100;
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
     private readonly ISettingsService? _settingsService;
-    private readonly Lazy<string> _installationId = new(LoadOrCreateInstallationId);
+    private readonly IAppDataPathResolver _pathResolver;
+    private readonly IWinPeEnvironment _winPe;
+    private readonly Lazy<string> _installationId;
     private readonly Lazy<string> _machineHash = new(CreateMachineHash);
 
-    public UsageMetricsService(ISettingsService? settingsService = null)
+    public UsageMetricsService(
+        ISettingsService? settingsService = null,
+        IAppDataPathResolver? pathResolver = null,
+        IWinPeEnvironment? winPe = null)
     {
         _settingsService = settingsService;
+        _pathResolver = pathResolver ?? AppDataPathResolver.Current;
+        _winPe = winPe ?? WinPeEnvironment.Current;
+        _installationId = new Lazy<string>(() => LoadOrCreateInstallationId(_pathResolver));
     }
 
     public async Task<CommunityUsageMetricsResult?> SyncAsync(string? tier, IEnumerable<string> testSessionIds,
         CancellationToken cancellationToken = default)
     {
-        if (_settingsService?.Settings.EnableAnonymousUsageMetrics != true)
+        if (_winPe.IsWinPe || _settingsService?.Settings.EnableAnonymousUsageMetrics != true)
             return null;
         var sessionHashes = (testSessionIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id)).Select(HashSessionId)
@@ -76,7 +84,7 @@ public sealed class UsageMetricsService : IUsageMetricsService
 
     public void TrackTestSession(string sessionId)
     {
-        if (_settingsService?.Settings.EnableAnonymousUsageMetrics != true)
+        if (_winPe.IsWinPe || _settingsService?.Settings.EnableAnonymousUsageMetrics != true)
             return;
 
         if (!string.IsNullOrWhiteSpace(sessionId))
@@ -99,19 +107,29 @@ public sealed class UsageMetricsService : IUsageMetricsService
     private static string NormalizeTier(string? tier) => tier?.ToLowerInvariant() switch
     { "trial" => "trial", "pro" => "pro", "shop" => "shop", _ => "free" };
 
-    private static string LoadOrCreateInstallationId()
+    private static string LoadOrCreateInstallationId(IAppDataPathResolver pathResolver)
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaptopTesterPro");
-        var path = Path.Combine(folder, "usage-installation-id");
         try
         {
-            if (File.Exists(path) && Guid.TryParse(File.ReadAllText(path).Trim(), out var existing)) return existing.ToString("N");
-            Directory.CreateDirectory(folder);
+            var folder = pathResolver.GetWritableDataDirectory();
+            if (string.IsNullOrEmpty(folder) || pathResolver.IsReadOnlyMode)
+                return Guid.NewGuid().ToString("N");
+
+            var path = Path.Combine(folder, "usage-installation-id");
+            if (File.Exists(path) && Guid.TryParse(File.ReadAllText(path).Trim(), out var existing))
+                return existing.ToString("N");
+
+            if (!AppDataPathResolver.TryCreateDirectory(folder))
+                return Guid.NewGuid().ToString("N");
+
             var created = Guid.NewGuid().ToString("N");
             File.WriteAllText(path, created);
             return created;
         }
-        catch { return Guid.NewGuid().ToString("N"); }
+        catch
+        {
+            return Guid.NewGuid().ToString("N");
+        }
     }
 
     private static string CreateMachineHash()

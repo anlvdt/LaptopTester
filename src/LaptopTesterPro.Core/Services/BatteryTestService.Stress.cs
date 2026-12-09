@@ -93,20 +93,35 @@ public partial class BatteryTestService
                     currentTask = "Memory Load";
                 }
 
+                var isWinPe = WinPeEnvironment.Current.IsWinPe;
+                var effectiveConfig = isWinPe
+                    ? config with
+                    {
+                        EnableBrowserTest = false,
+                        EnableOfficeTest = false,
+                        EnableYouTubeTest = false
+                    }
+                    : config;
+
+                if (isWinPe && (config.EnableBrowserTest || config.EnableOfficeTest || config.EnableYouTubeTest))
+                {
+                    _workloadService.WorkloadMessages.Enqueue("[WinPE] Skipping browser/Office/YouTube shell workloads in WinPE — running CPU/RAM load only.");
+                }
+
                 // Log which workloads are enabled
-                _workloadService.WorkloadMessages.Enqueue($"[Config] Browser={config.EnableBrowserTest}, Office={config.EnableOfficeTest}, YouTube={config.EnableYouTubeTest}, CPU={config.EnableCpuLoad}, Memory={config.EnableMemoryLoad}");
-                System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Browser={config.EnableBrowserTest}, Office={config.EnableOfficeTest}, YouTube={config.EnableYouTubeTest}");
+                _workloadService.WorkloadMessages.Enqueue($"[Config] Browser={effectiveConfig.EnableBrowserTest}, Office={effectiveConfig.EnableOfficeTest}, YouTube={effectiveConfig.EnableYouTubeTest}, CPU={effectiveConfig.EnableCpuLoad}, Memory={effectiveConfig.EnableMemoryLoad}");
+                System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Browser={effectiveConfig.EnableBrowserTest}, Office={effectiveConfig.EnableOfficeTest}, YouTube={effectiveConfig.EnableYouTubeTest}");
                 
                 // Run workloads sequentially in a single task (Browser → Office → YouTube → repeat)
-                workloadTasks.Add(_workloadService.RunSequentialWorkloadLoopAsync(config, () => _isStressTestRunning, ct));
+                workloadTasks.Add(_workloadService.RunSequentialWorkloadLoopAsync(effectiveConfig, () => _isStressTestRunning, ct));
                 currentTask = "Workload";
 
                 var taskNames = new List<string>();
-                if (config.EnableCpuLoad) taskNames.Add("CPU");
-                if (config.EnableMemoryLoad) taskNames.Add("RAM");
-                if (config.EnableBrowserTest) taskNames.Add("Browser");
-                if (config.EnableOfficeTest) taskNames.Add("Office");
-                if (config.EnableYouTubeTest) taskNames.Add("YouTube");
+                if (effectiveConfig.EnableCpuLoad) taskNames.Add("CPU");
+                if (effectiveConfig.EnableMemoryLoad) taskNames.Add("RAM");
+                if (effectiveConfig.EnableBrowserTest) taskNames.Add("Browser");
+                if (effectiveConfig.EnableOfficeTest) taskNames.Add("Office");
+                if (effectiveConfig.EnableYouTubeTest) taskNames.Add("YouTube");
                 
                 var taskIndex = 0;
 
@@ -128,7 +143,7 @@ public partial class BatteryTestService
                         {
                             using (d)
                             {
-                                var v = Convert.ToDouble(d["FullChargeCapacity"] ?? 0);
+                                var v = SanitizeWmiCapacityMWh(d["FullChargeCapacity"]);
                                 if (v > 0) { quickCapMWh = v; quickCapKnown = true; }
                             }
                         }
@@ -263,7 +278,8 @@ public partial class BatteryTestService
                                 {
                                     using (data)
                                     {
-                                        capacityMWh = Convert.ToDouble(data["FullChargeCapacity"] ?? 0);
+                                        var cap = SanitizeWmiCapacityMWh(data["FullChargeCapacity"]);
+                                        if (cap > 0) capacityMWh = cap;
                                     }
                                 }
                             }
@@ -405,18 +421,35 @@ public partial class BatteryTestService
 
     public async Task RunBrowserWorkloadAsync(CancellationToken ct = default)
     {
+        if (WinPeEnvironment.Current.IsWinPe)
+        {
+            _workloadService.WorkloadMessages.Enqueue("[WinPE] Skipping browser workload; running CPU/memory scroll simulation.");
+            await _workloadService.SimulateScrollWorkAsync(ct);
+            return;
+        }
         var apps = DetectInstalledApps();
         await _workloadService.RunBrowserWorkloadAsync(apps, ct);
     }
 
     public async Task RunOfficeWorkloadAsync(CancellationToken ct = default)
     {
+        if (WinPeEnvironment.Current.IsWinPe)
+        {
+            _workloadService.WorkloadMessages.Enqueue("[WinPE] Skipping Office workload; running CPU simulation.");
+            await _workloadService.SimulateOfficeWorkAsync(ct);
+            return;
+        }
         var apps = DetectInstalledApps();
         await _workloadService.RunOfficeWorkloadAsync(apps, ct);
     }
 
     public async Task RunYouTubeWorkloadAsync(int durationMinutes, CancellationToken ct = default)
     {
+        if (WinPeEnvironment.Current.IsWinPe)
+        {
+            _workloadService.WorkloadMessages.Enqueue("[WinPE] Skipping YouTube workload in WinPE.");
+            return;
+        }
         await _workloadService.RunYouTubeWorkloadAsync(durationMinutes, ct);
     }
 
@@ -482,14 +515,18 @@ public partial class BatteryTestService
                 try
                 {
                     using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_NetworkAdapter WHERE NetConnectionStatus = 2");
-                    foreach (var adapter in searcher.Get().Cast<ManagementObject>())
+                    using var results = searcher.Get();
+                    foreach (ManagementObject adapter in results)
                     {
-                        var name = adapter["Name"]?.ToString() ?? "";
-                        if (name.Contains("Wi-Fi", StringComparison.OrdinalIgnoreCase) || 
-                            name.Contains("Wireless", StringComparison.OrdinalIgnoreCase))
+                        using (adapter)
                         {
-                            wifiConnected = true;
-                            break;
+                            var name = adapter["Name"]?.ToString() ?? "";
+                            if (name.Contains("Wi-Fi", StringComparison.OrdinalIgnoreCase) || 
+                                name.Contains("Wireless", StringComparison.OrdinalIgnoreCase))
+                            {
+                                wifiConnected = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -499,14 +536,18 @@ public partial class BatteryTestService
                 {
                     using var btSearcher = new ManagementObjectSearcher(
                         "SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%Bluetooth%' OR Service = 'BTHUSB' OR Service = 'BthEnum'");
-                    foreach (var device in btSearcher.Get().Cast<ManagementObject>())
+                    using var btResults = btSearcher.Get();
+                    foreach (ManagementObject device in btResults)
                     {
-                        var deviceStatus = device["Status"]?.ToString() ?? "";
-                        var configManagerErrorCode = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0);
-                        if (deviceStatus.Equals("OK", StringComparison.OrdinalIgnoreCase) && configManagerErrorCode == 0)
+                        using (device)
                         {
-                            bluetoothEnabled = true;
-                            break;
+                            var deviceStatus = device["Status"]?.ToString() ?? "";
+                            var configManagerErrorCode = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0);
+                            if (deviceStatus.Equals("OK", StringComparison.OrdinalIgnoreCase) && configManagerErrorCode == 0)
+                            {
+                                bluetoothEnabled = true;
+                                break;
+                            }
                         }
                     }
 
@@ -514,13 +555,17 @@ public partial class BatteryTestService
                     {
                         using var btRadioSearcher = new ManagementObjectSearcher(
                             "SELECT * FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
-                        foreach (var device in btRadioSearcher.Get().Cast<ManagementObject>())
+                        using var btRadioResults = btRadioSearcher.Get();
+                        foreach (ManagementObject device in btRadioResults)
                         {
-                            var configManagerErrorCode = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0);
-                            if (configManagerErrorCode == 0)
+                            using (device)
                             {
-                                bluetoothEnabled = true;
-                                break;
+                                var configManagerErrorCode = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0);
+                                if (configManagerErrorCode == 0)
+                                {
+                                    bluetoothEnabled = true;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -602,17 +647,29 @@ public partial class BatteryTestService
 
     // ==================== STRESS TEST AUTO-SAVE ====================
 
+    private static readonly System.Text.Json.JsonSerializerOptions StressJsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
     private static string GetStressTestLogPath()
     {
-        var folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "LaptopTesterPro");
-        Directory.CreateDirectory(folder);
+        var folder = AppDataPathResolver.Current.GetWritableDataDirectory();
+        if (string.IsNullOrEmpty(folder))
+            return string.Empty;
+
+        if (!AppDataPathResolver.TryCreateDirectory(folder))
+            return string.Empty;
+
         return Path.Combine(folder, "stress_test_result.json");
     }
 
     private void SaveStressTestProgress(BatteryStressTestProgress progress, bool isCompleted = false)
     {
+        var path = GetStressTestLogPath();
+        if (string.IsNullOrEmpty(path))
+            return;
+
         var dto = new StressTestResultDto
         {
             StartTime = progress.StartTime,
@@ -636,17 +693,21 @@ public partial class BatteryTestService
             }).ToList()
         };
 
-        var json = System.Text.Json.JsonSerializer.Serialize(dto, new System.Text.Json.JsonSerializerOptions 
-        { 
-            WriteIndented = true 
-        });
-        File.WriteAllText(GetStressTestLogPath(), json);
+        try
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(dto, StressJsonOptions);
+            File.WriteAllText(path, json);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[BatteryTestService] SaveStressTestProgress write failed: {ex.Message}");
+        }
     }
 
     public static StressTestResultDto? LoadLastStressTestResult()
     {
         var path = GetStressTestLogPath();
-        if (!File.Exists(path)) return null;
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
 
         try
         {
@@ -663,7 +724,7 @@ public partial class BatteryTestService
     public static void ClearSavedStressTestResult()
     {
         var path = GetStressTestLogPath();
-        if (File.Exists(path))
+        if (!string.IsNullOrEmpty(path) && File.Exists(path))
         {
             try { File.Delete(path); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BatteryTestService] Clear stress result delete failed: {ex.Message}"); }

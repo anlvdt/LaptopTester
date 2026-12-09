@@ -34,10 +34,6 @@ public class CodeQualityAuditTests
         "SmartData", "SmartAttribute",
         // AI result/info models (DTOs for AI service)
         "AIAnalysisResult",
-        // Hardware.Info wrapper models (DTOs from HardwareInfoService)
-        "HwBatteryInfo", "HwBiosInfo", "HwCpuInfo", "HwMemoryInfo",
-        "HwMemoryModuleInfo", "HwMotherboardInfo", "HwGpuInfo",
-        "HwNetworkAdapterInfo", "HwDriveInfo", "HwPartitionInfo", "HwVolumeInfo",
         // Unified advisor assessment models
         "UnifiedBottleneckAssessment", "UnifiedUpgradeRecommendation",
         // Valuation result model
@@ -52,7 +48,7 @@ public class CodeQualityAuditTests
         "TestSessionReportMapper", "LocalizationAuditService", "ReportColors",
         "PciIdDatabase", "UsbIdDatabase", "SmartThresholds",
         "BatteryStressHelper", "DiskSpdHelper", "SmartHealthHelper", "QrCodeHelper",
-        "AiResponseParser", "BatteryDocumentGenerator", "SmartDataService", "HardwareInfoService",
+        "AiResponseParser", "BatteryDocumentGenerator", "SmartDataService",
         "SystemSettingsManager", "WorkloadSimulationService", "GpuBenchmarkService",
     };
 

@@ -16,6 +16,8 @@ namespace LaptopTesterPro.Core.Services;
 /// </summary>
 public partial class AIAdvisorService : IAIAdvisorService, IDisposable
 {
+    private static readonly JsonSerializerOptions SharedJsonOptions = new(JsonSerializerDefaults.Web);
+
     private readonly HttpClient _httpClient;
     private readonly ISettingsService _settingsService;
     private readonly ILocalizationService? _localization;

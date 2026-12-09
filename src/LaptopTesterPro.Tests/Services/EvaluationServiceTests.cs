@@ -444,6 +444,20 @@ public class EvaluationServiceTests
         VerdictBands.HasFailedCritical(statuses).Should().BeTrue();
     }
 
+    [Fact]
+    public void VerdictBands_StorageHealthAndCriticalFloorCap_AlignAcrossModules()
+    {
+        VerdictBands.EvaluateStorageHealthStatus(0, "Unavailable").Should().Be("Warning");
+        VerdictBands.EvaluateStorageHealthStatus(0, "Cannot read").Should().Be("Warning");
+        VerdictBands.EvaluateStorageHealthStatus(35, "Critical").Should().Be("Failed");
+        VerdictBands.EvaluateStorageHealthStatus(65, "Caution").Should().Be("Warning");
+        VerdictBands.EvaluateStorageHealthStatus(95, "Good").Should().Be("Passed");
+
+        EvaluationService.ApplyCriticalFloorCap(85, hasFailedCritical: true).Should().BeLessThanOrEqualTo(39);
+        QuickTestScoreEngine.ApplyCriticalFloorCap(90, hasFailedCritical: true).Should().BeLessThanOrEqualTo(39);
+        EvaluationService.ApplyCriticalFloorCap(85, hasFailedCritical: false).Should().Be(85);
+    }
+
     #endregion
 
     #region Helper Methods

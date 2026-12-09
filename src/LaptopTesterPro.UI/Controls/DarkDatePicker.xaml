@@ -37,8 +37,13 @@
                     Click="CalendarButton_Click"
                     AutomationProperties.Name="{DynamicResource DatePicker.SelectDate}"
                     ToolTip="{DynamicResource DatePicker.SelectDate}">
-                <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                           Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <Path Data="M 1,3 H 13 V 13 H 1 Z M 1,6 H 13 M 4,1 V 4 M 10,1 V 4"
+                      Stroke="{DynamicResource TextSecondary}"
+                      StrokeThickness="1.4"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      Width="14" Height="14"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
             </Button>
 
             <!-- Popup with Calendar -->
@@ -69,8 +74,13 @@
                                     Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="PrevMonth_Click"
                                     Style="{DynamicResource DarkIconButton}"
                                     AutomationProperties.Name="{DynamicResource DatePicker.PreviousMonth}">
-                                <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                <Path Data="M 5,0 L 0,5 L 5,10"
+                                      Stroke="{DynamicResource TextSecondary}"
+                                      StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                             </Button>
                             <TextBlock x:Name="MonthYearText" Grid.Column="1"
                                        Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
@@ -80,8 +90,13 @@
                                     Width="44" Height="44" Padding="8,4" Cursor="Hand" Click="NextMonth_Click"
                                     Style="{DynamicResource DarkIconButton}"
                                     AutomationProperties.Name="{DynamicResource DatePicker.NextMonth}">
-                                <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                <Path Data="M 0,0 L 5,5 L 0,10"
+                                      Stroke="{DynamicResource TextSecondary}"
+                                      StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                             </Button>
                         </Grid>
 

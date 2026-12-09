@@ -24,6 +24,11 @@ public static class UiLayoutDensity
     /// <summary>Extra multiplier on base type (readability-first; typically 1.0–1.12).</summary>
     public static double FontScale { get; private set; } = 1.0;
 
+    private static bool _hasAppliedOnce;
+    private static DensityLevel _lastAppliedLevel;
+    private static double _lastAppliedFontScale;
+    private static double _lastAppliedDpiScale;
+
     /// <summary>Call once after Application resources load (defaults for styles).</summary>
     public static void EnsureDefaults()
     {
@@ -72,6 +77,24 @@ public static class UiLayoutDensity
 
         var level = Resolve(width, height);
         var fontScale = ResolveFontScale(width, height, dpiScale);
+
+        var app = Application.Current;
+        if (app == null) return;
+
+        if (_hasAppliedOnce
+            && level == _lastAppliedLevel
+            && Math.Abs(fontScale - _lastAppliedFontScale) < 0.001
+            && Math.Abs(dpiScale - _lastAppliedDpiScale) < 0.001
+            && app.Resources.Contains("PageContentMargin"))
+        {
+            return;
+        }
+
+        _hasAppliedOnce = true;
+        _lastAppliedLevel = level;
+        _lastAppliedFontScale = fontScale;
+        _lastAppliedDpiScale = dpiScale;
+
         ApplyLevel(level, width, height, fontScale, dpiScale);
     }
 

@@ -35,15 +35,24 @@ public class StartupAuditService : IStartupAuditService
 
         try
         {
-            var items = new List<StartupAuditItem>();
+            var localItemsTask = Task.Run(() =>
+            {
+                var localItems = new List<StartupAuditItem>();
+                CollectRegistryHive(Registry.CurrentUser, RunKeyPaths, isHkcu: true, localItems, cancellationToken);
+                CollectRegistryHive(Registry.LocalMachine, RunKeyPaths, isHkcu: false, localItems, cancellationToken);
+                CollectRegistryHive(Registry.LocalMachine, HklmWowRunPaths, isHkcu: false, localItems, cancellationToken, wow64: true);
+                CollectStartupFolder(Environment.SpecialFolder.Startup, StartupLocationKind.UserStartupFolder, localItems, cancellationToken);
+                CollectStartupFolder(Environment.SpecialFolder.CommonStartup, StartupLocationKind.CommonStartupFolder, localItems, cancellationToken);
+                CollectScheduledTasks(localItems, cancellationToken);
+                return localItems;
+            }, cancellationToken);
 
-            CollectRegistryHive(Registry.CurrentUser, RunKeyPaths, isHkcu: true, items, cancellationToken);
-            CollectRegistryHive(Registry.LocalMachine, RunKeyPaths, isHkcu: false, items, cancellationToken);
-            CollectRegistryHive(Registry.LocalMachine, HklmWowRunPaths, isHkcu: false, items, cancellationToken, wow64: true);
-            CollectStartupFolder(Environment.SpecialFolder.Startup, StartupLocationKind.UserStartupFolder, items, cancellationToken);
-            CollectStartupFolder(Environment.SpecialFolder.CommonStartup, StartupLocationKind.CommonStartupFolder, items, cancellationToken);
-            CollectScheduledTasks(items, cancellationToken);
-            await CollectServicesAsync(items, cancellationToken).ConfigureAwait(false);
+            var serviceItems = new List<StartupAuditItem>();
+            var servicesTask = CollectServicesAsync(serviceItems, cancellationToken);
+
+            await Task.WhenAll(localItemsTask, servicesTask).ConfigureAwait(false);
+            var items = await localItemsTask.ConfigureAwait(false);
+            items.AddRange(serviceItems);
 
             cancellationToken.ThrowIfCancellationRequested();
 

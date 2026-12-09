@@ -608,7 +608,7 @@
     <system:String x:Key="Settings.Credits">Credits / Nguồn tham khảo</system:String>
     <system:String x:Key="Settings.CreditsBatteryTitle">Test pin thực tế — tham khảo mã nguồn</system:String>
     <system:String x:Key="Settings.CreditsBatteryDesc">Phần stress test / checklist đo hao pin tham khảo dự án open-source của Duy Luân (laptop_battery_test).</system:String>
-    <system:String x:Key="Settings.CreditsLibraries">Thư viện: LibreHardwareMonitor, ModernWpf, QuestPDF.</system:String>
+    <system:String x:Key="Settings.CreditsLibraries">Thư viện: LibreHardwareMonitor, QuestPDF, ComputeSharp.</system:String>
     <system:String x:Key="Settings.CheckForUpdate">Kiểm tra cập nhật</system:String>
     <system:String x:Key="Settings.UpdateChecking">Đang kiểm tra…</system:String>
     <system:String x:Key="Settings.UpdateLatest">Bạn đang dùng bản mới nhất (v{0}).</system:String>
@@ -2666,7 +2666,7 @@
     <system:String x:Key="Report.TestResults">Kết Quả Test</system:String>
     <system:String x:Key="Report.TestResult">Kết Quả Test</system:String>
     <system:String x:Key="Report.PassRate">Tỉ Lệ Đạt</system:String>
-    <system:String x:Key="Settings.CreditsDesc">Test pin: Duy Luân (laptop_battery_test). UI: LibreHardwareMonitor, ModernWpf, QuestPDF.</system:String>
+    <system:String x:Key="Settings.CreditsDesc">Test pin: Duy Luân (laptop_battery_test). UI: LibreHardwareMonitor, QuestPDF, ComputeSharp.</system:String>
     <system:String x:Key="Settings.DarkMode">Chế độ tối</system:String>
     <system:String x:Key="Settings.DarkModeDesc">Tối, sáng, hoặc theo Windows</system:String>
     <system:String x:Key="Settings.EnableShortcutsDesc">Sử dụng phím tắt để điều hướng nhanh</system:String>
@@ -3147,5 +3147,26 @@
     <system:String x:Key="antifake.yearsOld">{0} năm tuổi</system:String>
     <system:String x:Key="connectivity.statusReady">Sẵn sàng</system:String>
     <system:String x:Key="connectivity.pairedShort">{0} đã ghép nối</system:String>
+
+    <!-- v4.0.0 Attribution & UrlHelper -->
+    <system:String x:Key="Attribution.ByAuthor">bởi Lê Ẩn</system:String>
+    <system:String x:Key="Attribution.DevelopedByGpl">Phát triển bởi Lê Ẩn · Mã nguồn mở GPL-3.0</system:String>
+    <system:String x:Key="Attribution.OfficialChannels">Kênh chính thức</system:String>
+    <system:String x:Key="Attribution.Facebook">Facebook</system:String>
+    <system:String x:Key="Attribution.GitHub">GitHub</system:String>
+    <system:String x:Key="Attribution.Releases">Releases</system:String>
+    <system:String x:Key="UrlHelper.OpenErrorTitle">Không thể mở liên kết</system:String>
+    <system:String x:Key="UrlHelper.CopiedToClipboard">Đã sao chép đường dẫn vào clipboard:&#10;&#10;{0}</system:String>
+
+    <!-- v4.0.0 Wave 2: WinPE First-Class Support -->
+    <system:String x:Key="Common.WinPeBadge">Chế độ WinPE</system:String>
+    <system:String x:Key="Common.WinPeTooltip">Đang chạy trên Windows PE — kiểm tra phần cứng hoạt động đầy đủ; bỏ qua kiểm tra driver/khởi động Windows và tự động cập nhật.</system:String>
+    <system:String x:Key="License.OemMsdmPresent">Có key bản quyền Windows OEM tích hợp trong BIOS/UEFI (MSDM)</system:String>
+    <system:String x:Key="License.WinPeOemNote">Đang chạy trong WinPE — đọc key OEM từ bảng firmware ACPI MSDM.</system:String>
+    <system:String x:Key="ShopCheckout.WinPeReweighted">WinPE: Đã bỏ qua Driver Health &amp; Startup Audit; điểm được quy đổi lại theo các module phần cứng còn lại.</system:String>
+    <system:String x:Key="Settings.PortableModeDesc">Lưu trữ Portable / WinPE: {0}</system:String>
+    <system:String x:Key="Settings.DpapiMachineBoundWarning">API key đã lưu được mã hóa trên Windows/tài khoản khác nên không thể giải mã tại đây. Key mã hóa trên đĩa vẫn được giữ nguyên; chỉ nhập key mới nếu bạn muốn thay thế.</system:String>
+    <system:String x:Key="Report.SavedWinPeNoPreview">Đã lưu báo cáo tại: {0} (bỏ qua tự động mở trong WinPE)</system:String>
+    <system:String x:Key="Connectivity.NetshTimeout">Lệnh kiểm tra Wi-Fi quá thời gian chờ 5 giây</system:String>
 
 </ResourceDictionary>

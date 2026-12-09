@@ -381,7 +381,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
 
             var gpuList = await _hardwareService.GetGpuInfoAsync();
             if (_disposed) return;
-            var gpuInfo = gpuList.FirstOrDefault();
+            var gpuInfo = HardwareService.SelectPrimaryGpu(gpuList);
             if (gpuInfo != null)
             {
                 GpuName = gpuInfo.Name;
@@ -935,96 +935,15 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     private void ParseAiSections(string rawResponse)
     {
         if (_disposed || string.IsNullOrWhiteSpace(rawResponse)) return;
-        
-        // Parse sections from AI response
-        var sectionPatterns = new Dictionary<string, string>
-        {
-            { "[PHÂN TÍCH HIỆU NĂNG]", "Info" },
-            { "[PHAN TICH HIEU NANG]", "Info" },
-            { "[CÔNG VIỆC PHÙ HỢP]", "Success" },
-            { "[CONG VIEC PHU HOP]", "Success" },
-            { "[HẠN CHẾ & CẢNH BÁO]", "Warning" },
-            { "[HAN CHE & CANH BAO]", "Warning" },
-            { "[LỜI KHUYÊN ĐẦU TƯ]", "Info" },
-            { "[LOI KHUYEN DAU TU]", "Info" },
 
-            { "[CPU]", "Success" },
-            { "[GPU]", "Warning" },
-            { "[RAM]", "Success" },
-            { "[NHIỆT ĐỘ]", "Info" },
-            { "[NHIET DO]", "Info" },
-            
-            // Legacy for compatibility
-            { "[ĐIỂM TỔNG THỂ]", "Info" },
-            { "[PHÙ HỢP CHO]", "Success" },
-            { "[KHUYẾN NGHỊ]", "Info" },
-            { "[KẾT LUẬN]", "Success" },
-        };
-        
-        var parsedSections = new List<AiAdviceSection>();
-        var lines = rawResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        AiAdviceSection? currentSection = null;
-        var contentBuilder = new System.Text.StringBuilder();
-        
-        foreach (var line in lines)
-        {
-            var trimmedLine = line.Trim();
-            if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
-            
-            // Check if this line starts a new section
-            bool isNewSection = false;
-            foreach (var pattern in sectionPatterns)
+        var parsedSections = AiResponseParser.Parse(rawResponse)
+            .Select(s => new AiAdviceSection
             {
-                if (trimmedLine.ToUpper().Contains(pattern.Key))
-                {
-                    // Save previous section
-                    if (currentSection != null)
-                    {
-                        currentSection.Content = contentBuilder.ToString().Trim();
-                        if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                        {
-                            parsedSections.Add(currentSection);
-                        }
-                    }
-                    
-                    // Extract title (remove brackets and asterisks)
-                    var title = trimmedLine
-                        .Replace("[", "").Replace("]", "")
-                        .Replace("**", "").Replace("*", "")
-                        .Trim();
-                    
-                    currentSection = new AiAdviceSection
-                    {
-                        Title = title,
-                        IconColor = pattern.Value
-                    };
-                    contentBuilder.Clear();
-                    isNewSection = true;
-                    break;
-                }
-            }
-            
-            if (!isNewSection && currentSection != null)
-            {
-                // Clean up markdown formatting
-                var cleanLine = trimmedLine
-                    .Replace("**", "")
-                    .Replace("*", "")
-                    .TrimStart('-', ' ');
-                if (!string.IsNullOrWhiteSpace(cleanLine))
-                    contentBuilder.AppendLine(cleanLine);
-            }
-        }
-        
-        // Add last section
-        if (currentSection != null)
-        {
-            currentSection.Content = contentBuilder.ToString().Trim();
-            if (!string.IsNullOrWhiteSpace(currentSection.Content))
-            {
-                parsedSections.Add(currentSection);
-            }
-        }
+                Icon = s.Icon,
+                Title = s.Title,
+                Content = s.Content,
+                IconColor = s.IconColor
+            }).ToList();
 
         RunOnUi(() =>
         {

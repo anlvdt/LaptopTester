@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using Serilog;
 
@@ -221,4 +222,10 @@ public partial class UpdateDialog : Window
         try { DialogResult = false; } catch (InvalidOperationException) { }
         Close();
     }
+
+    private void OpenReleases_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.ReleasesUrl);
+
+    private void OpenFacebook_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.FacebookUrl);
 }

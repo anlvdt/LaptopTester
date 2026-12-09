@@ -43,57 +43,99 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         {
             try
             {
-                // === Layer 1: Core Audio MMDeviceEnumerator (modern Windows API) ===
-                try
-                {
-                    using var enumerator = new MMDeviceEnumerator();
-                    using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-                    if (device != null)
-                    {
-                        var name = device.FriendlyName ?? "Unknown";
-                        var channels = device.AudioClient?.MixFormat?.Channels ?? 2;
-                        var sampleRate = device.AudioClient?.MixFormat?.SampleRate ?? 48000;
-                        return new SpeakerInfo(name, sampleRate, channels, true);
-                    }
-                }
-                catch { /* Core Audio not available, try next layer */ }
-
-                // === Layer 2: WMI ===
-                try
-                {
-                    using var searcher = new ManagementObjectSearcher(
-                        "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
-                    using var results = searcher.Get();
-                    foreach (ManagementObject device in results)
-                    {
-                        using (device)
-                        {
-                            var name = device["Name"]?.ToString() ?? "Unknown";
-                            if (!name.Contains("Microphone", StringComparison.OrdinalIgnoreCase))
-                            {
-                                return new SpeakerInfo(name, 48000, 2, true);
-                            }
-                        }
-                    }
-                }
-                catch { /* WMI failed, try next layer */ }
-
-                // === Layer 3: waveOut API ===
-                int numDevs = waveOutGetNumDevs();
-                if (numDevs > 0)
-                {
-                    var caps = new WAVEOUTCAPS();
-                    waveOutGetDevCaps(0, ref caps, (uint)Marshal.SizeOf(caps));
-                    return new SpeakerInfo(caps.szPname, 48000, caps.wChannels, true);
-                }
-
-                return new SpeakerInfo("Default Audio Device", 48000, 2, true);
+                return ResolveSpeakerInfoWithProbes(
+                    ProbeCoreAudio,
+                    ProbeWmiAudio,
+                    ProbeWaveOutAudio);
             }
             catch
             {
-                return new SpeakerInfo("Unknown", 48000, 2, false);
+                return new SpeakerInfo("None", 0, 0, false);
             }
-        });
+        }, cancellationToken);
+    }
+
+    internal static SpeakerInfo ResolveSpeakerInfoWithProbes(
+        Func<SpeakerInfo?> coreAudioProbe,
+        Func<SpeakerInfo?> wmiProbe,
+        Func<SpeakerInfo?> waveOutProbe)
+    {
+        var core = coreAudioProbe();
+        if (core != null) return core;
+
+        var wmi = wmiProbe();
+        if (wmi != null) return wmi;
+
+        var wave = waveOutProbe();
+        if (wave != null) return wave;
+
+        return new SpeakerInfo("None", 0, 0, false);
+    }
+
+    private static SpeakerInfo? ProbeCoreAudio()
+    {
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            if (device != null)
+            {
+                var name = device.FriendlyName ?? "Unknown";
+                var channels = device.AudioClient?.MixFormat?.Channels ?? 2;
+                var sampleRate = device.AudioClient?.MixFormat?.SampleRate ?? 48000;
+                return new SpeakerInfo(name, sampleRate, channels, true);
+            }
+        }
+        catch
+        {
+            // Core Audio not available, try next layer
+        }
+        return null;
+    }
+
+    private static SpeakerInfo? ProbeWmiAudio()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
+            using var results = searcher.Get();
+            foreach (ManagementObject device in results)
+            {
+                using (device)
+                {
+                    var name = device["Name"]?.ToString() ?? "Unknown";
+                    if (!name.Contains("Microphone", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new SpeakerInfo(name, 48000, 2, true);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // WMI failed, try next layer
+        }
+        return null;
+    }
+
+    private static SpeakerInfo? ProbeWaveOutAudio()
+    {
+        try
+        {
+            int numDevs = waveOutGetNumDevs();
+            if (numDevs > 0)
+            {
+                var caps = new WAVEOUTCAPS();
+                waveOutGetDevCaps(0, ref caps, (uint)Marshal.SizeOf(caps));
+                return new SpeakerInfo(caps.szPname, 48000, caps.wChannels, true);
+            }
+        }
+        catch
+        {
+            // waveOut failed
+        }
+        return null;
     }
 
     private CancellationTokenSource? BeginPlaybackSession(CancellationToken externalCt)
@@ -739,59 +781,71 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
             using var enumerator = new MMDeviceEnumerator();
             
             // Get ALL render devices including unplugged ones
-            var allDevices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, 
+            var allDevices = enumerator.EnumerateAudioEndPoints(DataFlow.Render,
                 DeviceState.Active | DeviceState.Unplugged | DeviceState.Disabled);
             
             bool jackFound = false;
             bool isPlugged = false;
             string deviceName = "No audio jack";
             
-            foreach (var device in allDevices)
+            try
             {
-                try
+                foreach (var device in allDevices)
                 {
-                    var name = device.FriendlyName?.ToUpperInvariant() ?? "";
-                    
-                    // Look for headphone/jack-related device names
-                    bool isJackDevice = name.Contains("HEADPHONE") || 
-                                        name.Contains("HEADSET") ||
-                                        name.Contains("LINE OUT") ||
-                                        name.Contains("HEADPHONES") ||
-                                        name.Contains("JACK") ||
-                                        name.Contains("3.5MM") ||
-                                        name.Contains("AUDIO JACK") ||
-                                        name.Contains("HP OUT") ||
-                                        (name.Contains("SPEAKER") && name.Contains("HEAD")); // "Speakers/Headphones"
-                    
-                    if (isJackDevice)
+                    using (device)
                     {
-                        jackFound = true;
-                        deviceName = device.FriendlyName ?? "Audio Jack";
-                        isPlugged = device.State == DeviceState.Active;
-                        break;
-                    }
-                    
-                    // Some Realtek drivers show "Speakers / Headphones" as a combo device
-                    if (name.Contains("REALTEK") || name.Contains("HIGH DEFINITION AUDIO"))
-                    {
-                        // Check the endpoint form factor property if available
                         try
                         {
-                            var formFactor = device.Properties[
-                                new PropertyKey(new Guid("1da5d803-d492-4edd-8c23-e0c0ffee7f0e"), 0)];
-                            // EndpointFormFactor: 0=RemoteNetworkDevice, 1=Speakers, 3=LineLevel, 4=Headphones, 5=Headset
-                            if (formFactor?.Value is uint ff && (ff == 4 || ff == 5))
+                            var name = device.FriendlyName?.ToUpperInvariant() ?? "";
+                            
+                            // Look for headphone/jack-related device names
+                            bool isJackDevice = name.Contains("HEADPHONE") || 
+                                                name.Contains("HEADSET") ||
+                                                name.Contains("LINE OUT") ||
+                                                name.Contains("HEADPHONES") ||
+                                                name.Contains("JACK") ||
+                                                name.Contains("3.5MM") ||
+                                                name.Contains("AUDIO JACK") ||
+                                                name.Contains("HP OUT") ||
+                                                (name.Contains("SPEAKER") && name.Contains("HEAD")); // "Speakers/Headphones"
+                            
+                            if (isJackDevice)
                             {
                                 jackFound = true;
                                 deviceName = device.FriendlyName ?? "Audio Jack";
                                 isPlugged = device.State == DeviceState.Active;
                                 break;
                             }
+                            
+                            // Some Realtek drivers show "Speakers / Headphones" as a combo device
+                            if (name.Contains("REALTEK") || name.Contains("HIGH DEFINITION AUDIO"))
+                            {
+                                // Check the endpoint form factor property if available
+                                try
+                                {
+                                    var formFactor = device.Properties[
+                                        new PropertyKey(new Guid("1da5d803-d492-4edd-8c23-e0c0ffee7f0e"), 0)];
+                                    // EndpointFormFactor: 0=RemoteNetworkDevice, 1=Speakers, 3=LineLevel, 4=Headphones, 5=Headset
+                                    if (formFactor?.Value is uint ff && (ff == 4 || ff == 5))
+                                    {
+                                        jackFound = true;
+                                        deviceName = device.FriendlyName ?? "Audio Jack";
+                                        isPlugged = device.State == DeviceState.Active;
+                                        break;
+                                    }
+                                }
+                                catch { /* Property not available */ }
+                            }
                         }
-                        catch { /* Property not available */ }
+                        catch { /* Skip device */ }
                     }
                 }
-                catch { /* Skip device */ }
+            }
+            finally
+            {
+                // NAudio 2.2.1 MMDeviceCollection does not implement IDisposable at compile time;
+                // dispose defensively if a collection implementation supports it.
+                (allDevices as IDisposable)?.Dispose();
             }
             
             string? warning = null;

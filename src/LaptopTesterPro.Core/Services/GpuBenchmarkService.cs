@@ -1,5 +1,6 @@
 using ComputeSharp;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -25,9 +26,11 @@ public class GpuBenchmarkService
 
             try
             {
-                using var device = GraphicsDevice.GetDefault();
+                using var device = SelectPreferredDevice();
                 gpuName = device.Name;
-                isWarp = gpuName.Contains("WARP", StringComparison.OrdinalIgnoreCase)
+                isWarp = !device.IsHardwareAccelerated
+                    || gpuName.Contains("WARP", StringComparison.OrdinalIgnoreCase)
+                    || gpuName.Contains("Basic Render", StringComparison.OrdinalIgnoreCase)
                     || gpuName.Contains("Software", StringComparison.OrdinalIgnoreCase);
 
                 // === Test 1: Matrix Multiplication (GFLOPS) ===
@@ -61,7 +64,7 @@ public class GpuBenchmarkService
         {
             try
             {
-                using var device = GraphicsDevice.GetDefault();
+                using var device = SelectPreferredDevice();
                 var gflops = BenchmarkMatrixMultiply(device, ct);
                 return (device.Name, gflops);
             }
@@ -70,6 +73,90 @@ public class GpuBenchmarkService
                 return ("No GPU", 0.0);
             }
         }, ct);
+    }
+
+    internal static GraphicsDevice SelectPreferredDevice()
+    {
+        var candidates = new List<GraphicsDevice>();
+        try
+        {
+            foreach (var d in GraphicsDevice.QueryDevices(_ => true))
+            {
+                candidates.Add(d);
+            }
+
+            if (candidates.Count == 0)
+                return GraphicsDevice.GetDefault();
+
+            GraphicsDevice? best = null;
+            int bestRank = int.MinValue;
+            nuint bestVram = 0;
+
+            foreach (var dev in candidates)
+            {
+                int rank = RankAdapter(dev.Name, dev.DedicatedMemorySize, dev.IsHardwareAccelerated);
+                if (best == null || rank > bestRank || (rank == bestRank && dev.DedicatedMemorySize > bestVram))
+                {
+                    best = dev;
+                    bestRank = rank;
+                    bestVram = dev.DedicatedMemorySize;
+                }
+            }
+
+            foreach (var dev in candidates)
+            {
+                if (!ReferenceEquals(dev, best))
+                    dev.Dispose();
+            }
+
+            return best ?? GraphicsDevice.GetDefault();
+        }
+        catch
+        {
+            foreach (var dev in candidates)
+            {
+                try { dev.Dispose(); } catch { }
+            }
+            return GraphicsDevice.GetDefault();
+        }
+    }
+
+    internal static int RankAdapter(string? name, nuint dedicatedMemorySize, bool isHardwareAccelerated)
+    {
+        var n = name ?? "";
+        if (!isHardwareAccelerated ||
+            n.Contains("WARP", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Microsoft Basic Render", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Software", StringComparison.OrdinalIgnoreCase))
+            return -1000;
+
+        if (n.Contains("VMware", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("VirtualBox", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("QEMU", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Parallels", StringComparison.OrdinalIgnoreCase))
+            return 10;
+
+        if (n.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(n, @"\b(?:GeForce|RTX|GTX|Quadro|Tesla|MX\d{3}|T\d{3,4})\b", RegexOptions.IgnoreCase))
+            return 1000;
+
+        if (Regex.IsMatch(n, @"\bArc\s+(?:[AB]\d{3}M?|Pro\b)", RegexOptions.IgnoreCase))
+            return 1000;
+
+        if (Regex.IsMatch(n, @"\b(?:Radeon\s+(?:RX|Pro|HD\s*\d{4}M?)|FirePro|RX\s*\d{4}[MSX]?)\b", RegexOptions.IgnoreCase) ||
+            Regex.IsMatch(n, @"\bRadeon\b.*\b\d{4}[MS]\b", RegexOptions.IgnoreCase))
+            return 1000;
+
+        // Integrated GPU with large dedicated memory shouldn't beat real discrete, but ranks above 0-VRAM basic
+        if (dedicatedMemorySize >= 2UL * 1024 * 1024 * 1024 &&
+            !n.Contains("UHD", StringComparison.OrdinalIgnoreCase) &&
+            !n.Contains("Iris", StringComparison.OrdinalIgnoreCase) &&
+            !n.Contains("HD Graphics", StringComparison.OrdinalIgnoreCase) &&
+            !n.Contains("Radeon(TM) Graphics", StringComparison.OrdinalIgnoreCase))
+            return 500;
+
+        return 100;
     }
 
     private static double BenchmarkMatrixMultiply(GraphicsDevice device, CancellationToken ct)

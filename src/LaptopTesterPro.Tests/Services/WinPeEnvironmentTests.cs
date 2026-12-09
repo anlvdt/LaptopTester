@@ -1,0 +1,328 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using FluentAssertions;
+using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Controls;
+using Moq;
+using Xunit;
+
+namespace LaptopTesterPro.Tests.Services;
+
+public class WinPeEnvironmentTests
+{
+    [Fact]
+    public void WinPeEnvironment_DetectsMiniNtRegistryKey()
+    {
+        var probe = new Mock<IWinPeProbe>();
+        probe.Setup(p => p.HasMiniNtRegistryKey()).Returns(true);
+        probe.Setup(p => p.GetSystemRoot()).Returns(@"C:\Windows");
+        probe.Setup(p => p.IsReadOnlyMedia()).Returns(false);
+        probe.Setup(p => p.IsIconFontInstalled()).Returns(false);
+        probe.Setup(p => p.ProbeCapabilities()).Returns(
+            new WinPeCapabilities(HasWmi: true, HasAudio: false, HasShell: false, HasDwm: false, HasNetwork: true));
+
+        var sut = new WinPeEnvironment(probe.Object);
+
+        sut.IsWinPe.Should().BeTrue();
+        sut.SystemDrive.Should().Be("C:");
+        sut.IsReadOnlyMedia.Should().BeFalse();
+        sut.IsIconFontInstalled.Should().BeFalse();
+        sut.Capabilities.HasWmi.Should().BeTrue();
+        sut.Capabilities.HasAudio.Should().BeFalse();
+        sut.Capabilities.HasShell.Should().BeFalse();
+        sut.Capabilities.HasDwm.Should().BeFalse();
+        sut.Capabilities.HasNetwork.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(@"X:\Windows")]
+    [InlineData(@"x:\windows\System32")]
+    [InlineData("X:/Windows")]
+    public void WinPeEnvironment_DetectsXDriveSystemRoot_EvenWithoutMiniNtKey(string sysRoot)
+    {
+        var probe = new Mock<IWinPeProbe>();
+        probe.Setup(p => p.HasMiniNtRegistryKey()).Returns(false);
+        probe.Setup(p => p.GetSystemRoot()).Returns(sysRoot);
+        probe.Setup(p => p.IsReadOnlyMedia()).Returns(true);
+        probe.Setup(p => p.IsIconFontInstalled()).Returns(false);
+
+        var sut = new WinPeEnvironment(probe.Object);
+
+        sut.IsWinPe.Should().BeTrue();
+        sut.SystemDrive.Should().Be("X:");
+        sut.IsReadOnlyMedia.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WinPeEnvironment_StandardWindows_ReturnsNotWinPe()
+    {
+        var probe = new Mock<IWinPeProbe>();
+        probe.Setup(p => p.HasMiniNtRegistryKey()).Returns(false);
+        probe.Setup(p => p.GetSystemRoot()).Returns(@"C:\Windows");
+        probe.Setup(p => p.IsReadOnlyMedia()).Returns(false);
+        probe.Setup(p => p.IsIconFontInstalled()).Returns(true);
+        probe.Setup(p => p.ProbeCapabilities()).Returns(
+            new WinPeCapabilities(true, true, true, true, true));
+
+        var sut = new WinPeEnvironment(probe.Object);
+
+        sut.IsWinPe.Should().BeFalse();
+        sut.SystemDrive.Should().Be("C:");
+        sut.IsIconFontInstalled.Should().BeTrue();
+        sut.Capabilities.Should().Be(new WinPeCapabilities(true, true, true, true, true));
+    }
+
+    [Fact]
+    public void WinPeEnvironment_WhenProbeThrows_FailsSoftWithoutThrowing()
+    {
+        var probe = new Mock<IWinPeProbe>();
+        probe.Setup(p => p.HasMiniNtRegistryKey()).Throws(new UnauthorizedAccessException());
+        probe.Setup(p => p.GetSystemRoot()).Throws(new InvalidOperationException());
+        probe.Setup(p => p.IsReadOnlyMedia()).Throws(new IOException());
+        probe.Setup(p => p.IsIconFontInstalled()).Throws(new Exception());
+        probe.Setup(p => p.ProbeCapabilities()).Throws(new Exception());
+
+        var sut = new WinPeEnvironment(probe.Object);
+
+        sut.IsWinPe.Should().BeFalse();
+        sut.SystemDrive.Should().Be("C:");
+        sut.Capabilities.Should().Be(new WinPeCapabilities(false, false, false, false, false));
+    }
+
+    [Fact]
+    public async Task StorageTestService_ExcludesRamDiskAndXDriveInWinPe()
+    {
+        var winPeMock = new Mock<IWinPeEnvironment>();
+        winPeMock.Setup(w => w.IsWinPe).Returns(true);
+        winPeMock.Setup(w => w.SystemDrive).Returns("X:");
+
+        StorageTestService.ShouldExcludeDrive("C:", DriveType.Ram, winPeMock.Object).Should().BeTrue();
+        StorageTestService.ShouldExcludeDrive("X:", DriveType.Fixed, winPeMock.Object).Should().BeTrue();
+        StorageTestService.ShouldExcludeDrive("x:\\", DriveType.Fixed, winPeMock.Object).Should().BeTrue();
+        StorageTestService.ShouldExcludeDrive("C:", DriveType.Fixed, winPeMock.Object).Should().BeFalse();
+
+        var stdWinMock = new Mock<IWinPeEnvironment>();
+        stdWinMock.Setup(w => w.IsWinPe).Returns(false);
+        stdWinMock.Setup(w => w.SystemDrive).Returns("C:");
+        StorageTestService.ShouldExcludeDrive("X:", DriveType.Fixed, stdWinMock.Object).Should().BeFalse();
+
+        var sut = new StorageTestService(winPeMock.Object);
+        var act = () => sut.RunSpeedTestAsync("X:");
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*WinPE*");
+    }
+
+    [Fact]
+    public void SettingsService_UnprotectToken_PreservesUnreadableDpapiTokenAcrossLoadAndSave()
+    {
+        const string foreignDpapi = "dpapi:Zm9yZWlnbi1tYWNoaW5lLWtleQ==";
+
+        // Direct UnprotectToken returns raw dpapi:... untouched on failure
+        SettingsService.UnprotectToken(foreignDpapi).Should().Be(foreignDpapi);
+
+        var tempDir = Path.Combine(Path.GetTempPath(), "ltp-dpapi-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var settingsPath = Path.Combine(tempDir, "settings.json");
+            File.WriteAllText(settingsPath, $$"""
+                {
+                  "Language": "en",
+                  "CloudflareApiToken": "{{foreignDpapi}}"
+                }
+                """);
+
+            var resolver = new Mock<IAppDataPathResolver>();
+            resolver.Setup(r => r.GetSettingsFilePath()).Returns(settingsPath);
+            resolver.Setup(r => r.IsReadOnlyMode).Returns(false);
+
+            using var sut = new SettingsService(resolver.Object);
+
+            sut.HasUnreadableDpapiTokens.Should().BeTrue();
+            sut.Settings.CloudflareApiToken.Should().BeEmpty();
+
+            // Saving another setting must NOT wipe the unreadable dpapi token on disk
+            sut.Settings.Theme = "Light";
+            sut.Save();
+
+            var savedJson = File.ReadAllText(settingsPath);
+            savedJson.Should().Contain(foreignDpapi);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SpeakerTestService_ZeroEndpoints_ReturnsIsDefaultFalseAndDeviceNameNone()
+    {
+        var result = SpeakerTestService.ResolveSpeakerInfoWithProbes(
+            coreAudioProbe: () => null,
+            wmiProbe: () => null,
+            waveOutProbe: () => null);
+
+        result.IsDefault.Should().BeFalse();
+        result.DeviceName.Should().Be("None");
+        result.SampleRate.Should().Be(0);
+        result.Channels.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task UsageMetricsService_SkipsTelemetryInWinPe()
+    {
+        var winPeMock = new Mock<IWinPeEnvironment>();
+        winPeMock.Setup(w => w.IsWinPe).Returns(true);
+
+        var settingsMock = new Mock<ISettingsService>();
+        settingsMock.Setup(s => s.Settings).Returns(new AppSettings { EnableAnonymousUsageMetrics = true });
+
+        var sut = new UsageMetricsService(settingsMock.Object, winPe: winPeMock.Object);
+        var result = await sut.SyncAsync("free", new[] { "s1" });
+        result.Should().BeNull();
+
+        sut.TrackTestSession("s1");
+    }
+
+    [Theory]
+    [InlineData("\uE73E", "✓")]
+    [InlineData("\uE7BA", "⚠")]
+    [InlineData("\uE711", "✕")]
+    [InlineData("\uE768", "▶")]
+    [InlineData("\uE71A", "■")]
+    [InlineData("\uE713", "⚙")]
+    [InlineData("\uE83E", "🔋")]
+    [InlineData("\uEDA2", "💾")]
+    [InlineData("\uE7F4", "🖥")]
+    [InlineData("\uE721", "🔍")]
+    [InlineData("\uE83D", "📁")]
+    [InlineData("\uE72C", "↻")]
+    [InlineData("\uE70D", "▾")]
+    [InlineData("\uE76B", "◂")]
+    [InlineData("\uE76C", "▸")]
+    [InlineData("\uE734", "★")]
+    [InlineData("\uE946", "ℹ")]
+    [InlineData("\uEF12", "•")] // unknown PUA -> universal bullet, never tofu box
+    public void SegoeMdl2Fallback_TranslateGlyph_MapsKnownAndUnknownPuaCodepoints(string input, string expected)
+    {
+        SegoeMdl2Fallback.TranslateGlyph(input).Should().Be(expected);
+    }
+
+    [StaFact]
+    public void SegoeMdl2Fallback_ApplyFallbackIfNeeded_TranslatesTextBlockAndSwitchesFont()
+    {
+        var tb = new TextBlock
+        {
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            Text = "\uE73E"
+        };
+
+        var applied = SegoeMdl2Fallback.ApplyFallbackIfNeeded(tb, forceFallback: true);
+
+        applied.Should().BeTrue();
+        tb.Text.Should().Be("✓");
+        tb.FontFamily.Source.Should().Contain("Segoe UI Symbol");
+
+        // Dynamic text changes also translate automatically
+        tb.Text = "\uE7BA";
+        tb.Text.Should().Be("⚠");
+    }
+
+    private sealed class GlyphBindingHost : INotifyPropertyChanged
+    {
+        private string _glyph = "\uE895";
+        private bool _hasHardwareScan;
+
+        public string Glyph
+        {
+            get => _glyph;
+            set
+            {
+                if (_glyph == value) return;
+                _glyph = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Glyph)));
+            }
+        }
+
+        public bool HasHardwareScan
+        {
+            get => _hasHardwareScan;
+            set
+            {
+                if (_hasHardwareScan == value) return;
+                _hasHardwareScan = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasHardwareScan)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    [StaFact]
+    public void SegoeMdl2Fallback_PreservesOneWayBindingUpdates()
+    {
+        var host = new GlyphBindingHost();
+        var tb = new TextBlock
+        {
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            DataContext = host
+        };
+        tb.SetBinding(TextBlock.TextProperty, new Binding(nameof(GlyphBindingHost.Glyph)) { Mode = BindingMode.OneWay });
+
+        SegoeMdl2Fallback.ApplyFallbackIfNeeded(tb, forceFallback: true).Should().BeTrue();
+        tb.Text.Should().Be("↻");
+
+        // Binding must remain live when VM updates property
+        host.Glyph = "\uE73E";
+        tb.Text.Should().Be("✓");
+
+        host.Glyph = "\uE7BA";
+        tb.Text.Should().Be("⚠");
+    }
+
+    [StaFact]
+    public void SegoeMdl2Fallback_PreservesStyleDataTriggerTransitions()
+    {
+        var host = new GlyphBindingHost { HasHardwareScan = false };
+
+        var style = new Style(typeof(TextBlock));
+        style.Setters.Add(new Setter(TextBlock.TextProperty, "\uE895"));
+        var trigger = new DataTrigger
+        {
+            Binding = new Binding(nameof(GlyphBindingHost.HasHardwareScan)),
+            Value = true
+        };
+        trigger.Setters.Add(new Setter(TextBlock.TextProperty, "\uE73E"));
+        style.Triggers.Add(trigger);
+
+        var tb = new TextBlock
+        {
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            DataContext = host,
+            Style = style
+        };
+
+        SegoeMdl2Fallback.ApplyFallbackIfNeeded(tb, forceFallback: true).Should().BeTrue();
+        tb.Text.Should().Be("↻");
+
+        // Trigger flips to true -> must update to checkmark (not stuck on ↻!)
+        host.HasHardwareScan = true;
+        tb.Text.Should().Be("✓");
+
+        // Trigger flips back to false -> must revert to sync icon
+        host.HasHardwareScan = false;
+        tb.Text.Should().Be("↻");
+    }
+
+    [Theory]
+    [InlineData(uint.MaxValue, 0)]
+    [InlineData(50000u, 50000)]
+    public void BatteryTestService_SanitizeWmiCapacityMWh_RejectsSentinelValues(uint raw, int expected)
+    {
+        BatteryTestService.SanitizeWmiCapacityMWh(raw).Should().Be(expected);
+    }
+}

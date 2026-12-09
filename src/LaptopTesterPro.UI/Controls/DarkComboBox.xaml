@@ -29,14 +29,19 @@
                        VerticalAlignment="Center"
                        FontSize="{DynamicResource BodyFontSize}"/>
 
-            <!-- Dropdown Arrow -->
-            <TextBlock Grid.Column="1"
-                       Text="&#xE70D;"
-                       FontFamily="Segoe MDL2 Assets"
-                       FontSize="{DynamicResource SmallFontSize}"
-                       Foreground="{DynamicResource TextSecondary}"
-                       VerticalAlignment="Center"
-                       Margin="8,0,0,0"/>
+            <!-- Dropdown Arrow (pure vector for DPI/WinPE crispness) -->
+            <Path Grid.Column="1"
+                  Data="M 0,0 L 4.5,4.5 L 9,0"
+                  Stroke="{DynamicResource TextSecondary}"
+                  StrokeThickness="1.7"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round"
+                  Width="9" Height="5"
+                  Stretch="None"
+                  VerticalAlignment="Center"
+                  Margin="8,0,0,0"
+                  IsHitTestVisible="False"/>
 
             <!-- Popup with Options -->
             <Popup x:Name="OptionsPopup"

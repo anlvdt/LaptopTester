@@ -69,4 +69,21 @@ public class GameCompatibilityServiceTests
         sut.EstimateGpuScore("AMD Radeon 780M").Should().BeGreaterThan(sut.EstimateGpuScore("Intel UHD Graphics"));
         sut.EstimateGpuScore("").Should().Be(2000);
     }
+
+    [Fact]
+    public void EstimateGpuScore_MatchesIntelUhd620AndHd630Accurately()
+    {
+        var sut = CreateSut();
+
+        var uhd770 = sut.EstimateGpuScore("Intel(R) UHD Graphics 770");
+        var uhd620 = sut.EstimateGpuScore("Intel(R) UHD Graphics 620");
+        var hd630 = sut.EstimateGpuScore("Intel(R) HD Graphics 630");
+        var hd520 = sut.EstimateGpuScore("Intel(R) HD Graphics 520");
+
+        uhd770.Should().Be(1200);
+        uhd620.Should().Be(1000);
+        hd630.Should().Be(600);
+        hd520.Should().Be(400);
+        uhd620.Should().BeGreaterThan(hd630);
+    }
 }

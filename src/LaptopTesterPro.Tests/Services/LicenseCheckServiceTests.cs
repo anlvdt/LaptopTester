@@ -65,4 +65,46 @@ public class LicenseCheckServiceTests
         info.IsActivated.Should().BeTrue();
         info.ProductKey.Should().Be("*****-*****-*****-*****-X9Y8Z");
     }
+
+    [Theory]
+    [InlineData("License Status: Unlicensed")]
+    [InlineData("License Status: Not licensed")]
+    public void ParseDetailedLicenseInfo_DoesNotTreatUnlicensedAsActivated(string output)
+    {
+        var sut = new LicenseCheckService(new LocalizationService());
+        var parseDetails = typeof(LicenseCheckService).GetMethod(
+            "ParseDetailedLicenseInfo", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        var info = new LicenseInfo { IsActivated = false };
+        parseDetails.Invoke(sut, new object[] { output, info });
+
+        info.IsActivated.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryParseMsdmProductKey_Extracts29CharOemKeyFromMockedAcpiTable()
+    {
+        const string expectedKey = "ABCDE-12345-FGHIJ-67890-KLMNO";
+        var table = new byte[56 + 29];
+        table[0] = (byte)'M';
+        table[1] = (byte)'S';
+        table[2] = (byte)'D';
+        table[3] = (byte)'M';
+        BitConverter.GetBytes(29u).CopyTo(table, 52);
+        System.Text.Encoding.ASCII.GetBytes(expectedKey).CopyTo(table, 56);
+
+        var ok = LicenseCheckService.TryParseMsdmProductKey(table, out var key);
+        ok.Should().BeTrue();
+        key.Should().Be(expectedKey);
+
+        var mockReader = new MockFirmwareReader(table);
+        var sut = new LicenseCheckService(new LocalizationService(), mockReader);
+        sut.TryReadFirmwareMsdmKey().Should().Be(expectedKey);
+    }
+
+    private sealed class MockFirmwareReader(byte[]? msdmTable) : IFirmwareTableReader
+    {
+        public byte[]? ReadAcpiTable(string tableSignature) =>
+            string.Equals(tableSignature, "MSDM", StringComparison.OrdinalIgnoreCase) ? msdmTable : null;
+    }
 }

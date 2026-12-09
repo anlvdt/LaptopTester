@@ -219,14 +219,21 @@ public partial class HardwareViewModel : ObservableObject
             AiAdvice = "";
             HasAiAdvice = false;
             
-            Report = await _hardwareService.GetFullReportAsync();
+            var reportTask = _hardwareService.GetFullReportAsync();
+            var lidTask = ExpertAdvisorService.DetectLidSensorAsync();
+            var vmTask = VmDetectionService.DetectVmAsync();
+            await Task.WhenAll(reportTask, vmTask);
+
+            Report = await reportTask;
+            OnPropertyChanged(nameof(IsVirtualMachine));
+            OnPropertyChanged(nameof(VmWarningMessage));
 
             if (Report != null)
             {
                 RamSpecificationSummary = BuildRamSpecificationSummary(Report.Ram);
                 RamModuleSummary = BuildRamModuleSummary(Report.Ram);
-                // Update GPU info
-                var gpu = Report.Gpus?.FirstOrDefault();
+                // Update GPU info (prefer primary discrete GPU on hybrid Optimus laptops)
+                var gpu = HardwareService.SelectPrimaryGpu(Report.Gpus);
                 if (gpu != null)
                 {
                     GpuName = gpu.Name;
@@ -281,8 +288,8 @@ public partial class HardwareViewModel : ObservableObject
                 // Get AI Advice (async, don't block)
                 _ = GetAiAdviceAsync();
                 
-                // Detect lid sensor
-                var lidInfo = ExpertAdvisorService.DetectLidSensor();
+                // Detect lid sensor (off-thread)
+                var lidInfo = await lidTask;
                 HasLidSensor = lidInfo.HasLidSensor;
                 IsConvertible = lidInfo.IsConvertible;
                 LidSensorWarning = lidInfo.Warning ?? "";

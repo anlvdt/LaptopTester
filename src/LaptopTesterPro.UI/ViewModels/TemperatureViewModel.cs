@@ -1,25 +1,61 @@
+using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.Views;
-using System.Collections.ObjectModel;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
 public partial class TemperatureViewModel : ObservableObject, IDisposable
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FILETIME
+    {
+        public uint dwLowDateTime;
+        public uint dwHighDateTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MEMORYSTATUSEX
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+    private static ulong ToUInt64(FILETIME ft) => ((ulong)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+
     private readonly ITemperatureService _temperatureService;
     private readonly ILocalizationService? _localization;
     private readonly IAIAdvisorService? _aiAdvisor;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _stressCts;
-    private DateTime _monitoringStartTime;
+    private long _monitoringStartTicks;
     private System.Timers.Timer? _usageTimer;
     private bool _wasPollingUsage = true;
     private int _fanLoadingBusy;
     private int _isStartingStress;
+    private ulong _prevIdleTime;
+    private ulong _prevKernelTime;
+    private ulong _prevUserTime;
+    private bool _hasPrevSystemTimes;
     private volatile bool _deactivated;
     private bool _disposed;
 
@@ -72,6 +108,10 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isMonitoring;
+
+    private bool _monitoringActiveFlag;
+
+    partial void OnIsMonitoringChanged(bool value) => Volatile.Write(ref _monitoringActiveFlag, value);
 
     [ObservableProperty]
     private bool _isStressTesting;
@@ -166,6 +206,22 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private void InitializeUsageMonitor()
     {
+        // Prime GetSystemTimes baseline so the first 1s tick already has a valid delta
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                if (GetSystemTimes(out var idleFt, out var kernelFt, out var userFt))
+                {
+                    _prevIdleTime = ToUInt64(idleFt);
+                    _prevKernelTime = ToUInt64(kernelFt);
+                    _prevUserTime = ToUInt64(userFt);
+                    _hasPrevSystemTimes = true;
+                }
+            }
+            catch { /* ignore */ }
+        }
+
         _usageTimer = new System.Timers.Timer(1000);
         _usageTimer.Elapsed += (s, e) => UpdateUsage();
         _usageTimer.Start();
@@ -184,40 +240,23 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private void UpdateUsage()
     {
-        // Skip tick if disposed or previous WMI query still running (avoid pile-up / UI lag)
-        if (_disposed || System.Threading.Interlocked.CompareExchange(ref _usageBusy, 1, 0) != 0) return;
+        // Skip tick if disposed or previous poll still running
+        if (_disposed || Interlocked.CompareExchange(ref _usageBusy, 1, 0) != 0) return;
 
         try
         {
-            // CPU Usage using WMI (thread-pool timer — never block UI)
-            using var cpuSearcher = new System.Management.ManagementObjectSearcher(
-                "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'");
-            double cpuVal = 0;
-            foreach (var obj in cpuSearcher.Get())
-            {
-                cpuVal = Convert.ToDouble(obj["PercentProcessorTime"]);
-                break;
-            }
+            var (cpuVal, totalMem, usedMem, ramPct) = SampleSystemUsage();
 
-            // RAM Usage using WMI
-            using var memSearcher = new System.Management.ManagementObjectSearcher(
-                "SELECT TotalVisibleMemorySize, FreePhysicalMemory FROM Win32_OperatingSystem");
-            double totalMem = 0, usedMem = 0, ramPct = 0;
-            foreach (var obj in memSearcher.Get())
-            {
-                totalMem = Convert.ToDouble(obj["TotalVisibleMemorySize"]) / (1024 * 1024); // GB
-                var freeMem = Convert.ToDouble(obj["FreePhysicalMemory"]) / (1024 * 1024); // GB
-                usedMem = totalMem - freeMem;
-                if (totalMem > 0) ramPct = (usedMem / totalMem) * 100;
-                break;
-            }
-
-            // Update duration
+            // Update duration (thread-safe reads across timer & UI threads)
             string? durationStr = null;
-            if (IsMonitoring)
+            if (Volatile.Read(ref _monitoringActiveFlag))
             {
-                var duration = DateTime.Now - _monitoringStartTime;
-                durationStr = $"{duration.Minutes:D2}:{duration.Seconds:D2}";
+                var startTicks = Interlocked.Read(ref _monitoringStartTicks);
+                if (startTicks > 0)
+                {
+                    var duration = DateTime.Now - new DateTime(startTicks);
+                    durationStr = $"{duration.Minutes:D2}:{duration.Seconds:D2}";
+                }
             }
 
             // Marshal to UI thread
@@ -231,11 +270,75 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
                     MonitoringDuration = durationStr;
             });
         }
-        catch (Exception ex) { Serilog.Log.Debug(ex, "[Temperature] WMI usage query failed"); }
+        catch (Exception ex) { Serilog.Log.Debug(ex, "[Temperature] Native usage poll failed"); }
         finally
         {
-            System.Threading.Interlocked.Exchange(ref _usageBusy, 0);
+            Interlocked.Exchange(ref _usageBusy, 0);
         }
+    }
+
+    internal (double CpuPercent, double TotalGb, double UsedGb, double RamPercent) SampleSystemUsage()
+    {
+        double cpuVal = 0;
+        if (OperatingSystem.IsWindows() &&
+            GetSystemTimes(out var idleFt, out var kernelFt, out var userFt))
+        {
+            var curIdle = ToUInt64(idleFt);
+            var curKernel = ToUInt64(kernelFt);
+            var curUser = ToUInt64(userFt);
+
+            if (_hasPrevSystemTimes)
+            {
+                cpuVal = ComputeCpuPercent(_prevIdleTime, _prevKernelTime, _prevUserTime, curIdle, curKernel, curUser);
+            }
+
+            _prevIdleTime = curIdle;
+            _prevKernelTime = curKernel;
+            _prevUserTime = curUser;
+            _hasPrevSystemTimes = true;
+        }
+
+        TryReadMemoryUsage(out var totalGb, out var usedGb, out var ramPct);
+        return (cpuVal, totalGb, usedGb, ramPct);
+    }
+
+    internal static double ComputeCpuPercent(
+        ulong prevIdle, ulong prevKernel, ulong prevUser,
+        ulong curIdle, ulong curKernel, ulong curUser)
+    {
+        if (curIdle < prevIdle || curKernel < prevKernel || curUser < prevUser)
+            return 0;
+
+        var idleDelta = curIdle - prevIdle;
+        var kernelDelta = curKernel - prevKernel;
+        var userDelta = curUser - prevUser;
+        // GetSystemTimes lpKernelTime includes lpIdleTime
+        var totalDelta = kernelDelta + userDelta;
+        if (totalDelta == 0 || idleDelta > totalDelta)
+            return 0;
+
+        return Math.Clamp(100.0 * (totalDelta - idleDelta) / totalDelta, 0.0, 100.0);
+    }
+
+    internal static bool TryReadMemoryUsage(out double totalGb, out double usedGb, out double ramPercent)
+    {
+        totalGb = 0;
+        usedGb = 0;
+        ramPercent = 0;
+
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        var memStatus = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        if (!GlobalMemoryStatusEx(ref memStatus) || memStatus.ullTotalPhys == 0)
+            return false;
+
+        const double bytesPerGb = 1024.0 * 1024.0 * 1024.0;
+        totalGb = memStatus.ullTotalPhys / bytesPerGb;
+        var availGb = memStatus.ullAvailPhys / bytesPerGb;
+        usedGb = Math.Max(0, totalGb - availGb);
+        ramPercent = Math.Clamp((usedGb / totalGb) * 100.0, 0.0, 100.0);
+        return true;
     }
 
     [RelayCommand]
@@ -246,7 +349,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         _deactivated = false;
         IsMonitoring = true;
         MonitoringStatus = L("temperature.monitoring");
-        _monitoringStartTime = DateTime.Now;
+        Interlocked.Exchange(ref _monitoringStartTicks, DateTime.Now.Ticks);
         MaxCpuTemp = 0;
         MaxGpuTemp = 0;
         var cts = new CancellationTokenSource();
@@ -281,15 +384,16 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         RunOnUi(() =>
         {
             if (_disposed) return;
-            Readings.Clear();
+
+            var desired = new List<(string Name, float Value, string Status, string StatusDisplay)>(temps.Count + 1);
             bool hasCpuTemp = false;
             bool hasGpuTemp = false;
             float maxCpuValue = 0;
             
-            foreach (var (name, value) in temps.OrderBy(t => t.Key))
+            foreach (var (name, value) in temps.OrderBy(t => t.Key, StringComparer.Ordinal))
             {
                 var status = GetTempStatus(value);
-                Readings.Add(new TemperatureReading(name, value, status, LocalizeTempStatus(status)));
+                desired.Add((name, value, status, LocalizeTempStatus(status)));
                 var valid = value > 0 && value <= 120;
                 
                 // Track max temps - check for CPU prefix or CPU in name
@@ -326,14 +430,49 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             // This is common on laptops with Intel Core Ultra / Intel Graphics
             if (!hasGpuTemp && hasCpuTemp && maxCpuValue > 0)
             {
-                // Intel iGPU shares die with CPU, so CPU temp is a good approximation
-                // Add a note in readings
-                if (!Readings.Any(r => r.Name.Contains("GPU")))
+                if (!desired.Any(d => d.Name.Contains("GPU", StringComparison.Ordinal)))
                 {
                     var gpuStatus = GetTempStatus(maxCpuValue);
-                    Readings.Add(new TemperatureReading("GPU: Intel iGPU (= CPU)", maxCpuValue, gpuStatus, LocalizeTempStatus(gpuStatus)));
+                    desired.Add(("GPU: Intel iGPU (= CPU)", maxCpuValue, gpuStatus, LocalizeTempStatus(gpuStatus)));
                 }
-                MaxGpuTemp = maxCpuValue;
+                if (maxCpuValue > MaxGpuTemp)
+                    MaxGpuTemp = maxCpuValue;
+            }
+
+            // Diff-update Readings in-place so existing sensor objects & WPF containers are reused
+            var desiredNames = new HashSet<string>(desired.Select(d => d.Name), StringComparer.Ordinal);
+            for (int i = Readings.Count - 1; i >= 0; i--)
+            {
+                if (!desiredNames.Contains(Readings[i].Name))
+                    Readings.RemoveAt(i);
+            }
+
+            for (int targetIdx = 0; targetIdx < desired.Count; targetIdx++)
+            {
+                var (name, value, status, statusDisplay) = desired[targetIdx];
+                int existingIdx = -1;
+                for (int j = targetIdx; j < Readings.Count; j++)
+                {
+                    if (string.Equals(Readings[j].Name, name, StringComparison.Ordinal))
+                    {
+                        existingIdx = j;
+                        break;
+                    }
+                }
+
+                if (existingIdx >= 0)
+                {
+                    var existing = Readings[existingIdx];
+                    existing.Value = value;
+                    existing.Status = status;
+                    existing.StatusDisplay = statusDisplay;
+                    if (existingIdx != targetIdx)
+                        Readings.Move(existingIdx, targetIdx);
+                }
+                else
+                {
+                    Readings.Insert(targetIdx, new TemperatureReading(name, value, status, statusDisplay));
+                }
             }
             
             // Load fan speeds
@@ -472,7 +611,14 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             if (result.Success)
             {
                 AiAdvice = result.RawResponse;
-                AiSections = ParseAiSections(result.RawResponse);
+                AiSections = AiResponseParser.Parse(result.RawResponse)
+                    .Select(s => new AiAdviceSection
+                    {
+                        Icon = s.Icon,
+                        Title = s.Title,
+                        Content = s.Content,
+                        IconColor = s.IconColor
+                    }).ToList();
                 HasAiAdvice = true;
             }
             else
@@ -490,18 +636,6 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         {
             IsAiAnalyzing = false;
         }
-    }
-
-    private static List<AiAdviceSection> ParseAiSections(string rawResponse)
-    {
-        return AiResponseParser.Parse(rawResponse)
-            .Select(s => new AiAdviceSection
-            {
-                Icon = s.Icon,
-                Title = s.Title,
-                Content = s.Content,
-                IconColor = s.IconColor
-            }).ToList();
     }
 
     [RelayCommand]
@@ -669,7 +803,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             for (int i = 0; i < Readings.Count; i++)
             {
                 var r = Readings[i];
-                Readings[i] = r with { StatusDisplay = LocalizeTempStatus(r.Status) };
+                r.StatusDisplay = LocalizeTempStatus(r.Status);
             }
         });
     }
@@ -690,8 +824,29 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     }
 }
 
-public record TemperatureReading(string Name, float Value, string Status, string? StatusDisplay = null)
+public partial class TemperatureReading : ObservableObject
 {
+    public string Name { get; }
+
+    [ObservableProperty]
+    private float _value;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayStatus))]
+    private string _status;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayStatus))]
+    private string? _statusDisplay;
+
+    public TemperatureReading(string name, float value, string status, string? statusDisplay = null)
+    {
+        Name = name;
+        _value = value;
+        _status = status;
+        _statusDisplay = statusDisplay;
+    }
+
     public string DisplayStatus => string.IsNullOrEmpty(StatusDisplay) ? Status : StatusDisplay;
 
     public override string ToString() => Value > 0 && Value <= 120

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Services;
@@ -25,9 +26,30 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly HardwareViewModel? _hardwareViewModel;
     private readonly IServiceProvider? _services;
     private readonly IUsageMetricsService? _usageMetrics;
+    private readonly IWinPeEnvironment _winPe;
+    private string _cachedDisplayInfo = "";
     private bool _deferredScanScheduled;
     private bool _subscribedHardware;
     private bool _disposed;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_POWER_STATUS
+    {
+        public byte ACLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public uint BatteryLifeTime;
+        public uint BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+
+    public bool IsWinPe => _winPe.IsWinPe;
+
+    [ObservableProperty] private string _winPeBadgeText = "";
+    [ObservableProperty] private string _winPeTooltipText = "";
 
     [ObservableProperty]
     private string _systemModel = "";
@@ -80,19 +102,22 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         ILocalizationService localization,
         HardwareViewModel? hardwareViewModel = null,
         IServiceProvider? services = null,
-        IUsageMetricsService? usageMetrics = null)
+        IUsageMetricsService? usageMetrics = null,
+        IWinPeEnvironment? winPe = null)
     {
         _localization = localization;
         _hardwareViewModel = hardwareViewModel;
         _services = services;
         _usageMetrics = usageMetrics;
+        _winPe = winPe ?? WinPeEnvironment.Current;
         
         _localization.LanguageChanged += OnLanguageChanged;
         
         UpdateLabels();
         
         TaskHelpers.SafeFireAndForget(LoadDataAsync(), "Dashboard.LoadDataAsync");
-        TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
+        if (!_winPe.IsWinPe)
+            TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
     }
 
     private void OnLanguageChanged() => RunOnUi(UpdateLabels);
@@ -145,6 +170,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         NoBatteryText = _localization.Get("dashboard.noBattery");
         UnknownText = _localization.Get("dashboard.unknown");
         WearText = _localization.Get("dashboard.wear");
+        WinPeBadgeText = _localization.Get("Common.WinPeBadge");
+        WinPeTooltipText = _localization.Get("Common.WinPeTooltip");
         RefreshScanStatusText();
     }
 
@@ -286,7 +313,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         var gpuName = _hardwareViewModel.GpuName;
         if (string.IsNullOrWhiteSpace(gpuName) || gpuName == _localization.Get("hardware.notScanned"))
         {
-            gpuName = report.Gpus?.FirstOrDefault()?.Name ?? UnknownText;
+            gpuName = HardwareService.SelectPrimaryGpu(report.Gpus)?.Name ?? UnknownText;
         }
         
         // Storage - from HardwareViewModel (internal drives only)
@@ -295,39 +322,30 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         var storageTypes = _hardwareViewModel.StorageTypes;
         var storageInfo = string.Format(_localization.Get("dashboard.driveFormat"), totalGB, storageCount, storageTypes);
         
-        // Display - WMI query (safe on background thread)
-        string displayInfo = "";
-        try
+        // Display - reuse initial WMI display scan if already captured
+        string displayInfo = _cachedDisplayInfo;
+        if (string.IsNullOrEmpty(displayInfo))
         {
-            using var displaySearcher = new System.Management.ManagementObjectSearcher(
-                "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController");
-            foreach (System.Management.ManagementObject obj in displaySearcher.Get())
-            {
-                var width = obj["CurrentHorizontalResolution"]?.ToString() ?? "0";
-                var height = obj["CurrentVerticalResolution"]?.ToString() ?? "0";
-                displayInfo = $"{width} x {height}";
-                break;
-            }
+            displayInfo = QueryPrimaryDisplayResolution();
+            _cachedDisplayInfo = displayInfo;
         }
-        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Display query error"); }
         
-        // Battery - use shared method
-        string batteryInfo = QueryBatteryInfo(healthPercent: _hardwareViewModel.Report?.Battery?.HealthPercent);
+        // Battery - reuse HardwareReport battery health + lightweight Win32 power status (no duplicate WMI)
+        string batteryInfo = FormatBatterySummaryFromReport(report.Battery);
 
-        
-        // OS Info - WMI query (safe on background thread)
-        string osInfo = "";
-        try
+        // OS Info - prefer friendly Windows edition/product name over raw "Windows NT ..." string
+        var rawOs = report.System?.OsVersion?.Replace("Microsoft ", "").Trim() ?? "";
+        string osInfo = !string.IsNullOrWhiteSpace(rawOs) &&
+                        !rawOs.StartsWith("Windows NT ", StringComparison.OrdinalIgnoreCase)
+            ? rawOs
+            : HardwareService.GetFriendlyOsName();
+        if (string.IsNullOrWhiteSpace(osInfo) ||
+            osInfo.StartsWith("Windows NT ", StringComparison.OrdinalIgnoreCase))
         {
-            using var osSearcher = new System.Management.ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
-            foreach (System.Management.ManagementObject obj in osSearcher.Get())
-            {
-                var caption = obj["Caption"]?.ToString() ?? "";
-                osInfo = caption.Replace("Microsoft ", "").Trim();
-                break;
-            }
+            var wmiCaption = QueryOsCaptionFallback();
+            if (!string.IsNullOrWhiteSpace(wmiCaption))
+                osInfo = wmiCaption;
         }
-        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] OS query error"); }
         
         // Update UI on dispatcher thread
         RunOnUi(() =>
@@ -354,24 +372,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         try
         {
-            string displayInfo = "";
+            string displayInfo = QueryPrimaryDisplayResolution();
+            _cachedDisplayInfo = displayInfo;
             
-            // Display WMI query
-            try
-            {
-                using var searcher = new System.Management.ManagementObjectSearcher(
-                    "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController");
-                foreach (System.Management.ManagementObject obj in searcher.Get())
-                {
-                    var width = obj["CurrentHorizontalResolution"]?.ToString() ?? "0";
-                    var height = obj["CurrentVerticalResolution"]?.ToString() ?? "0";
-                    displayInfo = $"{width} x {height}";
-                    break;
-                }
-            }
-            catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Display query error (basic)"); }
-            
-            // Battery WMI query — use shared method
+            // Battery WMI/Win32 query — use shared method
             string batteryInfo = QueryBatteryInfo();
             
             // Update UI on dispatcher thread
@@ -448,18 +452,76 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenUrl(string url)
     {
+        UrlHelper.OpenUrl(url);
+    }
+
+    private string QueryPrimaryDisplayResolution()
+    {
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                "SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Win32_VideoController");
+            using var results = searcher.Get();
+            foreach (System.Management.ManagementObject obj in results)
             {
-                FileName = url,
-                UseShellExecute = true
-            });
+                using (obj)
+                {
+                    var width = obj["CurrentHorizontalResolution"]?.ToString() ?? "0";
+                    var height = obj["CurrentVerticalResolution"]?.ToString() ?? "0";
+                    if (width != "0" && height != "0")
+                        return $"{width} x {height}";
+                }
+            }
         }
-        catch (Exception ex)
+        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] Display query error"); }
+        return "";
+    }
+
+    private static string QueryOsCaptionFallback()
+    {
+        try
         {
-            Log.Warning(ex, "[DashboardViewModel] Failed to open URL: {Url}", url);
+            using var osSearcher = new System.Management.ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
+            using var results = osSearcher.Get();
+            foreach (System.Management.ManagementObject obj in results)
+            {
+                using (obj)
+                {
+                    var caption = obj["Caption"]?.ToString() ?? "";
+                    return caption.Replace("Microsoft ", "").Trim();
+                }
+            }
         }
+        catch (Exception ex) { Log.Warning(ex, "[DashboardViewModel] OS query error"); }
+        return "";
+    }
+
+    private string FormatBatterySummaryFromReport(LaptopTesterPro.Core.Models.BatteryInfo? battery)
+    {
+        if (battery == null)
+        {
+            if (GetSystemPowerStatus(out var powerStatus) && (powerStatus.BatteryFlag & 128) != 0)
+                return NoBatteryText;
+            return QueryBatteryInfo();
+        }
+
+        var charge = battery.CurrentCharge;
+        var statusText = battery.Status?.Contains("Charging", StringComparison.OrdinalIgnoreCase) == true
+            ? ChargingText
+            : BatteryText;
+        if (GetSystemPowerStatus(out var status))
+        {
+            if (status.BatteryLifePercent <= 100)
+                charge = status.BatteryLifePercent;
+            statusText = status.ACLineStatus == 1 ? ChargingText : BatteryText;
+        }
+
+        if (battery.HealthPercent > 0)
+        {
+            var wearPercent = 100 - battery.HealthPercent;
+            return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
+        }
+        return $"{charge}% ({statusText})";
     }
 
     /// <summary>
@@ -471,20 +533,24 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         {
             using var searcher = new System.Management.ManagementObjectSearcher(
                 "SELECT EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery");
+            using var results = searcher.Get();
             bool hasBattery = false;
-            foreach (System.Management.ManagementObject obj in searcher.Get())
+            foreach (System.Management.ManagementObject obj in results)
             {
-                hasBattery = true;
-                var charge = obj["EstimatedChargeRemaining"]?.ToString() ?? "0";
-                var status = Convert.ToInt32(obj["BatteryStatus"] ?? 0);
-                var statusText = status == 2 ? ChargingText : BatteryText;
-                
-                if (healthPercent.HasValue && healthPercent.Value > 0)
+                using (obj)
                 {
-                    var wearPercent = 100 - healthPercent.Value;
-                    return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
+                    hasBattery = true;
+                    var charge = obj["EstimatedChargeRemaining"]?.ToString() ?? "0";
+                    var status = Convert.ToInt32(obj["BatteryStatus"] ?? 0);
+                    var statusText = status == 2 ? ChargingText : BatteryText;
+                    
+                    if (healthPercent.HasValue && healthPercent.Value > 0)
+                    {
+                        var wearPercent = 100 - healthPercent.Value;
+                        return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
+                    }
+                    return $"{charge}% ({statusText})";
                 }
-                return $"{charge}% ({statusText})";
             }
             if (!hasBattery) return NoBatteryText;
         }

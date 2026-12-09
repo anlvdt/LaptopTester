@@ -745,10 +745,13 @@ public class HardwareReferenceDatabase : IHardwareReferenceDatabase
 
     public RefCpuData? GetCpuReference(string cpuName)
     {
+        if (string.IsNullOrWhiteSpace(cpuName))
+            return null;
+
         var name = NormalizeName(cpuName);
         foreach (var key in CpuKeysSorted)
         {
-            if (name.Contains(key))
+            if (ContainsWordBoundary(name, key))
                 return CpuDb[key];
         }
         return null;
@@ -798,31 +801,50 @@ public class HardwareReferenceDatabase : IHardwareReferenceDatabase
 
     public RefGpuData? GetGpuReference(string gpuName)
     {
-        var name = NormalizeName(gpuName);
+        if (string.IsNullOrWhiteSpace(gpuName))
+            return null;
+
+        var name = NormalizeGpuName(gpuName);
+        bool isMobileInput = ContainsWordBoundary(name, "mobile");
+
         foreach (var key in GpuKeysSorted)
         {
-            if (name.Contains(key))
-                return GpuDb[key];
+            if (!ContainsWordBoundary(name, key))
+                continue;
+
+            var candidate = GpuDb[key];
+            bool candidateIsDesktop = candidate.Tier.StartsWith("Desktop", StringComparison.OrdinalIgnoreCase);
+            bool candidateIsMobile = candidate.Tier.StartsWith("Mobile", StringComparison.OrdinalIgnoreCase);
+
+            // Prevent desktop SKUs from matching laptop GPUs and vice versa
+            if (isMobileInput && candidateIsDesktop)
+                continue;
+            if (!isMobileInput && candidateIsMobile && ContainsWordBoundary(key, "mobile"))
+                continue;
+
+            return candidate;
         }
         
         // Fallback cho integrated graphics — check legacy HD/UHD/Iris before Core Ultra generic "intel graphics"
-        if (name.Contains("intel") && name.Contains("graphics"))
+        if (ContainsWordBoundary(name, "intel") && ContainsWordBoundary(name, "graphics"))
         {
-            if (name.Contains("arc 140")) return GpuDb["intel arc 140v"];
-            if (name.Contains("arc 130")) return GpuDb["intel arc 130v"];
-            if (name.Contains("arc")) return GpuDb["intel arc graphics"];
-            if (name.Contains("iris xe")) return GpuDb["iris xe graphics"];
-            if (name.Contains("iris")) return GpuDb["iris plus graphics"];
-            if (name.Contains("uhd")) return GpuDb["intel uhd graphics"];
-            if (name.Contains("hd")) return GpuDb["intel hd graphics"];
+            if (ContainsWordBoundary(name, "arc 140v") || ContainsWordBoundary(name, "arc 140")) return GpuDb["intel arc 140v"];
+            if (ContainsWordBoundary(name, "arc 130v") || ContainsWordBoundary(name, "arc 130")) return GpuDb["intel arc 130v"];
+            if (ContainsWordBoundary(name, "arc")) return GpuDb["intel arc graphics"];
+            if (ContainsWordBoundary(name, "iris xe")) return GpuDb["iris xe graphics"];
+            if (ContainsWordBoundary(name, "iris")) return GpuDb["iris plus graphics"];
+            if (ContainsWordBoundary(name, "uhd")) return GpuDb["intel uhd graphics"];
+            if (ContainsWordBoundary(name, "hd")) return GpuDb["intel hd graphics"];
             return GpuDb["intel graphics"];
         }
-        if (name.Contains("radeon") && !name.Contains("rx"))
+        if (ContainsWordBoundary(name, "radeon") && !ContainsWordBoundary(name, "rx"))
         {
-            if (name.Contains("890m")) return GpuDb["amd radeon 890m"];
-            if (name.Contains("880m")) return GpuDb["amd radeon 880m"];
-            if (name.Contains("780m")) return GpuDb["amd radeon 780m"];
-            if (name.Contains("760m")) return GpuDb["amd radeon 760m"];
+            if (ContainsWordBoundary(name, "890m")) return GpuDb["amd radeon 890m"];
+            if (ContainsWordBoundary(name, "880m")) return GpuDb["amd radeon 880m"];
+            if (ContainsWordBoundary(name, "780m")) return GpuDb["amd radeon 780m"];
+            if (ContainsWordBoundary(name, "760m")) return GpuDb["amd radeon 760m"];
+            if (ContainsWordBoundary(name, "680m")) return GpuDb["amd radeon 680m"];
+            if (ContainsWordBoundary(name, "660m")) return GpuDb["amd radeon 660m"];
             return GpuDb["amd radeon graphics"];
         }
         
@@ -1214,12 +1236,46 @@ Cập nhật: Tháng 1/2026
 
     private static string NormalizeName(string name)
     {
-        return name.ToLower()
+        var cleaned = name.ToLowerInvariant()
             .Replace("(r)", "")
             .Replace("(tm)", "")
-            .Replace("processor", "")
-            .Replace("  ", " ")
-            .Trim();
+            .Replace("\u00AE", "")
+            .Replace("\u2122", "")
+            .Replace("processor", "");
+        return System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim();
+    }
+
+    private static string NormalizeGpuName(string gpuName)
+    {
+        var s = NormalizeName(gpuName);
+        s = System.Text.RegularExpressions.Regex.Replace(
+            s, @"\b(?:laptop\s+gpu|mobile\s+gpu|with\s+max-q\s+design|max-q\s+design|max-q|max\s+q)\b", "mobile");
+        // Collapse repeated "mobile" tokens if multiple qualifiers appeared (e.g. "Laptop GPU Max-Q")
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(?:\bmobile\b\s*)+", "mobile ");
+        return System.Text.RegularExpressions.Regex.Replace(s, @"\s+", " ").Trim();
+    }
+
+    private static bool ContainsWordBoundary(string text, string key)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(key))
+            return false;
+
+        int start = 0;
+        while (start <= text.Length - key.Length)
+        {
+            int idx = text.IndexOf(key, start, StringComparison.Ordinal);
+            if (idx < 0) return false;
+
+            bool leftOk = idx == 0 || !char.IsLetterOrDigit(text[idx - 1]);
+            int afterIdx = idx + key.Length;
+            bool rightOk = afterIdx >= text.Length || !char.IsLetterOrDigit(text[afterIdx]);
+            if (leftOk && rightOk)
+                return true;
+
+            start = idx + 1;
+        }
+
+        return false;
     }
 
     private string GetRating(double percent)

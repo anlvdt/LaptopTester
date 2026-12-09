@@ -34,6 +34,8 @@ public interface IKeyboardTestService
     KeyboardTestReport GetCurrentReport();
 }
 
+public readonly record struct CameraRawFrame(byte[] BgraPixels, int Width, int Height, int Stride);
+
 public interface ICameraService
 {
     Task<List<CameraInfo>> GetCamerasAsync(CancellationToken cancellationToken = default);
@@ -45,6 +47,7 @@ public interface ICameraService
     Task<byte[]?> CaptureFrameAsync(CancellationToken cancellationToken = default);
     (int Width, int Height) GetResolution();
     event EventHandler<byte[]>? FrameCaptured;
+    event EventHandler<CameraRawFrame>? RawFrameCaptured;
 }
 
 public interface ITemperatureService

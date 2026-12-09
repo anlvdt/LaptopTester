@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Management;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -8,6 +11,94 @@ namespace LaptopTesterPro.Core.Services;
 public interface ILicenseCheckService
 {
     Task<LicenseInfo> CheckWindowsLicenseAsync();
+}
+
+public interface IFirmwareTableReader
+{
+    byte[]? ReadAcpiTable(string tableSignature);
+}
+
+internal sealed class WindowsFirmwareTableReader : IFirmwareTableReader
+{
+    private const uint AcpiProviderSignature = 0x41435049; // 'ACPI'
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint EnumSystemFirmwareTables(
+        uint firmwareTableProviderSignature,
+        IntPtr pFirmwareTableEnumBuffer,
+        uint bufferSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint GetSystemFirmwareTable(
+        uint firmwareTableProviderSignature,
+        uint firmwareTableID,
+        IntPtr firmwareTableBuffer,
+        uint bufferSize);
+
+    public byte[]? ReadAcpiTable(string tableSignature)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(tableSignature) || tableSignature.Length != 4)
+            return null;
+
+        try
+        {
+            Span<byte> sigBytes = stackalloc byte[4];
+            Encoding.ASCII.GetBytes(tableSignature.AsSpan(), sigBytes);
+            uint targetId = BinaryPrimitives.ReadUInt32LittleEndian(sigBytes);
+
+            uint enumBytes = EnumSystemFirmwareTables(AcpiProviderSignature, IntPtr.Zero, 0);
+            if (enumBytes == 0 || enumBytes > 65536)
+                return null;
+
+            IntPtr enumBuf = Marshal.AllocHGlobal((int)enumBytes);
+            bool found = false;
+            try
+            {
+                uint written = EnumSystemFirmwareTables(AcpiProviderSignature, enumBuf, enumBytes);
+                int count = (int)(Math.Min(written, enumBytes) / 4);
+                for (int i = 0; i < count; i++)
+                {
+                    uint id = unchecked((uint)Marshal.ReadInt32(enumBuf, i * 4));
+                    if (id == targetId)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(enumBuf);
+            }
+
+            if (!found)
+                return null;
+
+            uint size = GetSystemFirmwareTable(AcpiProviderSignature, targetId, IntPtr.Zero, 0);
+            if (size == 0 || size > 65536)
+                return null;
+
+            IntPtr buf = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                uint read = GetSystemFirmwareTable(AcpiProviderSignature, targetId, buf, size);
+                if (read == 0 || read > size)
+                    return null;
+
+                var result = new byte[read];
+                Marshal.Copy(buf, result, 0, (int)read);
+                return result;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }
 
 public class LicenseInfo
@@ -20,15 +111,18 @@ public class LicenseInfo
     public bool IsPermanent { get; set; }
     public string Edition { get; set; } = "N/A";
     public string DetailedStatus { get; set; } = "";
+    public bool HasFirmwareOemKey { get; set; }
 }
 
 public class LicenseCheckService : ILicenseCheckService
 {
     private readonly ILocalizationService _localization;
+    private readonly IFirmwareTableReader _firmwareReader;
 
-    public LicenseCheckService(ILocalizationService localization)
+    public LicenseCheckService(ILocalizationService localization, IFirmwareTableReader? firmwareReader = null)
     {
         _localization = localization;
+        _firmwareReader = firmwareReader ?? new WindowsFirmwareTableReader();
     }
     public async Task<LicenseInfo> CheckWindowsLicenseAsync()
     {
@@ -48,6 +142,27 @@ public class LicenseCheckService : ILicenseCheckService
                 ParseDetailedLicenseInfo(dliResult, info);
             }
 
+            // Probe ACPI MSDM firmware OEM table (works even in WinPE where WMI SoftwareLicensingProduct is absent)
+            var oemKey = TryReadFirmwareMsdmKey();
+            if (!string.IsNullOrEmpty(oemKey))
+            {
+                info.HasFirmwareOemKey = true;
+                if (string.IsNullOrEmpty(info.ProductKey) || info.ProductKey == "N/A")
+                {
+                    info.ProductKey = $"*****-*****-*****-*****-{oemKey[^5..]}";
+                }
+                if (!info.IsActivated && !checkedViaWmi)
+                {
+                    info.LicenseType = "OEM (BIOS/UEFI MSDM)";
+                    info.IsPermanent = true;
+                    info.IsActivated = true;
+                    var oemLabel = _localization.Get("license.permanentlyActivated");
+                    info.Status = string.IsNullOrEmpty(oemLabel) || oemLabel == "license.permanentlyActivated"
+                        ? "OEM Firmware Key (MSDM)"
+                        : oemLabel;
+                }
+            }
+
             // Get Windows edition
             info.Edition = GetWindowsEdition();
         }
@@ -58,6 +173,35 @@ public class LicenseCheckService : ILicenseCheckService
         }
 
         return info;
+    }
+
+    internal string? TryReadFirmwareMsdmKey()
+    {
+        var table = _firmwareReader.ReadAcpiTable("MSDM");
+        return TryParseMsdmProductKey(table, out var key) ? key : null;
+    }
+
+    internal static bool TryParseMsdmProductKey(byte[]? tableBytes, out string? productKey)
+    {
+        productKey = null;
+        if (tableBytes == null || tableBytes.Length < 56 + 29)
+            return false;
+
+        // ACPI MSDM header: Signature "MSDM" at 0..3, DataLength at 52..55, UTF-8/ASCII key at 56..
+        if (tableBytes[0] != (byte)'M' || tableBytes[1] != (byte)'S' ||
+            tableBytes[2] != (byte)'D' || tableBytes[3] != (byte)'M')
+            return false;
+
+        uint dataLength = BinaryPrimitives.ReadUInt32LittleEndian(tableBytes.AsSpan(52, 4));
+        if (dataLength < 29 || 56 + dataLength > tableBytes.Length)
+            return false;
+
+        var rawKey = Encoding.ASCII.GetString(tableBytes, 56, 29).TrimEnd('\0', ' ');
+        if (!Regex.IsMatch(rawKey, @"^[A-Z0-9]{5}(?:-[A-Z0-9]{5}){4}$", RegexOptions.IgnoreCase))
+            return false;
+
+        productKey = rawKey.ToUpperInvariant();
+        return true;
     }
 
     internal sealed record LicensingProductRow(
@@ -94,7 +238,8 @@ public class LicenseCheckService : ILicenseCheckService
                 "WHERE ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL");
 
             var rows = new List<LicensingProductRow>();
-            foreach (ManagementObject obj in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject obj in results)
             {
                 using (obj)
                 {
@@ -256,7 +401,11 @@ public class LicenseCheckService : ILicenseCheckService
         if (statusMatch.Success)
         {
             var status = statusMatch.Groups[1].Value.Trim();
-            if (status.ToLower().Contains("licensed"))
+            if (Regex.IsMatch(status, @"\bunlicensed\b|\bnot\s+licensed\b", RegexOptions.IgnoreCase))
+            {
+                info.IsActivated = false;
+            }
+            else if (Regex.IsMatch(status, @"\blicensed\b", RegexOptions.IgnoreCase))
             {
                 info.IsActivated = true;
             }
@@ -275,7 +424,8 @@ public class LicenseCheckService : ILicenseCheckService
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT Caption FROM Win32_OperatingSystem");
-            foreach (ManagementObject obj in searcher.Get())
+            using var osResults = searcher.Get();
+            foreach (ManagementObject obj in osResults)
             {
                 using (obj)
                 {

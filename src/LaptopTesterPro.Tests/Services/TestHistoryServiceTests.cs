@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
+using Moq;
 using Xunit;
 
 namespace LaptopTesterPro.Tests.Services;
@@ -9,15 +10,10 @@ public class TestHistoryServiceTests
 {
     private static TestHistoryService CreateIsolatedService(string historyFolder)
     {
-        var svc = new TestHistoryService();
-        typeof(TestHistoryService)
-            .GetField("_historyFolder", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(svc, historyFolder);
-        typeof(TestHistoryService)
-            .GetField("_cachedSessions", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(svc, null);
-        Directory.CreateDirectory(historyFolder);
-        return svc;
+        var resolver = new Mock<IAppDataPathResolver>();
+        resolver.Setup(r => r.GetHistoryDirectory()).Returns(historyFolder);
+        resolver.Setup(r => r.IsReadOnlyMode).Returns(false);
+        return new TestHistoryService(usageMetrics: null, pathResolver: resolver.Object);
     }
 
     [Fact]
@@ -54,6 +50,52 @@ public class TestHistoryServiceTests
             if (Directory.Exists(tempDir))
                 Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void GetSession_UsesDirectIdLookup_BeforeScanningAllFiles()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "ltp-history-direct-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var sut = CreateIsolatedService(tempDir);
+            sut.SaveSession(new TestSession { Id = "direct-123", MachineModel = "Latitude" });
+
+            // Write an unrelated unreadable/corrupt json file; direct lookup should still succeed cleanly
+            File.WriteAllText(Path.Combine(tempDir, "other-corrupt.json"), "{ invalid");
+
+            // Fresh instance with empty cache
+            var fresh = CreateIsolatedService(tempDir);
+            var loaded = fresh.GetSession("direct-123");
+
+            loaded.Should().NotBeNull();
+            loaded!.MachineModel.Should().Be("Latitude");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReadOnlyPathResolver_DoesNotThrowOnSaveLoadDeleteClear()
+    {
+        var resolver = new Mock<IAppDataPathResolver>();
+        resolver.Setup(r => r.GetHistoryDirectory()).Returns(string.Empty);
+        resolver.Setup(r => r.IsReadOnlyMode).Returns(true);
+
+        var sut = new TestHistoryService(usageMetrics: null, pathResolver: resolver.Object);
+        var act = () =>
+        {
+            sut.SaveSession(new TestSession { Id = "ro-1" });
+            sut.GetAllSessions().Should().BeEmpty();
+            sut.GetSession("ro-1").Should().BeNull();
+            sut.DeleteSession("ro-1");
+            sut.ClearAllSessions();
+        };
+
+        act.Should().NotThrow();
     }
 
     [Theory]

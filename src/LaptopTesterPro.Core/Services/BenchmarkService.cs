@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using LibreHardwareMonitor.Hardware;
 
@@ -252,7 +254,7 @@ public class BenchmarkService : IBenchmarkService, IDisposable
         await Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
-            int size = 256 * 1024 * 1024; // 256 MB
+            int size = GetSafeMemoryBufferSizeBytes();
             byte[] buffer1 = new byte[size];
             ct.ThrowIfCancellationRequested();
             byte[] buffer2 = new byte[size];
@@ -331,37 +333,30 @@ public class BenchmarkService : IBenchmarkService, IDisposable
 
             progress?.Report(80);
 
-            // Latency Test - random access latency using high-precision timer
-            int iterations = 2000000; // More iterations for accuracy
-            int[] randomIndices = new int[iterations];
-            for (int i = 0; i < iterations; i++)
-            {
-                if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
-                randomIndices[i] = random.Next(0, size);
-            }
-            
-            // Warmup
-            for (int i = 0; i < 1000; i++)
-            {
-                if ((i & 0xFF) == 0) ct.ThrowIfCancellationRequested();
-                byte b = buffer1[randomIndices[i]];
-            }
-            
-            // Use Stopwatch.GetTimestamp for higher precision
+            // Latency Test - dependent pointer-chasing stride chain across cache lines (true DRAM latency)
+            const int strideInts = 16; // 64 bytes per cache line
+            int nodeCount = Math.Max(4096, Math.Min(size / 64, 524_288)); // Up to 32 MB working set (> L3 cache)
+            int[] chain = BuildPointerChasingChain(nodeCount, strideInts, random, ct);
+
+            // Warmup pointer-chasing loop
+            int idx = 0;
+            for (int i = 0; i < 4096; i++)
+                idx = chain[idx];
+
+            const int iterations = 500_000;
             long startTicks = Stopwatch.GetTimestamp();
-            byte dummy = 0;
             for (int i = 0; i < iterations; i++)
             {
                 if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
-                dummy ^= buffer1[randomIndices[i]];
+                idx = chain[idx];
             }
             long endTicks = Stopwatch.GetTimestamp();
-            
-            // Prevent optimization
-            if (dummy == 255) Console.WriteLine(dummy);
-            
+
+            // Prevent dead-code elimination
+            if (idx == int.MinValue) Console.WriteLine(idx);
+
             double elapsedNs = (endTicks - startTicks) * 1_000_000_000.0 / Stopwatch.Frequency;
-            latency = elapsedNs / iterations; // nanoseconds per access
+            latency = elapsedNs / iterations; // nanoseconds per dependent DRAM access
 
             progress?.Report(100);
         }, ct);
@@ -371,6 +366,84 @@ public class BenchmarkService : IBenchmarkService, IDisposable
         return new MemoryBenchmarkResult(Math.Round(readSpeed, 0), Math.Round(writeSpeed, 0), Math.Round(copySpeed, 0), Math.Round(latency, 1), rating);
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MEMORYSTATUSEX
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+    internal static int GetSafeMemoryBufferSizeBytes()
+    {
+        ulong availBytes = 0;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+                if (GlobalMemoryStatusEx(ref mem) && mem.ullAvailPhys > 0)
+                    availBytes = mem.ullAvailPhys;
+            }
+            catch { /* fall back to GC info */ }
+        }
+
+        if (availBytes == 0)
+        {
+            var gcMem = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+            if (gcMem > 0)
+                availBytes = (ulong)gcMem;
+        }
+
+        return ComputeSafeMemoryBufferSizeBytes(availBytes);
+    }
+
+    internal static int ComputeSafeMemoryBufferSizeBytes(ulong availablePhysicalBytes)
+    {
+        const int minBytes = 32 * 1024 * 1024;  // 32 MB
+        const int maxBytes = 256 * 1024 * 1024; // 256 MB
+        const int mb = 1024 * 1024;
+
+        if (availablePhysicalBytes == 0)
+            return minBytes;
+
+        // Allocate 2 buffers (buffer1 + buffer2), so keep combined footprint <= 25% of available RAM
+        ulong perBufferBudget = (availablePhysicalBytes / 4) / 2;
+        int clamped = (int)Math.Clamp(perBufferBudget, (ulong)minBytes, (ulong)maxBytes);
+        return Math.Max(minBytes, (clamped / mb) * mb);
+    }
+
+    internal static int[] BuildPointerChasingChain(int nodeCount, int strideInts, Random random, CancellationToken ct = default)
+    {
+        var perm = new int[nodeCount];
+        for (int i = 0; i < nodeCount; i++)
+            perm[i] = i;
+
+        // Sattolo's algorithm generates a uniformly random single cyclic permutation
+        for (int i = nodeCount - 1; i > 0; i--)
+        {
+            if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+            int j = random.Next(i);
+            (perm[i], perm[j]) = (perm[j], perm[i]);
+        }
+
+        var chain = new int[nodeCount * strideInts];
+        for (int i = 0; i < nodeCount; i++)
+            chain[i * strideInts] = perm[i] * strideInts;
+
+        return chain;
+    }
+
     private static long RunCpuWorkload(int threads, CancellationToken ct, int iterations = 100000)
     {
         long totalOps = 0;
@@ -378,13 +451,14 @@ public class BenchmarkService : IBenchmarkService, IDisposable
         Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = ct }, threadIndex =>
         {
             long ops = 0;
-            using var sha = SHA256.Create();
+            Span<byte> data = stackalloc byte[4];
+            Span<byte> hash = stackalloc byte[32];
 
             for (int i = 0; i < iterations && !ct.IsCancellationRequested; i++)
             {
-                byte[] data = BitConverter.GetBytes(i);
-                sha.ComputeHash(data);
-                
+                BinaryPrimitives.WriteInt32LittleEndian(data, i);
+                SHA256.TryHashData(data, hash, out _);
+
                 double x = Math.Sin(i) * Math.Cos(i);
                 double y = Math.Sqrt(Math.Abs(x) + 1);
                 double z = Math.Log(y + 1);

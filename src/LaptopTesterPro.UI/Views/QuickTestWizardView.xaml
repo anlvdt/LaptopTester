@@ -15,6 +15,9 @@
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Style.Triggers>
+                <Trigger Property="Tag" Value="Running">
+                    <Setter Property="Background" Value="{DynamicResource InfoSubtle}"/>
+                </Trigger>
                 <Trigger Property="Tag" Value="Passed">
                     <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
                 </Trigger>
@@ -31,6 +34,9 @@
             <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Style.Triggers>
+                <Trigger Property="Tag" Value="Running">
+                    <Setter Property="Foreground" Value="{DynamicResource InfoLight}"/>
+                </Trigger>
                 <Trigger Property="Tag" Value="Passed">
                     <Setter Property="Foreground" Value="{DynamicResource Success}"/>
                 </Trigger>
@@ -44,7 +50,7 @@
         </Style>
     </UserControl.Resources>
     <ScrollViewer x:Name="WizardScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="{DynamicResource PageContentMargin}">
+        <StackPanel>
             <!-- Hero Header -->
             <StackPanel Margin="{DynamicResource SectionGap}">
                 <TextBlock Text="{DynamicResource QuickTest.Title}" Style="{DynamicResource PageTitle}" Margin="0,0,0,6"
@@ -116,12 +122,12 @@
                                             <Setter Property="BorderThickness" Value="3"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Status}" Value="Running">
-                                                    <Setter Property="Background" Value="{DynamicResource Accent}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource Info}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource InfoLight}"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding Status}" Value="Passed">
-                                                    <Setter Property="Background" Value="{DynamicResource Accent}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource Success}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding Status}" Value="Failed">
                                                     <Setter Property="Background" Value="{DynamicResource Error}"/>
@@ -313,22 +319,20 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <!-- Results Grid 2x5 -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <!-- Row 1: Hardware | Storage -->
-                        <Border Grid.Row="0" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
+                    <!-- Responsive Results Grid (2 columns wide, 1 column narrow) -->
+                    <UniformGrid Margin="-6,0,-6,4">
+                        <UniformGrid.Style>
+                            <Style TargetType="UniformGrid">
+                                <Setter Property="Columns" Value="1"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=780}" Value="True">
+                                        <Setter Property="Columns" Value="2"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </UniformGrid.Style>
+                        <!-- 1: Hardware -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -344,7 +348,8 @@
                                 <TextBlock Text="{Binding RamInfo}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Row="0" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
+                        <!-- 2: Storage -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -370,7 +375,7 @@
                                     </TextBlock.Style>
                                     <Run Text="{Binding StorageType}"/> - <Run Text="{Binding StorageHealth}"/>% <Run Text="{DynamicResource QuickTest.StorageHealth}"/>
                                 </TextBlock>
-                                <TextBlock Text="{Binding StorageType}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}">
+                                <TextBlock Text="{Binding StorageResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -384,8 +389,8 @@
                                 </TextBlock>
                             </StackPanel>
                         </Border>
-                        <!-- Row 2: Battery | Display -->
-                        <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
+                        <!-- 3: Battery -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -400,7 +405,8 @@
                                 <TextBlock Text="{Binding BatteryResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
+                        <!-- 4: Display -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -415,8 +421,8 @@
                                 <TextBlock Text="{Binding DisplayResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <!-- Row 3: Keyboard | Touchpad -->
-                        <Border Grid.Row="2" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
+                        <!-- 5: Keyboard -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -431,7 +437,8 @@
                                 <TextBlock Text="{Binding KeyboardResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Row="2" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
+                        <!-- 6: Touchpad -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -446,8 +453,8 @@
                                 <TextBlock Text="{Binding TouchpadResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <!-- Row 4: Speaker | Microphone -->
-                        <Border Grid.Row="3" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
+                        <!-- 7: Speaker -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -462,7 +469,8 @@
                                 <TextBlock Text="{Binding SpeakerResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Row="3" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="12,0,0,16">
+                        <!-- 8: Microphone -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -477,8 +485,8 @@
                                 <TextBlock Text="{Binding MicrophoneResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <!-- Row 5: Camera | (empty or future) -->
-                        <Border Grid.Row="4" Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,12,16">
+                        <!-- 9: Camera -->
+                        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="6,0,6,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
@@ -493,27 +501,27 @@
                                 <TextBlock Text="{Binding CameraResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <!-- Row 6: Overall Summary (span 2 columns) -->
-                        <Border Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,0,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                    <TextBlock Text="{DynamicResource QuickTest.Summary}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12"/>
-                                    <TextBlock Text="{Binding OverallVerdict}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
-                                    <TextBlock Text="{Binding OverallResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                    </UniformGrid>
+                    <!-- Overall Summary -->
+                    <Border Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}" Padding="24" Margin="0,4,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource QuickTest.Summary}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12"/>
+                                <TextBlock Text="{Binding OverallVerdict}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding OverallResult}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Background="{DynamicResource Accent}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20,16" VerticalAlignment="Center">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="/100" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" Opacity="0.85"/>
                                 </StackPanel>
-                                <Border Grid.Column="1" Background="{DynamicResource Accent}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20,16" VerticalAlignment="Center">
-                                    <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="/100" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" Opacity="0.85"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
-                    </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
                     <!-- Action Buttons -->
                     <WrapPanel Orientation="Horizontal" Margin="0,32,0,0" HorizontalAlignment="Center">
                         <Button Command="{Binding StartTestCommand}" Style="{DynamicResource PrimaryButton}" Margin="8,6" Content="{DynamicResource QuickTest.StartTest}" Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.StartTest}" AutomationProperties.AutomationId="QuickTestStartButton"/>

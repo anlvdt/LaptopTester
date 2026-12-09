@@ -140,7 +140,7 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
             if (_disposed) return;
             
             CpuName = cpuInfo.Name;
-            GpuName = gpuList.FirstOrDefault()?.Name ?? "Unknown GPU";
+            GpuName = HardwareService.SelectPrimaryGpu(gpuList)?.Name ?? "Unknown GPU";
             RamGB = (int)(ramInfo.TotalCapacity / 1024 / 1024 / 1024);
 
             // Detect real internal storage capacity (decimal GB matches marketing size e.g. 256 GB, 512 GB, 1000 GB)
@@ -349,76 +349,16 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
         }
     }
 
-    private List<AiAdviceSection> ParseAiSections(string rawResponse)
+    private static List<AiAdviceSection> ParseAiSections(string rawResponse)
     {
-        var sections = new List<AiAdviceSection>();
-        if (string.IsNullOrWhiteSpace(rawResponse)) return sections;
-
-        var sectionPatterns = new Dictionary<string, (string Icon, string Title, string Color)>
-        {
-            { "[DANH GIA TONG QUAN]", ("\uE7FC", "ĐÁNH GIÁ TỔNG QUAN", "Info") },
-            { "[ĐÁNH GIÁ TỔNG QUAN]", ("\uE7FC", "ĐÁNH GIÁ TỔNG QUAN", "Info") },
-            { "[GAME PHU HOP]", ("\uE7FC", "GAME PHÙ HỢP", "Success") },
-            { "[GAME PHÙ HỢP]", ("\uE7FC", "GAME PHÙ HỢP", "Success") },
-            { "[GAME KHONG PHU HOP]", ("\uE711", "GAME KHÔNG PHÙ HỢP", "Warning") },
-            { "[GAME KHÔNG PHÙ HỢP]", ("\uE711", "GAME KHÔNG PHÙ HỢP", "Warning") },
-            { "[NANG CAP DE XUAT]", ("\uE74A", "NÂNG CẤP ĐỀ XUẤT", "Info") },
-            { "[NÂNG CẤP ĐỀ XUẤT]", ("\uE74A", "NÂNG CẤP ĐỀ XUẤT", "Info") },
-            { "[LUU Y KHI CHOI GAME]", ("\uE7BA", "LƯU Ý KHI CHƠI GAME", "Warning") },
-            { "[LƯU Ý KHI CHƠI GAME]", ("\uE7BA", "LƯU Ý KHI CHƠI GAME", "Warning") },
-            { "[KHUYEN NGHI]", ("\uE7C1", "KHUYẾN NGHỊ", "Success") },
-            { "[KHUYẾN NGHỊ]", ("\uE7C1", "KHUYẾN NGHỊ", "Success") },
-        };
-
-        var lines = rawResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        AiAdviceSection? currentSection = null;
-        var contentBuilder = new System.Text.StringBuilder();
-
-        foreach (var line in lines)
-        {
-            var trimmedLine = line.Trim();
-            if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
-
-            bool isNewSection = false;
-            foreach (var pattern in sectionPatterns)
+        return AiResponseParser.Parse(rawResponse)
+            .Select(s => new AiAdviceSection
             {
-                if (trimmedLine.ToUpper().Contains(pattern.Key))
-                {
-                    if (currentSection != null)
-                    {
-                        currentSection.Content = contentBuilder.ToString().Trim();
-                        if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                            sections.Add(currentSection);
-                    }
-
-                    currentSection = new AiAdviceSection
-                    {
-                        Icon = pattern.Value.Icon,
-                        Title = pattern.Value.Title,
-                        IconColor = pattern.Value.Color
-                    };
-                    contentBuilder.Clear();
-                    isNewSection = true;
-                    break;
-                }
-            }
-
-            if (!isNewSection && currentSection != null)
-            {
-                var cleanLine = trimmedLine.Replace("**", "").Replace("*", "").TrimStart('-', ' ');
-                if (!string.IsNullOrWhiteSpace(cleanLine))
-                    contentBuilder.AppendLine(cleanLine);
-            }
-        }
-
-        if (currentSection != null)
-        {
-            currentSection.Content = contentBuilder.ToString().Trim();
-            if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                sections.Add(currentSection);
-        }
-
-        return sections;
+                Icon = s.Icon,
+                Title = s.Title,
+                Content = s.Content,
+                IconColor = s.IconColor
+            }).ToList();
     }
 
     [RelayCommand]

@@ -4,15 +4,57 @@ namespace LaptopTesterPro.Core.Services;
 
 public class USBTestService : IUSBTestService, IDisposable
 {
+    private readonly object _watcherLock = new();
     private ManagementEventWatcher? _insertWatcher;
     private ManagementEventWatcher? _removeWatcher;
+    private EventHandler<USBDeviceInfo>? _deviceConnected;
+    private EventHandler<USBDeviceInfo>? _deviceDisconnected;
+    private bool _disposed;
 
-    public event EventHandler<USBDeviceInfo>? DeviceConnected;
-    public event EventHandler<USBDeviceInfo>? DeviceDisconnected;
+    public event EventHandler<USBDeviceInfo>? DeviceConnected
+    {
+        add
+        {
+            lock (_watcherLock)
+            {
+                if (_disposed) return;
+                _deviceConnected += value;
+                EnsureWatchersStartedLocked();
+            }
+        }
+        remove
+        {
+            lock (_watcherLock)
+            {
+                _deviceConnected -= value;
+                StopWatchersIfUnusedLocked();
+            }
+        }
+    }
+
+    public event EventHandler<USBDeviceInfo>? DeviceDisconnected
+    {
+        add
+        {
+            lock (_watcherLock)
+            {
+                if (_disposed) return;
+                _deviceDisconnected += value;
+                EnsureWatchersStartedLocked();
+            }
+        }
+        remove
+        {
+            lock (_watcherLock)
+            {
+                _deviceDisconnected -= value;
+                StopWatchersIfUnusedLocked();
+            }
+        }
+    }
 
     public USBTestService()
     {
-        SetupDeviceWatchers();
     }
 
     public async Task<List<USBControllerInfo>> GetControllersAsync()
@@ -25,14 +67,18 @@ public class USBTestService : IUSBTestService, IDisposable
             {
                 using var searcher = new ManagementObjectSearcher(
                     "SELECT Name FROM Win32_USBController");
+                using var results = searcher.Get();
 
-                foreach (var controller in searcher.Get().Cast<ManagementObject>())
+                foreach (ManagementObject controller in results)
                 {
-                    var name = controller["Name"]?.ToString() ?? "Unknown";
-                    var type = DetectUSBType(name);
-                    var portCount = EstimatePortCount(name);
+                    using (controller)
+                    {
+                        var name = controller["Name"]?.ToString() ?? "Unknown";
+                        var type = DetectUSBType(name);
+                        var portCount = EstimatePortCount(name);
 
-                    controllers.Add(new USBControllerInfo(name, type, portCount));
+                        controllers.Add(new USBControllerInfo(name, type, portCount));
+                    }
                 }
             }
             catch (Exception ex)
@@ -52,56 +98,71 @@ public class USBTestService : IUSBTestService, IDisposable
 
             try
             {
+                // Bulk snapshot of Win32_USBHub once (avoids N+1 WMI queries per USB device)
+                var hubVersions = LoadUsbHubVersions();
+
                 // Get USB devices
                 using var searcher = new ManagementObjectSearcher(
-                    "SELECT * FROM Win32_USBControllerDevice");
+                    "SELECT Dependent FROM Win32_USBControllerDevice");
+                using var controllerResults = searcher.Get();
 
-                var deviceIds = new HashSet<string>();
-                foreach (var item in searcher.Get().Cast<ManagementObject>())
+                var deviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (ManagementObject item in controllerResults)
                 {
-                    var dependent = item["Dependent"]?.ToString() ?? "";
-                    var match = System.Text.RegularExpressions.Regex.Match(dependent, @"DeviceID=""(.+?)""");
-                    if (match.Success)
+                    using (item)
                     {
-                        deviceIds.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
+                        var dependent = item["Dependent"]?.ToString() ?? "";
+                        var match = System.Text.RegularExpressions.Regex.Match(dependent, @"DeviceID=""(.+?)""");
+                        if (match.Success)
+                        {
+                            deviceIds.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
+                        }
                     }
                 }
 
                 // Projected columns + USB filter (full PnP scan is heavy on shop PCs)
                 using var deviceSearcher = new ManagementObjectSearcher(
                     "SELECT DeviceID, Name, Manufacturer FROM Win32_PnPEntity WHERE PNPClass = 'USB' OR DeviceID LIKE 'USB%'");
-                foreach (var device in deviceSearcher.Get().Cast<ManagementObject>())
+                using var deviceResults = deviceSearcher.Get();
+                foreach (ManagementObject device in deviceResults)
                 {
-                    var deviceId = device["DeviceID"]?.ToString() ?? "";
-                    if (!deviceIds.Contains(deviceId)) continue;
+                    using (device)
+                    {
+                        var deviceId = device["DeviceID"]?.ToString() ?? "";
+                        if (!deviceIds.Contains(deviceId)) continue;
 
-                    var name = device["Name"]?.ToString() ?? "Unknown Device";
-                    var manufacturer = device["Manufacturer"]?.ToString() ?? "Unknown";
-                    var speed = DetectUSBSpeed(deviceId, name);
-                    var port = DetectPortName(deviceId);
+                        var name = device["Name"]?.ToString() ?? "Unknown Device";
+                        var manufacturer = device["Manufacturer"]?.ToString() ?? "Unknown";
+                        var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
+                        var port = DetectPortName(deviceId);
 
-                    // Skip hubs and root hubs
-                    if (name.Contains("Hub", StringComparison.OrdinalIgnoreCase) ||
-                        name.Contains("Root", StringComparison.OrdinalIgnoreCase))
-                        continue;
+                        // Skip hubs and root hubs
+                        if (name.Contains("Hub", StringComparison.OrdinalIgnoreCase) ||
+                            name.Contains("Root", StringComparison.OrdinalIgnoreCase))
+                            continue;
 
-                    devices.Add(new USBDeviceInfo(name, deviceId, port, speed, manufacturer));
+                        devices.Add(new USBDeviceInfo(name, deviceId, port, speed, manufacturer));
+                    }
                 }
 
                 // Also get USB storage devices
                 using var diskSearcher = new ManagementObjectSearcher(
                     "SELECT Model, DeviceID, Manufacturer FROM Win32_DiskDrive WHERE InterfaceType = 'USB'");
+                using var diskResults = diskSearcher.Get();
 
-                foreach (var disk in diskSearcher.Get().Cast<ManagementObject>())
+                foreach (ManagementObject disk in diskResults)
                 {
-                    var name = disk["Model"]?.ToString() ?? "USB Storage";
-                    var deviceId = disk["DeviceID"]?.ToString() ?? "";
-                    var manufacturer = disk["Manufacturer"]?.ToString() ?? "Unknown";
-
-                    if (!devices.Any(d => d.Name == name))
+                    using (disk)
                     {
-                        var speed = DetectUSBSpeed(deviceId, name);
-                        devices.Add(new USBDeviceInfo(name, deviceId, "USB", speed, manufacturer));
+                        var name = disk["Model"]?.ToString() ?? "USB Storage";
+                        var deviceId = disk["DeviceID"]?.ToString() ?? "";
+                        var manufacturer = disk["Manufacturer"]?.ToString() ?? "Unknown";
+
+                        if (!devices.Any(d => d.Name == name))
+                        {
+                            var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
+                            devices.Add(new USBDeviceInfo(name, deviceId, "USB", speed, manufacturer));
+                        }
                     }
                 }
             }
@@ -114,27 +175,77 @@ public class USBTestService : IUSBTestService, IDisposable
         });
     }
 
-    private void SetupDeviceWatchers()
+    private void EnsureWatchersStartedLocked()
+    {
+        if (_disposed || (_insertWatcher != null && _removeWatcher != null))
+            return;
+        if (_deviceConnected == null && _deviceDisconnected == null)
+            return;
+
+        SetupDeviceWatchersLocked();
+    }
+
+    private void StopWatchersIfUnusedLocked()
+    {
+        if (_deviceConnected == null && _deviceDisconnected == null)
+        {
+            DisposeWatchersLocked();
+        }
+    }
+
+    private void SetupDeviceWatchersLocked()
     {
         try
         {
-            // Watch for device insertion
-            var insertQuery = new WqlEventQuery(
-                "SELECT * FROM __InstanceCreationEvent WITHIN 2 WHERE TargetInstance ISA 'Win32_USBControllerDevice'");
-            _insertWatcher = new ManagementEventWatcher(insertQuery);
-            _insertWatcher.EventArrived += OnDeviceInserted;
-            _insertWatcher.Start();
+            if (_insertWatcher == null)
+            {
+                var insertQuery = new WqlEventQuery(
+                    "SELECT * FROM __InstanceCreationEvent WITHIN 2 WHERE TargetInstance ISA 'Win32_USBControllerDevice'");
+                _insertWatcher = new ManagementEventWatcher(insertQuery);
+                _insertWatcher.EventArrived += OnDeviceInserted;
+                _insertWatcher.Start();
+            }
 
-            // Watch for device removal
-            var removeQuery = new WqlEventQuery(
-                "SELECT * FROM __InstanceDeletionEvent WITHIN 2 WHERE TargetInstance ISA 'Win32_USBControllerDevice'");
-            _removeWatcher = new ManagementEventWatcher(removeQuery);
-            _removeWatcher.EventArrived += OnDeviceRemoved;
-            _removeWatcher.Start();
+            if (_removeWatcher == null)
+            {
+                var removeQuery = new WqlEventQuery(
+                    "SELECT * FROM __InstanceDeletionEvent WITHIN 2 WHERE TargetInstance ISA 'Win32_USBControllerDevice'");
+                _removeWatcher = new ManagementEventWatcher(removeQuery);
+                _removeWatcher.EventArrived += OnDeviceRemoved;
+                _removeWatcher.Start();
+            }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[USBTestService] SetupDeviceWatchers error: {ex.Message}");
+            DisposeWatchersLocked();
+        }
+    }
+
+    private void DisposeWatchersLocked()
+    {
+        if (_insertWatcher != null)
+        {
+            try
+            {
+                _insertWatcher.EventArrived -= OnDeviceInserted;
+                _insertWatcher.Stop();
+            }
+            catch { /* ignore */ }
+            try { _insertWatcher.Dispose(); } catch { /* ignore */ }
+            _insertWatcher = null;
+        }
+
+        if (_removeWatcher != null)
+        {
+            try
+            {
+                _removeWatcher.EventArrived -= OnDeviceRemoved;
+                _removeWatcher.Stop();
+            }
+            catch { /* ignore */ }
+            try { _removeWatcher.Dispose(); } catch { /* ignore */ }
+            _removeWatcher = null;
         }
     }
 
@@ -142,7 +253,7 @@ public class USBTestService : IUSBTestService, IDisposable
     {
         try
         {
-            var targetInstance = e.NewEvent["TargetInstance"] as ManagementBaseObject;
+            using var targetInstance = e.NewEvent["TargetInstance"] as ManagementBaseObject;
             var dependent = targetInstance?["Dependent"]?.ToString() ?? "";
             var match = System.Text.RegularExpressions.Regex.Match(dependent, @"DeviceID=""(.+?)""");
             
@@ -150,7 +261,7 @@ public class USBTestService : IUSBTestService, IDisposable
             {
                 var deviceId = match.Groups[1].Value.Replace("\\\\", "\\");
                 var device = new USBDeviceInfo("New Device", deviceId, "USB", "Unknown", "Unknown");
-                DeviceConnected?.Invoke(this, device);
+                _deviceConnected?.Invoke(this, device);
             }
         }
         catch (Exception ex)
@@ -163,7 +274,7 @@ public class USBTestService : IUSBTestService, IDisposable
     {
         try
         {
-            var targetInstance = e.NewEvent["TargetInstance"] as ManagementBaseObject;
+            using var targetInstance = e.NewEvent["TargetInstance"] as ManagementBaseObject;
             var dependent = targetInstance?["Dependent"]?.ToString() ?? "";
             var match = System.Text.RegularExpressions.Regex.Match(dependent, @"DeviceID=""(.+?)""");
             
@@ -171,7 +282,7 @@ public class USBTestService : IUSBTestService, IDisposable
             {
                 var deviceId = match.Groups[1].Value.Replace("\\\\", "\\");
                 var device = new USBDeviceInfo("Removed Device", deviceId, "USB", "Unknown", "Unknown");
-                DeviceDisconnected?.Invoke(this, device);
+                _deviceDisconnected?.Invoke(this, device);
             }
         }
         catch (Exception ex)
@@ -193,14 +304,22 @@ public class USBTestService : IUSBTestService, IDisposable
         return "USB";
     }
 
-    private static string DetectUSBSpeed(string deviceId, string name)
+    private static string DetectUSBSpeed(string deviceId, string name) =>
+        DetectUSBSpeedWithHubs(deviceId, name, hubVersions: null);
+
+    private static string DetectUSBSpeedWithHubs(
+        string deviceId,
+        string name,
+        IReadOnlyDictionary<string, string>? hubVersions)
     {
         var combined = (deviceId + name).ToUpperInvariant();
         
-        // === Layer 1: Try to get actual connection speed from USB device registry ===
+        // === Layer 1: Try to get actual connection speed from USB hub snapshot ===
         try
         {
-            var speed = GetActualUsbSpeedFromRegistry(deviceId);
+            var speed = hubVersions != null
+                ? LookupHubSpeedFromSnapshot(deviceId, hubVersions)
+                : GetActualUsbSpeedFromRegistry(deviceId);
             if (!string.IsNullOrEmpty(speed)) return speed;
         }
         catch { /* Registry lookup failed, fall back to name parsing */ }
@@ -232,6 +351,70 @@ public class USBTestService : IUSBTestService, IDisposable
         return "USB";
     }
 
+    internal static Dictionary<string, string> LoadUsbHubVersions()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT DeviceID, USBVersion FROM Win32_USBHub");
+            using var results = searcher.Get();
+            foreach (ManagementObject hub in results)
+            {
+                using (hub)
+                {
+                    var hubId = hub["DeviceID"]?.ToString();
+                    var usbVersion = hub["USBVersion"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(hubId) && !string.IsNullOrWhiteSpace(usbVersion))
+                    {
+                        map[hubId] = usbVersion;
+                    }
+                }
+            }
+        }
+        catch { /* WMI unavailable */ }
+        return map;
+    }
+
+    internal static string? LookupHubSpeedFromSnapshot(
+        string deviceId,
+        IReadOnlyDictionary<string, string> hubVersions)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId) ||
+            !deviceId.Contains("USB\\", StringComparison.OrdinalIgnoreCase) ||
+            hubVersions.Count == 0)
+        {
+            return null;
+        }
+
+        if (hubVersions.TryGetValue(deviceId, out var exactVersion))
+        {
+            var mapped = MapUsbVersionToSpeed(exactVersion);
+            if (mapped != null) return mapped;
+        }
+
+        foreach (var kv in hubVersions)
+        {
+            if (kv.Key.Contains(deviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                var mapped = MapUsbVersionToSpeed(kv.Value);
+                if (mapped != null) return mapped;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? MapUsbVersionToSpeed(string? usbVersion) => usbVersion switch
+    {
+        "3.20" or "3.2" => "USB 3.2 (actual)",
+        "3.10" or "3.1" => "USB 3.2 Gen 2 (10 Gbps, actual)",
+        "3.00" or "3.0" => "USB 3.2 Gen 1 (5 Gbps, actual)",
+        "2.10" or "2.1" => "USB 2.1 (480 Mbps, actual)",
+        "2.00" or "2.0" => "USB 2.0 (480 Mbps, actual)",
+        "1.10" or "1.1" => "USB 1.1 (12 Mbps, actual)",
+        _ => null
+    };
+
     /// <summary>
     /// Try to determine actual USB connection speed from registry.
     /// The USB stack writes ConnectionStatus and Speed for each connected device.
@@ -244,24 +427,17 @@ public class USBTestService : IUSBTestService, IDisposable
             if (!deviceId.Contains("USB\\", StringComparison.OrdinalIgnoreCase)) return null;
             
             // Check if device is connected via a USB 3.0 hub/root by checking parent controller
-            using var searcher = new System.Management.ManagementObjectSearcher(
-                $"SELECT * FROM Win32_USBHub WHERE DeviceID LIKE '%{EscapeWmiString(deviceId.Replace("\\", "\\\\"))}%'");
+            using var searcher = new ManagementObjectSearcher(
+                $"SELECT USBVersion FROM Win32_USBHub WHERE DeviceID LIKE '%{EscapeWmiString(deviceId.Replace("\\", "\\\\"))}%'");
+            using var results = searcher.Get();
             
-            foreach (System.Management.ManagementObject hub in searcher.Get())
+            foreach (ManagementObject hub in results)
             {
-                var usbVersion = hub["USBVersion"]?.ToString();
-                if (!string.IsNullOrEmpty(usbVersion))
+                using (hub)
                 {
-                    return usbVersion switch
-                    {
-                        "3.20" or "3.2" => "USB 3.2 (actual)",
-                        "3.10" or "3.1" => "USB 3.2 Gen 2 (10 Gbps, actual)",
-                        "3.00" or "3.0" => "USB 3.2 Gen 1 (5 Gbps, actual)",
-                        "2.10" or "2.1" => "USB 2.1 (480 Mbps, actual)",
-                        "2.00" or "2.0" => "USB 2.0 (480 Mbps, actual)",
-                        "1.10" or "1.1" => "USB 1.1 (12 Mbps, actual)",
-                        _ => null
-                    };
+                    var mapped = MapUsbVersionToSpeed(hub["USBVersion"]?.ToString());
+                    if (!string.IsNullOrEmpty(mapped))
+                        return mapped;
                 }
             }
         }
@@ -290,10 +466,14 @@ public class USBTestService : IUSBTestService, IDisposable
 
     public void Dispose()
     {
-        _insertWatcher?.Stop();
-        _insertWatcher?.Dispose();
-        _removeWatcher?.Stop();
-        _removeWatcher?.Dispose();
+        lock (_watcherLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _deviceConnected = null;
+            _deviceDisconnected = null;
+            DisposeWatchersLocked();
+        }
         GC.SuppressFinalize(this);
     }
 }

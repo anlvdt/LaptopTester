@@ -59,9 +59,10 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                             "SELECT Name FROM Win32_PnPEntity WHERE PNPClass = 'AudioEndpoint' OR PNPClass = 'MEDIA' " +
                             "OR Name LIKE '%Microphone%' OR Name LIKE '%Audio%Input%' " +
                             "OR Name LIKE '%Mic Array%' OR Name LIKE '%Recording%'");
+                        using var results = searcher.Get();
                         
                         var shortName = caps.ProductName.TrimEnd();
-                        foreach (ManagementObject device in searcher.Get())
+                        foreach (ManagementObject device in results)
                         {
                             using (device)
                             {
@@ -79,8 +80,9 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         if (fullName == caps.ProductName)
                         {
                             using var searcher2 = new ManagementObjectSearcher(
-                                "SELECT * FROM Win32_SoundDevice");
-                            foreach (ManagementObject device in searcher2.Get())
+                                "SELECT Name FROM Win32_SoundDevice");
+                            using var results2 = searcher2.Get();
+                            foreach (ManagementObject device in results2)
                             {
                                 using (device)
                                 {
@@ -106,9 +108,10 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
                 // Fallback: WMI with broader matching for all brands
                 using var searcher3 = new ManagementObjectSearcher(
-                    "SELECT * FROM Win32_SoundDevice WHERE Status = 'OK'");
+                    "SELECT Name FROM Win32_SoundDevice WHERE Status = 'OK'");
+                using var results3 = searcher3.Get();
 
-                foreach (ManagementObject device in searcher3.Get())
+                foreach (ManagementObject device in results3)
                 {
                     using (device)
                     {

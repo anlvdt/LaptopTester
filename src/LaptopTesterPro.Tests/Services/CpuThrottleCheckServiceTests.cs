@@ -64,4 +64,26 @@ public class CpuThrottleCheckServiceTests
         var act = () => sut.RunFullCheckAsync(ct: cts.Token);
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
+
+    [Fact]
+    public void ComputeClockMetrics_UsesTrailingWindowMean_NotSingleNoisyEndSample()
+    {
+        var samples = new float[] { 4200, 4200, 4100, 4100, 3800, 3800, 3800, 3800, 3400 };
+        var (sustained, trailingEnd, dropPct) = CpuThrottleCheckService.ComputeClockMetrics(
+            samples, warmupSkip: 4, trailingWindow: 4);
+
+        sustained.Should().BeApproximately(3720f, 1f);
+        trailingEnd.Should().BeApproximately(3700f, 1f);
+        dropPct.Should().BeLessThan(2f);
+    }
+
+    [Fact]
+    public void ComputeRecoveryThreshold_AllowsValidReboostWithoutFalseSlowRecovery()
+    {
+        float threshold = CpuThrottleCheckService.ComputeRecoveryThreshold(
+            effectiveMaxClockMHz: 4500f, specMaxClockMHz: 2600u, sustainedClockMHz: 3400f);
+
+        threshold.Should().BeLessThanOrEqualTo(2600f * 0.85f);
+        threshold.Should().BeGreaterThan(0);
+    }
 }

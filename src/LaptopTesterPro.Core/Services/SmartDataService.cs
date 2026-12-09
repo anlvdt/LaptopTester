@@ -207,109 +207,94 @@ public partial class SmartDataService
     }
 
     /// <summary>
-    /// Map drive letter → Win32_DiskDrive.Index.
-    /// Prefer MSFT_Partition.DiskNumber (Storage namespace), then classic LogicalDisk→Partition chain.
+    /// Map drive letter → Win32_DiskDrive.Index using bulk MSFT_Partition lookup
+    /// (with bulk Win32_LogicalDiskToPartition fallback). Zero N+1 ASSOCIATORS queries.
     /// </summary>
     private static int GetPhysicalDiskIndex(string driveLetter)
     {
         var letter = (driveLetter ?? "").Trim().TrimEnd(':', '\\');
         if (letter.Length == 0) return -1;
-        letter = char.ToUpperInvariant(letter[0]).ToString();
+        var key = char.ToUpperInvariant(letter[0]) + ":";
 
-        // Path 1: MSFT_Partition (most reliable on modern Windows / NVMe)
+        var map = GetDriveLetterToDiskIndexMap();
+        return map.TryGetValue(key, out var idx) ? idx : -1;
+    }
+
+    internal static Dictionary<string, int> GetDriveLetterToDiskIndexMap()
+    {
+        var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        // Path 1: Bulk MSFT_Partition query (single WMI call for all volumes)
         try
         {
             using var partSearcher = new ManagementObjectSearcher(
                 @"root\Microsoft\Windows\Storage",
-                $"SELECT DiskNumber, DriveLetter FROM MSFT_Partition WHERE DriveLetter = '{letter}'");
-            foreach (ManagementObject part in partSearcher.Get())
+                "SELECT DiskNumber, DriveLetter FROM MSFT_Partition WHERE DriveLetter IS NOT NULL");
+            using var partResults = partSearcher.Get();
+            foreach (ManagementObject part in partResults)
             {
-                var num = Convert.ToInt32(part["DiskNumber"] ?? -1);
-                if (num >= 0) return num;
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[SmartDataService] MSFT_Partition map: {ex.Message}");
-        }
-
-        // Path 2: ASSOCIATORS LogicalDisk → Partition (classic)
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(
-                $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{letter}:'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
-
-            foreach (ManagementObject partition in searcher.Get())
-            {
-                var partitionName = partition["Name"]?.ToString()
-                                    ?? partition["DeviceID"]?.ToString()
-                                    ?? "";
-                // "Disk #0, Partition #0" or "Disk #0, Partition #1"
-                var match = System.Text.RegularExpressions.Regex.Match(partitionName, @"Disk\s*#\s*(\d+)",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (match.Success)
-                    return int.Parse(match.Groups[1].Value);
-
-                // Fallback: partition → disk drive association
-                var partId = partition["DeviceID"]?.ToString();
-                if (!string.IsNullOrEmpty(partId))
+                using (part)
                 {
-                    var diskIdx = ResolveDiskIndexFromPartitionId(partId);
-                    if (diskIdx >= 0) return diskIdx;
+                    var dlObj = part["DriveLetter"];
+                    if (dlObj == null) continue;
+
+                    string dlStr;
+                    if (dlObj is char ch)
+                        dlStr = char.ToUpperInvariant(ch).ToString();
+                    else if (dlObj is ushort code && code > 0)
+                        dlStr = char.ToUpperInvariant((char)code).ToString();
+                    else
+                        dlStr = dlObj.ToString()?.Trim().TrimEnd(':', '\\') ?? "";
+
+                    if (dlStr.Length == 0 || dlStr[0] == '\0') continue;
+                    var num = Convert.ToInt32(part["DiskNumber"] ?? -1);
+                    if (num >= 0)
+                        map[$"{char.ToUpperInvariant(dlStr[0])}:"] = num;
                 }
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SmartDataService] LogicalDisk map: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[SmartDataService] MSFT_Partition bulk map: {ex.Message}");
         }
 
-        // Path 3: Win32_LogicalDiskToPartition query (some systems fail ASSOCIATORS)
+        if (map.Count > 0)
+            return map;
+
+        // Path 2: Bulk Win32_LogicalDiskToPartition query (single WMI call fallback)
         try
         {
             using var mapSearcher = new ManagementObjectSearcher(
                 "SELECT Antecedent, Dependent FROM Win32_LogicalDiskToPartition");
-            foreach (ManagementObject map in mapSearcher.Get())
+            using var mapResults = mapSearcher.Get();
+            foreach (ManagementObject rel in mapResults)
             {
-                var dependent = map["Dependent"]?.ToString() ?? "";
-                if (!dependent.Contains($"DeviceID=\"{letter}:\"", StringComparison.OrdinalIgnoreCase) &&
-                    !dependent.Contains($"DeviceID='{letter}:'", StringComparison.OrdinalIgnoreCase))
-                    continue;
+                using (rel)
+                {
+                    var dependent = rel["Dependent"]?.ToString() ?? "";
+                    var antecedent = rel["Antecedent"]?.ToString() ?? "";
 
-                var antecedent = map["Antecedent"]?.ToString() ?? "";
-                var match = System.Text.RegularExpressions.Regex.Match(antecedent, @"Disk\s*#\s*(\d+)",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (match.Success)
-                    return int.Parse(match.Groups[1].Value);
+                    var driveMatch = System.Text.RegularExpressions.Regex.Match(
+                        dependent, @"DeviceID=[""']([A-Za-z]:)[""']",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    var diskMatch = System.Text.RegularExpressions.Regex.Match(
+                        antecedent, @"Disk\s*#\s*(\d+)",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                    if (driveMatch.Success && diskMatch.Success &&
+                        int.TryParse(diskMatch.Groups[1].Value, out var diskIdx))
+                    {
+                        map[driveMatch.Groups[1].Value.ToUpperInvariant()] = diskIdx;
+                    }
+                }
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SmartDataService] LogicalDiskToPartition map: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[SmartDataService] LogicalDiskToPartition bulk map: {ex.Message}");
         }
 
-        return -1;
-    }
-
-    private static int ResolveDiskIndexFromPartitionId(string partitionDeviceId)
-    {
-        try
-        {
-            // Escape single quotes in WQL
-            var escaped = partitionDeviceId.Replace("'", "\\'");
-            using var searcher = new ManagementObjectSearcher(
-                $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{escaped}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
-            foreach (ManagementObject disk in searcher.Get())
-            {
-                var idx = Convert.ToInt32(disk["Index"] ?? -1);
-                if (idx >= 0) return idx;
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[SmartDataService] Partition→Disk: {ex.Message}");
-        }
-        return -1;
+        return map;
     }
 
     private static void GetDiskDriveInfo(int diskIndex, SmartData data)
@@ -462,8 +447,8 @@ public partial class SmartDataService
             using var searcher = new ManagementObjectSearcher(
                 "root\\Microsoft\\Windows\\Storage",
                 "SELECT * FROM MSFT_PhysicalDisk");
-            
-            foreach (ManagementObject disk in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject disk in results)
             {
                 using (disk)
                 {
@@ -522,7 +507,8 @@ public partial class SmartDataService
                 using var counterSearcher = new ManagementObjectSearcher(
                     "root\\Microsoft\\Windows\\Storage",
                     $"SELECT * FROM MSFT_StorageReliabilityCounter WHERE DeviceId = '{diskIndex}'");
-                foreach (ManagementObject counter in counterSearcher.Get())
+                using var counterResults = counterSearcher.Get();
+                foreach (ManagementObject counter in counterResults)
                 {
                     using (counter)
                     {
@@ -540,7 +526,8 @@ public partial class SmartDataService
         try
         {
             // Path A: WMI Association MSFT_PhysicalDisk -> MSFT_StorageReliabilityCounter
-            foreach (ManagementObject counter in physicalDisk.GetRelated("MSFT_StorageReliabilityCounter"))
+            using var related = physicalDisk.GetRelated("MSFT_StorageReliabilityCounter");
+            foreach (ManagementObject counter in related)
             {
                 using (counter)
                 {
@@ -560,7 +547,8 @@ public partial class SmartDataService
             using var outParams = physicalDisk.InvokeMethod("GetReliabilityCounter", null, null);
             if (outParams?["StorageReliabilityCounter"] is ManagementBaseObject counterObj)
             {
-                return ApplyReliabilityCounterObject(counterObj, data);
+                using (counterObj)
+                    return ApplyReliabilityCounterObject(counterObj, data);
             }
         }
         catch
@@ -635,6 +623,22 @@ public partial class SmartDataService
         return any;
     }
 
+    internal const int NvmeIoctlInputBufferSize = 560; // STORAGE_PROPERTY_QUERY (8) + STORAGE_PROTOCOL_SPECIFIC_DATA (40) + 512B log page buffer for stornvme.sys
+
+    internal static byte[] BuildNvmeHealthLogQueryBuffer(int propertyId)
+    {
+        var inBuf = new byte[NvmeIoctlInputBufferSize];
+        BinaryPrimitives.WriteInt32LittleEndian(inBuf.AsSpan(0, 4), propertyId);
+        BinaryPrimitives.WriteInt32LittleEndian(inBuf.AsSpan(4, 4), 0); // PropertyStandardQuery
+        BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(8, 4), 3); // ProtocolTypeNvme
+        BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(12, 4), 2); // NVMeDataTypeLogPage
+        BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(16, 4), 0x02); // SMART / Health Log Page
+        BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(20, 4), 0xFFFFFFFF); // Controller-level
+        BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(24, 4), 40); // ProtocolDataOffset
+        BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(28, 4), 512); // ProtocolDataLength
+        return inBuf;
+    }
+
     private static bool TryReadNvmeLogPageViaIoctl(int diskIndex, SmartData data)
     {
         if (!OperatingSystem.IsWindows())
@@ -662,16 +666,7 @@ public partial class SmartDataService
                 int[] propertyIds = [49, 50];
                 foreach (var propId in propertyIds)
                 {
-                    var inBuf = new byte[48]; // STORAGE_PROPERTY_QUERY (8) + STORAGE_PROTOCOL_SPECIFIC_DATA (40)
-                    BinaryPrimitives.WriteInt32LittleEndian(inBuf.AsSpan(0, 4), propId);
-                    BinaryPrimitives.WriteInt32LittleEndian(inBuf.AsSpan(4, 4), 0); // PropertyStandardQuery
-                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(8, 4), 3); // ProtocolTypeNvme
-                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(12, 4), 2); // NVMeDataTypeLogPage
-                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(16, 4), 0x02); // SMART / Health Log Page
-                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(20, 4), 0xFFFFFFFF); // Controller-level
-                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(24, 4), 40); // ProtocolDataOffset
-                    BinaryPrimitives.WriteUInt32LittleEndian(inBuf.AsSpan(28, 4), 512); // ProtocolDataLength
-
+                    var inBuf = BuildNvmeHealthLogQueryBuffer(propId);
                     var outBuf = new byte[4096];
                     if (!DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, inBuf, inBuf.Length,
                         outBuf, outBuf.Length, out int bytesReturned, IntPtr.Zero))
@@ -966,6 +961,10 @@ public partial class SmartDataService
                     vendorSpecific[i + 9], vendorSpecific[i + 10], 0, 0
                 }, 0);
 
+            // ID 188 (Command Timeout) packs 3x 16-bit vendor sub-counters in 48 bits; mask low 16 bits
+            if (attrId == 188)
+                rawValue &= 0xFFFF;
+
             data.SmartAttributes[attrId] = new SmartAttribute
             {
                 Id = attrId,
@@ -1013,6 +1012,22 @@ public partial class SmartDataService
                     break;
                 case SMART_ID_SPIN_RETRY_COUNT:
                     data.SpinRetryCount = ClampRawToInt32(rawValue);
+                    break;
+                case 177: // Wear Leveling Count (SATA SSD)
+                case 202: // Percent Lifetime Remaining / Used (Crucial/Micron SATA SSD)
+                case 231: // SSD Life Left (Kingston/Phison/SandForce SATA SSD)
+                case 233: // Media Wearout Indicator (Intel/SanDisk SATA SSD)
+                    if (!data.IsNVMe && (current > 0 || worst > 0 || (attrId == 202 && rawValue is > 0 and <= 100)))
+                    {
+                        int remaining = Math.Clamp((int)current, 0, 100);
+                        if (attrId == 202 && rawValue is > 0 and <= 100)
+                        {
+                            int fromRaw = Math.Clamp(100 - (int)rawValue, 0, 100);
+                            remaining = current > 0 ? Math.Min(remaining, fromRaw) : fromRaw;
+                        }
+                        int used = Math.Clamp(100 - remaining, 0, 100);
+                        data.PercentageUsed = Math.Max(data.PercentageUsed, used);
+                    }
                     break;
             }
         }

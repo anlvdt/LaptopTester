@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/anlvdt/LaptopTester/releases/latest">
-      <img src="https://img.shields.io/badge/release-v3.9.3-2563eb?style=flat-square" alt="Release v3.9.3" />
+      <img src="https://img.shields.io/badge/release-v4.0.0-2563eb?style=flat-square" alt="Release v4.0.0" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-GPL--3.0--only-16a34a?style=flat-square" alt="License: GPL-3.0-only" />
@@ -42,7 +42,7 @@
 Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardware components and firmware signals in minutes. LaptopTester consolidates guided buyer checkout workflows, interactive input/display/audio checks, safe stress tests, anti-tampering cross-checks, and shareable audit reports into a single self-contained `.exe`.
 
 - **100% Unlocked & Free Forever:** Licensed under **GNU GPL v3.0** (`GPL-3.0-only`). Every module, benchmark, and export format is available to everyone without tiers or unlock codes.
-- **Zero-Install Portable Binary:** Ships as a self-contained single-file executable for `win-x64` and `win-arm64` on Windows 10 and Windows 11.
+- **Zero-Install Portable Binary & WinPE Ready:** Ships as a lightweight self-contained single-file executable (~72 MB, ~40% smaller in v4.0.0) for `win-x64` and `win-arm64` on Windows 10, Windows 11, and **Windows PE (WinPE)**—automatically using portable `Data/` & `Reports/` fallback, `SoftwareOnly` WPF rendering, `X:\` RAM disk exclusion, and PCI ID GPU fallback.
 - **No Kernel Drivers / Safe User-Mode Diagnostics:** Operates safely under Windows Smart App Control, VBS/HVCI, and Windows Defender without installing vulnerable kernel drivers such as WinRing0.
 - **Offline-First:** All diagnostics, hardware verification, and report exports run completely offline. Optional online features (GitHub Releases update checks, opt-in anonymous metrics, and BYOK AI analysis) never block core testing.
 
@@ -51,7 +51,7 @@ Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardwar
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v3.9.3 Home Dashboard (Dark Theme)" width="900" />
+  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v4.0.0 Home Dashboard (Dark Theme)" width="900" />
 </p>
 
 | Light Theme &amp; System Overview | Guided Inspection Workflows |
@@ -66,12 +66,12 @@ Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardwar
 
 ## Download & Verification
 
-Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v3.9.3`):
+Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v4.0.0`):
 
 | Architecture | Package | Notes |
 | :--- | :--- | :--- |
-| **Windows 10/11 x64** | `LaptopTester-v3.9.3-win-x64.zip` | Standard Intel &amp; AMD laptops |
-| **Windows 10/11 ARM64** | `LaptopTester-v3.9.3-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
+| **Windows 10/11 x64** | `LaptopTester-v4.0.0-win-x64.zip` | Standard Intel &amp; AMD laptops |
+| **Windows 10/11 ARM64** | `LaptopTester-v4.0.0-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
 | **Checksums** | `SHA256SUMS.txt` | SHA-256 hashes for all release archives &amp; binaries |
 | **Malware Scan** | `MALWARE_SCAN_REPORT.txt` | ClamAV scan output published with every release |
 
@@ -80,7 +80,7 @@ Download the latest portable builds from [GitHub Releases](https://github.com/an
 Before running the downloaded archive, verify its SHA-256 hash against `SHA256SUMS.txt` in PowerShell:
 
 ```powershell
-Get-FileHash .\LaptopTester-v3.9.3-win-x64.zip -Algorithm SHA256
+Get-FileHash .\LaptopTester-v4.0.0-win-x64.zip -Algorithm SHA256
 ```
 
 ### Windows SmartScreen & Built-in Auto-Updater
@@ -105,17 +105,17 @@ Get-FileHash .\LaptopTester-v3.9.3-win-x64.zip -Algorithm SHA256
 
 ### Peripherals, Connectivity & Performance
 - **Input Testing:** Full keyboard matrix test (including layout detection and **no `Fn` lock required** for function keys) and multi-touch touchpad precision test.
-- **Audio & Video:** Left/right stereo speaker sweep & channel check, live microphone input level/loopback verification, and webcam preview/resolution check.
+- **Audio & Video:** Left/right stereo speaker sweep & channel check, live microphone input level/loopback verification, and native **Windows Media Foundation** webcam preview/resolution check (supporting both `win-x64` and `win-arm64` without OpenCV bloat).
 - **Ports & Wireless:** Real-time USB port insertion/link-speed detection, Wi-Fi (including **6 GHz** band support), and Bluetooth adapter/pairing diagnostics.
 - **CPU, GPU, RAM & Thermals:** Multi-core CPU/RAM memory checks, GPU compute/DirectX benchmarks, thermal monitoring, driver health, startup program audit, Windows activation check (native WMI, Windows 11 24H2+ compatible), system stability, and game compatibility insights.
 
 ### Reporting, History & AI Advisor
-- **Multi-Format Reports:** Export comprehensive reports as **PDF**, **HTML**, **JSON**, or concise **Buyer Summary** sheets, with optional **`MaskSensitiveData`** redaction for serial numbers, MAC addresses, and machine identifiers before sharing.
+- **Multi-Format Reports & Print-Ready B&W:** Export comprehensive reports as **PDF**, **HTML**, **JSON**, or concise **Buyer Summary** sheets—featuring true Black & White (`B&W`) print styling (`ReportPalette` grayscale + `@media print`), bundled **Lato** fonts for WinPE, and optional **`MaskSensitiveData`** redaction for serial numbers, MAC addresses, and machine identifiers before sharing.
 - **History & Side-by-Side Comparison:** Save test sessions locally to compare multiple candidate laptops or track hardware degradation over time.
 - **BYOK AI Hardware Advisor:** Optional Bring-Your-Own-Key hardware verdict assistant supporting **Groq**, **Cloudflare Workers AI**, **OpenRouter**, **Google Gemini**, **OpenAI**, and local **Ollama** endpoints. API keys are encrypted locally using **Windows DPAPI**.
 
 ### Accessibility & Localization
-- **Bilingual UI (English & Vietnamese):** Instant switching across **2,838 localized XAML string keys** (`2,945` C# resource keys) with automated localization completeness and length validation in CI.
+- **Bilingual UI (English & Vietnamese):** Instant switching across **2,855 localized XAML string keys** (`3,024` C# resource keys) with automated localization completeness and length validation in CI.
 - **Modern UI, Responsive & Accessibility:** WCAG AA Light and Dark themes, Per-Monitor V2 DPI scaling, compact-screen responsive adaptation (verified down to `1280×720` / `125%` DPI), standardized Windows UI Automation (`AutomationId`) coverage, and fast keyboard navigation (`Ctrl+K` Command Palette, `Ctrl+H` Home).
 
 ---
@@ -146,7 +146,7 @@ dotnet restore src/LaptopTesterPro.sln
 # Build in Release mode
 dotnet build src/LaptopTesterPro.sln -c Release --no-restore
 
-# Run the full test suite (1,665 tests verified in CI — two passes for WPF UI Automation isolation)
+# Run the full test suite (1,801 tests verified — two passes for WPF UI Automation isolation)
 dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~MainWindowAutomation"
 dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~MainWindowAutomation"
 ```
@@ -193,19 +193,19 @@ LaptopTesterPro/
 │   ├── LaptopTesterPro.Core/    # Diagnostics, hardware sensors, benchmarks, AI advisor, exports
 │   ├── LaptopTesterPro.UI/      # .NET 8 WPF UI, Views, ViewModels, Themes, EN/VI Resources
 │   └── LaptopTesterPro.Tests/   # Unit, integration & UI automation test suites
-├── CHANGELOG.md             # Release history (through v3.9.3)
+├── CHANGELOG.md             # Release history (through v4.0.0)
 ├── CODE_OF_CONDUCT.md       # Contributor Covenant Code of Conduct
 ├── CODE_SIGNING_POLICY.md   # SignPath Foundation & artifact security policy
 ├── CONTRIBUTING.md          # Contribution workflow & verification guide
 ├── LICENSE                  # GNU General Public License v3.0 (GPL-3.0-only)
-└── VERSION                  # Current release version (3.9.3)
+└── VERSION                  # Current release version (4.0.0)
 ```
 
 ---
 
 ## Documentation & Community
 
-- [Changelog](CHANGELOG.md) — Version history and detailed `v3.9.3` improvements
+- [Changelog](CHANGELOG.md) — Version history and detailed `v4.0.0` improvements
 - [Contributing Guide](CONTRIBUTING.md) — Setup, coding guidelines, localization checks, and PR checklist
 - [Code Signing Policy](CODE_SIGNING_POLICY.md) — Release integrity, SignPath policy, privacy boundaries, and dependency licenses
 - [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards and reporting guidelines
@@ -216,10 +216,10 @@ LaptopTesterPro/
 
 ## Credits & Acknowledgements
 
-LaptopTester builds upon outstanding open-source projects:
+LaptopTester is created & maintained by **Lê Ẩn (`anlvdt`)** ([GitHub](https://github.com/anlvdt/LaptopTester) · [Facebook](https://fb.com/anlvdt)) and builds upon outstanding open-source projects:
 
-- **Hardware & System Libraries:** [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor), [Vortice.DXGI](https://github.com/amerkoleci/Vortice.Windows), [ComputeSharp](https://github.com/Sergio0694/ComputeSharp), [NAudio](https://github.com/naudio/NAudio), [OpenCvSharp4](https://github.com/shimat/opencvsharp)
-- **UI, MVVM & Reporting:** [ModernWpfUI](https://github.com/Kinnara/ModernWpf), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), [QuestPDF](https://github.com/QuestPDF/QuestPDF), [QRCoder](https://github.com/codebude/QRCoder), [Serilog](https://github.com/serilog/serilog)
+- **Hardware & System Libraries:** [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor), [Vortice.DXGI](https://github.com/amerkoleci/Vortice.Windows), [ComputeSharp](https://github.com/Sergio0694/ComputeSharp), [NAudio](https://github.com/naudio/NAudio)
+- **UI, MVVM & Reporting:** [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), [QuestPDF](https://github.com/QuestPDF/QuestPDF), [QRCoder](https://github.com/codebude/QRCoder), [Serilog](https://github.com/serilog/serilog)
 - **Inspiration:** [laptop_battery_test](https://github.com/duyluandethuong/laptop_battery_test) by Duy Luan
 
 ---

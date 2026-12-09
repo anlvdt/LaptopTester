@@ -6,6 +6,11 @@ namespace LaptopTesterPro.Core.Services;
 /// </summary>
 public static class OfficialSources
 {
+    public const string AuthorName = "Lê Ẩn";
+    public const string AuthorDisplay = "Lê Ẩn (anlvdt)";
+    public const string BrandAttribution = "LaptopTester · by Lê Ẩn";
+    public const string AppVersion = "4.0.0";
+
     public const string FacebookUrl = "https://fb.com/anlvdt";
     public const string FacebookDisplay = "fb.com/anlvdt";
 

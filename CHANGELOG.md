@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.0.0 (2026-12-09)
+
+- **Author Attribution & Official Channels**: Unified attribution for **Lê Ẩn (`anlvdt`)** across `OfficialSources`, status bar chip, Dashboard brand card, Onboarding, Settings About card (GitHub / Facebook / Releases), What's New & Update dialogs, and PDF/HTML/JSON report metadata & clickable footer links
+- **Diagnostic & Scoring Accuracy (9 P0 Fixes)**: Fixed EDID physical height bitmask and zero-clock descriptor guard, NVMe wear & IOCTL buffer sizing, ATA 187/188 AFR clamps and SATA SSD wear parsing, unbuffered Storage speed reads & SMART-unavailable handling (`QuickTest` & `StorageTest`), CPU throttle Phase 3 recovery physics, 2-cell 7.4V battery support & `0xFFFFFFFF` WMI sentinel guards, Windows license word-boundary match + ACPI `MSDM` OEM probe, discrete GPU selector for hybrid laptops, ShopCheckout Storage SMART + critical floor caps, and unified `AiResponseParser`
+- **Reports & UI/UX Polish**: Added real Black & White print styling (`ReportPalette` grayscale + `@media print`) for PDF & HTML exports, bundled Lato TTF registration for WinPE, 100% localized EN/VI Battery Stress reports, JSON `generator` metadata, localized `CompareView` status, responsive `QuickTestWizardView`, pinned `ShopCheckoutView` footer & `WrapPanel` export buttons, and persistent hub/Settings navigation active states
+- **WinPE First-Class Support & Footprint Optimization**: Added `WinPeEnvironment` + `AppDataPathResolver` portable/read-only fallback, software WPF rendering in WinPE, `X:\` RAM disk exclusion, PCI ID GPU fallback, native Media Foundation camera capture (replacing `OpenCvSharp4`), WMI/COM/MMDevice handle hygiene, and ~40–50% binary footprint reduction
+- **Post-Audit UI Polish**: Balanced 2-column responsive Grid layout on `SettingsView` (elevating the About / Lê Ẩn card to top-right at `>= 900px` and stacking cleanly below), friendly Registry-backed OS display name on `DashboardView` (e.g. `Windows 11 Pro`), and aligned `History › Compare` shell breadcrumb
+
 ## v3.9.3 (2026-12-08)
 
 - Responsive small-screen layout fixes (`1280×720` / `1536×864` / 125% DPI) preventing button clipping across Keyboard, Touchpad, Battery, Speaker, Benchmark, Game Compatibility, and Temperature views

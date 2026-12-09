@@ -56,7 +56,7 @@ internal static class EdidParser
         var manufactureYear = 1990 + edid[17];
         var descriptors = ReadDescriptors(edid);
 
-        var preferred = ParseDetailedTiming(edid.AsSpan(54, 18));
+        var preferred = FindPreferredDetailedTiming(edid);
         var physicalWidthMm = Math.Max(preferred.WidthMm, 0);
         var physicalHeightMm = Math.Max(preferred.HeightMm, 0);
         var diagonal = Math.Sqrt((double)physicalWidthMm * physicalWidthMm + (double)physicalHeightMm * physicalHeightMm) / 25.4;
@@ -143,13 +143,35 @@ internal static class EdidParser
         return results;
     }
 
+    private static DetailedTiming FindPreferredDetailedTiming(byte[] edid)
+    {
+        for (var offset = 54; offset <= 108; offset += 18)
+        {
+            var block = edid.AsSpan(offset, 18);
+            if (BinaryPrimitives.ReadUInt16LittleEndian(block) == 0)
+                continue;
+
+            var timing = ParseDetailedTiming(block);
+            if (timing.HorizontalActivePixels > 0 && timing.VerticalActivePixels > 0)
+                return timing;
+        }
+
+        return default;
+    }
+
     private static DetailedTiming ParseDetailedTiming(ReadOnlySpan<byte> block)
     {
-        var pixelClockHz = BinaryPrimitives.ReadUInt16LittleEndian(block) * 10_000d;
+        var rawPixelClock = BinaryPrimitives.ReadUInt16LittleEndian(block);
+        if (rawPixelClock == 0)
+        {
+            return default;
+        }
+
+        var pixelClockHz = rawPixelClock * 10_000d;
         var horizontalBlanking = ((block[4] & 0x0F) << 8) | block[3];
         var verticalBlanking = ((block[7] & 0x0F) << 8) | block[6];
         var widthMm = ((block[14] & 0xF0) << 4) | block[12];
-        var heightMm = ((block[15] & 0xF0) << 4) | block[13];
+        var heightMm = ((block[14] & 0x0F) << 8) | block[13];
         ushort horizontalActive = (ushort)(((block[4] & 0xF0) << 4) | block[2]);
         ushort verticalActive = (ushort)(((block[7] & 0xF0) << 4) | block[5]);
         double refresh = 0;

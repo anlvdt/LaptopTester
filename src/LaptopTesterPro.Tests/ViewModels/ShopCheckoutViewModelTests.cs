@@ -53,7 +53,7 @@ public class ShopCheckoutViewModelTests
         sut.HasSession.Should().BeFalse();
         sut.MaskSensitiveData.Should().BeTrue(); // shop default ON
         sut.IsSellMode.Should().BeTrue();
-        sut.Modules.Should().HaveCount(6);
+        sut.Modules.Should().HaveCount(7);
         sut.StepIndicator.Should().Be("1/4");
     }
 
@@ -255,5 +255,83 @@ public class ShopCheckoutViewModelTests
             sut.Dispose();
         };
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public async Task StartSuiteAsync_ResolvesAntiFakePipeBullets_StorageDetail_AndPrimaryGpu()
+    {
+        var loc = new LocalizationService();
+        loc.SetLanguageWithoutNotify("en");
+
+        var hw = new HardwareReport(
+            System: new SystemInfo("Asus", "ROG", "SN99", "1.0", "Win11"),
+            Cpu: new CpuInfo("Ryzen 7", "AMD", 8, 16, 4500, "x64"),
+            Ram: new RamInfo(16L * 1024 * 1024 * 1024, 4800, "DDR5", 2, "DDR5"),
+            Gpus: new List<GpuInfo>
+            {
+                new("AMD Radeon(TM) Graphics", "AMD", 512L * 1024 * 1024, "31.0"),
+                new("NVIDIA GeForce RTX 4060 Laptop GPU", "NVIDIA", 8L * 1024 * 1024 * 1024, "551.86")
+            },
+            Storages: new List<StorageInfo>(),
+            Battery: null,
+            ScanTime: DateTime.UtcNow);
+
+        var session = new ShopCheckoutSession(
+            SessionId: "s-storage-1",
+            StartedAt: DateTime.UtcNow.AddSeconds(-5),
+            CompletedAt: DateTime.UtcNow,
+            Mode: ShopCheckoutMode.Buy,
+            Note: "",
+            Drivers: null,
+            Startup: null,
+            AntiFake: null,
+            Battery: null,
+            Hardware: hw,
+            OverallScore: 65,
+            VerdictBand: "Fair",
+            VerdictBrushKey: "WarningLight",
+            RiskBullets: new[]
+            {
+                "Anti-fake: risk High (antifake.spoofing.toolDetected|CheatEngine, antifake.spoofing.directoryFound|C:\\tools\\spoof)",
+                "Storage: SMART health unavailable (drive could not be read)"
+            },
+            ModuleErrors: Array.Empty<string>(),
+            Storage: new StorageHealthInfo("C:", 0, 0, 0, "Cannot read"));
+
+        var mock = new Mock<IShopCheckoutService>();
+        mock.Setup(s => s.RunAsync(
+                It.IsAny<ShopCheckoutRequest>(),
+                It.IsAny<IProgress<ShopCheckoutProgress>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+
+        using var sut = CreateSut(mock, loc);
+        await sut.StartSuiteCommand.ExecuteAsync(null);
+
+        sut.DetailHardware.Should().Contain("NVIDIA GeForce RTX 4060 Laptop GPU");
+        sut.DetailStorage.Should().Contain("C:").And.Contain("SMART");
+        sut.RiskBullets.Should().HaveCount(2);
+        sut.RiskBullets[0].Should().Contain("CheatEngine").And.NotContain("antifake.spoofing.toolDetected|");
+        sut.RiskBullets[0].Should().Contain(@"C:\tools\spoof").And.NotContain("antifake.spoofing.directoryFound|");
+        sut.RiskBullets[1].Should().Contain("C:").And.Contain("SMART");
+    }
+
+    [Fact]
+    public void BuildBuyerReport_WithStorage_IncludesStorageRow()
+    {
+        var method = typeof(ShopCheckoutViewModel).GetMethod(
+            "BuildBuyerReport",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        method.Should().NotBeNull();
+
+        var session = MakeSession(88, "Healthy") with
+        {
+            Storage = new StorageHealthInfo("C:", 95, 36, 400, "Healthy")
+        };
+
+        var report = (FullTestReport)method!.Invoke(null, new object[] { session })!;
+
+        report.TotalTests.Should().Be(7);
+        report.TestResults.Should().ContainSingle(r => r.TestName == "Storage" && r.Status == TestStatus.Passed);
     }
 }

@@ -1,3 +1,5 @@
+using LaptopTesterPro.Core.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
 namespace LaptopTesterPro.UI.Services;
@@ -62,11 +64,43 @@ public static class UrlHelper
                 // Copy URL to clipboard for user convenience
                 try { System.Windows.Clipboard.SetText(safeUrl); }
                 catch (Exception clipEx) { System.Diagnostics.Debug.WriteLine($"[UrlHelper.OpenUrl] Clipboard copy failed: {clipEx.Message}"); }
+
+                var title = ResolveLocalized("UrlHelper.OpenErrorTitle", "Cannot open link");
+                var messageFormat = ResolveLocalized(
+                    "UrlHelper.CopiedToClipboard",
+                    "URL has been copied to clipboard:\n\n{0}");
+
                 Views.CustomDialog.Show(
-                    "Cannot open link",
-                    $"URL has been copied to clipboard:\n\n{safeUrl}",
+                    title,
+                    string.Format(messageFormat, safeUrl),
                     Views.DialogType.Warning);
             }
         }
+    }
+
+    private static string ResolveLocalized(string key, string fallback)
+    {
+        try
+        {
+            var loc = App.Services?.GetService<ILocalizationService>();
+            if (loc != null)
+            {
+                var value = loc.Get(key);
+                if (!string.IsNullOrWhiteSpace(value) && !string.Equals(value, key, StringComparison.Ordinal))
+                    return value;
+            }
+
+            if (System.Windows.Application.Current?.TryFindResource(key) is string res &&
+                !string.IsNullOrWhiteSpace(res))
+            {
+                return res;
+            }
+        }
+        catch
+        {
+            // Fall back cleanly in headless/test contexts
+        }
+
+        return fallback;
     }
 }

@@ -20,7 +20,7 @@ Only official LaptopTester Windows desktop executables (`LaptopTester-v*.exe` fo
 LaptopTester is licensed under the OSI-approved **[GNU General Public License v3.0 (`GPL-3.0`)](LICENSE)**.
 
 - **100% Open Source & Unlocked:** Zero commercial dual-licensing, zero proprietary maintainer code, zero advertisements, zero affiliate links, zero license keys/paywalls, and zero malware or potentially unwanted programs (PUPs).
-- **Third-Party Libraries:** Uses standard open-source dependencies including `LibreHardwareMonitorLib` (MPL-2.0), `ModernWpfUI` (MIT), `CommunityToolkit.Mvvm` (MIT), `ComputeSharp` (MIT), `NAudio` (MIT), `OpenCvSharp4` (Apache-2.0), `QRCoder` (MIT), `Serilog` (Apache-2.0), `Vortice.DXGI` (MIT), and `QuestPDF` (`LicenseType.Community` for open-source/FOSS projects).
+- **Third-Party Libraries:** Uses standard open-source dependencies including `LibreHardwareMonitorLib` (MPL-2.0), `CommunityToolkit.Mvvm` (MIT), `ComputeSharp` (MIT), `NAudio` (MIT), `QRCoder` (MIT), `Serilog` (Apache-2.0), `Vortice.DXGI` (MIT), and `QuestPDF` (`LicenseType.Community` for open-source/FOSS projects).
 
 ## 5. Privacy Policy
 This program does not collect personal user information or transmit hardware serial numbers or test results to external servers by default:

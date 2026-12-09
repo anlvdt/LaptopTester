@@ -58,14 +58,30 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            var logPath = System.IO.Path.Combine(App.ExeDir, "crash.log");
-            var msg = $"[{DateTime.Now}] MainWindow constructor failed: {ex.Message}\n{ex.StackTrace}\n";
-            if (ex.InnerException != null)
+            var resolver = AppDataPathResolver.Current;
+            if (!resolver.IsReadOnlyMode)
             {
-                msg += $"Inner: {ex.InnerException.Message}\n{ex.InnerException.StackTrace}\n";
+                var logsDir = resolver.GetLogsDirectory();
+                if (!string.IsNullOrEmpty(logsDir))
+                {
+                    try
+                    {
+                        AppDataPathResolver.TryCreateDirectory(logsDir);
+                        var logPath = System.IO.Path.Combine(logsDir, "crash.log");
+                        var msg = $"[{DateTime.Now}] MainWindow constructor failed: {ex.Message}\n{ex.StackTrace}\n";
+                        if (ex.InnerException != null)
+                        {
+                            msg += $"Inner: {ex.InnerException.Message}\n{ex.InnerException.StackTrace}\n";
+                        }
+                        msg += "\n";
+                        System.IO.File.AppendAllText(logPath, msg);
+                    }
+                    catch
+                    {
+                        // Never mask the original startup exception on read-only/locked media
+                    }
+                }
             }
-            msg += "\n";
-            System.IO.File.AppendAllText(logPath, msg);
             throw;
         }
     }
@@ -313,6 +329,15 @@ public partial class MainWindow : Window
         var mainVm = DataContext as MainViewModel;
         mainVm?.NavigateToCommand.Execute("Settings");
     }
+
+    private void StatusAttribution_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.GitHubUrl);
+
+    private void StatusGitHub_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.GitHubUrl);
+
+    private void StatusFacebook_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.FacebookUrl);
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

@@ -53,8 +53,33 @@ public partial class SmartDataService
         health = ApplyAfrClamp(health, 198, data.UncorrectableSectors);
         health = ApplyAfrClamp(health, 196, data.ReallocationEventCount);
         health = ApplyAfrClamp(health, 10, data.SpinRetryCount);
+        if (data.SmartAttributes.TryGetValue(187, out var reportedUncorr))
+            health = ApplyAfrClamp(health, 187, reportedUncorr.RawValue);
+        if (data.SmartAttributes.TryGetValue(188, out var cmdTimeout))
+            health = ApplyAfrClamp(health, 188, cmdTimeout.RawValue & 0xFFFF);
         if (data.SmartAttributes.TryGetValue(184, out var e2e) && (e2e.RawValue > 0 || e2e.IsBelowThreshold))
             health = Math.Min(health, 20);
+
+        // SATA SSD wear attributes (177, 202, 231, 233): normalized remaining life clamped [0..100]
+        if (!data.IsNVMe)
+        {
+            foreach (byte wearId in new byte[] { 177, 202, 231, 233 })
+            {
+                if (!data.SmartAttributes.TryGetValue(wearId, out var wearAttr))
+                    continue;
+                if (wearAttr.Current == 0 && wearAttr.Worst == 0 && !(wearId == 202 && wearAttr.RawValue is > 0 and <= 100))
+                    continue;
+
+                int remaining = Math.Clamp((int)wearAttr.Current, 0, 100);
+                if (wearId == 202 && wearAttr.RawValue is > 0 and <= 100)
+                {
+                    int fromRaw = Math.Clamp(100 - (int)wearAttr.RawValue, 0, 100);
+                    remaining = wearAttr.Current > 0 ? Math.Min(remaining, fromRaw) : fromRaw;
+                }
+
+                health = Math.Min(health, remaining);
+            }
+        }
 
         if (data.CrcErrorCount > 100)
             health = Math.Min(health, 90);
@@ -71,15 +96,10 @@ public partial class SmartDataService
         else if (wmiWarning)
             health = Math.Min(health, 75);
 
-        // NVMe specific
-        if (data.IsNVMe && data.PercentageUsed > 0)
+        // NVMe & WMI wear percentage used (linear clamp)
+        if (data.PercentageUsed > 0)
         {
-            if (data.PercentageUsed >= 100)
-                health -= 30;
-            else if (data.PercentageUsed >= 90)
-                health -= 20;
-            else if (data.PercentageUsed >= 80)
-                health -= 10;
+            health = Math.Min(health, Math.Clamp(100 - data.PercentageUsed, 0, 100));
         }
         
         if (data.IsNVMe && data.AvailableSpare < 100)
@@ -313,6 +333,7 @@ public class SmartAttribute
         10 => "Spin Retry Count",
         12 => "Power Cycle Count",
         13 => "Soft Read Error Rate",
+        177 => "Wear Leveling Count",
         184 => "End-to-End Error",
         187 => "Reported Uncorrectable Errors",
         188 => "Command Timeout",
@@ -323,6 +344,9 @@ public class SmartAttribute
         198 => "Uncorrectable Sector Count",
         199 => "UltraDMA CRC Error Count",
         200 => "Write Error Rate",
+        202 => "Percent Lifetime Remaining",
+        231 => "SSD Life Left",
+        233 => "Media Wearout Indicator",
         241 => "Total LBAs Written",
         242 => "Total LBAs Read",
         _ => $"Unknown ({id})"

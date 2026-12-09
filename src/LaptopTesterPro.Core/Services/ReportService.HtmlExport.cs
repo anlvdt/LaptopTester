@@ -1,29 +1,30 @@
-using System.Text;
 using System.Text.Json;
 using LaptopTesterPro.Core.Models;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 
 namespace LaptopTesterPro.Core.Services;
 
 public partial class ReportService
 {
-    
+    private static readonly JsonSerializerOptions JsonExportOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     public Task<string> ExportToHtmlAsync(FullTestReport report, string outputPath, bool watermark = false, bool maskSensitiveData = false)
-        => ExportHtmlCoreAsync(report, outputPath, notes: null, watermark, maskSensitiveData);
+        => ExportHtmlCoreAsync(report, outputPath, notes: null, watermark, maskSensitiveData, blackAndWhite: false);
 
     public Task<string> ExportToHtmlBWAsync(FullTestReport report, string outputPath, bool watermark = false, bool maskSensitiveData = false)
-        => ExportHtmlCoreAsync(report, outputPath, notes: null, watermark, maskSensitiveData);
+        => ExportHtmlCoreAsync(report, outputPath, notes: null, watermark, maskSensitiveData, blackAndWhite: true);
 
     public Task<string> ExportToHtmlWithNotesAsync(FullTestReport report, string outputPath, string? notes, bool watermark = false, bool maskSensitiveData = false)
-        => ExportHtmlCoreAsync(report, outputPath, notes, watermark, maskSensitiveData);
+        => ExportHtmlCoreAsync(report, outputPath, notes, watermark, maskSensitiveData, blackAndWhite: false);
 
     public Task<string> ExportToHtmlBWWithNotesAsync(FullTestReport report, string outputPath, string? notes, bool watermark = false, bool maskSensitiveData = false)
-        => ExportHtmlCoreAsync(report, outputPath, notes, watermark, maskSensitiveData);
+        => ExportHtmlCoreAsync(report, outputPath, notes, watermark, maskSensitiveData, blackAndWhite: true);
 
     private async Task<string> ExportHtmlCoreAsync(
-        FullTestReport report, string outputPath, string? notes, bool watermark, bool maskSensitiveData)
+        FullTestReport report, string outputPath, string? notes, bool watermark, bool maskSensitiveData, bool blackAndWhite)
     {
         CpuInfo? cpuInfo = null;
         RamInfo? ramInfo = null;
@@ -39,7 +40,7 @@ public partial class ReportService
         return await Task.Run(() =>
         {
             var masked = ReportPrivacyHelper.MaybeMask(report, maskSensitiveData);
-            var html = GenerateHtmlReport(masked, notes, watermark, cpuInfo, ramInfo);
+            var html = GenerateHtmlReport(masked, notes, watermark, cpuInfo, ramInfo, blackAndWhite);
             var htmlPath = Path.ChangeExtension(outputPath, ".html");
             var dir = Path.GetDirectoryName(htmlPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -57,12 +58,7 @@ public partial class ReportService
             // System.Text.Json cannot reliably serialize Dictionary<string, object> (TestResult.Details).
             // Export a plain DTO with stringified detail values.
             var dto = ToJsonExportDto(masked);
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            };
-            var json = JsonSerializer.Serialize(dto, options);
+            var json = JsonSerializer.Serialize(dto, JsonExportOptions);
             var jsonPath = Path.ChangeExtension(outputPath, ".json");
             var dir = Path.GetDirectoryName(jsonPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -73,6 +69,13 @@ public partial class ReportService
 
     private static object ToJsonExportDto(FullTestReport report) => new
     {
+        Generator = new
+        {
+            Name = "LaptopTester",
+            Version = OfficialSources.AppVersion,
+            Author = OfficialSources.AuthorDisplay,
+            Url = OfficialSources.GitHubUrl
+        },
         report.GeneratedAt,
         System = new
         {
@@ -106,14 +109,14 @@ public partial class ReportService
     };
 
     public string GenerateHtmlContent(FullTestReport report, bool maskSensitiveData = false) =>
-        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), null);
+        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), null, blackAndWhite: false);
 
     public string GenerateHtmlContentBW(FullTestReport report, bool maskSensitiveData = false) =>
-        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), null);
+        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), null, blackAndWhite: true);
 
     public string GenerateHtmlContentWithNotes(FullTestReport report, string? notes, bool maskSensitiveData = false) =>
-        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), notes);
+        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), notes, blackAndWhite: false);
 
     public string GenerateHtmlContentBWWithNotes(FullTestReport report, string? notes, bool maskSensitiveData = false) =>
-        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), notes);
+        GenerateHtmlReport(ReportPrivacyHelper.MaybeMask(report, maskSensitiveData), notes, blackAndWhite: true);
 }

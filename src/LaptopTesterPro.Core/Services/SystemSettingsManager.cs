@@ -59,10 +59,14 @@ public class SystemSettingsManager : ISystemSettingsManager
             try
             {
                 using var getBrightness = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness");
-                foreach (ManagementObject obj in getBrightness.Get())
+                using var results = getBrightness.Get();
+                foreach (ManagementObject obj in results)
                 {
-                    _originalBrightness = Convert.ToByte(obj["CurrentBrightness"] ?? 100);
-                    break;
+                    using (obj)
+                    {
+                        _originalBrightness = Convert.ToByte(obj["CurrentBrightness"] ?? 100);
+                        break;
+                    }
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Save brightness failed: {ex.Message}"); }
@@ -96,10 +100,14 @@ public class SystemSettingsManager : ISystemSettingsManager
             try
             {
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
-                foreach (ManagementObject queryObj in searcher.Get())
+                using var results = searcher.Get();
+                foreach (ManagementObject queryObj in results)
                 {
-                    queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, _originalBrightness });
-                    break;
+                    using (queryObj)
+                    {
+                        queryObj.InvokeMethod("WmiSetBrightness", new object[] { uint.MaxValue, _originalBrightness });
+                        break;
+                    }
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Restore brightness failed: {ex.Message}"); }

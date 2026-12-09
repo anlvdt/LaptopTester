@@ -90,13 +90,18 @@
                                                                   TextElement.Foreground="{TemplateBinding Foreground}"
                                                                   VerticalAlignment="Center"/>
                                                 <Border Grid.Column="1" Width="24" Height="24" CornerRadius="4" Background="{DynamicResource Surface}">
-                                                    <TextBlock x:Name="Arrow" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="14" 
-                                                               Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                               RenderTransformOrigin="0.5,0.5">
-                                                        <TextBlock.RenderTransform>
+                                                    <Path x:Name="Arrow" Data="M 0,0 L 4,4 L 0,8"
+                                                          Stroke="{DynamicResource TextSecondary}"
+                                                          StrokeThickness="1.7"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                                                        <Path.RenderTransform>
                                                             <RotateTransform Angle="0"/>
-                                                        </TextBlock.RenderTransform>
-                                                    </TextBlock>
+                                                        </Path.RenderTransform>
+                                                    </Path>
                                                 </Border>
                                             </Grid>
                                         </Border>
@@ -104,12 +109,12 @@
                                             <Trigger Property="IsChecked" Value="True">
                                                 <Setter TargetName="Arrow" Property="RenderTransform">
                                                     <Setter.Value>
-                                                        <RotateTransform Angle="180"/>
+                                                        <RotateTransform Angle="90"/>
                                                     </Setter.Value>
                                                 </Setter>
                                             </Trigger>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource AccentLight}"/>
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource AccentLight}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -163,9 +168,13 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="32"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                                               Foreground="{DynamicResource TextSecondary}"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Path Grid.Column="1" Data="M 0,0 L 4.5,4.5 L 9,0"
+                                                          Stroke="{DynamicResource TextSecondary}"
+                                                          StrokeThickness="1.6"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                                 </Grid>
                                             </Border>
                                         </ControlTemplate>
@@ -298,7 +307,13 @@
                                     Margin="4,0,0,0"
                                     Padding="0"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                                <Path Data="M 1,3 H 13 V 13 H 1 Z M 1,6 H 13 M 4,1 V 4 M 10,1 V 4"
+                                      Stroke="{DynamicResource TextSecondary}"
+                                      StrokeThickness="1.4"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Width="14" Height="14"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                             </Button>
                             <Popup x:Name="PART_Popup" 
                                    AllowsTransparency="True" 

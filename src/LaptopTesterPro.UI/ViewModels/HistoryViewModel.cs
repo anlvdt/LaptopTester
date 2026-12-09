@@ -421,34 +421,69 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
         var maskSensitive = _settingsService?.Settings.MaskSensitiveData ?? false;
 
+        var resolver = AppDataPathResolver.Current;
+        var winPe = WinPeEnvironment.Current;
+        var initialDir = winPe.IsWinPe
+            ? resolver.GetReportsDirectory()
+            : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (string.IsNullOrWhiteSpace(initialDir) || !System.IO.Directory.Exists(initialDir))
+            initialDir = resolver.GetReportsDirectory();
+
         var dialog = new SaveFileDialog
         {
             Filter = "PDF Files (*.pdf)|*.pdf|HTML Files (*.html)|*.html",
             DefaultExt = ".pdf",
-            FileName = $"Session_{session.Date:yyyyMMdd_HHmmss}"
+            FileName = $"Session_{session.Date:yyyyMMdd_HHmmss}",
+            InitialDirectory = string.IsNullOrWhiteSpace(initialDir) ? string.Empty : initialDir
         };
 
         if (dialog.ShowDialog() != true) return;
 
+        string path;
         try
         {
             var quickSession = TestSessionReportMapper.ToQuickTestSession(session);
             var isHtml = dialog.FileName.EndsWith(".html", StringComparison.OrdinalIgnoreCase);
-            var path = isHtml
+            path = isHtml
                 ? await _reportService.GenerateQuickReportHtmlAsync(quickSession, dialog.FileName, false, maskSensitive)
                 : await _reportService.GenerateQuickReportPdfAsync(quickSession, dialog.FileName, false, maskSensitive);
-
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = path,
-                UseShellExecute = true
-            });
         }
         catch (Exception ex)
         {
             RunDialog(() =>
             {
                 Views.InfoDialog.ShowDialog(L("history.notice"), ex.Message, MessageBoxImage.Error, GetLoadedOwner());
+            });
+            return;
+        }
+
+        if (winPe.IsWinPe || !winPe.Capabilities.HasShell)
+        {
+            var savedFmt = L("Report.SavedWinPeNoPreview");
+            var msg = !string.IsNullOrEmpty(savedFmt) && savedFmt != "Report.SavedWinPeNoPreview"
+                ? string.Format(savedFmt, path)
+                : path;
+            RunDialog(() =>
+            {
+                Views.InfoDialog.ShowDialog(L("history.notice"), msg, MessageBoxImage.Information, GetLoadedOwner());
+            });
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Report file was saved cleanly; fail soft if no PDF/HTML shell association exists
+            RunDialog(() =>
+            {
+                Views.InfoDialog.ShowDialog(L("history.notice"), path, MessageBoxImage.Information, GetLoadedOwner());
             });
         }
     }

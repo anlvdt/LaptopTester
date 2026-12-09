@@ -3,32 +3,39 @@ using LaptopTesterPro.Core.Models;
 namespace LaptopTesterPro.Core.Services;
 
 /// <summary>
-/// PR1 Shop Checkout orchestrator — score heuristic + risk bullets from existing modules.
-/// Weights (spec §7): Driver 0.25, Startup 0.15, Battery 0.25, AntiFake 0.25, Hardware 0.10.
+/// PR1+ Shop Checkout orchestrator — score heuristic + risk bullets from existing modules.
+/// Weights (v4.0): Driver 0.20, Startup 0.10, Battery 0.20, AntiFake 0.25, Storage 0.15, Hardware 0.10.
 /// </summary>
 public class ShopCheckoutService : IShopCheckoutService
 {
-    public const double WeightDriver = 0.25;
-    public const double WeightStartup = 0.15;
-    public const double WeightBattery = 0.25;
+    public const double WeightDriver = 0.20;
+    public const double WeightStartup = 0.10;
+    public const double WeightBattery = 0.20;
     public const double WeightAntiFake = 0.25;
+    public const double WeightStorage = 0.15;
     public const double WeightHardware = 0.10;
 
     private readonly IHardwareService _hardware;
     private readonly IAntiFakeService _antiFake;
     private readonly IDriverHealthService _drivers;
     private readonly IStartupAuditService _startup;
+    private readonly IStorageTestService? _storage;
+    private readonly IWinPeEnvironment _winPe;
 
     public ShopCheckoutService(
         IHardwareService hardware,
         IAntiFakeService antiFake,
         IDriverHealthService drivers,
-        IStartupAuditService startup)
+        IStartupAuditService startup,
+        IStorageTestService? storage = null,
+        IWinPeEnvironment? winPe = null)
     {
         _hardware = hardware ?? throw new ArgumentNullException(nameof(hardware));
         _antiFake = antiFake ?? throw new ArgumentNullException(nameof(antiFake));
         _drivers = drivers ?? throw new ArgumentNullException(nameof(drivers));
         _startup = startup ?? throw new ArgumentNullException(nameof(startup));
+        _storage = storage;
+        _winPe = winPe ?? WinPeEnvironment.Current;
     }
 
     public async Task<ShopCheckoutSession> RunAsync(
@@ -46,6 +53,7 @@ public class ShopCheckoutService : IShopCheckoutService
         DriverHealthReport? drivers = null;
         StartupAuditReport? startup = null;
         BatteryInfo? battery = null;
+        StorageHealthInfo? storage = null;
         var modulesCompleted = 0;
 
         try
@@ -66,11 +74,11 @@ public class ShopCheckoutService : IShopCheckoutService
                 System.Diagnostics.Debug.WriteLine($"[ShopCheckout] hardware: {ex.Message}");
             }
 
-            // 2–4) Anti-fake + driver/startup checks in parallel.
+            // 2–5) Anti-fake, driver, startup, battery, and storage SMART checks in parallel.
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(new ShopCheckoutProgress(
                 "parallel",
-                "Anti-fake, drivers, startup…",
+                "Anti-fake, drivers, startup, storage…",
                 30));
 
             Task<AntiFakeReport?> antiFakeTask = Task.FromResult<AntiFakeReport?>(null);
@@ -92,46 +100,51 @@ public class ShopCheckoutService : IShopCheckoutService
                     }
                 }, cancellationToken);
             }
-            else if (hardware == null)
+            else
             {
                 errors.Add("antifake: skipped (no hardware report)");
             }
 
-            var driversTask = Task.Run(async () =>
-            {
-                try
+            var isWinPe = _winPe.IsWinPe;
+            Task<DriverHealthReport?> driversTask = isWinPe
+                ? Task.FromResult<DriverHealthReport?>(null)
+                : Task.Run(async () =>
                 {
-                    var report = await _drivers.AnalyzeAsync(cancellationToken).ConfigureAwait(false);
-                    if (!string.IsNullOrEmpty(report.Error))
-                        lock (errors) errors.Add($"drivers: {report.Error}");
-                    return report;
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
-                {
-                    lock (errors) errors.Add($"drivers: {ex.Message}");
-                    System.Diagnostics.Debug.WriteLine($"[ShopCheckout] drivers: {ex.Message}");
-                    return null;
-                }
-            }, cancellationToken);
+                    try
+                    {
+                        var report = await _drivers.AnalyzeAsync(cancellationToken).ConfigureAwait(false);
+                        if (!string.IsNullOrEmpty(report.Error))
+                            lock (errors) errors.Add($"drivers: {report.Error}");
+                        return report;
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        lock (errors) errors.Add($"drivers: {ex.Message}");
+                        System.Diagnostics.Debug.WriteLine($"[ShopCheckout] drivers: {ex.Message}");
+                        return null;
+                    }
+                }, cancellationToken);
 
-            var startupTask = Task.Run(async () =>
-            {
-                try
+            Task<StartupAuditReport?> startupTask = isWinPe
+                ? Task.FromResult<StartupAuditReport?>(null)
+                : Task.Run(async () =>
                 {
-                    var report = await _startup.AnalyzeAsync(cancellationToken).ConfigureAwait(false);
-                    if (!string.IsNullOrEmpty(report.Error))
-                        lock (errors) errors.Add($"startup: {report.Error}");
-                    return report;
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
-                {
-                    lock (errors) errors.Add($"startup: {ex.Message}");
-                    System.Diagnostics.Debug.WriteLine($"[ShopCheckout] startup: {ex.Message}");
-                    return null;
-                }
-            }, cancellationToken);
+                    try
+                    {
+                        var report = await _startup.AnalyzeAsync(cancellationToken).ConfigureAwait(false);
+                        if (!string.IsNullOrEmpty(report.Error))
+                            lock (errors) errors.Add($"startup: {report.Error}");
+                        return report;
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        lock (errors) errors.Add($"startup: {ex.Message}");
+                        System.Diagnostics.Debug.WriteLine($"[ShopCheckout] startup: {ex.Message}");
+                        return null;
+                    }
+                }, cancellationToken);
 
             // Battery refresh only if missing from hardware report (also parallel with modules)
             Task<BatteryInfo?> batteryTask = Task.FromResult(battery);
@@ -153,9 +166,36 @@ public class ShopCheckoutService : IShopCheckoutService
                 }, cancellationToken);
             }
 
+            Task<StorageHealthInfo?> storageTask = Task.FromResult<StorageHealthInfo?>(null);
+            if (_storage != null)
+            {
+                storageTask = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var drives = await _storage.GetDrivesAsync(cancellationToken).ConfigureAwait(false);
+                        if (drives == null || drives.Count == 0)
+                            return null;
+
+                        var primary = drives.FirstOrDefault(d =>
+                            d.Letter.StartsWith("C", StringComparison.OrdinalIgnoreCase)) ?? drives[0];
+                        return await _storage.GetHealthInfoAsync(primary.Letter, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        lock (errors) errors.Add($"storage: {ex.Message}");
+                        System.Diagnostics.Debug.WriteLine($"[ShopCheckout] storage: {ex.Message}");
+                        return null;
+                    }
+                }, cancellationToken);
+            }
+
             try
             {
-                await Task.WhenAll(antiFakeTask, driversTask, startupTask, batteryTask).ConfigureAwait(false);
+                await Task.WhenAll(antiFakeTask, driversTask, startupTask, batteryTask, storageTask)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException) { throw; }
 
@@ -170,6 +210,9 @@ public class ShopCheckoutService : IShopCheckoutService
 
             battery = await batteryTask.ConfigureAwait(false);
             if (battery != null) modulesCompleted++;
+
+            storage = await storageTask.ConfigureAwait(false);
+            if (storage != null) modulesCompleted++;
         }
         catch (OperationCanceledException)
         {
@@ -179,13 +222,13 @@ public class ShopCheckoutService : IShopCheckoutService
 
             errors.Add("suite: cancelled (partial results)");
             return BuildSession(
-                sessionId, started, request, hardware, antiFake, drivers, startup, battery, errors,
-                progress, isPartial: true);
+                sessionId, started, request, hardware, antiFake, drivers, startup, battery, storage, errors,
+                progress, isPartial: true, isWinPe: _winPe.IsWinPe);
         }
 
         return BuildSession(
-            sessionId, started, request, hardware, antiFake, drivers, startup, battery, errors,
-            progress, isPartial: false);
+            sessionId, started, request, hardware, antiFake, drivers, startup, battery, storage, errors,
+            progress, isPartial: false, isWinPe: _winPe.IsWinPe);
     }
 
     private static ShopCheckoutSession BuildSession(
@@ -197,25 +240,30 @@ public class ShopCheckoutService : IShopCheckoutService
         DriverHealthReport? drivers,
         StartupAuditReport? startup,
         BatteryInfo? battery,
+        StorageHealthInfo? storage,
         List<string> errors,
         IProgress<ShopCheckoutProgress>? progress,
-        bool isPartial)
+        bool isPartial,
+        bool isWinPe = false)
     {
         progress?.Report(new ShopCheckoutProgress("score", "Computing verdict…", isPartial ? 90 : 95));
 
-        // Exclude failed modules (Error != null) rather than injecting HealthScore = 0
-        int? driverScore = drivers is { Error: null } ? drivers.HealthScore : null;
-        int? startupScore = startup is { Error: null } ? startup.HealthScore : null;
+        // Exclude failed modules (Error != null) and WinPE-skipped OS modules rather than injecting HealthScore = 0
+        int? driverScore = !isWinPe && drivers is { Error: null } ? drivers.HealthScore : null;
+        int? startupScore = !isWinPe && startup is { Error: null } ? startup.HealthScore : null;
 
-        var overall = CalculateOverallScore(
+        var rawOverall = CalculateOverallScore(
             ScoreHardware(hardware),
             ScoreAntiFake(antiFake),
             driverScore,
             startupScore,
-            ScoreBatteryPercent(battery));
+            ScoreBatteryPercent(battery),
+            ScoreStorage(storage));
 
-        var band = GetVerdictBand(overall, antiFake);
-        var bullets = BuildRiskBullets(drivers, startup, antiFake, battery, maxBullets: 5);
+        bool hasCritical = HasCriticalFailure(hardware, antiFake, battery, storage);
+        var overall = VerdictBands.ApplyCriticalFloorCap(rawOverall, hasCritical);
+        var band = GetVerdictBand(overall, antiFake, battery, storage, hardware);
+        var bullets = BuildRiskBullets(drivers, startup, antiFake, battery, maxBullets: 5, storage: storage, isWinPe: isWinPe);
 
         progress?.Report(new ShopCheckoutProgress("done", isPartial ? "Partial complete" : "Complete", 100));
 
@@ -234,7 +282,8 @@ public class ShopCheckoutService : IShopCheckoutService
             VerdictBand: band,
             VerdictBrushKey: GetVerdictBrushKey(band),
             RiskBullets: bullets,
-            ModuleErrors: errors
+            ModuleErrors: errors,
+            Storage: storage
         );
     }
 
@@ -249,9 +298,10 @@ public class ShopCheckoutService : IShopCheckoutService
         int? antiFakeScore,
         int? driverScore,
         int? startupScore,
-        int? batteryPercent)
+        int? batteryPercent,
+        int? storagePercent = null)
     {
-        var parts = new List<(int Score, double Weight)>(5);
+        var parts = new List<(int Score, double Weight)>(6);
         if (hardwareScore is int hw)
             parts.Add((Math.Clamp(hw, 0, 100), WeightHardware));
         if (antiFakeScore is int af)
@@ -262,6 +312,8 @@ public class ShopCheckoutService : IShopCheckoutService
             parts.Add((Math.Clamp(st, 0, 100), WeightStartup));
         if (batteryPercent is >= 0 and int bat)
             parts.Add((Math.Clamp(bat, 0, 100), WeightBattery));
+        if (storagePercent is >= 0 and int sto)
+            parts.Add((Math.Clamp(sto, 0, 100), WeightStorage));
 
         if (parts.Count == 0)
             return 0;
@@ -272,7 +324,7 @@ public class ShopCheckoutService : IShopCheckoutService
     }
 
     /// <summary>
-    /// Map battery health to score input. Missing battery or unknown health (-1) → null (neutral 70).
+    /// Map battery health to score input. Missing battery or unknown health (-1) → null (excluded).
     /// Cap above 100 (EEPROM quirks) so they don't inflate the checkout score.
     /// </summary>
     internal static int? ScoreBatteryPercent(BatteryInfo? battery)
@@ -282,15 +334,53 @@ public class ShopCheckoutService : IShopCheckoutService
         return (int)Math.Round(Math.Min(battery.HealthPercent, 100));
     }
 
+    /// <summary>
+    /// Map storage SMART health to score input. Unreadable/unavailable SMART → null (excluded).
+    /// </summary>
+    internal static int? ScoreStorage(StorageHealthInfo? storage)
+    {
+        if (storage == null) return null;
+        if (VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent))
+            return null;
+        return Math.Clamp(storage.HealthPercent, 0, 100);
+    }
+
     internal static int? ScoreHardware(HardwareReport? report)
     {
         if (report == null) return null;
-        var ok = report.Cpu != null
-                 && !string.IsNullOrWhiteSpace(report.Cpu.Name)
-                 && report.Ram != null
-                 && report.Ram.TotalCapacity > 0
-                 && report.Gpus is { Count: > 0 };
+        if (IsHardwareCriticallyMissing(report)) return 0;
+        var ok = report.Gpus is { Count: > 0 };
         return ok ? 100 : 70;
+    }
+
+    internal static bool IsHardwareCriticallyMissing(HardwareReport? report) =>
+        report != null &&
+        (report.Cpu == null ||
+         string.IsNullOrWhiteSpace(report.Cpu.Name) ||
+         report.Ram == null ||
+         report.Ram.TotalCapacity <= 0);
+
+    internal static bool HasCriticalFailure(
+        HardwareReport? hardware,
+        AntiFakeReport? antiFake,
+        BatteryInfo? battery,
+        StorageHealthInfo? storage)
+    {
+        if (antiFake?.OverallRisk >= SpoofingRisk.High)
+            return true;
+
+        if (IsHardwareCriticallyMissing(hardware))
+            return true;
+
+        if (battery != null && battery.HealthPercent >= 0 && battery.HealthPercent < 50)
+            return true;
+
+        if (storage != null &&
+            !VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent) &&
+            (storage.HealthPercent < 50 || VerdictBands.IsStorageCriticalStatus(storage.Status)))
+            return true;
+
+        return false;
     }
 
     internal static int? ScoreAntiFake(AntiFakeReport? report)
@@ -307,12 +397,16 @@ public class ShopCheckoutService : IShopCheckoutService
         };
     }
 
-    internal static string GetVerdictBand(int score, AntiFakeReport? antiFake = null)
+    internal static string GetVerdictBand(
+        int score,
+        AntiFakeReport? antiFake = null,
+        BatteryInfo? battery = null,
+        StorageHealthInfo? storage = null,
+        HardwareReport? hardware = null)
     {
-        // A weighted average must never hide a high-confidence authenticity risk.
-        // Keep the numeric score for transparency, but make the safety verdict
-        // reflect the critical module outcome shown in the exported report.
-        if (antiFake?.OverallRisk >= SpoofingRisk.High)
+        // A weighted average must never hide a high-confidence critical failure
+        // in Anti-fake, Storage SMART, Battery, or core Hardware.
+        if (HasCriticalFailure(hardware, antiFake, battery, storage))
             return "Critical";
 
         return VerdictBands.GetBand(score);
@@ -325,7 +419,9 @@ public class ShopCheckoutService : IShopCheckoutService
         StartupAuditReport? startup,
         AntiFakeReport? antiFake,
         BatteryInfo? battery,
-        int maxBullets = 5)
+        int maxBullets = 5,
+        StorageHealthInfo? storage = null,
+        bool isWinPe = false)
     {
         var bullets = new List<string>();
 
@@ -362,6 +458,20 @@ public class ShopCheckoutService : IShopCheckoutService
             if (bullets.Count >= maxBullets) return bullets;
         }
 
+        if (storage != null)
+        {
+            if (VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent))
+            {
+                bullets.Add("Storage: SMART health unavailable (drive could not be read)");
+                if (bullets.Count >= maxBullets) return bullets;
+            }
+            else if (storage.HealthPercent < 80 || VerdictBands.IsStorageCriticalStatus(storage.Status))
+            {
+                bullets.Add($"Storage: {storage.HealthPercent}% health ({storage.Status})");
+                if (bullets.Count >= maxBullets) return bullets;
+            }
+        }
+
         if (battery != null)
         {
             if (battery.HealthPercent >= 0 && battery.HealthPercent < 70)
@@ -371,6 +481,9 @@ public class ShopCheckoutService : IShopCheckoutService
             else if (battery.HealthPercent < 0)
                 bullets.Add("Battery: health unknown (capacity not readable)");
         }
+
+        if (isWinPe && bullets.Count < maxBullets)
+            bullets.Add("WinPE: Driver Health & Startup Audit skipped; score reweighted across active hardware modules.");
 
         if (bullets.Count == 0)
             bullets.Add("No major risks flagged in suite modules.");

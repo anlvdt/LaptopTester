@@ -1,6 +1,7 @@
 ﻿<Window x:Class="LaptopTesterPro.UI.Views.UpdateDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:LaptopTesterPro.Core.Services;assembly=LaptopTesterPro.Core"
         Title="{DynamicResource Update.Title}"
         MinWidth="440" MinHeight="420"
         Width="520" Height="520"
@@ -68,7 +69,7 @@
                                        FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimary}"
                                        TextWrapping="Wrap"/>
-                            <TextBlock x:Name="VersionText" Text="v3.8.11" FontSize="{DynamicResource SmallFontSize}"
+                            <TextBlock x:Name="VersionText" Text="v4.0.0" FontSize="{DynamicResource SmallFontSize}"
                                        Foreground="{DynamicResource TextMuted}"
                                        Margin="0,4,0,0"
                                        TextWrapping="Wrap"/>
@@ -231,6 +232,34 @@
                                 Visibility="Collapsed"
                                 Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch"
                                 Margin="0,10,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                            <TextBlock Text="{x:Static core:OfficialSources.BrandAttribution}" FontSize="{DynamicResource SmallFontSize}"
+                                       Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button Click="OpenReleases_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="4,2" Margin="0,0,4,0"
+                                    ToolTip="{x:Static core:OfficialSources.ReleasesUrl}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.Releases}"
+                                    AutomationProperties.AutomationId="UpdateReleasesLink">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="{DynamicResource Attribution.Releases}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource AccentLight}" TextDecorations="Underline" IsHitTestVisible="False"/>
+                            </Button>
+                            <Button Click="OpenFacebook_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="4,2"
+                                    ToolTip="{x:Static core:OfficialSources.FacebookDisplay}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                    AutomationProperties.AutomationId="UpdateFacebookLink">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="{DynamicResource Attribution.Facebook}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource AccentLight}" TextDecorations="Underline" IsHitTestVisible="False"/>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </Grid>

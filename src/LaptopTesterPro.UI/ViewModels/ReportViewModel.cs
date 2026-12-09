@@ -16,6 +16,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     private readonly IWorkflowService? _workflowService;
     private readonly ISettingsService? _settingsService;
     private readonly ILocalizationService? _localization;
+    private readonly IAppDataPathResolver _pathResolver;
+    private readonly IWinPeEnvironment _winPe;
     private readonly TestResultsStore _resultsStore;
     private bool _isRefreshingSourceOptions;
     private bool _disposed;
@@ -150,20 +152,24 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _includeNotesInExport = true;
 
-    public ReportViewModel() : this(null, null, null, null, null) { }
+    public ReportViewModel() : this(null, null, null, null, null, null, null) { }
 
     public ReportViewModel(
         IReportService? reportService,
         IHardwareService? hardwareService,
         IWorkflowService? workflowService = null,
         ISettingsService? settingsService = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IAppDataPathResolver? pathResolver = null,
+        IWinPeEnvironment? winPe = null)
     {
         _reportService = reportService;
         _hardwareService = hardwareService;
         _workflowService = workflowService;
         _settingsService = settingsService;
         _localization = localization ?? TryResolveLocalization();
+        _pathResolver = pathResolver ?? AppDataPathResolver.Current;
+        _winPe = winPe ?? WinPeEnvironment.Current;
         _resultsStore = TestResultsStore.Instance;
 
         RefreshSourceOptions();
@@ -830,25 +836,62 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Desktop if available, else Documents\LaptopTesterReports.</summary>
-    private static string GetExportPath(string fileName)
+    /// <summary>Portable Reports dir in WinPE; else Desktop if available, else Documents\LaptopTesterReports.</summary>
+    private string GetExportPath(string fileName)
     {
-        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        if (string.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop))
+        string? targetDir = null;
+
+        if (_winPe.IsWinPe)
         {
-            var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            desktop = Path.Combine(docs, "LaptopTesterReports");
+            var peReports = _pathResolver.GetReportsDirectory();
+            if (!string.IsNullOrEmpty(peReports) && AppDataPathResolver.TryCreateDirectory(peReports))
+                targetDir = peReports;
         }
 
-        Directory.CreateDirectory(desktop);
-        return Path.Combine(desktop, fileName);
+        if (string.IsNullOrEmpty(targetDir))
+        {
+            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (!string.IsNullOrWhiteSpace(desktop) && Directory.Exists(desktop))
+            {
+                targetDir = desktop;
+            }
+            else
+            {
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (!string.IsNullOrWhiteSpace(docs))
+                {
+                    var docsReports = Path.Combine(docs, "LaptopTesterReports");
+                    if (AppDataPathResolver.TryCreateDirectory(docsReports))
+                        targetDir = docsReports;
+                }
+            }
+        }
+
+        if (string.IsNullOrEmpty(targetDir))
+        {
+            var fallback = _pathResolver.GetReportsDirectory();
+            if (!string.IsNullOrEmpty(fallback) && AppDataPathResolver.TryCreateDirectory(fallback))
+                targetDir = fallback;
+        }
+
+        if (string.IsNullOrEmpty(targetDir))
+            targetDir = Path.GetTempPath();
+
+        return Path.Combine(targetDir, fileName);
     }
 
-    private static void OpenExportedFile(string path)
+    private void OpenExportedFile(string path)
     {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+        if (_winPe.IsWinPe)
+        {
+            StatusMessage = string.Format(L("Report.SavedWinPeNoPreview"), path);
+            return;
+        }
+
         try
         {
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
             var psi = new System.Diagnostics.ProcessStartInfo
             {
                 FileName = path,
@@ -902,14 +945,21 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             else
                 await _reportService.ExportToHtmlAsync(CurrentReport, tempPath, false, maskSensitive);
 
-            var psi = new System.Diagnostics.ProcessStartInfo
+            if (_winPe.IsWinPe)
             {
-                FileName = tempPath,
-                UseShellExecute = true
-            };
-            System.Diagnostics.Process.Start(psi);
+                StatusMessage = string.Format(L("Report.SavedWinPeNoPreview"), tempPath);
+            }
+            else
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = tempPath,
+                    UseShellExecute = true
+                };
+                System.Diagnostics.Process.Start(psi);
 
-            StatusMessage = L("Report.OpenedForPrint");
+                StatusMessage = L("Report.OpenedForPrint");
+            }
         }
         catch (Exception ex)
         {

@@ -1,11 +1,8 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.ViewModels;
-using LaptopTesterPro.UI.Views;
-using Microsoft.Extensions.DependencyInjection;
-using Serilog;
 
 namespace LaptopTesterPro.UI.Views;
 
@@ -22,11 +19,21 @@ public partial class SettingsView : UserControl
 
     private void BuildBalancedColumnLayout()
     {
-        // Distribute supporting sections cleanly across the two vertical columns.
+        // Distribute sections across two columns, surfacing About / Credit Lê Ẩn prominently at top-right.
         MoveGroup(SettingsDataGroup, SettingsGeneralColumn, new Thickness(0, 20, 0, 0));
-        MoveGroup(SettingsProductGroup, SettingsAiColumn, new Thickness(0, 20, 0, 0));
-        MoveGroup(SettingsCreditsGroup, SettingsAiColumn, new Thickness(0));
+        InsertGroupAtTop(SettingsProductGroup, SettingsAiColumn, new Thickness(0, 0, 0, 20));
+        MoveGroup(SettingsCreditsGroup, SettingsAiColumn, new Thickness(0, 20, 0, 0));
         SettingsGrid.Children.Remove(SettingsAboutColumn);
+    }
+
+    private static void InsertGroupAtTop(StackPanel group, Panel target, Thickness margin)
+    {
+        if (group.Parent is Panel source)
+            source.Children.Remove(group);
+
+        group.Width = double.NaN;
+        group.Margin = margin;
+        target.Children.Insert(0, group);
     }
 
     private static void MoveGroup(StackPanel group, Panel target, Thickness margin)
@@ -55,9 +62,7 @@ public partial class SettingsView : UserControl
 
     private void ScheduleResponsiveLayout(double fallbackWidth)
     {
-        // ScrollViewer reports its previous ViewportWidth during the first part of
-        // a resize. Recalculate after WPF finishes arranging to avoid narrow
-        // columns and a large unused strip after maximizing the window.
+        // Recalculate after WPF arranges ScrollViewer viewport width.
         Dispatcher.BeginInvoke(() => ApplyResponsiveLayout(fallbackWidth),
             System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -69,22 +74,27 @@ public partial class SettingsView : UserControl
             : width;
         if (availableWidth <= 0) return;
 
-        // Keep long forms readable on ultrawide displays and avoid the previous
-        // three-column layout, which made the primary cards unnecessarily narrow.
-        var contentWidth = Math.Min(availableWidth, 1440);
-        SettingsGrid.Width = contentWidth;
-
-        const double gap = 20;
-        var hasTwoPrimaryColumns = contentWidth >= 900;
-        var columnWidth = hasTwoPrimaryColumns
-            ? Math.Floor((contentWidth - gap) / 2)
-            : contentWidth;
-
-        SettingsGeneralColumn.Width = columnWidth;
-        SettingsAiColumn.Width = columnWidth;
-
-        SettingsGeneralColumn.Margin = new Thickness(0, 0, hasTwoPrimaryColumns ? gap : 0, 20);
-        SettingsAiColumn.Margin = new Thickness(0, 0, 0, 16);
+        var hasTwoPrimaryColumns = availableWidth >= 900;
+        if (hasTwoPrimaryColumns)
+        {
+            SettingsLeftCol.Width = new GridLength(1, GridUnitType.Star);
+            SettingsGapCol.Width = new GridLength(20);
+            SettingsRightCol.Width = new GridLength(1, GridUnitType.Star);
+            Grid.SetRow(SettingsAiColumn, 0);
+            Grid.SetColumn(SettingsAiColumn, 2);
+            SettingsGeneralColumn.Margin = new Thickness(0, 0, 0, 16);
+            SettingsAiColumn.Margin = new Thickness(0, 0, 0, 16);
+        }
+        else
+        {
+            SettingsLeftCol.Width = new GridLength(1, GridUnitType.Star);
+            SettingsGapCol.Width = new GridLength(0);
+            SettingsRightCol.Width = new GridLength(0);
+            Grid.SetRow(SettingsAiColumn, 1);
+            Grid.SetColumn(SettingsAiColumn, 0);
+            SettingsGeneralColumn.Margin = new Thickness(0, 0, 0, 20);
+            SettingsAiColumn.Margin = new Thickness(0, 0, 0, 16);
+        }
     }
 
     private void ApiTokenBox_PasswordChanged(object sender, RoutedEventArgs e)
@@ -110,20 +120,18 @@ public partial class SettingsView : UserControl
         OpenUrl(OfficialSources.GitHubUrl);
     }
 
+    private void OpenReleases(object sender, RoutedEventArgs e)
+    {
+        OpenUrl(OfficialSources.ReleasesUrl);
+    }
+
     private void OpenBatteryTestCredit(object sender, RoutedEventArgs e)
     {
         OpenUrl("https://github.com/duyluandethuong/laptop_battery_test");
     }
 
-    private void OpenUrl(string url)
+    private static void OpenUrl(string url)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "[Settings] Failed to open URL: {Url}", url);
-        }
+        UrlHelper.OpenUrl(url);
     }
 }

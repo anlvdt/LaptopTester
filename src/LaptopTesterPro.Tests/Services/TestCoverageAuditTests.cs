@@ -28,7 +28,7 @@ public class TestCoverageAuditTests
             // Namespace placement alone does not make a DTO, record, profile,
             // or capability object a service. Audit actual service types only.
             .Where(t => t.Name.EndsWith("Service", StringComparison.Ordinal)
-                     && t.Name is not ("SmartDataService" or "HardwareInfoService"
+                     && t.Name is not ("SmartDataService"
                          or "GpuBenchmarkService" or "WorkloadSimulationService"
                          or "LocalizationAuditService"))
             .ToList();

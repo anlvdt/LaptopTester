@@ -10,16 +10,32 @@ public interface IHardwareMonitorProvider : IDisposable
 {
     bool IsAvailable { get; }
     T Execute<T>(Func<Computer, T> action, T fallback);
+    void UpdateHardware(IHardware hardware) => hardware?.Update();
 }
 
 public sealed class HardwareMonitorProvider : IHardwareMonitorProvider
 {
     public static HardwareMonitorProvider Shared { get; } = new();
 
+    private const long DefaultUpdateCooldownMs = 200;
+
     private readonly object _lock = new();
+    private readonly long _updateCooldownMs;
+    private readonly bool _ignorePolicyForTesting;
+    private readonly Dictionary<IHardware, long> _lastUpdateTicks = new(ReferenceEqualityComparer.Instance);
     private Computer? _computer;
     private bool _initAttempted;
     private bool _disposed;
+
+    public HardwareMonitorProvider() : this(DefaultUpdateCooldownMs, false)
+    {
+    }
+
+    internal HardwareMonitorProvider(long updateCooldownMs, bool ignorePolicyForTesting = false)
+    {
+        _updateCooldownMs = Math.Max(0, updateCooldownMs);
+        _ignorePolicyForTesting = ignorePolicyForTesting;
+    }
 
     public bool IsAvailable
     {
@@ -59,6 +75,29 @@ public sealed class HardwareMonitorProvider : IHardwareMonitorProvider
                 System.Diagnostics.Debug.WriteLine($"[HardwareMonitorProvider] Query failed: {ex.Message}");
                 return fallback;
             }
+        }
+    }
+
+    public void UpdateHardware(IHardware hardware)
+    {
+        if (hardware == null || _disposed || (!_ignorePolicyForTesting && !HardwareSensorPolicy.LegacyKernelSensorsEnabled))
+            return;
+
+        lock (_lock)
+        {
+            if (_disposed)
+                return;
+
+            var now = Environment.TickCount64;
+            if (_updateCooldownMs > 0 &&
+                _lastUpdateTicks.TryGetValue(hardware, out var lastTick) &&
+                now - lastTick < _updateCooldownMs)
+            {
+                return;
+            }
+
+            hardware.Update();
+            _lastUpdateTicks[hardware] = Environment.TickCount64;
         }
     }
 
@@ -106,6 +145,7 @@ public sealed class HardwareMonitorProvider : IHardwareMonitorProvider
                 System.Diagnostics.Debug.WriteLine($"[HardwareMonitorProvider] Close failed: {ex.Message}");
             }
             _computer = null;
+            _lastUpdateTicks.Clear();
         }
     }
 }

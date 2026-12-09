@@ -378,14 +378,4 @@ public class HardwareServiceTests
         ram.SlotCount.Should().Be(0);
         ram.Manufacturer.Should().Be("Virtual (VMware)");
     }
-
-    [Fact]
-    public void HwMemoryModuleInfo_SpeedFormatted_SuppressesZeroMHz()
-    {
-        var unknown = new HwMemoryModuleInfo { Speed = 0 };
-        var ddr5 = new HwMemoryModuleInfo { Speed = 5600 };
-
-        unknown.SpeedFormatted.Should().Be("N/A");
-        ddr5.SpeedFormatted.Should().Be("5600 MHz");
-    }
 }

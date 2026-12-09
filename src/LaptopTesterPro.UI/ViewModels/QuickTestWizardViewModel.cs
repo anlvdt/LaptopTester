@@ -25,6 +25,8 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
     private readonly IReportService? _reportService;
     private readonly ILocalizationService? _localization;
     private readonly ISettingsService? _settingsService;
+    private readonly IAppDataPathResolver _pathResolver;
+    private readonly IWinPeEnvironment _winPe;
     private readonly TestResultsStore _resultsStore;
     private readonly IQuickTestScoreEngine _scoreEngine;
     private CancellationTokenSource? _cts;
@@ -102,7 +104,9 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         IReportService? reportService = null,
         IKeyboardTestService? keyboardTestService = null,
         IQuickTestScoreEngine? scoreEngine = null,
-        ISettingsService? settingsService = null)
+        ISettingsService? settingsService = null,
+        IAppDataPathResolver? pathResolver = null,
+        IWinPeEnvironment? winPe = null)
     {
         _hardwareService = hardwareService;
         _batteryService = batteryService;
@@ -115,6 +119,8 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         _keyboardTestService = keyboardTestService;
         _localization = localization;
         _settingsService = settingsService;
+        _pathResolver = pathResolver ?? AppDataPathResolver.Current;
+        _winPe = winPe ?? WinPeEnvironment.Current;
         _resultsStore = TestResultsStore.Instance;
         _scoreEngine = scoreEngine ?? new QuickTestScoreEngine();
         StatusText = L("quickTest.ready");
@@ -278,7 +284,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         RamInfo = ram.Speed > 0
             ? $"{ramGb:F0} GB{ramType} {ram.Speed} MHz"
             : $"{ramGb:F0} GB{ramType}";
-        GpuName = gpus.FirstOrDefault()?.Name ?? "Unknown GPU";
+        GpuName = HardwareService.SelectPrimaryGpu(gpus)?.Name ?? "Unknown GPU";
 
         if (storages.Any())
         {
@@ -318,13 +324,33 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
                 if (drives.Any())
                 {
-                    var mainDrive = drives.FirstOrDefault(d => d.Letter == "C") ?? drives.First();
+                    var mainDrive = drives.FirstOrDefault(d =>
+                        string.Equals(d.Letter?.TrimEnd(':', '\\'), "C", StringComparison.OrdinalIgnoreCase))
+                        ?? drives.First();
                     var health = await _storageService.GetHealthInfoAsync(mainDrive.Letter);
-                    StorageHealth = health.HealthPercent;
-                    StorageHealthStatus = health.HealthPercent >= 80 ? L("quickTest.storage.good") : health.HealthPercent >= 50 ? L("quickTest.storage.average") : L("quickTest.storage.weak");
-                    StorageStatus = health.HealthPercent >= 80 ? "Passed" : health.HealthPercent >= 50 ? "Warning" : "Failed";
-                    StorageResult = $"{StorageType} - {StorageHealth}%";
-                    StatusText = $"{L("quickTest.storage.label")}: {StorageHealthStatus} ({StorageHealth}%)";
+                    var rawStatus = health.Status ?? string.Empty;
+                    var hasSmartMetrics = health.Temperature > 0 || health.PowerOnHours > 0;
+                    var smartUnavailable = rawStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
+                        || rawStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
+                        || rawStatus.Equals(L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase)
+                        || (health.HealthPercent <= 0 && !hasSmartMetrics);
+
+                    if (smartUnavailable)
+                    {
+                        StorageHealth = 0;
+                        StorageHealthStatus = L("quickTest.storage.cannotReadSmart");
+                        StorageStatus = "Warning";
+                        StorageResult = $"{StorageType} - {L("quickTest.storage.cannotReadSmart")}";
+                        StatusText = $"{L("quickTest.storage.label")}: {L("quickTest.storage.cannotReadSmart")}";
+                    }
+                    else
+                    {
+                        StorageHealth = health.HealthPercent;
+                        StorageHealthStatus = health.HealthPercent >= 80 ? L("quickTest.storage.good") : health.HealthPercent >= 50 ? L("quickTest.storage.average") : L("quickTest.storage.weak");
+                        StorageStatus = health.HealthPercent >= 80 ? "Passed" : health.HealthPercent >= 50 ? "Warning" : "Failed";
+                        StorageResult = $"{StorageType} - {StorageHealth}%";
+                        StatusText = $"{L("quickTest.storage.label")}: {StorageHealthStatus} ({StorageHealth}%)";
+                    }
                     await Task.Delay(1000, ct);
                 }
                 else
@@ -1053,7 +1079,8 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         {
             Filter = "PDF Files (*.pdf)|*.pdf",
             DefaultExt = ".pdf",
-            FileName = $"QuickTest_{DateTime.Now:yyyyMMdd_HHmmss}.pdf"
+            FileName = $"QuickTest_{DateTime.Now:yyyyMMdd_HHmmss}.pdf",
+            InitialDirectory = ResolveExportInitialDirectory()
         };
 
         if (dialog.ShowDialog() == true)
@@ -1063,14 +1090,15 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                 StatusText = L("quickTest.export.exportingPdf");
                 var session = CreateQuickTestSession();
                 await _reportService.GenerateQuickReportPdfAsync(session, dialog.FileName, false, maskSensitive);
-                StatusText = L("quickTest.export.pdfSuccess");
-                
-                // Open the file
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                if (_winPe.IsWinPe)
                 {
-                    FileName = dialog.FileName,
-                    UseShellExecute = true
-                });
+                    StatusText = string.Format(L("Report.SavedWinPeNoPreview"), dialog.FileName);
+                }
+                else
+                {
+                    StatusText = L("quickTest.export.pdfSuccess");
+                    TryOpenExportedFile(dialog.FileName);
+                }
             }
             catch (Exception ex)
             {
@@ -1090,7 +1118,8 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         {
             Filter = "HTML Files (*.html)|*.html",
             DefaultExt = ".html",
-            FileName = $"QuickTest_{DateTime.Now:yyyyMMdd_HHmmss}.html"
+            FileName = $"QuickTest_{DateTime.Now:yyyyMMdd_HHmmss}.html",
+            InitialDirectory = ResolveExportInitialDirectory()
         };
 
         if (dialog.ShowDialog() == true)
@@ -1100,19 +1129,56 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                 StatusText = L("quickTest.export.exportingHtml");
                 var session = CreateQuickTestSession();
                 await _reportService.GenerateQuickReportHtmlAsync(session, dialog.FileName, false, maskSensitive);
-                StatusText = L("quickTest.export.htmlSuccess");
-                
-                // Open the file
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                if (_winPe.IsWinPe)
                 {
-                    FileName = dialog.FileName,
-                    UseShellExecute = true
-                });
+                    StatusText = string.Format(L("Report.SavedWinPeNoPreview"), dialog.FileName);
+                }
+                else
+                {
+                    StatusText = L("quickTest.export.htmlSuccess");
+                    TryOpenExportedFile(dialog.FileName);
+                }
             }
             catch (Exception ex)
             {
                 StatusText = $"{L("quickTest.export.htmlError")}{ex.Message}";
             }
+        }
+    }
+
+    private string ResolveExportInitialDirectory()
+    {
+        if (_winPe.IsWinPe)
+        {
+            var peReports = _pathResolver.GetReportsDirectory();
+            if (!string.IsNullOrEmpty(peReports) && AppDataPathResolver.TryCreateDirectory(peReports))
+                return peReports;
+        }
+
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!string.IsNullOrWhiteSpace(desktop) && Directory.Exists(desktop))
+            return desktop;
+
+        var fallback = _pathResolver.GetReportsDirectory();
+        if (!string.IsNullOrEmpty(fallback) && AppDataPathResolver.TryCreateDirectory(fallback))
+            return fallback;
+
+        return Path.GetTempPath();
+    }
+
+    private static void TryOpenExportedFile(string path)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[QuickTest] Could not auto-open exported file {Path}", path);
         }
     }
 

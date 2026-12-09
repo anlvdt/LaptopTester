@@ -166,4 +166,7 @@ public class EvaluationService : IEvaluationService
 
     public static string GetVerdictColorCore(int score, bool hasFailedCritical, double completionRate = 100) =>
         VerdictBands.GetColorHex(score, hasFailedCritical, completionRate);
+
+    public static int ApplyCriticalFloorCap(int score, bool hasFailedCritical, bool hasPoorFloor = false) =>
+        VerdictBands.ApplyCriticalFloorCap(score, hasFailedCritical, hasPoorFloor);
 }

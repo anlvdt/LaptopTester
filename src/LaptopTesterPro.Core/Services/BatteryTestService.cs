@@ -86,7 +86,9 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var row = rows?.FirstOrDefault();
             if (row != null)
             {
-                _cachedFullChargeMWh = Convert.ToDouble(row.GetValueOrDefault("FullChargedCapacity") ?? 0);
+                var cap = SanitizeWmiCapacityMWh(row.GetValueOrDefault("FullChargedCapacity"));
+                if (cap > 0)
+                    _cachedFullChargeMWh = cap;
                 _lastFullChargeWmiUtc = DateTime.UtcNow;
                 return _cachedFullChargeMWh;
             }
@@ -115,7 +117,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var row = rows?.FirstOrDefault();
             if (row != null)
             {
-                _cachedDischargeW = Math.Abs(Convert.ToDouble(row.GetValueOrDefault("DischargeRate") ?? 0)) / 1000.0;
+                _cachedDischargeW = SanitizeWmiPowerW(row.GetValueOrDefault("DischargeRate"));
                 _lastDischargeWmiUtc = DateTime.UtcNow;
             }
         }
@@ -176,11 +178,11 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var win32 = (await win32Task.ConfigureAwait(false))?.FirstOrDefault();
             if (win32 != null)
             {
-                designCapacity = Convert.ToInt32(win32.GetValueOrDefault("DesignCapacity") ?? 0);
+                designCapacity = SanitizeWmiCapacityMWh(win32.GetValueOrDefault("DesignCapacity"));
                 // Never invent fullCharge = design (that fabricates 100% health)
-                fullChargeCapacity = Convert.ToInt32(win32.GetValueOrDefault("FullChargeCapacity") ?? 0);
+                fullChargeCapacity = SanitizeWmiCapacityMWh(win32.GetValueOrDefault("FullChargeCapacity"));
 
-                var chemistryCode = Convert.ToInt32(win32.GetValueOrDefault("Chemistry") ?? 0);
+                var chemistryCode = SanitizeWmiInt(win32.GetValueOrDefault("Chemistry"), maxValid: 100);
                 chemistry = chemistryCode switch
                 {
                     1 => "Other",
@@ -194,8 +196,8 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                     _ => "Unknown"
                 };
 
-                var estimatedRuntime = Convert.ToInt32(win32.GetValueOrDefault("EstimatedRunTime") ?? 0);
-                if (estimatedRuntime > 0 && estimatedRuntime < 71582788)
+                var estimatedRuntime = SanitizeWmiInt(win32.GetValueOrDefault("EstimatedRunTime"), maxValid: 71582787);
+                if (estimatedRuntime > 0)
                     runtime = TimeSpan.FromMinutes(estimatedRuntime);
 
                 if (chemistry is "Unknown" or "Other")
@@ -217,7 +219,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var staticRow = (await staticTask.ConfigureAwait(false))?.FirstOrDefault();
             if (staticRow != null)
             {
-                var staticDesign = Convert.ToInt32(staticRow.GetValueOrDefault("DesignedCapacity") ?? 0);
+                var staticDesign = SanitizeWmiCapacityMWh(staticRow.GetValueOrDefault("DesignedCapacity"));
                 if (staticDesign > 0)
                     designCapacity = staticDesign;
                 var staticMfg = staticRow.GetValueOrDefault("ManufactureName")?.ToString()?.Trim();
@@ -232,7 +234,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var fullRow = (await fullTask.ConfigureAwait(false))?.FirstOrDefault();
             if (fullRow != null)
             {
-                var wmiFull = Convert.ToInt32(fullRow.GetValueOrDefault("FullChargedCapacity") ?? 0);
+                var wmiFull = SanitizeWmiCapacityMWh(fullRow.GetValueOrDefault("FullChargedCapacity"));
                 if (wmiFull > 0)
                     fullChargeCapacity = wmiFull;
             }
@@ -240,14 +242,14 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var statusRow = (await statusTask.ConfigureAwait(false))?.FirstOrDefault();
             if (statusRow != null)
             {
-                voltage = Convert.ToDouble(statusRow.GetValueOrDefault("Voltage") ?? 0) / 1000.0;
-                currentRate = Math.Abs(Convert.ToDouble(statusRow.GetValueOrDefault("DischargeRate") ?? 0)) / 1000.0;
-                currentCharge = Convert.ToInt32(statusRow.GetValueOrDefault("RemainingCapacity") ?? 0);
+                voltage = SanitizeWmiVoltageV(statusRow.GetValueOrDefault("Voltage"));
+                currentRate = SanitizeWmiPowerW(statusRow.GetValueOrDefault("DischargeRate"));
+                currentCharge = SanitizeWmiCapacityMWh(statusRow.GetValueOrDefault("RemainingCapacity"));
             }
 
             var cycleRow = (await cycleTask.ConfigureAwait(false))?.FirstOrDefault();
             if (cycleRow != null)
-                cycleCount = Convert.ToInt32(cycleRow.GetValueOrDefault("CycleCount") ?? 0);
+                cycleCount = SanitizeWmiCycleCount(cycleRow.GetValueOrDefault("CycleCount"));
 
             // Calculate health — never invent 100% when design capacity is missing
             double health = BatteryHealthMath.ComputePercent(designCapacity, fullChargeCapacity);
@@ -286,9 +288,9 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                     : mfgWarning;
             }
 
-            // === ABNORMAL BATTERY STATE DETECTION (0% stuck on AC or critically low voltage < 8.5V) ===
+            // === ABNORMAL BATTERY STATE DETECTION (0% stuck on AC or critically low voltage < 6.0V) ===
             var chargeKnownEarly = BatteryHealthMath.IsKnownChargePercent(chargePercent);
-            if (voltage > 0 && voltage < 8.5)
+            if (voltage > 0 && voltage < 6.0)
             {
                 var lowVoltWarning = string.Format(_localization.Get("battery.abnormalLowVoltage"), voltage);
                 batteryOriginWarning = batteryOriginWarning != null
@@ -321,8 +323,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                 double chargeRateW = 0;
                 if (statusRow != null)
                 {
-                    var rate = Convert.ToDouble(statusRow.GetValueOrDefault("ChargeRate") ?? 0);
-                    if (rate > 0) chargeRateW = rate / 1000.0;
+                    chargeRateW = SanitizeWmiPowerW(statusRow.GetValueOrDefault("ChargeRate"));
                 }
 
                 if (chargeRateW > 0 && fullChargeCapacity > 0)
@@ -716,10 +717,93 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
     /// <summary>
     /// Returns true when battery telemetry indicates a severely abnormal/failed battery pack:
-    /// stuck at 0% charge while plugged into AC power, or pack voltage below 8.5V.
+    /// stuck at 0% charge while plugged into AC power, or pack voltage below 6.0V
+    /// (supports healthy 2-cell 7.4V/7.6V ultrabook batteries).
     /// </summary>
     public static bool IsAbnormalBatteryState(int chargePercent, bool isOnAcPower, double voltageV) =>
-        (isOnAcPower && chargePercent == 0) || (voltageV > 0 && voltageV < 8.5);
+        (isOnAcPower && chargePercent == 0) || (voltageV > 0 && voltageV < 6.0);
+
+    internal static int SanitizeWmiCapacityMWh(object? raw)
+    {
+        if (!TryReadUInt64(raw, out var val)) return 0;
+        if (val == uint.MaxValue || val > 1_000_000UL) return 0; // 0xFFFFFFFF sentinel or >1000 Wh
+        return (int)val;
+    }
+
+    internal static int SanitizeWmiCycleCount(object? raw)
+    {
+        if (!TryReadUInt64(raw, out var val)) return 0;
+        if (val == uint.MaxValue || val == ushort.MaxValue || val > 50_000UL) return 0;
+        return (int)val;
+    }
+
+    internal static double SanitizeWmiVoltageV(object? raw)
+    {
+        if (!TryReadUInt64(raw, out var val)) return 0.0;
+        if (val == uint.MaxValue || val == ushort.MaxValue || val > 35_000UL) return 0.0; // >35V impossible for laptop pack
+        return val / 1000.0;
+    }
+
+    internal static double SanitizeWmiPowerW(object? raw)
+    {
+        if (raw == null) return 0.0;
+        try
+        {
+            // Some battery drivers report signed negative discharge rate; handle uint sentinels first
+            if (raw is uint u32)
+            {
+                if (u32 == uint.MaxValue || u32 > 500_000u) return 0.0;
+                return u32 / 1000.0;
+            }
+            if (raw is ulong u64)
+            {
+                if (u64 == uint.MaxValue || u64 > 500_000UL) return 0.0;
+                return u64 / 1000.0;
+            }
+            var d = Convert.ToDouble(raw);
+            if (double.IsNaN(d) || double.IsInfinity(d)) return 0.0;
+            var abs = Math.Abs(d);
+            if (abs >= uint.MaxValue || abs > 500_000.0) return 0.0; // Guard 0xFFFFFFFF / >500W MW spikes
+            return abs / 1000.0;
+        }
+        catch
+        {
+            return 0.0;
+        }
+    }
+
+    internal static int SanitizeWmiInt(object? raw, int maxValid)
+    {
+        if (!TryReadUInt64(raw, out var val)) return 0;
+        if (val == uint.MaxValue || val > (ulong)maxValid) return 0;
+        return (int)val;
+    }
+
+    private static bool TryReadUInt64(object? raw, out ulong value)
+    {
+        value = 0;
+        if (raw == null) return false;
+        try
+        {
+            switch (raw)
+            {
+                case uint u32: value = u32; return true;
+                case ushort u16: value = u16; return true;
+                case byte u8: value = u8; return true;
+                case ulong u64: value = u64; return true;
+                case int i32 when i32 >= 0: value = (ulong)i32; return true;
+                case long i64 when i64 >= 0: value = (ulong)i64; return true;
+                case short i16 when i16 >= 0: value = (ulong)i16; return true;
+                default:
+                    var s = raw.ToString()?.Trim();
+                    return ulong.TryParse(s, out value);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private static int ParseInt(string? value)
     {

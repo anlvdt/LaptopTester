@@ -8,7 +8,10 @@ namespace LaptopTesterPro.Core.Services;
 public interface ISettingsService
 {
     AppSettings Settings { get; }
+    bool HasUnreadableDpapiTokens => false;
     void Save();
+    void SaveDebounced(int delayMs = 400) => Save();
+    void Flush() { }
     void Load();
     void RefreshFromEnvironment();
     event EventHandler? SettingsChanged;
@@ -107,22 +110,36 @@ public class AppSettings
         ?? CloudflareApiToken;
 }
 
-public class SettingsService : ISettingsService
+public class SettingsService : ISettingsService, IDisposable
 {
     /// <summary>Prefix marking DPAPI-protected token values on disk.</summary>
     internal const string DpapiPrefix = "dpapi:";
 
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    private readonly IAppDataPathResolver _pathResolver;
     private readonly string _settingsPath;
     private readonly object _saveLock = new();
+    private readonly object _timerLock = new();
+    private string? _preservedDpapiToken;
+    private Timer? _debounceTimer;
+    private bool _hasPendingSave;
+    private bool _disposed;
+
     public AppSettings Settings { get; private set; } = new();
+    public bool HasUnreadableDpapiTokens { get; private set; }
     public event EventHandler? SettingsChanged;
 
-    public SettingsService()
+    public SettingsService(IAppDataPathResolver? pathResolver = null)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var appFolder = Path.Combine(appData, "LaptopTesterPro");
-        Directory.CreateDirectory(appFolder);
-        _settingsPath = Path.Combine(appFolder, "settings.json");
+        _pathResolver = pathResolver ?? AppDataPathResolver.Current;
+        _settingsPath = _pathResolver.GetSettingsFilePath();
+        if (!string.IsNullOrEmpty(_settingsPath) && !_pathResolver.IsReadOnlyMode)
+        {
+            var dir = Path.GetDirectoryName(_settingsPath);
+            if (!string.IsNullOrEmpty(dir))
+                AppDataPathResolver.TryCreateDirectory(dir);
+        }
         Load();
         
         // Auto-populate from environment if settings are empty
@@ -134,26 +151,96 @@ public class SettingsService : ISettingsService
         var saved = false;
         lock (_saveLock)
         {
-            try
+            lock (_timerLock)
             {
-                var protectedToken = ProtectToken(Settings.CloudflareApiToken);
-                if (!string.IsNullOrEmpty(Settings.CloudflareApiToken) &&
-                    !protectedToken.StartsWith(DpapiPrefix, StringComparison.Ordinal))
+                _hasPendingSave = false;
+                try { _debounceTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { /* ignore */ }
+            }
+
+            saved = SaveLocked();
+        }
+
+        if (saved)
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool SaveLocked()
+    {
+        if (string.IsNullOrEmpty(_settingsPath))
+            return false;
+
+        try
+        {
+            string protectedToken;
+            if (!string.IsNullOrEmpty(Settings.CloudflareApiToken))
+            {
+                _preservedDpapiToken = null;
+                HasUnreadableDpapiTokens = false;
+                protectedToken = ProtectToken(Settings.CloudflareApiToken);
+                if (!protectedToken.StartsWith(DpapiPrefix, StringComparison.Ordinal))
                 {
                     System.Diagnostics.Debug.WriteLine("[SettingsService] DPAPI unavailable; refusing to write plaintext API key to disk.");
                     protectedToken = string.Empty;
                 }
-                var diskSnapshot = Settings.CreateDiskCopy(protectedToken);
-                var json = JsonSerializer.Serialize(diskSnapshot, new JsonSerializerOptions { WriteIndented = true });
-                var tempPath = _settingsPath + ".tmp";
-                File.WriteAllText(tempPath, json);
-                File.Move(tempPath, _settingsPath, overwrite: true);
-                saved = true;
             }
-            catch (Exception ex)
+            else if (!string.IsNullOrEmpty(_preservedDpapiToken))
             {
-                System.Diagnostics.Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}");
+                // Preserve DPAPI-protected token from another PC/OS untouched instead of wiping it.
+                protectedToken = _preservedDpapiToken;
             }
+            else
+            {
+                protectedToken = string.Empty;
+            }
+
+            var dir = Path.GetDirectoryName(_settingsPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            var diskSnapshot = Settings.CreateDiskCopy(protectedToken);
+            var json = JsonSerializer.Serialize(diskSnapshot, JsonOptions);
+            var tempPath = _settingsPath + ".tmp";
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _settingsPath, overwrite: true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    public void SaveDebounced(int delayMs = 400)
+    {
+        lock (_timerLock)
+        {
+            if (_disposed) return;
+            _hasPendingSave = true;
+            var due = Math.Max(10, delayMs);
+            if (_debounceTimer == null)
+                _debounceTimer = new Timer(_ => Flush(), null, due, Timeout.Infinite);
+            else
+                _debounceTimer.Change(due, Timeout.Infinite);
+        }
+    }
+
+    public void Flush()
+    {
+        var saved = false;
+        lock (_saveLock)
+        {
+            bool shouldSave;
+            lock (_timerLock)
+            {
+                if (_disposed) return;
+                shouldSave = _hasPendingSave;
+                _hasPendingSave = false;
+                try { _debounceTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { /* ignore */ }
+            }
+
+            if (shouldSave)
+                saved = SaveLocked();
         }
 
         if (saved)
@@ -166,19 +253,76 @@ public class SettingsService : ISettingsService
         {
             try
             {
-                if (File.Exists(_settingsPath))
+                if (!string.IsNullOrEmpty(_settingsPath) && File.Exists(_settingsPath))
                 {
                     var json = File.ReadAllText(_settingsPath);
                     Settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
-                    Settings.CloudflareApiToken = UnprotectToken(Settings.CloudflareApiToken);
+                    var rawToken = Settings.CloudflareApiToken;
+                    var unprotected = UnprotectToken(rawToken);
+                    if (!string.IsNullOrEmpty(rawToken)
+                        && rawToken.StartsWith(DpapiPrefix, StringComparison.Ordinal)
+                        && string.Equals(unprotected, rawToken, StringComparison.Ordinal))
+                    {
+                        _preservedDpapiToken = rawToken;
+                        HasUnreadableDpapiTokens = true;
+                        Settings.CloudflareApiToken = string.Empty;
+                    }
+                    else
+                    {
+                        _preservedDpapiToken = null;
+                        HasUnreadableDpapiTokens = false;
+                        Settings.CloudflareApiToken = unprotected;
+                    }
                 }
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[SettingsService] Load failed: {ex.Message}");
                 Settings = new AppSettings();
+                _preservedDpapiToken = null;
+                HasUnreadableDpapiTokens = false;
             }
         }
+    }
+
+    public void Dispose()
+    {
+        Timer? timerToDispose;
+        bool shouldSave;
+        lock (_timerLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            shouldSave = _hasPendingSave;
+            _hasPendingSave = false;
+            timerToDispose = _debounceTimer;
+            _debounceTimer = null;
+        }
+
+        // Wait outside _saveLock so any in-flight timer callback inside Flush() finishes cleanly
+        // without deadlocking and cannot still be writing after Dispose() returns.
+        if (timerToDispose != null)
+        {
+            using var timerStopped = new ManualResetEvent(false);
+            try
+            {
+                if (timerToDispose.Dispose(timerStopped))
+                    timerStopped.WaitOne(TimeSpan.FromSeconds(5));
+            }
+            catch { /* ignore */ }
+        }
+
+        var saved = false;
+        lock (_saveLock)
+        {
+            if (shouldSave)
+                saved = SaveLocked();
+        }
+
+        if (saved)
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+
+        GC.SuppressFinalize(this);
     }
     
     /// <summary>
@@ -266,6 +410,8 @@ public class SettingsService : ISettingsService
 
     /// <summary>
     /// Decrypt a DPAPI-protected token. Plaintext (pre-migration) values pass through unchanged.
+    /// If decryption fails (e.g. WinPE or another PC/user account), return the raw dpapi:... value
+    /// untouched so callers never silently overwrite or wipe encrypted API keys.
     /// </summary>
     internal static string UnprotectToken(string stored)
     {
@@ -283,8 +429,8 @@ public class SettingsService : ISettingsService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] DPAPI unprotect failed: {ex.Message}");
-            return string.Empty;
+            System.Diagnostics.Debug.WriteLine($"[SettingsService] DPAPI unprotect failed (preserving raw token): {ex.Message}");
+            return stored;
         }
     }
 }

@@ -59,8 +59,8 @@
                             <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding BuyUsedTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"/>
-                            <TextBlock Text="{Binding BuyUsedDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
+                            <TextBlock Text="{Binding BuyUsedTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding BuyUsedDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal">
                                 <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding BuyUsedTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
@@ -87,8 +87,8 @@
                             <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding PeriodicTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"/>
-                            <TextBlock Text="{Binding PeriodicDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
+                            <TextBlock Text="{Binding PeriodicTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding PeriodicDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal">
                                 <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding PeriodicTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
@@ -97,7 +97,7 @@
                                     <TextBlock Text="{Binding PeriodicTests}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding PeriodicFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/>
+                            <TextBlock Text="{Binding PeriodicFlow}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                         <Button Grid.Column="2" Content="{Binding StartBtn}" Style="{DynamicResource PrimaryButton}" Command="{Binding StartWorkflowCommand}" CommandParameter="{x:Static models:WorkflowType.PeriodicMaintenance}" VerticalAlignment="Center" MinWidth="100" MinHeight="44" Padding="16,8"
                                 AutomationProperties.Name="{Binding PeriodicTitle}"
@@ -115,8 +115,8 @@
                             <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding FullTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"/>
-                            <TextBlock Text="{Binding FullDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
+                            <TextBlock Text="{Binding FullTitle}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding FullDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal">
                                 <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding FullTime}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>

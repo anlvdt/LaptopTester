@@ -45,7 +45,10 @@
                         ToolTip="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.Name="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.AutomationId="ShellBackButton">
-                    <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    <Path Data="M 7,1 L 1,7 L 7,13 M 1,7 H 14"
+                          Stroke="{DynamicResource TextMuted}" StrokeThickness="1.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
                 </Button>
 
                 <!-- Logo (vector) + brand name with version -->
@@ -124,13 +127,42 @@
                     <Button Command="{Binding OpenCommandPaletteCommand}" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36"
                             ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}" Margin="0,0,2,0"
                             AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}" AutomationProperties.AutomationId="ShellCommandPalette">
-                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <Path Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1 Z M 10.5,10.5 L 15,15"
+                              Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
-                    <Button Click="SettingsButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.SettingsTooltip}" Margin="0,0,4,0" AutomationProperties.Name="{DynamicResource MainWindow.SettingsTooltip}" AutomationProperties.AutomationId="ShellSettings">
-                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    <Button Click="SettingsButton_Click" Tag="{Binding IsSettings, Mode=OneWay}" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.SettingsTooltip}" Margin="0,0,4,0" AutomationProperties.Name="{DynamicResource MainWindow.SettingsTooltip}" AutomationProperties.AutomationId="ShellSettings">
+                        <Border CornerRadius="4" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" IsHitTestVisible="False">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSettings}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Path Data="M 8,5.2 A 2.8,2.8 0 1 0 8,10.8 A 2.8,2.8 0 1 0 8,5.2 Z M 8,1 V 3 M 8,13 V 15 M 1,8 H 3 M 13,8 H 15 M 3.05,3.05 L 4.46,4.46 M 11.54,11.54 L 12.95,12.95 M 12.95,3.05 L 11.54,4.46 M 4.46,11.54 L 3.05,12.95"
+                                  StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Stroke" Value="{DynamicResource TextMuted}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSettings}" Value="True">
+                                                <Setter Property="Stroke" Value="{DynamicResource TextOnAccent}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Border>
                     </Button>
                     <Button Click="MinimizeButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.AutomationId="ShellMinimize">
-                        <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <Path Data="M 1,7 H 13" Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="14" Height="14" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
                     <Button x:Name="MaximizeBtn" Click="MaximizeButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.AutomationId="ShellMaximize">
                         <Grid Width="19" Height="19" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
@@ -160,7 +192,10 @@
                         </Grid>
                     </Button>
                     <Button x:Name="CloseBtn" Click="CloseButton_Click" Style="{DynamicResource TitleBarCloseButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.AutomationId="ShellClose">
-                        <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <Path Data="M 1,1 L 12,12 M 12,1 L 1,12"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="13" Height="13" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -184,8 +219,9 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                   Foreground="{DynamicResource InfoLight}" VerticalAlignment="Top" Margin="0,1,8,0"/>
+                        <Path Data="M 8,1 A 7,7 0 1 0 8,15 A 7,7 0 1 0 8,1 Z M 8,7 V 11.5 M 8,4.5 V 4.8"
+                              Stroke="{DynamicResource InfoLight}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="16" Height="16" VerticalAlignment="Top" Margin="0,1,8,0" IsHitTestVisible="False"/>
                         <TextBlock Grid.Column="1" Text="{Binding PageUsageHint}"
                                    Style="{DynamicResource PageUsageText}"
                                    ToolTip="{Binding PageUsageHint}"/>
@@ -195,8 +231,9 @@
                                 ToolTip="{DynamicResource PageUsage.Dismiss}"
                                 AutomationProperties.Name="{DynamicResource PageUsage.Dismiss}"
                                 AutomationProperties.AutomationId="PageUsageDismissButton">
-                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                       Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <Path Data="M 1,1 L 10,10 M 10,1 L 1,10"
+                                  Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                         </Button>
                     </Grid>
                 </Border>
@@ -258,8 +295,42 @@
                                TextTrimming="CharacterEllipsis" MaxWidth="420"
                                AutomationProperties.AutomationId="ShellBreadcrumb"/>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,3" Margin="0,0,10,0"
+                            AutomationProperties.Name="{DynamicResource Attribution.ByAuthor}"
+                            AutomationProperties.AutomationId="StatusAttributionChip">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Attribution.ByAuthor}" Style="{DynamicResource StatusBarText}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="·" Style="{DynamicResource StatusBarText}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.6"/>
+                            <Button Click="StatusGitHub_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="2,0" Margin="0,0,6,0"
+                                    ToolTip="{DynamicResource Attribution.GitHub}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
+                                    AutomationProperties.AutomationId="StatusGitHubLink"
+                                    FocusVisualStyle="{DynamicResource FocusVisual}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="{DynamicResource Attribution.GitHub}" Style="{DynamicResource StatusBarText}"
+                                           Foreground="{DynamicResource AccentLight}" TextDecorations="Underline" IsHitTestVisible="False"/>
+                            </Button>
+                            <Button Click="StatusFacebook_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="2,0"
+                                    ToolTip="{DynamicResource Attribution.Facebook}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                    AutomationProperties.AutomationId="StatusFacebookLink"
+                                    FocusVisualStyle="{DynamicResource FocusVisual}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="{DynamicResource Attribution.Facebook}" Style="{DynamicResource StatusBarText}"
+                                           Foreground="{DynamicResource AccentLight}" TextDecorations="Underline" IsHitTestVisible="False"/>
+                            </Button>
+                        </StackPanel>
+                    </Border>
                     <Button Background="{DynamicResource Surface}" Padding="8,3" Margin="0,0,10,0"
                             Command="{Binding OpenCommandPaletteCommand}"
                             ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}"
@@ -306,8 +377,9 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Path Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1 Z M 10.5,10.5 L 15,15"
+                              Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False"/>
                         <TextBox x:Name="CommandPaletteSearchBox" Grid.Column="1"
                                  Text="{Binding CommandPaletteQuery, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{DynamicResource CommandPaletteSearchBox}"
@@ -340,8 +412,9 @@
                                 ToolTip="{DynamicResource Btn.Close}"
                                 AutomationProperties.Name="{DynamicResource Btn.Close}"
                                 AutomationProperties.AutomationId="CommandPaletteCloseButton">
-                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                       Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <Path Data="M 1,1 L 10,10 M 10,1 L 1,10"
+                                  Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                         </Button>
                     </Grid>
                     <ListBox Grid.Row="1" x:Name="CommandPaletteList"
@@ -384,8 +457,9 @@
                             Visibility="{Binding FilteredCommands.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=inverse}"
                             Padding="16,28">
                         <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource PageTitleFontSize}"
-                                       Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                            <Path Data="M 10,2 A 8,8 0 1 0 10,18 A 8,8 0 1 0 10,2 Z M 16,16 L 22,22"
+                                  Stroke="{DynamicResource TextMuted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="24" Height="24" HorizontalAlignment="Center" Margin="0,0,0,8" IsHitTestVisible="False"/>
                             <TextBlock Text="{DynamicResource MainWindow.CommandPaletteEmpty}"
                                        Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"
                                        TextAlignment="Center" TextWrapping="Wrap"/>

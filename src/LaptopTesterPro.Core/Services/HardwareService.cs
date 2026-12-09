@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using LaptopTesterPro.Core.Models;
+using Microsoft.Win32;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -160,8 +161,49 @@ public class HardwareService : IHardwareService
             Model: commercialModel,
             SerialNumber: GetValue(bios, "SerialNumber") ?? "Unknown",
             BiosVersion: GetValue(bios, "SMBIOSBIOSVersion") ?? "Unknown",
-            OsVersion: Environment.OSVersion.ToString()
+            OsVersion: GetFriendlyOsName()
         );
+    }
+
+    /// <summary>
+    /// Reads a human-friendly Windows product name (for example "Windows 11 Pro") from the registry
+    /// without extra WMI queries, falling back safely to <see cref="Environment.OSVersion"/>.
+    /// </summary>
+    public static string GetFriendlyOsName()
+    {
+        string? productName = null;
+        string? currentBuild = null;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+                productName = key?.GetValue("ProductName")?.ToString();
+                currentBuild = key?.GetValue("CurrentBuildNumber")?.ToString()
+                               ?? key?.GetValue("CurrentBuild")?.ToString();
+            }
+        }
+        catch
+        {
+            // Non-Windows or restricted registry access falls back below.
+        }
+
+        return FormatFriendlyOsName(productName, currentBuild, Environment.OSVersion.ToString());
+    }
+
+    public static string FormatFriendlyOsName(string? productName, string? currentBuild, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(productName))
+            return fallback;
+
+        var clean = productName.Replace("Microsoft ", "", StringComparison.OrdinalIgnoreCase).Trim();
+        if (int.TryParse(currentBuild?.Trim(), out var build) && build >= 22000 &&
+            clean.Contains("Windows 10", StringComparison.OrdinalIgnoreCase))
+        {
+            clean = Regex.Replace(clean, @"Windows\s+10", "Windows 11", RegexOptions.IgnoreCase);
+        }
+
+        return string.IsNullOrWhiteSpace(clean) ? fallback : clean;
     }
 
     private void DetectVirtualMachine(string manufacturer, string model)
@@ -540,13 +582,28 @@ public class HardwareService : IHardwareService
         foreach (var gpu in gpuItems)
         {
             var name = GetValue(gpu, "Name") ?? "Unknown";
-            if (name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("Basic Render", StringComparison.OrdinalIgnoreCase))
-                continue;
-
             var manufacturer = GetValue(gpu, "AdapterCompatibility") ?? "Unknown";
             var driver = GetValue(gpu, "DriverVersion") ?? "Unknown";
+            var pnpDeviceId = GetValue(gpu, "PNPDeviceID") ?? "";
             long wmiVram = Convert.ToInt64(gpu.GetValueOrDefault("AdapterRAM") ?? 0);
+
+            if (IsBasicDisplayAdapterName(name))
+            {
+                var resolved = !string.IsNullOrWhiteSpace(pnpDeviceId)
+                    ? PciIdDatabase.ResolveHardwareId(pnpDeviceId)
+                    : null;
+                if (string.IsNullOrWhiteSpace(resolved))
+                    continue;
+
+                name = resolved;
+                if (string.IsNullOrWhiteSpace(manufacturer) ||
+                    manufacturer.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ||
+                    manufacturer.Contains("Standard display", StringComparison.OrdinalIgnoreCase) ||
+                    manufacturer.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
+                {
+                    manufacturer = InferGpuManufacturer(pnpDeviceId, resolved);
+                }
+            }
 
             // Prefer registry QWORD when present and larger / when WMI hits classic 4GB ceiling
             long vram = ResolveDedicatedVram(name, wmiVram, regVramByDesc);
@@ -555,6 +612,84 @@ public class HardwareService : IHardwareService
         }
 
         return gpus;
+    }
+
+    public static GpuInfo? SelectPrimaryGpu(IReadOnlyList<GpuInfo>? gpus)
+    {
+        if (gpus == null || gpus.Count == 0)
+            return null;
+
+        GpuInfo? best = null;
+        int bestRank = int.MinValue;
+        long bestVram = -1;
+
+        foreach (var gpu in gpus)
+        {
+            int rank = GetGpuSelectionRank(gpu);
+            if (rank > bestRank || (rank == bestRank && gpu.VideoMemory > bestVram))
+            {
+                best = gpu;
+                bestRank = rank;
+                bestVram = gpu.VideoMemory;
+            }
+        }
+
+        return best;
+    }
+
+    private static bool IsBasicDisplayAdapterName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) &&
+        (name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) ||
+         name.Contains("Basic Render", StringComparison.OrdinalIgnoreCase));
+
+    private static string InferGpuManufacturer(string pnpDeviceId, string resolvedName)
+    {
+        var upperPnp = pnpDeviceId.ToUpperInvariant();
+        if (upperPnp.Contains("VEN_10DE") || resolvedName.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
+            return "NVIDIA";
+        if (upperPnp.Contains("VEN_1002") || upperPnp.Contains("VEN_1022") ||
+            resolvedName.Contains("AMD", StringComparison.OrdinalIgnoreCase) ||
+            resolvedName.Contains("ATI", StringComparison.OrdinalIgnoreCase))
+            return "AMD";
+        if (upperPnp.Contains("VEN_8086") || resolvedName.Contains("Intel", StringComparison.OrdinalIgnoreCase))
+            return "Intel";
+        return "Unknown";
+    }
+
+    private static int GetGpuSelectionRank(GpuInfo gpu)
+    {
+        var name = gpu.Name ?? "";
+        var mfg = gpu.Manufacturer ?? "";
+
+        if (string.IsNullOrWhiteSpace(name) || IsBasicDisplayAdapterName(name) ||
+            name.Contains("Standard VGA", StringComparison.OrdinalIgnoreCase))
+            return -1000;
+
+        if (name.Contains("VMware", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("VirtualBox", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("QEMU", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Parallels", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Red Hat", StringComparison.OrdinalIgnoreCase))
+            return 10;
+
+        // Discrete NVIDIA GPU
+        if (mfg.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(name, @"\b(?:GeForce|RTX|GTX|Quadro|Tesla|MX\d{3}|T\d{3,4})\b", RegexOptions.IgnoreCase))
+            return 1000;
+
+        // Discrete Intel Arc (A-series / B-series / Pro), distinct from integrated "Intel(R) Arc(TM) Graphics" / "130V" / "140V"
+        if (Regex.IsMatch(name, @"\bArc\s+(?:[AB]\d{3}M?|Pro\b)", RegexOptions.IgnoreCase))
+            return 1000;
+
+        // Discrete AMD Radeon (RX, Pro, FirePro, or discrete 6000M/7000M/7000S)
+        if (Regex.IsMatch(name, @"\b(?:Radeon\s+(?:RX|Pro|HD\s*\d{4}M?)|FirePro|RX\s*\d{4}[MSX]?)\b", RegexOptions.IgnoreCase) ||
+            Regex.IsMatch(name, @"\bRadeon\b.*\b\d{4}[MS]\b", RegexOptions.IgnoreCase))
+            return 1000;
+
+        // Integrated Intel / AMD APU / Apple / Qualcomm
+        return 100;
     }
 
     /// <summary>
@@ -857,7 +992,7 @@ public class HardwareService : IHardwareService
         var battery = (await batteryTask)?.FirstOrDefault();
         if (battery == null) return null;
 
-        int currentCharge = Convert.ToInt32(battery.GetValueOrDefault("EstimatedChargeRemaining") ?? 0);
+        int currentCharge = BatteryTestService.SanitizeWmiInt(battery.GetValueOrDefault("EstimatedChargeRemaining"), maxValid: 100);
         string status = GetValue(battery, "Status") ?? "Unknown";
 
         int designCapacity = 0;
@@ -866,21 +1001,21 @@ public class HardwareService : IHardwareService
 
         var designObj = (await designTask)?.FirstOrDefault();
         if (designObj != null)
-            designCapacity = Convert.ToInt32(designObj.GetValueOrDefault("DesignedCapacity") ?? 0);
+            designCapacity = BatteryTestService.SanitizeWmiCapacityMWh(designObj.GetValueOrDefault("DesignedCapacity"));
 
         var fullObj = (await fullTask)?.FirstOrDefault();
         if (fullObj != null)
-            fullCharge = Convert.ToInt32(fullObj.GetValueOrDefault("FullChargedCapacity") ?? 0);
+            fullCharge = BatteryTestService.SanitizeWmiCapacityMWh(fullObj.GetValueOrDefault("FullChargedCapacity"));
 
         var cycleObj = (await cycleTask)?.FirstOrDefault();
         if (cycleObj != null)
-            cycleCount = Convert.ToInt32(cycleObj.GetValueOrDefault("CycleCount") ?? 0);
+            cycleCount = BatteryTestService.SanitizeWmiCycleCount(cycleObj.GetValueOrDefault("CycleCount"));
 
         // Fallback to Win32_Battery values if root/WMI failed
         if (designCapacity == 0)
-            designCapacity = Convert.ToInt32(battery.GetValueOrDefault("DesignCapacity") ?? 0);
+            designCapacity = BatteryTestService.SanitizeWmiCapacityMWh(battery.GetValueOrDefault("DesignCapacity"));
         if (fullCharge == 0)
-            fullCharge = Convert.ToInt32(battery.GetValueOrDefault("FullChargeCapacity") ?? 0);
+            fullCharge = BatteryTestService.SanitizeWmiCapacityMWh(battery.GetValueOrDefault("FullChargeCapacity"));
         // designCapacity == 0 or fullCharge == 0 → unknown health (never invent 100%)
         double health = BatteryHealthMath.ComputePercent(designCapacity, fullCharge);
 

@@ -36,7 +36,7 @@ public partial class HardwareViewModel : ObservableObject
                 : (ramSpeed >= 4800 ? "DDR5" : "DDR4");
             
             // GPU details
-            var gpu = Report.Gpus?.FirstOrDefault();
+            var gpu = HardwareService.SelectPrimaryGpu(Report.Gpus);
             var gpuName = gpu?.Name ?? "Integrated";
             var gpuVramGB = (gpu?.VideoMemory ?? 0) / 1024.0 / 1024.0 / 1024.0;
             
@@ -122,125 +122,16 @@ public partial class HardwareViewModel : ObservableObject
         }
     }
 
-    private List<AiAdviceSection> ParseAiSections(string rawResponse)
+    private static List<AiAdviceSection> ParseAiSections(string rawResponse)
     {
-        var sections = new List<AiAdviceSection>();
-        if (string.IsNullOrWhiteSpace(rawResponse)) return sections;
-
-        // Define section patterns with their icons and colors (using Segoe MDL2 Assets)
-        // Support multiple formats: [SECTION], ★ SECTION, **SECTION**, SECTION:
-        var sectionPatterns = new Dictionary<string, (string Icon, string Title, string Color)>
-        {
-            // Format: [SECTION] hoặc ★ SECTION
-            { "NHẬN XÉT TỔNG THỂ", ("\uE735", "NHẬN XÉT TỔNG THỂ", "Warning") },
-            { "NHAN XET TONG THE", ("\uE735", "NHẬN XÉT TỔNG THỂ", "Warning") },
-            { "HIỆU NĂNG THỰC TẾ", ("\uE9D9", "HIỆU NĂNG THỰC TẾ", "Info") },
-            { "HIEU NANG THUC TE", ("\uE9D9", "HIỆU NĂNG THỰC TẾ", "Info") },
-            { "MỤC ĐÍCH SỬ DỤNG", ("\uE821", "MỤC ĐÍCH SỬ DỤNG", "Info") },
-            { "MUC DICH SU DUNG", ("\uE821", "MỤC ĐÍCH SỬ DỤNG", "Info") },
-            { "ƯU ĐIỂM CHI TIẾT", ("\uE73E", "ƯU ĐIỂM CHI TIẾT", "Success") },
-            { "UU DIEM CHI TIET", ("\uE73E", "ƯU ĐIỂM CHI TIẾT", "Success") },
-            { "ƯU ĐIỂM", ("\uE73E", "ƯU ĐIỂM", "Success") },
-            { "UU DIEM", ("\uE73E", "ƯU ĐIỂM", "Success") },
-            { "HẠN CHẾ & LƯU Ý", ("\uE7BA", "HẠN CHẾ & LƯU Ý", "Warning") },
-            { "HAN CHE & LUU Y", ("\uE7BA", "HẠN CHẾ & LƯU Ý", "Warning") },
-            { "HẠN CHẾ", ("\uE7BA", "HẠN CHẾ", "Warning") },
-            { "HAN CHE", ("\uE7BA", "HẠN CHẾ", "Warning") },
-            { "CHI PHÍ ƯỚC TÍNH", ("\uE8C7", "CHI PHÍ ƯỚC TÍNH", "Info") },
-            { "CHI PHI UOC TINH", ("\uE8C7", "CHI PHÍ ƯỚC TÍNH", "Info") },
-            { "GIÁ TRỊ ƯỚC TÍNH", ("\uE8C7", "GIÁ TRỊ ƯỚC TÍNH", "Info") },
-            { "GIA TRI UOC TINH", ("\uE8C7", "GIÁ TRỊ ƯỚC TÍNH", "Info") },
-            { "TƯ VẤN MUA SẮM", ("\uE7C1", "TƯ VẤN MUA SẮM", "Success") },
-            { "TU VAN MUA SAM", ("\uE7C1", "TƯ VẤN MUA SẮM", "Success") },
-            { "KHUYẾN NGHỊ MUA", ("\uE7C1", "KHUYẾN NGHỊ MUA", "Success") },
-            { "KHUYEN NGHI MUA", ("\uE7C1", "KHUYẾN NGHỊ MUA", "Success") },
-            { "GAMING", ("\uE7FC", "GAMING", "Info") },
-            
-            // Legacy Vietnamese patterns
-            { "ĐIỂM TỔNG THỂ", ("\uE735", "ĐIỂM TỔNG THỂ", "Warning") },
-            { "PHÙ HỢP CHO", ("\uE821", "PHÙ HỢP CHO", "Info") },
-            { "ĐIỂM MẠNH", ("\uE73E", "ĐIỂM MẠNH", "Success") },
-            { "LƯU Ý", ("\uE7BA", "LƯU Ý", "Warning") },
-            { "GIÁ HỢP LÝ", ("\uE8C7", "GIÁ HỢP LÝ", "Info") },
-            { "KẾT LUẬN", ("\uE7C1", "KẾT LUẬN", "Success") },
-            
-            // English patterns
-            { "OVERALL ASSESSMENT", ("\uE735", "OVERALL ASSESSMENT", "Warning") },
-            { "REAL-WORLD PERFORMANCE", ("\uE9D9", "REAL-WORLD PERFORMANCE", "Info") },
-            { "USE CASES", ("\uE821", "USE CASES", "Info") },
-            { "SUITABLE FOR", ("\uE821", "SUITABLE FOR", "Info") },
-            { "STRENGTHS", ("\uE73E", "STRENGTHS", "Success") },
-            { "PROS", ("\uE73E", "PROS", "Success") },
-            { "WEAKNESSES", ("\uE7BA", "WEAKNESSES", "Warning") },
-            { "CONS", ("\uE7BA", "CONS", "Warning") },
-            { "LIMITATIONS", ("\uE7BA", "LIMITATIONS", "Warning") },
-            { "ESTIMATED VALUE", ("\uE8C7", "ESTIMATED VALUE", "Info") },
-            { "PRICE RANGE", ("\uE8C7", "PRICE RANGE", "Info") },
-            { "PURCHASE ADVICE", ("\uE7C1", "PURCHASE ADVICE", "Success") },
-            { "RECOMMENDATION", ("\uE7C1", "RECOMMENDATION", "Success") },
-            { "CONCLUSION", ("\uE7C1", "CONCLUSION", "Success") },
-            { "VERDICT", ("\uE7C1", "VERDICT", "Success") },
-        };
-
-        var lines = rawResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        AiAdviceSection? currentSection = null;
-        var contentBuilder = new System.Text.StringBuilder();
-
-        foreach (var line in lines)
-        {
-            var trimmedLine = line.Trim();
-            if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
-
-            // Check if this line starts a new section
-            // Remove common prefixes: [, ], ★, **, :
-            var cleanHeader = trimmedLine.ToUpper()
-                .Replace("[", "").Replace("]", "")
-                .Replace("★", "").Replace("**", "")
-                .Replace(":", "").Trim();
-            
-            bool isNewSection = false;
-            foreach (var pattern in sectionPatterns)
+        return AiResponseParser.Parse(rawResponse)
+            .Select(s => new AiAdviceSection
             {
-                if (cleanHeader.Contains(pattern.Key.ToUpper()))
-                {
-                    // Save previous section
-                    if (currentSection != null)
-                    {
-                        currentSection.Content = contentBuilder.ToString().Trim();
-                        if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                            sections.Add(currentSection);
-                    }
-
-                    currentSection = new AiAdviceSection
-                    {
-                        Icon = pattern.Value.Icon,
-                        Title = pattern.Value.Title,
-                        IconColor = pattern.Value.Color
-                    };
-                    contentBuilder.Clear();
-                    isNewSection = true;
-                    break;
-                }
-            }
-
-            if (!isNewSection && currentSection != null)
-            {
-                // Clean up bullet points and dashes
-                var cleanLine = trimmedLine.TrimStart('-', '*', '+', ' ');
-                if (!string.IsNullOrWhiteSpace(cleanLine))
-                    contentBuilder.AppendLine(cleanLine);
-            }
-        }
-
-        // Add last section
-        if (currentSection != null)
-        {
-            currentSection.Content = contentBuilder.ToString().Trim();
-            if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                sections.Add(currentSection);
-        }
-
-        return sections;
+                Icon = s.Icon,
+                Title = s.Title,
+                Content = s.Content,
+                IconColor = s.IconColor
+            }).ToList();
     }
 
     private void AnalyzeUpgradePossibilities()
@@ -469,7 +360,7 @@ public partial class HardwareViewModel : ObservableObject
     {
         if (Report?.Gpus == null || !Report.Gpus.Any()) return;
 
-        var gpu = Report.Gpus.First();
+        var gpu = HardwareService.SelectPrimaryGpu(Report.Gpus) ?? Report.Gpus.First();
         var gpuName = gpu.Name?.ToLower() ?? "";
 
         if (gpuName.Contains("intel") || gpuName.Contains("amd radeon graphics") || 
@@ -526,7 +417,7 @@ public partial class HardwareViewModel : ObservableObject
             }
 
             // GPU Assessment
-            var gpu = Report.Gpus?.FirstOrDefault();
+            var gpu = HardwareService.SelectPrimaryGpu(Report.Gpus);
             if (gpu != null)
             {
                 GpuAssessment = _expertAdvisor.AnalyzeGpu(
@@ -576,7 +467,7 @@ public partial class HardwareViewModel : ObservableObject
             }
 
             // GPU Reference
-            var gpu = Report.Gpus?.FirstOrDefault();
+            var gpu = HardwareService.SelectPrimaryGpu(Report.Gpus);
             if (gpu != null)
             {
                 var gpuRef = _refDb.GetGpuReference(gpu.Name);
@@ -626,7 +517,7 @@ public partial class HardwareViewModel : ObservableObject
         if (_unifiedAdvisor == null) return;
         
         var cpuName = Report.Cpu?.Name ?? "";
-        var gpuName = Report.Gpus?.FirstOrDefault()?.Name ?? "Integrated";
+        var gpuName = HardwareService.SelectPrimaryGpu(Report.Gpus)?.Name ?? "Integrated";
         var ramGB = (Report.Ram?.TotalCapacity ?? 0) / 1024.0 / 1024.0 / 1024.0;
         var storage = Report.Storages?.FirstOrDefault(s => IsInternalDrive(s));
         var storageActualGB = (storage?.Capacity ?? 0) / 1024.0 / 1024.0 / 1024.0;
@@ -668,7 +559,7 @@ public partial class HardwareViewModel : ObservableObject
         if (Report == null) return;
         
         var cpuName = Report.Cpu?.Name ?? "";
-        var gpuName = Report.Gpus?.FirstOrDefault()?.Name ?? "Integrated";
+        var gpuName = HardwareService.SelectPrimaryGpu(Report.Gpus)?.Name ?? "Integrated";
         var ramGB = (Report.Ram?.TotalCapacity ?? 0) / 1024.0 / 1024.0 / 1024.0;
         var storage = Report.Storages?.FirstOrDefault(s => IsInternalDrive(s));
         var storageType = storage?.InterfaceType ?? "";

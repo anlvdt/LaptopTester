@@ -19,6 +19,8 @@ public static class VmDetectionService
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int nIndex);
 
+    private static readonly object _detectionLock = new();
+    private static Task<(bool IsVm, string VmType)>? _detectionTask;
     private static bool? _isVirtualMachine;
     private static string? _vmType;
     private static ILocalizationService? _localization;
@@ -26,21 +28,31 @@ public static class VmDetectionService
     public static void Initialize(ILocalizationService localization)
     {
         _localization = localization;
+        // Pre-warm WMI detection off the UI thread so startup never stalls.
+        _ = DetectVmAsync();
     }
 
     public static bool IsVirtualMachine
     {
         get
         {
-            if (_isVirtualMachine == null)
-            {
-                DetectVirtualMachine();
-            }
-            return _isVirtualMachine ?? false;
+            if (_isVirtualMachine.HasValue)
+                return _isVirtualMachine.Value;
+
+            return DetectVmAsync().GetAwaiter().GetResult().IsVm;
         }
     }
 
-    public static string VmType => _vmType ?? "";
+    public static string VmType
+    {
+        get
+        {
+            if (_isVirtualMachine.HasValue)
+                return _vmType ?? "";
+
+            return DetectVmAsync().GetAwaiter().GetResult().VmType;
+        }
+    }
 
     public static bool IsRemoteSession
     {
@@ -73,32 +85,75 @@ public static class VmDetectionService
         }
     }
 
-    private static void DetectVirtualMachine()
+    public static Task<(bool IsVm, string VmType)> DetectVmAsync(CancellationToken cancellationToken = default) =>
+        DetectVmWithProbeAsync(QueryWmiMachineIdentity, cancellationToken);
+
+    internal static Task<(bool IsVm, string VmType)> DetectVmWithProbeAsync(
+        Func<(string? Manufacturer, string? Model)> probe,
+        CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var manufacturer = "";
-            var model = "";
+        if (_isVirtualMachine.HasValue)
+            return Task.FromResult((_isVirtualMachine.Value, _vmType ?? ""));
 
-            using (var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Model FROM Win32_ComputerSystem"))
+        Task<(bool IsVm, string VmType)> task;
+        lock (_detectionLock)
+        {
+            if (_isVirtualMachine.HasValue)
+                return Task.FromResult((_isVirtualMachine.Value, _vmType ?? ""));
+
+            _detectionTask ??= Task.Run(() =>
             {
-                foreach (var obj in searcher.Get())
+                try
                 {
-                    manufacturer = obj["Manufacturer"]?.ToString() ?? "";
-                    model = obj["Model"]?.ToString() ?? "";
-                    break;
+                    var (manufacturer, model) = probe();
+                    var result = ClassifyMachine(manufacturer, model);
+                    _isVirtualMachine = result.IsVm;
+                    _vmType = result.VmType;
+                    return result;
                 }
-            }
+                catch
+                {
+                    _isVirtualMachine = false;
+                    _vmType = "";
+                    return (false, "");
+                }
+            });
+            task = _detectionTask;
+        }
 
-            var (isVm, vmType) = ClassifyMachine(manufacturer, model);
-            _isVirtualMachine = isVm;
-            _vmType = vmType;
-        }
-        catch
+        return cancellationToken.CanBeCanceled
+            ? task.WaitAsync(cancellationToken)
+            : task;
+    }
+
+    internal static void ResetCacheForTesting()
+    {
+        lock (_detectionLock)
         {
-            _isVirtualMachine = false;
-            _vmType = "";
+            _isVirtualMachine = null;
+            _vmType = null;
+            _detectionTask = null;
         }
+    }
+
+    private static (string? Manufacturer, string? Model) QueryWmiMachineIdentity()
+    {
+        var manufacturer = "";
+        var model = "";
+
+        using var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
+        using var results = searcher.Get();
+        foreach (ManagementObject obj in results)
+        {
+            using (obj)
+            {
+                manufacturer = obj["Manufacturer"]?.ToString() ?? "";
+                model = obj["Model"]?.ToString() ?? "";
+                break;
+            }
+        }
+
+        return (manufacturer, model);
     }
 
     public static (bool IsVm, string VmType) ClassifyMachine(string? manufacturer, string? model)

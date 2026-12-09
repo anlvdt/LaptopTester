@@ -54,4 +54,50 @@ public class StorageTestViewModelTests
         sut.Dispose();
         sut.Dispose();
     }
+
+    [Theory]
+    [InlineData("Cannot read")]
+    [InlineData("Unavailable")]
+    public async Task CheckHealthAsync_SmartUnavailable_PublishesWarningInsteadOfPassedZeroPercent(string reportedStatus)
+    {
+        var storageMock = new Mock<IStorageTestService>();
+        storageMock.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo>
+            {
+                new("Z:", "Virtual SSD", "NVMe", 512L * 1024 * 1024 * 1024, 256L * 1024 * 1024 * 1024, "NTFS")
+            });
+        storageMock.Setup(s => s.GetHealthInfoAsync("Z:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo("Z:", 0, 0, 0, reportedStatus));
+
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
+        await sut.RefreshDrivesCommand.ExecuteAsync(null);
+        await sut.CheckHealthCommand.ExecuteAsync(null);
+
+        sut.HasSMARTData.Should().BeFalse();
+        var storeEntry = TestResultsStore.Instance.GetResult(TestNames.Storage);
+        storeEntry.Should().NotBeNull();
+        storeEntry!.Status.Should().Be(TestStatus.Warning);
+        storeEntry.Details.Should().NotContain("SMART 0%");
+
+        // Also verify ApplyWmiSmartData marks zero/unavailable telemetry as HasSMARTData=false + Warning
+        var applyWmi = typeof(StorageTestViewModel).GetMethod(
+            "ApplyWmiSmartData",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var updateStore = typeof(StorageTestViewModel).GetMethod(
+            "UpdateStoreFromSmartHealth",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        applyWmi.Should().NotBeNull();
+        updateStore.Should().NotBeNull();
+
+        applyWmi!.Invoke(sut, new object[] { new SmartData { HealthPercent = 0, HealthStatus = reportedStatus } });
+        updateStore!.Invoke(sut, Array.Empty<object>());
+
+        sut.HasSMARTData.Should().BeFalse();
+        var wmiEntry = TestResultsStore.Instance.GetResult(TestNames.Storage);
+        wmiEntry!.Status.Should().Be(TestStatus.Warning);
+        wmiEntry.Details.Should().NotContain("SMART 0%");
+    }
 }

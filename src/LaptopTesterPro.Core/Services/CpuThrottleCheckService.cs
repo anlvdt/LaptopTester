@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using System.Management;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-#if NET8_0_WINDOWS_OR_GREATER
-using System.Windows.Forms;
-#endif
 using LibreHardwareMonitor.Hardware;
 
 namespace LaptopTesterPro.Core.Services;
@@ -29,10 +27,28 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
     private const float THERMAL_THROTTLE_TEMP = 90f;           // >90°C likely thermal throttle
     private const float BD_PROCHOT_CLOCK_THRESHOLD = 800f;     // <800 MHz under stress = BD PROCHOT suspect
     private const float BD_PROCHOT_IDLE_THRESHOLD = 600f;      // <600 MHz at idle with low temp = suspicious
-    private const float RECOVERY_TIMEOUT_SECONDS = 10f;
-    private const int STRESS_DURATION_SECONDS = 12;
+    private const float RECOVERY_TIMEOUT_SECONDS = 5f;
+    private const int RECOVERY_COOLDOWN_SAMPLES = 3;          // 1.5s cooldown before re-boost probe
+    private const int STRESS_DURATION_SECONDS = 10;
+    private const int IDLE_SAMPLE_COUNT = 4;
     private const int SAMPLE_INTERVAL_MS = 500;
     private const int WARMUP_SAMPLES_TO_SKIP = 4;             // Skip first 4 samples (2s) for turbo warmup
+    private const int TRAILING_WINDOW_SAMPLES = 4;            // Trailing mean window for ClockDropPercent
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_POWER_STATUS
+    {
+        public byte ACLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public uint BatteryLifeTime;
+        public uint BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
 
     private string L(string key) => _loc?.Get(key) ?? key;
     private string Lf(string key, params object[] args)
@@ -119,24 +135,17 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         var sw = Stopwatch.StartNew();
         var timeline = new List<ClockSample>();
 
-        // === Detect battery vs AC ===
+        // === Detect battery vs AC (kernel32 GetSystemPowerStatus — no System.Windows.Forms) ===
         try
         {
-#if NET8_0_WINDOWS_OR_GREATER
-            report.IsOnBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
-#else
-            // Non-Windows fallback: WMI battery query
-            try
+            if (OperatingSystem.IsWindows() && GetSystemPowerStatus(out var powerStatus))
             {
-                using var searcher = new ManagementObjectSearcher("SELECT BatteryStatus FROM Win32_Battery");
-                report.IsOnBattery = searcher.Get().OfType<ManagementObject>().Any(m =>
-                    Convert.ToInt32(m["BatteryStatus"]) == 1);
+                report.IsOnBattery = powerStatus.ACLineStatus == 0;
             }
-            catch
+            else
             {
                 report.IsOnBattery = false;
             }
-#endif
         }
         catch { report.IsOnBattery = false; }
 
@@ -204,7 +213,7 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         var idleClocks = new List<float>();
         var idleTemps = new List<float>();
 
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < IDLE_SAMPLE_COUNT; i++)
         {
             ct.ThrowIfCancellationRequested();
             await Task.Delay(SAMPLE_INTERVAL_MS, ct);
@@ -316,24 +325,19 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         }
         ct.ThrowIfCancellationRequested();
 
-        // FIX C3: Calculate sustained clock by skipping warmup turbo samples
-        var sustainedSamples = stressClocks.Count > WARMUP_SAMPLES_TO_SKIP
-            ? stressClocks.Skip(WARMUP_SAMPLES_TO_SKIP).ToList()
-            : stressClocks;
-        float sustainedClock = sustainedSamples.Count > 0 ? sustainedSamples.Average() : peakClock;
+        // FIX C3: Calculate sustained clock by skipping warmup turbo samples,
+        // and use trailing window mean for endClock to avoid single-sample noise.
+        var (sustainedClock, trailingEndClock, clockDropPercent) =
+            ComputeClockMetrics(stressClocks, WARMUP_SAMPLES_TO_SKIP, TRAILING_WINDOW_SAMPLES);
+        if (sustainedClock <= 0) sustainedClock = peakClock;
+        if (trailingEndClock <= 0) trailingEndClock = endClock;
 
         report.StressPeakClockMHz = peakClock;
         report.StressSustainedClockMHz = sustainedClock;
-        report.StressEndClockMHz = endClock;
+        report.StressEndClockMHz = trailingEndClock;
         report.StressPeakTempC = peakTemp;
         report.StressEndTempC = endTemp;
-
-        // FIX C3: Use sustained average instead of instantaneous peak to calculate drop
-        // This avoids false positives from normal turbo boost → sustained clock transition
-        report.ClockDropPercent = sustainedClock > 0
-            ? ((sustainedClock - endClock) / sustainedClock) * 100f : 0;
-        // Clamp to 0 if endClock is higher than sustained (clock went UP at end = no drop)
-        if (report.ClockDropPercent < 0) report.ClockDropPercent = 0;
+        report.ClockDropPercent = clockDropPercent;
 
         // FIX C1: Use effective max = max(WMI spec, observed peak) for correct % calculations
         // WMI MaxClockSpeed returns BASE clock, not turbo. Peak observed is closer to real max.
@@ -353,7 +357,7 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         report.SensorDataAvailable = hasAnyClockReading;
 
         // ============================================================
-        // PHASE 3: RECOVERY ANALYSIS (up to 10 seconds)
+        // PHASE 3: RECOVERY ANALYSIS (cooldown + brief re-boost probe)
         // ============================================================
         progress?.Report(new ThrottleCheckProgress
         {
@@ -366,17 +370,14 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
         float recoveryClock = 0;
         float recoveryTemp = 0;
         bool recovered = false;
-        // FIX W1: Use effective max (which accounts for turbo) for recovery threshold
-        float normalThreshold = report.EffectiveMaxClockMHz > 0
-            ? report.EffectiveMaxClockMHz * 0.70f  // 70% of effective max = recovered
-            : sustainedClock * 0.85f;               // fallback: 85% of sustained
+        float normalThreshold = ComputeRecoveryThreshold(
+            report.EffectiveMaxClockMHz, report.SpecMaxClockMHz, sustainedClock);
 
-        while (!ct.IsCancellationRequested
-               && (DateTime.Now - recoveryStart).TotalSeconds < RECOVERY_TIMEOUT_SECONDS)
+        // Step 3a: Brief cooldown so thermals begin settling before testing re-boost
+        for (int c = 0; c < RECOVERY_COOLDOWN_SAMPLES && !ct.IsCancellationRequested; c++)
         {
             await Task.Delay(SAMPLE_INTERVAL_MS, ct);
             (recoveryClock, recoveryTemp) = GetCpuSnapshot(report.SpecMaxClockMHz);
-
             timeline.Add(new ClockSample
             {
                 TimestampSeconds = sw.Elapsed.TotalSeconds,
@@ -390,16 +391,62 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
                 recovered = true;
                 break;
             }
+        }
 
-            var rpct = 70 + (int)(((DateTime.Now - recoveryStart).TotalSeconds / RECOVERY_TIMEOUT_SECONDS) * 15);
-            progress?.Report(new ThrottleCheckProgress
+        // Step 3b: If CPU naturally dropped to idle C-states during cooldown, run a brief
+        // 1-thread re-boost verification probe to confirm P-states recover on demand.
+        if (!recovered && !ct.IsCancellationRequested)
+        {
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var probeTask = Task.Run(() =>
             {
-                Phase = "Recovery",
-                Percent = Math.Clamp(rpct, 70, 85),
-                Message = $"Recovery: {recoveryClock:F0} MHz | {recoveryTemp:F0}°C",
-                CurrentClockMHz = recoveryClock,
-                CurrentTempC = recoveryTemp
-            });
+                double x = 1.0;
+                while (!probeCts.Token.IsCancellationRequested)
+                {
+                    for (int j = 0; j < 50_000; j++)
+                        x = Math.Sin(x) * Math.Cos(x) + Math.Sqrt(Math.Abs(x) + 1.0);
+                }
+            }, probeCts.Token);
+
+            try
+            {
+                while (!ct.IsCancellationRequested
+                       && (DateTime.Now - recoveryStart).TotalSeconds < RECOVERY_TIMEOUT_SECONDS)
+                {
+                    await Task.Delay(SAMPLE_INTERVAL_MS, ct);
+                    (recoveryClock, recoveryTemp) = GetCpuSnapshot(report.SpecMaxClockMHz);
+
+                    timeline.Add(new ClockSample
+                    {
+                        TimestampSeconds = sw.Elapsed.TotalSeconds,
+                        ClockMHz = recoveryClock,
+                        TempC = recoveryTemp,
+                        Phase = "Recovery"
+                    });
+
+                    if (recoveryClock >= normalThreshold)
+                    {
+                        recovered = true;
+                        break;
+                    }
+
+                    var rpct = 70 + (int)(((DateTime.Now - recoveryStart).TotalSeconds / RECOVERY_TIMEOUT_SECONDS) * 15);
+                    progress?.Report(new ThrottleCheckProgress
+                    {
+                        Phase = "Recovery",
+                        Percent = Math.Clamp(rpct, 70, 85),
+                        Message = $"Recovery: {recoveryClock:F0} MHz | {recoveryTemp:F0}°C",
+                        CurrentClockMHz = recoveryClock,
+                        CurrentTempC = recoveryTemp
+                    });
+                }
+            }
+            finally
+            {
+                probeCts.Cancel();
+                try { await probeTask; }
+                catch (OperationCanceledException) { }
+            }
         }
 
         report.RecoveryClockMHz = recoveryClock;
@@ -519,7 +566,8 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
                 // Check Windows Power Plan
                 using var planSearcher = new ManagementObjectSearcher(
                     "root\\cimv2\\power", "SELECT ElementName, IsActive FROM Win32_PowerPlan WHERE IsActive = TRUE");
-                foreach (ManagementObject obj in planSearcher.Get())
+                using var planResults = planSearcher.Get();
+                foreach (ManagementObject obj in planResults)
                 {
                     using (obj)
                     {
@@ -848,6 +896,45 @@ public class CpuThrottleCheckService : ICpuThrottleCheckService
             ThrottleSeverity.Minor => Lf("cpuThrottle.verdict.minor", report.ClockDropPercent) + batteryNote,
             _ => L("cpuThrottle.verdict.normal") + batteryNote
         };
+    }
+
+    internal static (float SustainedClockMHz, float TrailingEndClockMHz, float ClockDropPercent) ComputeClockMetrics(
+        IReadOnlyList<float> stressClocks,
+        int warmupSkip = WARMUP_SAMPLES_TO_SKIP,
+        int trailingWindow = TRAILING_WINDOW_SAMPLES)
+    {
+        if (stressClocks == null || stressClocks.Count == 0)
+            return (0, 0, 0);
+
+        var sustainedSamples = stressClocks.Count > warmupSkip
+            ? stressClocks.Skip(warmupSkip).ToList()
+            : stressClocks.ToList();
+
+        float sustainedClock = sustainedSamples.Count > 0 ? sustainedSamples.Average() : 0;
+        int takeCount = Math.Min(Math.Max(1, trailingWindow), sustainedSamples.Count);
+        float trailingEndClock = takeCount > 0
+            ? sustainedSamples.Skip(sustainedSamples.Count - takeCount).Average()
+            : 0;
+
+        float dropPercent = sustainedClock > 0
+            ? Math.Max(0f, ((sustainedClock - trailingEndClock) / sustainedClock) * 100f)
+            : 0f;
+
+        return (sustainedClock, trailingEndClock, dropPercent);
+    }
+
+    internal static float ComputeRecoveryThreshold(
+        float effectiveMaxClockMHz, uint specMaxClockMHz, float sustainedClockMHz)
+    {
+        if (specMaxClockMHz > 0 && sustainedClockMHz > 0)
+        {
+            return Math.Min(specMaxClockMHz * 0.85f, Math.Max(sustainedClockMHz * 0.85f, effectiveMaxClockMHz * 0.65f));
+        }
+
+        if (effectiveMaxClockMHz > 0)
+            return effectiveMaxClockMHz * 0.70f;
+
+        return sustainedClockMHz * 0.85f;
     }
 
     /// <summary>

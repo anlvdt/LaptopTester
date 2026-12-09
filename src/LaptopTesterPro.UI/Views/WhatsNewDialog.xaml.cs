@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Windows;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LaptopTesterPro.UI.Views;
@@ -30,6 +31,12 @@ public partial class WhatsNewDialog : Window
         DialogResult = true;
         Close();
     }
+
+    private void OpenGitHub_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.GitHubUrl);
+
+    private void OpenFacebook_Click(object sender, RoutedEventArgs e)
+        => UrlHelper.OpenUrl(OfficialSources.FacebookUrl);
 
     public static void ShowIfNeeded(string currentVersion, string lastSeenVersion, Action onDismissed)
     {
@@ -74,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "4.0.0" => new[]
+            {
+                L("whatsnew.v400.1",
+                    "LaptopTester 4.0.0 (GNU GPL v3.0, bởi Lê Ẩn) — sửa 9 lỗi P0 chẩn đoán phần cứng: EDID, NVMe/ATA SMART, đọc tốc độ ổ cứng không cache, CPU Throttle Phase 3, pin 2-cell 7.4V, bản quyền Windows & ACPI MSDM, chọn GPU rời cho laptop hybrid",
+                    "LaptopTester 4.0.0 (GNU GPL v3.0, by Lê Ẩn) — 9 P0 diagnostic accuracy fixes across EDID, NVMe/ATA SMART, unbuffered storage speed, CPU Throttle Phase 3 recovery, 2-cell 7.4V batteries, Windows license & ACPI MSDM, and discrete GPU selection"),
+                L("whatsnew.v400.2",
+                    "Báo cáo chuyên nghiệp: in Đen Trắng (B&W) thật cho PDF/HTML, font Lato cho WinPE, liên kết footer nhấp được và Việt/Anh hóa 100% báo cáo Stress Test Pin",
+                    "Professional reports: genuine Black & White print styling for PDF/HTML, bundled Lato TTF for WinPE, clickable footer links, and 100% EN/VI localized Battery Stress reports"),
+                L("whatsnew.v400.3",
+                    "Hỗ trợ WinPE toàn diện (USB boot cứu hộ / media chỉ đọc) và tối ưu dung lượng gọn nhẹ hơn ~40–50% với Media Foundation camera thuần & dọn rò rỉ handle WMI/COM",
+                    "First-class WinPE support (portable & read-only media fallback) plus ~40–50% smaller binary footprint with native Media Foundation webcam & WMI/COM handle cleanup"),
+            },
             "3.9.3" => new[]
             {
                 L("whatsnew.v393.1",

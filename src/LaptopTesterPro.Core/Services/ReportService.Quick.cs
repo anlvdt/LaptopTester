@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using LaptopTesterPro.Core.Models;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -9,11 +8,16 @@ namespace LaptopTesterPro.Core.Services;
 
 public partial class ReportService
 {
-
     /// <summary>
     /// Generate Quick Test PDF report with only Quick Test results.
     /// </summary>
-    public async Task<string> GenerateQuickReportPdfAsync(QuickTestSession session, string outputPath, bool watermark = false, bool maskSensitiveData = false)
+    public Task<string> GenerateQuickReportPdfAsync(QuickTestSession session, string outputPath, bool watermark = false, bool maskSensitiveData = false)
+        => GenerateQuickReportPdfAsync(session, outputPath, watermark, maskSensitiveData, blackAndWhite: false);
+
+    public Task<string> GenerateQuickReportPdfBWAsync(QuickTestSession session, string outputPath, bool watermark = false, bool maskSensitiveData = false)
+        => GenerateQuickReportPdfAsync(session, outputPath, watermark, maskSensitiveData, blackAndWhite: true);
+
+    public async Task<string> GenerateQuickReportPdfAsync(QuickTestSession session, string outputPath, bool watermark, bool maskSensitiveData, bool blackAndWhite)
     {
         session = ReportPrivacyHelper.MaybeMask(session, maskSensitiveData);
         return await Task.Run(() =>
@@ -21,7 +25,7 @@ public partial class ReportService
             var pdfPath = Path.ChangeExtension(outputPath, ".pdf");
             var dir = Path.GetDirectoryName(pdfPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            GenerateQuickPdfDocument(session, pdfPath, watermark);
+            GenerateQuickPdfDocument(session, pdfPath, watermark, blackAndWhite);
             return pdfPath;
         });
     }
@@ -29,10 +33,16 @@ public partial class ReportService
     /// <summary>
     /// Generate Quick Test HTML report with only Quick Test results.
     /// </summary>
-    public async Task<string> GenerateQuickReportHtmlAsync(QuickTestSession session, string outputPath, bool watermark = false, bool maskSensitiveData = false)
+    public Task<string> GenerateQuickReportHtmlAsync(QuickTestSession session, string outputPath, bool watermark = false, bool maskSensitiveData = false)
+        => GenerateQuickReportHtmlAsync(session, outputPath, watermark, maskSensitiveData, blackAndWhite: false);
+
+    public Task<string> GenerateQuickReportHtmlBWAsync(QuickTestSession session, string outputPath, bool watermark = false, bool maskSensitiveData = false)
+        => GenerateQuickReportHtmlAsync(session, outputPath, watermark, maskSensitiveData, blackAndWhite: true);
+
+    public async Task<string> GenerateQuickReportHtmlAsync(QuickTestSession session, string outputPath, bool watermark, bool maskSensitiveData, bool blackAndWhite)
     {
         session = ReportPrivacyHelper.MaybeMask(session, maskSensitiveData);
-        var html = GenerateQuickHtmlReport(session, watermark);
+        var html = GenerateQuickHtmlReport(session, watermark, blackAndWhite);
         var htmlPath = Path.ChangeExtension(outputPath, ".html");
         var dir = Path.GetDirectoryName(htmlPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -40,8 +50,9 @@ public partial class ReportService
         return htmlPath;
     }
 
-    private string ResolveQuickVerdictColor(QuickTestSession session)
+    private string ResolveQuickVerdictColor(QuickTestSession session, ReportPalette? palette = null)
     {
+        var p = palette ?? ReportPalette.Color;
         var results = session.Results;
         var hasFailedCritical = results?.Any(r =>
             string.Equals(EvaluationService.NormalizeStatus(r.Status), "Failed", StringComparison.OrdinalIgnoreCase) &&
@@ -56,7 +67,15 @@ public partial class ReportService
             completionRate = (double)testedCount / denominator * 100;
         }
 
-        return EvaluationService.GetVerdictColorCore(session.Score, hasFailedCritical, completionRate);
+        var color = EvaluationService.GetVerdictColorCore(session.Score, hasFailedCritical, completionRate);
+        if (!p.IsBlackAndWhite)
+            return color;
+
+        if (color == VerdictBands.ColorBad || color == VerdictBands.ColorGood)
+            return p.Text;
+        if (color == VerdictBands.ColorFair)
+            return p.TextSecondary;
+        return p.Neutral;
     }
 
     private string ResolveQuickVerdictText(string? verdict)
@@ -98,9 +117,11 @@ public partial class ReportService
             ? testName
             : GetQuickTestNameVi(testName);
 
-    private void GenerateQuickPdfDocument(QuickTestSession session, string outputPath, bool watermark = false)
+    private void GenerateQuickPdfDocument(QuickTestSession session, string outputPath, bool watermark = false, bool blackAndWhite = false)
     {
-        var verdictColor = ResolveQuickVerdictColor(session);
+        var palette = ReportPalette.Get(blackAndWhite);
+        var verdictColor = ResolveQuickVerdictColor(session, palette);
+        var title = _localization.Get("report.quick.title");
 
         Document.Create(container =>
         {
@@ -108,18 +129,20 @@ public partial class ReportService
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(x => x.FontSize(10).FontFamily("Segoe UI").FontColor(ReportColors.Text));
-                
-                page.Header().Element(c => QuickPdfHeader(c, session));
-                page.Content().Element(c => QuickPdfContent(c, session, verdictColor));
-                page.Footer().Element(c => QuickPdfFooter(c, session));
+                page.DefaultTextStyle(x => x.FontSize(10).FontFamily(PdfFontFamily).FontColor(palette.Text));
+
+                page.Header().Element(c => QuickPdfHeader(c, session, palette));
+                page.Content().Element(c => QuickPdfContent(c, session, verdictColor, palette));
+                page.Footer().Element(c => QuickPdfFooter(c, session, palette));
             });
-        }).GeneratePdf(outputPath);
+        })
+        .WithMetadata(CreatePdfMetadata(title))
+        .GeneratePdf(outputPath);
     }
 
-    private void QuickPdfHeader(IContainer container, QuickTestSession session)
+    private void QuickPdfHeader(IContainer container, QuickTestSession session, ReportPalette palette)
     {
-        container.PaddingBottom(20).BorderBottom(2).BorderColor(ReportColors.Text).Row(row =>
+        container.PaddingBottom(20).BorderBottom(2).BorderColor(palette.Text).Row(row =>
         {
             var logo = ReportLogoBytes;
             if (logo is { Length: > 0 })
@@ -129,17 +152,17 @@ public partial class ReportService
             }
             row.RelativeItem().AlignMiddle().Column(col =>
             {
-                AddPdfBranding(col, _localization.Get("report.quick.title"), _localization.Get("report.quick.subtitle"));
+                AddPdfBranding(col, _localization.Get("report.quick.title"), _localization.Get("report.quick.subtitle"), palette);
             });
             row.ConstantItem(150).AlignRight().Column(col =>
             {
-                col.Item().Text(session.Date.ToString("dd/MM/yyyy HH:mm")).FontSize(10).AlignRight();
-                col.Item().Text(session.MachineName).FontSize(9).FontColor(ReportColors.TextMuted).AlignRight();
+                col.Item().Text(session.Date.ToString("dd/MM/yyyy HH:mm")).FontSize(10).FontColor(palette.Text).AlignRight();
+                col.Item().Text(session.MachineName).FontSize(9).FontColor(palette.TextMuted).AlignRight();
             });
         });
     }
 
-    private void QuickPdfContent(IContainer container, QuickTestSession session, string verdictColor)
+    private void QuickPdfContent(IContainer container, QuickTestSession session, string verdictColor, ReportPalette palette)
     {
         var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
 
@@ -148,7 +171,7 @@ public partial class ReportService
             // Hardware Summary
             column.Item().PaddingBottom(15).Column(info =>
             {
-                info.Item().Text(_localization.Get("report.quick.hardware")).FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
+                info.Item().Text(_localization.Get("report.quick.hardware")).FontSize(11).Bold().FontColor(palette.TextSecondary);
                 info.Item().PaddingTop(8).Table(table =>
                 {
                     table.ColumnsDefinition(cols =>
@@ -156,23 +179,23 @@ public partial class ReportService
                         cols.RelativeColumn();
                         cols.RelativeColumn();
                     });
-                    
-                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Device: " : "Máy: ").FontColor(ReportColors.TextMuted); t.Span($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim() is var m && m.Length > 0 ? m : "N/A").Bold(); });
-                    table.Cell().Padding(4).Text(t => { t.Span("S/N: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.SerialNumber is var sn && !string.IsNullOrEmpty(sn) ? sn : "N/A"); });
-                    table.Cell().Padding(4).Text(t => { t.Span("CPU: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.CPU ?? "N/A").Bold(); });
-                    table.Cell().Padding(4).Text(t => { t.Span("RAM: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.RAM ?? "N/A").Bold(); });
-                    table.Cell().Padding(4).Text(t => { t.Span("GPU: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.GPU ?? "N/A"); });
-                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Storage: " : "Ổ cứng: ").FontColor(ReportColors.TextMuted); t.Span($"{session.Hardware.Storage} ({session.Hardware.StorageType})"); });
-                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Display: " : "Màn hình: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.Display ?? "N/A"); });
-                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Battery: " : "Pin: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.Battery ?? "N/A"); });
-                    table.Cell().ColumnSpan(2).Padding(4).Text(t => { t.Span(isEn ? "OS: " : "Hệ điều hành: ").FontColor(ReportColors.TextMuted); t.Span(session.Hardware.OS ?? "N/A"); });
+
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Device: " : "Máy: ").FontColor(palette.TextMuted); t.Span($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim() is var m && m.Length > 0 ? m : "N/A").Bold(); });
+                    table.Cell().Padding(4).Text(t => { t.Span("S/N: ").FontColor(palette.TextMuted); t.Span(session.Hardware.SerialNumber is var sn && !string.IsNullOrEmpty(sn) ? sn : "N/A"); });
+                    table.Cell().Padding(4).Text(t => { t.Span("CPU: ").FontColor(palette.TextMuted); t.Span(session.Hardware.CPU ?? "N/A").Bold(); });
+                    table.Cell().Padding(4).Text(t => { t.Span("RAM: ").FontColor(palette.TextMuted); t.Span(session.Hardware.RAM ?? "N/A").Bold(); });
+                    table.Cell().Padding(4).Text(t => { t.Span("GPU: ").FontColor(palette.TextMuted); t.Span(session.Hardware.GPU ?? "N/A"); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Storage: " : "Ổ cứng: ").FontColor(palette.TextMuted); t.Span($"{session.Hardware.Storage} ({session.Hardware.StorageType})"); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Display: " : "Màn hình: ").FontColor(palette.TextMuted); t.Span(session.Hardware.Display ?? "N/A"); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Battery: " : "Pin: ").FontColor(palette.TextMuted); t.Span(session.Hardware.Battery ?? "N/A"); });
+                    table.Cell().ColumnSpan(2).Padding(4).Text(t => { t.Span(isEn ? "OS: " : "Hệ điều hành: ").FontColor(palette.TextMuted); t.Span(session.Hardware.OS ?? "N/A"); });
                 });
             });
 
             // Score Summary
-            column.Item().PaddingBottom(15).Border(1).BorderColor(ReportColors.Border).Column(summary =>
+            column.Item().PaddingBottom(15).Border(1).BorderColor(palette.Border).Column(summary =>
             {
-                summary.Item().Background(ReportColors.Background).Padding(12).Row(row =>
+                summary.Item().Background(palette.Background).Padding(12).Row(row =>
                 {
                     row.RelativeItem().Column(c =>
                     {
@@ -189,21 +212,21 @@ public partial class ReportService
 
             // Test Results Table
             var testCount = session.Results?.Count > 0 ? session.Results.Count : 9;
-            column.Item().Text(isEn ? $"RESULTS ({testCount} TESTS)" : $"KẾT QUẢ {testCount} BÀI KIỂM TRA").FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
-            column.Item().PaddingTop(8).Element(c => QuickPdfTestTable(c, session.Results ?? new List<QuickTestResultItem>()));
+            column.Item().Text(isEn ? $"RESULTS ({testCount} TESTS)" : $"KẾT QUẢ {testCount} BÀI KIỂM TRA").FontSize(11).Bold().FontColor(palette.TextSecondary);
+            column.Item().PaddingTop(8).Element(c => QuickPdfTestTable(c, session.Results ?? new List<QuickTestResultItem>(), palette));
 
             // Deductions Section
             if (session.Deductions?.Any() == true)
             {
                 column.Item().PaddingTop(20).Column(deductCol =>
                 {
-                    deductCol.Item().Text(isEn ? "DEDUCTION DETAILS" : "CHI TIẾT TRỪ ĐIỂM").FontSize(11).Bold().FontColor(ReportColors.TextSecondary);
-                    deductCol.Item().PaddingTop(8).Border(1).BorderColor(ReportColors.Border)
-                        .Background(ReportColors.Background).Padding(10).Column(dc =>
+                    deductCol.Item().Text(isEn ? "DEDUCTION DETAILS" : "CHI TIẾT TRỪ ĐIỂM").FontSize(11).Bold().FontColor(palette.TextSecondary);
+                    deductCol.Item().PaddingTop(8).Border(1).BorderColor(palette.Border)
+                        .Background(palette.Background).Padding(10).Column(dc =>
                         {
                             foreach (var d in session.Deductions)
                             {
-                                dc.Item().Text(FormatDeductionReason(d.Reason)).FontSize(9).FontColor(ReportColors.TextSecondary);
+                                dc.Item().Text(FormatDeductionReason(d.Reason)).FontSize(9).FontColor(palette.TextSecondary);
                             }
                         });
                 });
@@ -211,7 +234,7 @@ public partial class ReportService
         });
     }
 
-    private void QuickPdfTestTable(IContainer container, List<QuickTestResultItem> results)
+    private void QuickPdfTestTable(IContainer container, List<QuickTestResultItem> results, ReportPalette palette)
     {
         var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
 
@@ -229,15 +252,15 @@ public partial class ReportService
             // Header
             table.Header(header =>
             {
-                header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
+                header.Cell().Background(palette.Background).Border(1).BorderColor(palette.Border)
                     .Padding(6).Text("#").Bold().FontSize(9);
-                header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
+                header.Cell().Background(palette.Background).Border(1).BorderColor(palette.Border)
                     .Padding(6).Text(isEn ? "Test" : "Bài kiểm tra").Bold().FontSize(9);
-                header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
+                header.Cell().Background(palette.Background).Border(1).BorderColor(palette.Border)
                     .Padding(6).Text(isEn ? "Result" : "Kết quả").Bold().FontSize(9);
-                header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
+                header.Cell().Background(palette.Background).Border(1).BorderColor(palette.Border)
                     .Padding(6).Text(isEn ? "Points" : "Điểm").Bold().FontSize(9);
-                header.Cell().Background(ReportColors.Background).Border(1).BorderColor(ReportColors.Border)
+                header.Cell().Background(palette.Background).Border(1).BorderColor(palette.Border)
                     .Padding(6).Text(isEn ? "Details" : "Chi tiết").Bold().FontSize(9);
             });
 
@@ -253,52 +276,51 @@ public partial class ReportService
                     "Skipped" => TestStatus.Skipped,
                     _ => TestStatus.NotStarted
                 };
-                var statusColor = GetStatusColor(status);
+                var statusColor = GetStatusColor(status, palette);
                 var statusIcon = GetStatusIcon(status);
                 var statusText = GetStatusTextVi(status);
                 var testNameDisplay = GetQuickTestNameLocalized(result.TestName);
-                
-                table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
-                    .Text(index.ToString()).FontSize(9).FontColor(ReportColors.TextMuted);
-                table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
+
+                table.Cell().Border(1).BorderColor(palette.Border).Padding(6)
+                    .Text(index.ToString()).FontSize(9).FontColor(palette.TextMuted);
+                table.Cell().Border(1).BorderColor(palette.Border).Padding(6)
                     .Text(testNameDisplay).FontSize(9);
-                table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
+                table.Cell().Border(1).BorderColor(palette.Border).Padding(6)
                     .Text($"{statusIcon} {statusText}").FontSize(9).FontColor(statusColor);
-                table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
-                    .Text($"{result.EarnedPoints}/{result.MaxPoints}").FontSize(9).FontColor(ReportColors.TextSecondary);
-                table.Cell().Border(1).BorderColor(ReportColors.Border).Padding(6)
-                    .Text(string.IsNullOrEmpty(result.Details) ? "—" : result.Details).FontSize(9).FontColor(ReportColors.TextSecondary);
-                
+                table.Cell().Border(1).BorderColor(palette.Border).Padding(6)
+                    .Text($"{result.EarnedPoints}/{result.MaxPoints}").FontSize(9).FontColor(palette.TextSecondary);
+                table.Cell().Border(1).BorderColor(palette.Border).Padding(6)
+                    .Text(string.IsNullOrEmpty(result.Details) ? "—" : result.Details).FontSize(9).FontColor(palette.TextSecondary);
+
                 index++;
             }
         });
     }
 
-    private void QuickPdfFooter(IContainer container, QuickTestSession session)
+    private void QuickPdfFooter(IContainer container, QuickTestSession session, ReportPalette palette)
     {
         var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
-
-        container.PaddingTop(10).BorderTop(1).BorderColor(ReportColors.Border).PaddingTop(8).Row(row =>
-        {
-            row.RelativeItem().Text($"{ReportFooterBrand} • {(isEn ? "Quick test report" : "Báo cáo kiểm tra nhanh")} • {session.Date:dd/MM/yyyy HH:mm}")
-                .FontSize(8).FontColor(ReportColors.TextMuted);
-            row.ConstantItem(80).AlignRight().Text(x =>
-            {
-                x.Span(isEn ? "Page " : "Trang ").FontSize(8).FontColor(ReportColors.TextMuted);
-                x.CurrentPageNumber().FontSize(8).FontColor(ReportColors.TextMuted);
-                x.Span("/").FontSize(8).FontColor(ReportColors.TextMuted);
-                x.TotalPages().FontSize(8).FontColor(ReportColors.TextMuted);
-            });
-        });
+        var label = isEn ? "Quick test report" : "Báo cáo kiểm tra nhanh";
+        var pageLabel = isEn ? "Page" : "Trang";
+        RenderPdfFooterLinks(
+            container,
+            $"{label} • {session.Date:dd/MM/yyyy HH:mm}",
+            pageLabel.Length,
+            pageLabel,
+            palette);
     }
 
-    private string GenerateQuickHtmlReport(QuickTestSession session, bool watermark = false)
+    private string GenerateQuickHtmlReport(QuickTestSession session, bool watermark = false, bool blackAndWhite = false)
     {
+        var palette = ReportPalette.Get(blackAndWhite);
         var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
-        var verdictColor = ResolveQuickVerdictColor(session);
+        var verdictColor = ResolveQuickVerdictColor(session, palette);
         var verdictText = ResolveQuickVerdictText(session.Verdict);
         var results = session.Results ?? new List<QuickTestResultItem>();
         var testCount = results.Count > 0 ? results.Count : 9;
+        var footerHtml = BuildHtmlFooterLinks(
+            $"{(isEn ? "Quick test report" : "Báo cáo kiểm tra nhanh")} • {session.Date:dd/MM/yyyy HH:mm}",
+            palette);
 
         var sb = new StringBuilder();
         sb.AppendLine($@"<!DOCTYPE html>
@@ -310,9 +332,9 @@ public partial class ReportService
 <style>
 * {{ margin: 0; padding: 0; box-sizing: border-box; }}
 body {{ 
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; 
-    background: #fff; 
-    color: {ReportColors.Text}; 
+    font-family: 'Lato', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; 
+    background: {palette.Surface}; 
+    color: {palette.Text}; 
     line-height: 1.5;
     font-size: 14px;
 }}
@@ -322,21 +344,21 @@ body {{
     justify-content: space-between;
     align-items: flex-start;
     padding-bottom: 20px;
-    border-bottom: 2px solid {ReportColors.Text};
+    border-bottom: 2px solid {palette.Text};
     margin-bottom: 24px;
 }}
 .header-left h1 {{ font-size: 20px; font-weight: 700; margin-bottom: 4px; }}
-.header-left .subtitle {{ font-size: 12px; color: {ReportColors.TextMuted}; }}
+.header-left .subtitle {{ font-size: 12px; color: {palette.TextMuted}; }}
 .header-right {{ text-align: right; }}
 .header-right .date {{ font-size: 13px; }}
-.header-right .machine {{ font-size: 11px; color: {ReportColors.TextMuted}; }}
+.header-right .machine {{ font-size: 11px; color: {palette.TextMuted}; }}
 .hardware-info {{
     margin-bottom: 20px;
 }}
 .hardware-info h2 {{
     font-size: 12px;
     font-weight: 600;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
@@ -347,14 +369,14 @@ body {{
     gap: 8px 24px;
 }}
 .hardware-item {{ display: flex; gap: 8px; font-size: 13px; }}
-.hardware-item .label {{ color: {ReportColors.TextMuted}; }}
+.hardware-item .label {{ color: {palette.TextMuted}; }}
 .hardware-item .value {{ font-weight: 500; }}
 .score-box {{
-    border: 1px solid {ReportColors.Border};
+    border: 1px solid {palette.Border};
     margin-bottom: 24px;
 }}
 .score-header {{
-    background: {ReportColors.Background};
+    background: {palette.Background};
     padding: 16px 20px;
     display: flex;
     justify-content: space-between;
@@ -375,7 +397,7 @@ body {{
 .test-section h2 {{
     font-size: 12px;
     font-weight: 600;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
@@ -386,60 +408,62 @@ body {{
     font-size: 13px;
 }}
 .test-table th {{
-    background: {ReportColors.Background};
-    border: 1px solid {ReportColors.Border};
+    background: {palette.Background};
+    border: 1px solid {palette.Border};
     padding: 10px 12px;
     text-align: left;
     font-weight: 600;
     font-size: 12px;
 }}
 .test-table td {{
-    border: 1px solid {ReportColors.Border};
+    border: 1px solid {palette.Border};
     padding: 10px 12px;
     vertical-align: top;
 }}
-.test-table tr:hover td {{ background: {ReportColors.Background}; }}
-.test-table .num {{ width: 40px; text-align: center; color: {ReportColors.TextMuted}; }}
+.test-table tr:hover td {{ background: {palette.Background}; }}
+.test-table .num {{ width: 40px; text-align: center; color: {palette.TextMuted}; }}
 .test-table .name {{ font-weight: 500; }}
 .test-table .status {{ white-space: nowrap; }}
-.test-table .status.passed {{ color: {ReportColors.Success}; }}
-.test-table .status.warning {{ color: {ReportColors.Warning}; }}
-.test-table .status.failed {{ color: {ReportColors.Error}; }}
-.test-table .status.skipped {{ color: {ReportColors.Neutral}; }}
-.test-table .points {{ text-align: center; color: {ReportColors.TextSecondary}; }}
-.test-table .details {{ color: {ReportColors.TextSecondary}; font-size: 12px; }}
+.test-table .status.passed {{ color: {palette.Success}; }}
+.test-table .status.warning {{ color: {palette.Warning}; }}
+.test-table .status.failed {{ color: {palette.Error}; }}
+.test-table .status.skipped {{ color: {palette.Neutral}; }}
+.test-table .points {{ text-align: center; color: {palette.TextSecondary}; }}
+.test-table .details {{ color: {palette.TextSecondary}; font-size: 12px; }}
 .deductions {{
     margin-top: 24px;
 }}
 .deductions h2 {{
     font-size: 12px;
     font-weight: 600;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
 }}
 .deductions-content {{
-    border: 1px solid {ReportColors.Border};
-    background: {ReportColors.Background};
+    border: 1px solid {palette.Border};
+    background: {palette.Background};
     padding: 16px;
     font-size: 13px;
 }}
 .deductions-content li {{
     margin-bottom: 4px;
-    color: {ReportColors.TextSecondary};
+    color: {palette.TextSecondary};
 }}
 .footer {{
     margin-top: 32px;
     padding-top: 16px;
-    border-top: 1px solid {ReportColors.Border};
+    border-top: 1px solid {palette.Border};
     font-size: 11px;
-    color: {ReportColors.TextMuted};
+    color: {palette.TextMuted};
     text-align: center;
 }}
 @media print {{
-    body {{ font-size: 12px; }}
+    body {{ font-size: 12px; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
     .page {{ max-width: 100%; padding: 20px; }}
+    .test-table tr:hover td {{ background: transparent; }}
+    a {{ color: #000 !important; text-decoration: underline; }}
 }}
 </style>
 </head>
@@ -554,7 +578,7 @@ body {{
 
         sb.AppendLine($@"
     <div class=""footer"">
-        {EscapeHtml(ReportFooterBrand)} • {(isEn ? "Quick test report" : "Báo cáo kiểm tra nhanh")} • {session.Date:dd/MM/yyyy HH:mm}
+        {footerHtml}
     </div>
 </div>
 </body>

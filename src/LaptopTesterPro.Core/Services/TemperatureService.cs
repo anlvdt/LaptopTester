@@ -112,7 +112,8 @@ internal sealed class UserModeCpuFrequencyReader : IDisposable
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT MaxClockSpeed FROM Win32_Processor");
-            foreach (ManagementObject obj in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject obj in results)
             {
                 using (obj)
                 {
@@ -164,7 +165,7 @@ public class TemperatureService : ITemperatureService, IDisposable
             {
                 foreach (var hardware in computer.Hardware)
                 {
-                    hardware.Update();
+                    _monitorProvider.UpdateHardware(hardware);
 
                     var prefix = hardware.HardwareType switch
                     {
@@ -203,7 +204,7 @@ public class TemperatureService : ITemperatureService, IDisposable
 
                     foreach (var subHardware in hardware.SubHardware)
                     {
-                        subHardware.Update();
+                        _monitorProvider.UpdateHardware(subHardware);
                         foreach (var sensor in subHardware.Sensors)
                         {
                             if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
@@ -261,7 +262,8 @@ public class TemperatureService : ITemperatureService, IDisposable
             try
             {
                 using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
-                foreach (ManagementObject obj in searcher.Get())
+                using var results = searcher.Get();
+                foreach (ManagementObject obj in results)
                 {
                     using (obj)
                     {
@@ -302,8 +304,9 @@ public class TemperatureService : ITemperatureService, IDisposable
             // over dummy 0°C zones like GFXZ_0=2732 (273.2K = 0.0°C)
             using var searcher = new ManagementObjectSearcher(@"root\wmi", 
                 "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+            using var results = searcher.Get();
             float firstValid = 0;
-            foreach (ManagementObject obj in searcher.Get())
+            foreach (ManagementObject obj in results)
             {
                 using (obj)
                 {
@@ -394,7 +397,7 @@ public class TemperatureService : ITemperatureService, IDisposable
             var fans = new Dictionary<string, float>();
             foreach (var hardware in computer.Hardware)
             {
-                hardware.Update();
+                _monitorProvider.UpdateHardware(hardware);
 
                 foreach (var sensor in hardware.Sensors)
                 {
@@ -406,7 +409,7 @@ public class TemperatureService : ITemperatureService, IDisposable
 
                 foreach (var subHardware in hardware.SubHardware)
                 {
-                    subHardware.Update();
+                    _monitorProvider.UpdateHardware(subHardware);
                     foreach (var sensor in subHardware.Sensors)
                     {
                         if (sensor.SensorType == SensorType.Fan && sensor.Value.HasValue)
@@ -430,7 +433,7 @@ public class TemperatureService : ITemperatureService, IDisposable
             {
                 if (hardware.HardwareType != HardwareType.Cpu) continue;
 
-                hardware.Update();
+                _monitorProvider.UpdateHardware(hardware);
                 foreach (var sensor in hardware.Sensors)
                 {
                     if (sensor.SensorType == SensorType.Clock && sensor.Value.HasValue)
@@ -468,7 +471,7 @@ public class TemperatureService : ITemperatureService, IDisposable
                 if (hardware.HardwareType is not (HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel))
                     continue;
 
-                hardware.Update();
+                _monitorProvider.UpdateHardware(hardware);
                 foreach (var sensor in hardware.Sensors)
                 {
                     if (sensor.SensorType == SensorType.Load && sensor.Value.HasValue)

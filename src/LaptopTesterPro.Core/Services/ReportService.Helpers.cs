@@ -53,8 +53,9 @@ public partial class ReportService
         return _localization.Get("report.statusPassed");
     }
 
-    private static string GetOverallStatusColor(FullTestReport report, double passRate)
+    private static string GetOverallStatusColor(FullTestReport report, double passRate, ReportPalette? palette = null)
     {
+        var p = palette ?? ReportPalette.Color;
         var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
         var completionRate = report.TotalTests > 0 ? (double)testedCount / report.TotalTests * 100 : 0;
         var actualPassRate = testedCount > 0 ? (double)report.PassedTests / testedCount * 100 : 0;
@@ -65,21 +66,25 @@ public partial class ReportService
             .Any(r => VerdictBands.IsCriticalTestName(r.TestName));
 
         if (completionRate < VerdictBands.InsufficientCompletionPercent)
-            return VerdictBands.ColorInsufficient;
+            return p.IsBlackAndWhite ? p.Neutral : VerdictBands.ColorInsufficient;
         if (hasFailedCritical)
-            return ReportColors.Error;
+            return p.Error;
         if (report.FailedTests > 0 || report.WarningTests > 0 || actualPassRate < VerdictBands.GoodMin || criticalNotTested)
-            return ReportColors.Warning;
-        return ReportColors.Success;
+            return p.Warning;
+        return p.Success;
     }
 
-    private static string GetStatusColor(TestStatus status) => status switch
+    private static string GetStatusColor(TestStatus status, ReportPalette? palette = null)
     {
-        TestStatus.Passed => ReportColors.Success,
-        TestStatus.Warning => ReportColors.Warning,
-        TestStatus.Failed => ReportColors.Error,
-        _ => ReportColors.Neutral
-    };
+        var p = palette ?? ReportPalette.Color;
+        return status switch
+        {
+            TestStatus.Passed => p.Success,
+            TestStatus.Warning => p.Warning,
+            TestStatus.Failed => p.Error,
+            _ => p.Neutral
+        };
+    }
 
     private static string GetStatusIcon(TestStatus status) => status switch
     {

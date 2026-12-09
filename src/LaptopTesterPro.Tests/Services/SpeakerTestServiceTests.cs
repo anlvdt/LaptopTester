@@ -75,4 +75,18 @@ public class SpeakerTestServiceTests
         var act = () => Task.WhenAll(tasks);
         await act.Should().NotThrowAsync();
     }
+
+    [Fact]
+    public void ResolveSpeakerInfoWithProbes_ReturnsNotDefaultNone_WhenNoEndpointsExist()
+    {
+        var info = SpeakerTestService.ResolveSpeakerInfoWithProbes(
+            coreAudioProbe: () => null,
+            wmiProbe: () => null,
+            waveOutProbe: () => null);
+
+        info.IsDefault.Should().BeFalse();
+        info.DeviceName.Should().Be("None");
+        info.SampleRate.Should().Be(0);
+        info.Channels.Should().Be(0);
+    }
 }

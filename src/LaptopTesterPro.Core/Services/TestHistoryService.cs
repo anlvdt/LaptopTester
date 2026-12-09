@@ -79,6 +79,8 @@ public class HardwareSummary
 
 public class TestHistoryService : ITestHistoryService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
     private readonly string _historyFolder;
     private readonly IUsageMetricsService? _usageMetrics;
     private readonly object _cacheLock = new();
@@ -86,17 +88,18 @@ public class TestHistoryService : ITestHistoryService
 
     public event EventHandler? HistoryChanged;
 
-    public TestHistoryService(IUsageMetricsService? usageMetrics = null)
+    public TestHistoryService(IUsageMetricsService? usageMetrics = null, IAppDataPathResolver? pathResolver = null)
     {
         _usageMetrics = usageMetrics;
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        _historyFolder = Path.Combine(appData, "LaptopTesterPro", "History");
-        Directory.CreateDirectory(_historyFolder);
+        var resolver = pathResolver ?? AppDataPathResolver.Current;
+        _historyFolder = resolver.GetHistoryDirectory();
+        if (!string.IsNullOrEmpty(_historyFolder))
+            AppDataPathResolver.TryCreateDirectory(_historyFolder);
     }
 
     private string? GetSessionFilePath(string? sessionId)
     {
-        if (string.IsNullOrWhiteSpace(sessionId)) return null;
+        if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(_historyFolder)) return null;
         if (sessionId.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || sessionId.Contains("..", StringComparison.Ordinal))
             return null;
 
@@ -126,11 +129,17 @@ public class TestHistoryService : ITestHistoryService
                 return new List<TestSession>(_cachedSessions);
         }
 
+        if (string.IsNullOrEmpty(_historyFolder))
+            return new List<TestSession>();
+
         var sessions = new List<TestSession>();
         try
         {
             if (!Directory.Exists(_historyFolder))
-                Directory.CreateDirectory(_historyFolder);
+                AppDataPathResolver.TryCreateDirectory(_historyFolder);
+
+            if (!Directory.Exists(_historyFolder))
+                return new List<TestSession>();
 
             var files = Directory.GetFiles(_historyFolder, "*.json");
             foreach (var file in files)
@@ -159,6 +168,24 @@ public class TestHistoryService : ITestHistoryService
     public TestSession? GetSession(string sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId)) return null;
+
+        // Fast direct filename lookup ({sessionId}.json) before scanning all files
+        var directPath = GetSessionFilePath(sessionId);
+        if (directPath != null && File.Exists(directPath))
+        {
+            try
+            {
+                var json = File.ReadAllText(directPath);
+                var session = JsonSerializer.Deserialize<TestSession>(json);
+                if (session != null)
+                    return session;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[TestHistoryService] Direct GetSession read failed: {ex.Message}");
+            }
+        }
+
         return GetAllSessions().FirstOrDefault(s => s.Id == sessionId);
     }
 
@@ -170,12 +197,14 @@ public class TestHistoryService : ITestHistoryService
             var filePath = GetSessionFilePath(session.Id);
             if (filePath == null)
             {
-                Debug.WriteLine($"[TestHistoryService] Rejected unsafe sessionId: {session.Id}");
+                Debug.WriteLine($"[TestHistoryService] Rejected unsafe or read-only sessionId: {session.Id}");
                 return;
             }
 
-            Directory.CreateDirectory(_historyFolder);
-            var json = JsonSerializer.Serialize(session, new JsonSerializerOptions { WriteIndented = true });
+            if (!AppDataPathResolver.TryCreateDirectory(_historyFolder))
+                return;
+
+            var json = JsonSerializer.Serialize(session, JsonOptions);
             var tempPath = filePath + ".tmp";
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, filePath, overwrite: true);
@@ -213,7 +242,7 @@ public class TestHistoryService : ITestHistoryService
     {
         try
         {
-            if (Directory.Exists(_historyFolder))
+            if (!string.IsNullOrEmpty(_historyFolder) && Directory.Exists(_historyFolder))
             {
                 foreach (var file in Directory.GetFiles(_historyFolder, "*.json"))
                 {

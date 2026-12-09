@@ -6,14 +6,13 @@
              mc:Ignorable="d" d:DesignHeight="900" d:DesignWidth="1200"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="ShopCheckoutView">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="{DynamicResource PageContentMargin}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
             <!-- Header + step indicator -->
             <Grid Grid.Row="0" Margin="{DynamicResource SectionGap}">
@@ -217,7 +216,8 @@
             </Border>
 
             <!-- Body steps -->
-            <Grid Grid.Row="2">
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
                 <!-- STEP 1: Context -->
                 <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}" Padding="{DynamicResource CardPadding}"
                         Visibility="{Binding IsContextStep, Converter={StaticResource BoolToVisibility}}">
@@ -404,6 +404,9 @@
                                            Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
                                 <TextBlock Text="{Binding DetailBattery}" TextWrapping="Wrap" Margin="0,0,0,8"
                                            Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
+                                <TextBlock Text="{Binding DetailStorage}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"
+                                           Visibility="{Binding DetailStorage, Converter={StaticResource StringToVisibility}}"/>
                                 <TextBlock Text="{Binding ModuleErrorsText}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}"
                                            Visibility="{Binding ModuleErrorsText, Converter={StaticResource StringToVisibility}}"/>
@@ -427,26 +430,26 @@
                                   Margin="0,0,0,20"
                                   AutomationProperties.Name="{DynamicResource ShopCheckout.Export.MaskSerial}"/>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,16">
                             <Button Command="{Binding ExportPdfCommand}"
                                     Style="{DynamicResource PrimaryButton}"
-                                    MinHeight="44" MinWidth="160" Margin="0,0,12,0"
+                                    MinHeight="44" MinWidth="160" Margin="0,0,12,8"
                                     Content="{DynamicResource ShopCheckout.Export.Pdf}"
                                     AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Pdf}"
                                     IsEnabled="{Binding IsExporting, Converter={StaticResource InverseBoolConverter}}"/>
                             <Button Command="{Binding ExportHtmlCommand}"
                                     Style="{DynamicResource SecondaryButton}"
-                                    MinHeight="44" MinWidth="140" Margin="0,0,12,0"
+                                    MinHeight="44" MinWidth="140" Margin="0,0,12,8"
                                     Content="{DynamicResource ShopCheckout.Export.Html}"
                                     AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Html}"
                                     IsEnabled="{Binding IsExporting, Converter={StaticResource InverseBoolConverter}}"/>
                             <Button Command="{Binding OpenExportFolderCommand}"
                                     Style="{DynamicResource SecondaryButton}"
-                                    MinHeight="44" MinWidth="140" Margin="0,0,12,0"
+                                    MinHeight="44" MinWidth="140" Margin="0,0,12,8"
                                     Content="{DynamicResource ShopCheckout.Export.OpenFolder}"
                                     Visibility="{Binding HasExportPath, Converter={StaticResource BoolToVisibility}}"
                                     AutomationProperties.Name="{DynamicResource ShopCheckout.Export.OpenFolder}"/>
-                        </StackPanel>
+                        </WrapPanel>
 
                         <Button Command="{Binding SaveHistoryOnlyCommand}"
                                 Style="{DynamicResource SecondaryButton}"
@@ -464,10 +467,12 @@
                                 AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Another}"/>
                     </StackPanel>
                 </Border>
-            </Grid>
+                </Grid>
+            </ScrollViewer>
 
-            <!-- Footer primary actions -->
-            <Border Grid.Row="3" Margin="0,24,0,0" Padding="0,8,0,0">
+            <!-- Footer primary actions (pinned outside ScrollViewer) -->
+            <Border Grid.Row="3" Margin="0,12,0,0" Padding="0,12,0,0"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0">
                 <Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                         <Button Content="{DynamicResource ShopCheckout.Back}"
@@ -509,7 +514,6 @@
                                 AutomationProperties.AutomationId="ShopCheckout.GoExport"/>
                     </StackPanel>
                 </Grid>
-            </Border>
-        </Grid>
-    </ScrollViewer>
+        </Border>
+    </Grid>
 </UserControl>

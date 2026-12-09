@@ -1,7 +1,6 @@
 ﻿<UserControl x:Class="LaptopTesterPro.UI.Views.AntiFakeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.modernwpf.com/2019"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
              xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
              Background="{DynamicResource AppBackground}"

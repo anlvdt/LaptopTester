@@ -19,12 +19,28 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService _localization;
     private readonly ITestHistoryService? _historyService;
     private readonly IFeedbackService? _feedbackService;
+    private readonly IAppDataPathResolver _pathResolver;
+    private readonly IWinPeEnvironment _winPe;
 
     private bool _isLoadingSettings;
     private bool _disposed;
 
     /// <summary>Brand + version for About card.</summary>
     public string AppDisplayName => $"LaptopTester v{UpdateService.CurrentVersion}";
+
+    public bool IsWinPe => _winPe.IsWinPe;
+    public bool HasUnreadableDpapiTokens => _settingsService.HasUnreadableDpapiTokens;
+    public string DpapiWarningText => _localization.Get("Settings.DpapiMachineBoundWarning");
+    public string PortableStorageText
+    {
+        get
+        {
+            var dir = _pathResolver.GetWritableDataDirectory();
+            if (string.IsNullOrEmpty(dir))
+                return string.Format(_localization.Get("Settings.PortableModeDesc"), "Read-Only");
+            return string.Format(_localization.Get("Settings.PortableModeDesc"), dir);
+        }
+    }
 
     [ObservableProperty] private bool _isVietnamese = true;
     [ObservableProperty] private bool _isEnglish = false;
@@ -120,12 +136,16 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ISettingsService settingsService,
         ILocalizationService localization,
         ITestHistoryService? historyService = null,
-        IFeedbackService? feedbackService = null)
+        IFeedbackService? feedbackService = null,
+        IAppDataPathResolver? pathResolver = null,
+        IWinPeEnvironment? winPe = null)
     {
         _settingsService = settingsService;
         _localization = localization;
         _historyService = historyService;
         _feedbackService = feedbackService;
+        _pathResolver = pathResolver ?? AppDataPathResolver.Current;
+        _winPe = winPe ?? WinPeEnvironment.Current;
         _localization.LanguageChanged += OnLanguageChanged;
         if (_historyService != null)
             _historyService.HistoryChanged += OnHistoryChanged;
@@ -309,6 +329,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             : string.Format(_localization.Get("settings.lastTest"), LastTestDate);
         VersionDisplay = string.Format(_localization.Get("settings.version"), UpdateService.CurrentVersion);
         OnPropertyChanged(nameof(AppDisplayName));
+        OnPropertyChanged(nameof(HasUnreadableDpapiTokens));
+        OnPropertyChanged(nameof(DpapiWarningText));
+        OnPropertyChanged(nameof(PortableStorageText));
         UpdateAiConfigStatus();
     }
 
@@ -442,7 +465,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (_isLoadingSettings) return;
         _settingsService.Settings.CloudflareAccountId = value;
-        _settingsService.Save();
+        _settingsService.SaveDebounced();
         UpdateAiConfigStatus();
     }
 
@@ -450,7 +473,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (_isLoadingSettings) return;
         _settingsService.Settings.CloudflareApiToken = value;
-        _settingsService.Save();
+        _settingsService.SaveDebounced();
+        OnPropertyChanged(nameof(HasUnreadableDpapiTokens));
         UpdateAiConfigStatus();
     }
 
@@ -477,7 +501,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (_isLoadingSettings) return;
         _settingsService.Settings.AiModel = value ?? "";
-        _settingsService.Save();
+        _settingsService.SaveDebounced();
         UpdateAiConfigStatus();
     }
 
@@ -485,7 +509,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (_isLoadingSettings) return;
         _settingsService.Settings.AiBaseUrl = value ?? "";
-        _settingsService.Save();
+        _settingsService.SaveDebounced();
         UpdateAiConfigStatus();
     }
 
@@ -566,14 +590,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         var url = string.IsNullOrWhiteSpace(AiProviderDocsUrl)
             ? LlmProviderCatalog.Get(AiProvider).DocsUrl
             : AiProviderDocsUrl;
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[Settings] OpenAiProviderDocs failed: {ex.Message}");
-        }
+        UrlHelper.OpenUrl(url);
     }
 
     /// <summary>Manual update check from Settings (same pipeline as startup auto-check).</summary>
@@ -691,12 +708,11 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 }
                 else
                 {
-                    var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                    var historyFolder = System.IO.Path.Combine(appData, "LaptopTesterPro", "History");
-                    if (System.IO.Directory.Exists(historyFolder))
+                    var historyFolder = _pathResolver.GetHistoryDirectory();
+                    if (!string.IsNullOrEmpty(historyFolder) && Directory.Exists(historyFolder))
                     {
-                        System.IO.Directory.Delete(historyFolder, true);
-                        System.IO.Directory.CreateDirectory(historyFolder);
+                        Directory.Delete(historyFolder, true);
+                        AppDataPathResolver.TryCreateDirectory(historyFolder);
                     }
                 }
                 TotalTestsRun = 0;
@@ -725,10 +741,23 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var appFolder = System.IO.Path.Combine(appData, "LaptopTesterPro");
-            System.IO.Directory.CreateDirectory(appFolder);
-            System.Diagnostics.Process.Start("explorer.exe", appFolder);
+            var appFolder = _pathResolver.GetWritableDataDirectory();
+            if (string.IsNullOrEmpty(appFolder) || _pathResolver.IsReadOnlyMode)
+            {
+                CustomDialog.Show(
+                    _localization.Get("Common.Info"),
+                    PortableStorageText,
+                    DialogType.Info);
+                return;
+            }
+
+            AppDataPathResolver.TryCreateDirectory(appFolder);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{appFolder}\"",
+                UseShellExecute = true
+            });
         }
         catch (Exception ex)
         {

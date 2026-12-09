@@ -1,8 +1,11 @@
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.UI.Controls;
 using LaptopTesterPro.UI.ViewModels;
 using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.Extensions;
@@ -84,20 +87,45 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // Initialize Serilog before anything else
-        // Use exe directory so logs stay alongside the exe (portable USB)
-        Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Information()
-            .WriteTo.File(
-                System.IO.Path.Combine(ExeDir, "logs", "app-.log"),
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7,
-                fileSizeLimitBytes: 10_000_000,
-                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
-            .CreateLogger();
+        // Force software rendering in WinPE or Tier-0 software-only graphics environments
+        try
+        {
+            if (WinPeEnvironment.Current.IsWinPe || (RenderCapability.Tier >> 16) == 0)
+            {
+                RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+            }
+        }
+        catch { /* keep default render mode */ }
 
-        Log.Information("Application starting (pid={Pid}, exe={Exe})",
-            Environment.ProcessId, Environment.ProcessPath ?? "(unknown)");
+        // Register GPL-safe Unicode fallback for Segoe MDL2 Assets when segmdl2.ttf is absent (WinPE)
+        SegoeMdl2Fallback.Register();
+
+        // Initialize Serilog before anything else, safely handling read-only media
+        try
+        {
+            var logsDir = AppDataPathResolver.Current.GetLogsDirectory();
+            var loggerConfig = new LoggerConfiguration().MinimumLevel.Information();
+            if (!string.IsNullOrEmpty(logsDir) && AppDataPathResolver.TryCreateDirectory(logsDir))
+            {
+                loggerConfig = loggerConfig.WriteTo.File(
+                    System.IO.Path.Combine(logsDir, "app-.log"),
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 7,
+                    fileSizeLimitBytes: 10_000_000,
+                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
+            }
+            Log.Logger = loggerConfig.CreateLogger();
+        }
+        catch
+        {
+            Log.Logger = new LoggerConfiguration().MinimumLevel.Information().CreateLogger();
+        }
+
+        Log.Information("Application starting (pid={Pid}, exe={Exe}, winpe={WinPe}, readOnly={ReadOnly})",
+            Environment.ProcessId,
+            Environment.ProcessPath ?? "(unknown)",
+            WinPeEnvironment.Current.IsWinPe,
+            AppDataPathResolver.Current.IsReadOnlyMode);
 
         // --force-start: recovery when mutex/zombie bricks launches after a failed update
         var forceStart = e.Args.Any(a =>
@@ -118,14 +146,24 @@ public partial class App : Application
             if (args.Exception.InnerException != null)
                 msg += $"Inner: {args.Exception.InnerException.Message}\n{args.Exception.InnerException.StackTrace}\n";
             msg += "\n";
-            // Write crash log to portable logs/ and %LocalAppData% (never pollute Desktop)
-            var paths = new[] {
-                System.IO.Path.Combine(ExeDir, "logs", "crash.log"),
-                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaptopTesterPro", "crash.log")
-            };
-            foreach (var p in paths)
+            // Write crash log to resolved logs/ or writable data dir (never crash on read-only ISO/USB)
+            var candidateLogs = new List<string>();
+            var resolvedLogsDir = AppDataPathResolver.Current.GetLogsDirectory();
+            if (!string.IsNullOrEmpty(resolvedLogsDir))
+                candidateLogs.Add(System.IO.Path.Combine(resolvedLogsDir, "crash.log"));
+            var resolvedDataDir = AppDataPathResolver.Current.GetWritableDataDirectory();
+            if (!string.IsNullOrEmpty(resolvedDataDir))
+                candidateLogs.Add(System.IO.Path.Combine(resolvedDataDir, "crash.log"));
+
+            foreach (var p in candidateLogs.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                try { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p)!); System.IO.File.AppendAllText(p, msg); }
+                try
+                {
+                    var dir = System.IO.Path.GetDirectoryName(p);
+                    if (!string.IsNullOrEmpty(dir))
+                        System.IO.Directory.CreateDirectory(dir);
+                    System.IO.File.AppendAllText(p, msg);
+                }
                 catch (Exception logEx) { System.Diagnostics.Debug.WriteLine($"[App] Crash log write failed ({p}): {logEx.Message}"); }
             }
 
@@ -244,14 +282,18 @@ public partial class App : Application
             mainWindow.Show();
             mainWindow.Activate();
             
-            // Check for updates after window shows (fire-and-forget with error handling)
-            _ = CheckForUpdatesAsync(_shutdownCts.Token).ContinueWith(t =>
+            // Skip automatic update check in WinPE (ephemeral/offline rescue environment)
+            if (!WinPeEnvironment.Current.IsWinPe)
             {
-                if (t.IsFaulted)
+                // Check for updates after window shows (fire-and-forget with error handling)
+                _ = CheckForUpdatesAsync(_shutdownCts.Token).ContinueWith(t =>
                 {
-                    Log.Warning(t.Exception?.InnerException, "Update check failed");
-                }
-            }, TaskScheduler.Default);
+                    if (t.IsFaulted)
+                    {
+                        Log.Warning(t.Exception?.InnerException, "Update check failed");
+                    }
+                }, TaskScheduler.Default);
+            }
 
             // What's New after version bump (skip while onboarding is open)
             Dispatcher.BeginInvoke(() =>
@@ -298,6 +340,16 @@ public partial class App : Application
         catch { /* ignore */ }
 
         ThemeManager.DetachSystemEvents();
+
+        // Flush any debounced settings before disposing DI services
+        try
+        {
+            Services?.GetService<ISettingsService>()?.Flush();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "OnExit settings flush failed");
+        }
 
         // Dispose all IDisposable singleton services to release hardware handles,
         // WMI watchers, keyboard hooks, LibreHardwareMonitor connections, etc.
@@ -598,44 +650,41 @@ public partial class App : Application
         try
         {
             var resourceFile = langCode == "en" ? "Resources/Strings.en.xaml" : "Resources/Strings.vi.xaml";
-            
-            // Load new dictionary
-            var newDict = new ResourceDictionary
-            {
-                Source = new Uri($"pack://application:,,,/{resourceFile}", UriKind.Absolute)
-            };
+            var targetUri = new Uri($"pack://application:,,,/{resourceFile}", UriKind.Absolute);
 
-            // Find and replace the Strings dictionary in MergedDictionaries
             var mergedDicts = Current.Resources.MergedDictionaries;
             ResourceDictionary? oldStringsDict = null;
             int oldIndex = -1;
-            
+
             for (int i = 0; i < mergedDicts.Count; i++)
             {
                 var dict = mergedDicts[i];
-                if (dict.Source != null && dict.Source.OriginalString.Contains("Strings."))
+                if (dict.Source != null && dict.Source.OriginalString.Contains("Strings.", StringComparison.OrdinalIgnoreCase))
                 {
                     oldStringsDict = dict;
                     oldIndex = i;
                     break;
                 }
             }
-            
+
+            if (oldStringsDict?.Source != null &&
+                oldStringsDict.Source.OriginalString.EndsWith(resourceFile, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Load and swap the dictionary in MergedDictionaries; WPF propagates DynamicResource updates automatically
+            // without copying 2,800+ keys one by one into Current.Resources.
+            var newDict = new ResourceDictionary { Source = targetUri };
+
             if (oldStringsDict != null && oldIndex >= 0)
             {
-                // Remove old and insert new at same position
                 mergedDicts.RemoveAt(oldIndex);
                 mergedDicts.Insert(oldIndex, newDict);
             }
             else
             {
                 mergedDicts.Add(newDict);
-            }
-            
-            // Force DynamicResource bindings to pick up new values
-            foreach (var key in newDict.Keys)
-            {
-                Current.Resources[key] = newDict[key];
             }
         }
         catch (Exception ex)

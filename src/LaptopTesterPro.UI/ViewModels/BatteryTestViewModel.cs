@@ -580,85 +580,16 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     {
     }
 
-    private List<AiAdviceSection> ParseAiSections(string rawResponse)
+    private static List<AiAdviceSection> ParseAiSections(string rawResponse)
     {
-        var sections = new List<AiAdviceSection>();
-        if (string.IsNullOrWhiteSpace(rawResponse)) return sections;
-
-        var sectionPatterns = new Dictionary<string, (string Icon, string Title, string Color)>
-        {
-            // Vietnamese patterns
-            { "[TINH TRANG]", ("\uE73E", "TÌNH TRẠNG", "Success") },
-            { "[TÌNH TRẠNG]", ("\uE73E", "TÌNH TRẠNG", "Success") },
-            { "[TUOI THO CON LAI]", ("\uE823", "TUỔI THỌ CÒN LẠI", "Info") },
-            { "[TUỔI THỌ CÒN LẠI]", ("\uE823", "TUỔI THỌ CÒN LẠI", "Info") },
-            { "[THOI LUONG SU DUNG]", ("\uE121", "THỜI LƯỢNG SỬ DỤNG", "Info") },
-            { "[THỜI LƯỢNG SỬ DỤNG]", ("\uE121", "THỜI LƯỢNG SỬ DỤNG", "Info") },
-            { "[CHI PHI THAY PIN]", ("\uE8C7", "CHI PHÍ THAY PIN", "Warning") },
-            { "[LUU Y]", ("\uE7BA", "LƯU Ý", "Warning") },
-            { "[LƯU Ý]", ("\uE7BA", "LƯU Ý", "Warning") },
-            { "[KHUYEN NGHI]", ("\uE7C1", "KHUYẾN NGHỊ", "Success") },
-            { "[KHUYẾN NGHỊ]", ("\uE7C1", "KHUYẾN NGHỊ", "Success") },
-            // English patterns
-            { "[STATUS]", ("\uE73E", "STATUS", "Success") },
-            { "[CONDITION]", ("\uE73E", "CONDITION", "Success") },
-            { "[REMAINING LIFESPAN]", ("\uE823", "REMAINING LIFESPAN", "Info") },
-            { "[BATTERY LIFE]", ("\uE121", "BATTERY LIFE", "Info") },
-            { "[REPLACEMENT COST]", ("\uE8C7", "REPLACEMENT COST", "Warning") },
-            { "[NOTE]", ("\uE7BA", "NOTE", "Warning") },
-            { "[WARNING]", ("\uE7BA", "WARNING", "Warning") },
-            { "[RECOMMENDATION]", ("\uE7C1", "RECOMMENDATION", "Success") },
-        };
-
-        var lines = rawResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        AiAdviceSection? currentSection = null;
-        var contentBuilder = new System.Text.StringBuilder();
-
-        foreach (var line in lines)
-        {
-            var trimmedLine = line.Trim();
-            if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
-
-            bool isNewSection = false;
-            foreach (var pattern in sectionPatterns)
+        return AiResponseParser.Parse(rawResponse)
+            .Select(s => new AiAdviceSection
             {
-                if (trimmedLine.ToUpper().Contains(pattern.Key))
-                {
-                    if (currentSection != null)
-                    {
-                        currentSection.Content = contentBuilder.ToString().Trim();
-                        if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                            sections.Add(currentSection);
-                    }
-
-                    currentSection = new AiAdviceSection
-                    {
-                        Icon = pattern.Value.Icon,
-                        Title = pattern.Value.Title,
-                        IconColor = pattern.Value.Color
-                    };
-                    contentBuilder.Clear();
-                    isNewSection = true;
-                    break;
-                }
-            }
-
-            if (!isNewSection && currentSection != null)
-            {
-                var cleanLine = trimmedLine.Replace("**", "").Replace("*", "").TrimStart('-', ' ');
-                if (!string.IsNullOrWhiteSpace(cleanLine))
-                    contentBuilder.AppendLine(cleanLine);
-            }
-        }
-
-        if (currentSection != null)
-        {
-            currentSection.Content = contentBuilder.ToString().Trim();
-            if (!string.IsNullOrWhiteSpace(currentSection.Content))
-                sections.Add(currentSection);
-        }
-
-        return sections;
+                Icon = s.Icon,
+                Title = s.Title,
+                Content = s.Content,
+                IconColor = s.IconColor
+            }).ToList();
     }
 
     [RelayCommand]
