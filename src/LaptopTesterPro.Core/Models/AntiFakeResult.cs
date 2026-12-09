@@ -30,7 +30,10 @@ public record SpoofingIndicator(
     string ExpectedValue,
     string ActualValue,
     SpoofingRisk Risk
-);
+)
+{
+    public override string ToString() => $"{Component}: {Issue} ({Risk})";
+}
 
 public record SourceComparison(
     string Component,
@@ -64,6 +67,12 @@ public record SourceComparison(
         TrustLevel.Low => "#EF4444",      // Red
         _ => "#6B7280"
     };
+
+    public override string ToString()
+    {
+        var matchText = IsMatched ? "OK" : "Mismatch";
+        return $"{Component}: {WmiValue} | {RegistryValue} ({matchText}, {TrustLevelDisplay})";
+    }
 }
 
 public record AntiFakeReport(

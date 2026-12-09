@@ -136,12 +136,43 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
             var cpuInfo = await _hardwareService.GetCpuInfoAsync();
             var gpuList = await _hardwareService.GetGpuInfoAsync();
             var ramInfo = await _hardwareService.GetRamInfoAsync();
+            var storageList = await _hardwareService.GetStorageInfoAsync();
             if (_disposed) return;
             
             CpuName = cpuInfo.Name;
             GpuName = gpuList.FirstOrDefault()?.Name ?? "Unknown GPU";
             RamGB = (int)(ramInfo.TotalCapacity / 1024 / 1024 / 1024);
-            StorageGB = 500; // Default, user can adjust
+
+            // Detect real internal storage capacity (decimal GB matches marketing size e.g. 256 GB, 512 GB, 1000 GB)
+            var internalStorages = (storageList ?? new List<StorageInfo>())
+                .Where(s => !s.InterfaceType.Contains("USB", StringComparison.OrdinalIgnoreCase) &&
+                            !s.InterfaceType.Contains("SD Card", StringComparison.OrdinalIgnoreCase) &&
+                            s.Capacity > 0)
+                .ToList();
+            long detectedBytes = internalStorages.Count > 0
+                ? internalStorages.Sum(s => s.Capacity)
+                : (storageList?.Where(s => s.Capacity > 0).Sum(s => s.Capacity) ?? 0);
+
+            if (detectedBytes > 0)
+            {
+                StorageGB = Math.Max(1, (int)Math.Round(detectedBytes / 1_000_000_000.0));
+            }
+            else
+            {
+                try
+                {
+                    var fixedBytes = System.IO.DriveInfo.GetDrives()
+                        .Where(d => d.IsReady && d.DriveType == System.IO.DriveType.Fixed)
+                        .Sum(d => d.TotalSize);
+                    StorageGB = fixedBytes > 0
+                        ? Math.Max(1, (int)Math.Round(fixedBytes / 1_000_000_000.0))
+                        : 256;
+                }
+                catch
+                {
+                    StorageGB = 256;
+                }
+            }
 
             // Estimate scores
             if (_gameService != null)

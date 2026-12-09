@@ -27,11 +27,14 @@
     <sys:Double x:Key="IconBoxSize">44</sys:Double>
     <sys:Double x:Key="QuickActionIconSize">28</sys:Double>
     <!-- Shell chrome stays comfortably readable; Windows DPI performs physical scaling. -->
-    <sys:Double x:Key="ShellBrandFontSize">22</sys:Double>
-    <sys:Double x:Key="ShellNavFontSize">16</sys:Double>
-    <sys:Double x:Key="ShellIconFontSize">19</sys:Double>
-    <sys:Double x:Key="ShellLogoSize">40</sys:Double>
-    <sys:Double x:Key="ShellControlSize">44</sys:Double>
+    <sys:Double x:Key="ShellBrandFontSize">20</sys:Double>
+    <sys:Double x:Key="ShellNavFontSize">15</sys:Double>
+    <sys:Double x:Key="ShellIconFontSize">18</sys:Double>
+    <sys:Double x:Key="ShellLogoSize">36</sys:Double>
+    <sys:Double x:Key="ShellControlSize">42</sys:Double>
+    <Thickness x:Key="ShellTabPadding">14,8</Thickness>
+    <sys:Double x:Key="ShellTabMinHeight">40</sys:Double>
+    <Thickness x:Key="ShellBrandMargin">0,0,20,0</Thickness>
     <!-- Base scale; UiLayoutDensity overwrites at runtime for 2K/4K -->
     <sys:Double x:Key="UiFontScale">1</sys:Double>
     <sys:Boolean x:Key="HelpLegendExpandedDefault">True</sys:Boolean>
@@ -59,9 +62,9 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Padding" Value="8,5"/>
-        <Setter Property="Margin" Value="0,0,0,6"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Margin" Value="0,0,0,5"/>
+        <Setter Property="MinHeight" Value="30"/>
     </Style>
     <Style x:Key="PageUsageText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, Arial"/>

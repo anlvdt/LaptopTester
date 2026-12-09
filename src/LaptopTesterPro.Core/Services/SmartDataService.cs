@@ -337,11 +337,8 @@ public partial class SmartDataService
                 }
             }
             
-            // Try MSFT_PhysicalDisk for better NVMe info (FW, SN)
-            if (data.SerialNumber == "Unknown" || data.FirmwareRevision == "Unknown")
-            {
-                TryGetPhysicalDiskInfo(diskIndex, data);
-            }
+            // Always enrich from MSFT_PhysicalDisk (firmware, serial, bus type)
+            TryGetPhysicalDiskInfo(diskIndex, data);
         }
         catch {
                     // Intentionally empty - exception swallowed
@@ -404,15 +401,18 @@ public partial class SmartDataService
     {
         try
         {
-            // Try MSStorageDriver for NVMe
+            // Always query MSFT_PhysicalDisk + MSFT_StorageReliabilityCounter for BOTH NVMe and SATA drives
+            // (provides PowerOnHours, Wear, Temperature, HealthStatus in user mode without admin!)
+            TryReadMsftPhysicalDiskAndReliability(diskIndex, data);
+
             if (data.IsNVMe)
             {
-                GetNVMeSmartData(diskIndex, data);
+                // User-mode IOCTL_STORAGE_QUERY_PROPERTY NVMe log page 0x02 (SMART / Health Info)
+                TryReadNvmeLogPageViaIoctl(diskIndex, data);
             }
-            else
-            {
-                GetATASmartData(diskIndex, data);
-            }
+
+            // ATA WMI SMART (admin or bridged NVMe/SATA drivers)
+            GetATASmartData(diskIndex, data);
         }
         catch {
                     // Intentionally empty - exception swallowed
@@ -453,8 +453,9 @@ public partial class SmartDataService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr hObject);
 
-    private static void GetNVMeSmartData(int diskIndex, SmartData data)
+    private static void TryReadMsftPhysicalDiskAndReliability(int diskIndex, SmartData data)
     {
+        bool reliabilityRead = false;
         try
         {
             // 1) Query MSFT_PhysicalDisk -> health status + MSFT_StorageReliabilityCounter association
@@ -494,12 +495,17 @@ public partial class SmartDataService
                         data.WmiHealthPercentHint = opHint;
                     }
 
-                    // BusType 17 = NVMe, MediaType 4 = SSD
+                    // BusType 17 = NVMe, 11 = SATA
                     var busType = Convert.ToInt32(disk["BusType"] ?? 0);
                     if (busType == 17) data.IsNVMe = true;
 
+                    // Enrich FirmwareRevision if still missing
+                    var fw = disk["FirmwareVersion"]?.ToString()?.Trim();
+                    if (!string.IsNullOrEmpty(fw) && (string.IsNullOrEmpty(data.FirmwareRevision) || data.FirmwareRevision == "Unknown"))
+                        data.FirmwareRevision = fw;
+
                     // Query MSFT_StorageReliabilityCounter via association (or GetReliabilityCounter method)
-                    TryReadReliabilityCounters(disk, data);
+                    reliabilityRead = TryReadReliabilityCounters(disk, data);
                     break;
                 }
             }
@@ -508,14 +514,28 @@ public partial class SmartDataService
             // Intentionally empty - WMI Storage namespace unavailable
         }
 
-        // 2) User-mode IOCTL_STORAGE_QUERY_PROPERTY NVMe log page 0x02 (SMART / Health Info)
-        TryReadNvmeLogPageViaIoctl(diskIndex, data);
-
-        // 3) Fallback: try ATA WMI SMART (some NVMe/RAID drivers bridge SMART here)
-        GetATASmartData(diskIndex, data);
+        // Fallback: direct query on MSFT_StorageReliabilityCounter matching DeviceId
+        if (!reliabilityRead || data.PowerOnHours == 0)
+        {
+            try
+            {
+                using var counterSearcher = new ManagementObjectSearcher(
+                    "root\\Microsoft\\Windows\\Storage",
+                    $"SELECT * FROM MSFT_StorageReliabilityCounter WHERE DeviceId = '{diskIndex}'");
+                foreach (ManagementObject counter in counterSearcher.Get())
+                {
+                    using (counter)
+                    {
+                        ApplyReliabilityCounterObject(counter, data);
+                        break;
+                    }
+                }
+            }
+            catch { /* Reliability counters direct query unavailable */ }
+        }
     }
 
-    private static void TryReadReliabilityCounters(ManagementObject physicalDisk, SmartData data)
+    private static bool TryReadReliabilityCounters(ManagementObject physicalDisk, SmartData data)
     {
         try
         {
@@ -525,7 +545,7 @@ public partial class SmartDataService
                 using (counter)
                 {
                     if (ApplyReliabilityCounterObject(counter, data))
-                        return;
+                        return true;
                 }
             }
         }
@@ -540,13 +560,14 @@ public partial class SmartDataService
             using var outParams = physicalDisk.InvokeMethod("GetReliabilityCounter", null, null);
             if (outParams?["StorageReliabilityCounter"] is ManagementBaseObject counterObj)
             {
-                ApplyReliabilityCounterObject(counterObj, data);
+                return ApplyReliabilityCounterObject(counterObj, data);
             }
         }
         catch
         {
             // Reliability counters unavailable
         }
+        return false;
     }
 
     private static bool ApplyReliabilityCounterObject(ManagementBaseObject counter, SmartData data)

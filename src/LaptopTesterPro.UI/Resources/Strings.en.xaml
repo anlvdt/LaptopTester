@@ -3082,4 +3082,54 @@
     <system:String x:Key="Settings.LangVi">Vietnamese</system:String>
     <system:String x:Key="Settings.LangEn">English</system:String>
 
+    <!-- v3.9.2 P0-1: Missing lowercase advisor keys (matched by ExpertAdvisorService) -->
+    <system:String x:Key="advisor.cpu.rec.excellent_latest">🌟 SUPERB - Latest generation CPU with extreme performance and energy efficiency.</system:String>
+    <system:String x:Key="advisor.cpu.rec.good_latest">✅ MODERN - Latest gen CPU with full support for current AI technologies.</system:String>
+    <system:String x:Key="advisor.cpu.rec.good_high">👍 VERY GOOD - Still extremely powerful for professional work and entertainment.</system:String>
+    <system:String x:Key="advisor.ram.rec.pro">🌟 PROFESSIONAL - Abundant RAM capacity, handles any large project.</system:String>
+    <system:String x:Key="advisor.overall.verdict.gaming_beast">🎮 GAMING BEAST - Handles all current AAA titles smoothly!</system:String>
+    <system:String x:Key="advisor.overall.verdict.workstation">💼 POWERFUL WORKSTATION - Suitable for graphics and professional processing.</system:String>
+    <system:String x:Key="advisor.overall.verdict.unbalanced_ram">⚠️ RAM BOTTLENECK - Strong CPU but insufficient RAM significantly reduces performance.</system:String>
+    <system:String x:Key="advisor.overall.verdict.unbalanced_gpu">⚠️ GPU BOTTLENECK - CPU is too powerful compared to GPU, not optimal for gaming.</system:String>
+
+    <!-- v3.9.2 P2-11: ShopCheckout Risk Bullets -->
+    <system:String x:Key="shopCheckout.risk.driverItem">Driver: {0} (code {1}) — {2}</system:String>
+    <system:String x:Key="shopCheckout.risk.moreDrivers">Driver: +{0} more problem device(s)</system:String>
+    <system:String x:Key="shopCheckout.risk.startupItem">Startup: {0} — {1}</system:String>
+    <system:String x:Key="shopCheckout.risk.antifake">Anti-fake: risk {0}</system:String>
+    <system:String x:Key="shopCheckout.risk.batteryLow">Battery: {0:F0}% health, {1} cycles</system:String>
+    <system:String x:Key="shopCheckout.risk.batteryOk">Battery: OK ({0:F0}%, {1} cycles)</system:String>
+    <system:String x:Key="shopCheckout.risk.batteryUnknown">Battery: health unknown (capacity not readable)</system:String>
+    <system:String x:Key="shopCheckout.risk.none">No major risks flagged in suite modules.</system:String>
+
+    <!-- v3.9.2 P2-11: Touchpad Precision Settings -->
+    <system:String x:Key="touchpad.setting.precisionTouchpad">Precision Touchpad</system:String>
+    <system:String x:Key="touchpad.setting.palmRejectionLevel">Palm Rejection Level</system:String>
+    <system:String x:Key="touchpad.setting.tapToClick">Tap to Click</system:String>
+    <system:String x:Key="touchpad.setting.twoFingerTap">Two-Finger Tap</system:String>
+    <system:String x:Key="touchpad.setting.threeFingerTap">Three-Finger Tap</system:String>
+    <system:String x:Key="touchpad.setting.twoFingerScroll">Two-Finger Scroll</system:String>
+    <system:String x:Key="touchpad.setting.pinchZoom">Pinch to Zoom</system:String>
+    <system:String x:Key="touchpad.setting.threeFingerGestures">Three-Finger Gestures</system:String>
+    <system:String x:Key="touchpad.setting.fourFingerGestures">Four-Finger Gestures</system:String>
+    <system:String x:Key="touchpad.setting.cursorSpeed">Cursor Speed</system:String>
+    <system:String x:Key="touchpad.value.supported">Supported</system:String>
+    <system:String x:Key="touchpad.value.notAvailable">Not Available</system:String>
+    <system:String x:Key="touchpad.value.errorReading">Error Reading Settings</system:String>
+    <system:String x:Key="touchpad.value.enabled">Enabled</system:String>
+    <system:String x:Key="touchpad.value.disabled">Disabled</system:String>
+    <system:String x:Key="touchpad.value.default">Default</system:String>
+    <system:String x:Key="touchpad.value.mostSensitive">Most Sensitive</system:String>
+    <system:String x:Key="touchpad.value.highSensitivity">High Sensitivity</system:String>
+    <system:String x:Key="touchpad.value.mediumSensitivity">Medium Sensitivity</system:String>
+    <system:String x:Key="touchpad.value.lowSensitivity">Low Sensitivity</system:String>
+
+    <!-- v3.9.2 P2-11: Temperature / AntiFake / Connectivity / Report -->
+    <system:String x:Key="temperature.unavailable">Unavailable</system:String>
+    <system:String x:Key="antifake.comp.biosDate">BIOS Date</system:String>
+    <system:String x:Key="antifake.comp.displayPanel">Display Panel</system:String>
+    <system:String x:Key="antifake.yearsOld">{0} years old</system:String>
+    <system:String x:Key="connectivity.statusReady">Ready</system:String>
+    <system:String x:Key="connectivity.pairedShort">{0} paired</system:String>
+
 </ResourceDictionary>

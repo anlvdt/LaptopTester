@@ -13,18 +13,18 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
             <TextBlock AutomationProperties.Name="{DynamicResource Game.Title}" AutomationProperties.AutomationId="GameTitle" Text="{DynamicResource Game.Title}" Style="{DynamicResource PageTitle}"/>
             <TextBlock Text="{DynamicResource Game.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             <TextBlock Text="{DynamicResource Game.EstimateDisclaimer}"
                        Style="{DynamicResource SmallText}"
                        Foreground="{DynamicResource WarningLight}"
                        TextWrapping="Wrap"
-                       Margin="0,6,0,0"/>
+                       Margin="0,4,0,0"/>
         </StackPanel>
 
         <!-- Hardware Info -->
-        <Border Grid.Row="1" Style="{DynamicResource Card}" Margin="0,0,0,12">
+        <Border Grid.Row="1" Style="{DynamicResource Card}" Margin="0,0,0,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -36,17 +36,17 @@
 
                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                     <TextBlock Text="CPU" Style="{DynamicResource CardLabel}"/>
-                    <TextBlock Text="{Binding CpuName}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding CpuName}" ToolTip="{Binding CpuName}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}">
-                        <Run Text="{DynamicResource Game.Score}"/><Run Text="{Binding CpuScore, StringFormat=N0}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
+                        <Run Text="{DynamicResource Game.Score}"/><Run Text=" "/><Run Text="{Binding CpuScore, StringFormat=N0}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
                     </TextBlock>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Margin="0,0,12,0">
                     <TextBlock Text="GPU" Style="{DynamicResource CardLabel}"/>
-                    <TextBlock Text="{Binding GpuName}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding GpuName}" ToolTip="{Binding GpuName}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}">
-                        <Run Text="{DynamicResource Game.Score}"/><Run Text="{Binding GpuScore, StringFormat=N0}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
+                        <Run Text="{DynamicResource Game.Score}"/><Run Text=" "/><Run Text="{Binding GpuScore, StringFormat=N0}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
                     </TextBlock>
                 </StackPanel>
 
@@ -65,21 +65,21 @@
                 </StackPanel>
 
                 <Button AutomationProperties.Name="{DynamicResource Game.Evaluate}" AutomationProperties.AutomationId="GameEvaluateButton" Grid.Column="4" Content="{DynamicResource Game.Evaluate}" Command="{Binding EvaluateGamesCommand}"
-                        Style="{DynamicResource PrimaryButton}" VerticalAlignment="Center" Padding="20,10"/>
+                        Style="{DynamicResource PrimaryButton}" VerticalAlignment="Center" Padding="18,8"/>
             </Grid>
         </Border>
 
         <!-- Summary & Filter -->
-        <Grid Grid.Row="2" Margin="0,0,0,12">
+        <Grid Grid.Row="2" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border Background="{DynamicResource SuccessSubtle}" Padding="12,8" CornerRadius="8">
+            <Border Background="{DynamicResource SuccessSubtle}" Padding="10,6" CornerRadius="8">
                 <TextBlock Foreground="{DynamicResource Success}" FontWeight="SemiBold">
-                    <Run Text="{DynamicResource Game.Playable}"/><Run Text="{Binding PlayableCount}"/><Run Text="/"/><Run Text="{Binding TotalGames}"/><Run Text="{DynamicResource Game.Games}"/>
+                    <Run Text="{DynamicResource Game.Playable}"/><Run Text=" "/><Run Text="{Binding PlayableCount}"/><Run Text="/"/><Run Text="{Binding TotalGames}"/><Run Text=" "/><Run Text="{DynamicResource Game.Games}"/>
                 </TextBlock>
             </Border>
 
@@ -124,7 +124,7 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="100"/>
-                                            <ColumnDefinition Width="115"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="112"/>
                                         </Grid.ColumnDefinitions>
 
                                         <!-- Icon -->

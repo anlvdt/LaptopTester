@@ -45,6 +45,14 @@ public static class UiLayoutDensity
         SetIfMissing(app, "EmptyStateIconFontSize", 52.0);
         SetIfMissing(app, "IconBoxSize", 44.0);
         SetIfMissing(app, "QuickActionIconSize", 28.0);
+        SetIfMissing(app, "ShellBrandFontSize", 20.0);
+        SetIfMissing(app, "ShellNavFontSize", 15.0);
+        SetIfMissing(app, "ShellIconFontSize", 18.0);
+        SetIfMissing(app, "ShellLogoSize", 36.0);
+        SetIfMissing(app, "ShellControlSize", 42.0);
+        SetIfMissing(app, "ShellTabPadding", new Thickness(14, 8, 14, 8));
+        SetIfMissing(app, "ShellTabMinHeight", 40.0);
+        SetIfMissing(app, "ShellBrandMargin", new Thickness(0, 0, 20, 0));
         SetIfMissing(app, "UiFontScale", 1.0);
         SetIfMissing(app, "SectionGap", new Thickness(0, 0, 0, 12));
         SetIfMissing(app, "TitleBarPadding", new Thickness(14, 8, 14, 8));
@@ -135,7 +143,8 @@ public static class UiLayoutDensity
         FontScale = fontScale;
 
         double title, subtitle, body, small;
-        Thickness content, card, cardCompact, section, titleBar, statusBar;
+        double heroBase, featureBase, iconBoxBase, shellBrand, shellNav, shellIcon, shellLogo, shellControl, shellTabMinH;
+        Thickness content, card, cardCompact, section, titleBar, statusBar, shellTabPad, shellBrandMargin;
         bool legendExpanded;
 
         switch (level)
@@ -146,6 +155,10 @@ public static class UiLayoutDensity
                 card = new Thickness(15);
                 cardCompact = new Thickness(11);
                 title = 26; subtitle = 16; body = 16; small = 14;
+                heroBase = 38; featureBase = 28; iconBoxBase = 44;
+                shellBrand = 22; shellNav = 16; shellIcon = 19; shellLogo = 40; shellControl = 44; shellTabMinH = 44;
+                shellTabPad = new Thickness(18, 10, 18, 10);
+                shellBrandMargin = new Thickness(0, 0, 28, 0);
                 section = new Thickness(0, 0, 0, 16);
                 titleBar = new Thickness(16, 10, 16, 10);
                 statusBar = new Thickness(14, 5, 14, 5);
@@ -156,9 +169,13 @@ public static class UiLayoutDensity
                 content = new Thickness(10, 10, 10, 6);
                 card = new Thickness(9);
                 cardCompact = new Thickness(7);
-                title = 21; subtitle = 14.5; body = 14.5; small = 13;
-                section = new Thickness(0, 0, 0, 10);
-                titleBar = new Thickness(10, 6, 10, 6);
+                title = 20.5; subtitle = 14; body = 14; small = 12.5;
+                heroBase = 32; featureBase = 24; iconBoxBase = 38;
+                shellBrand = 17.5; shellNav = 14; shellIcon = 16.5; shellLogo = 32; shellControl = 38; shellTabMinH = 36;
+                shellTabPad = new Thickness(11, 6, 11, 6);
+                shellBrandMargin = new Thickness(0, 0, 12, 0);
+                section = new Thickness(0, 0, 0, 8);
+                titleBar = new Thickness(10, 4, 10, 4);
                 statusBar = new Thickness(10, 3, 10, 3);
                 legendExpanded = false;
                 break;
@@ -168,8 +185,12 @@ public static class UiLayoutDensity
                 card = new Thickness(8);
                 cardCompact = new Thickness(6);
                 title = 20; subtitle = 14; body = 14; small = 12.5;
-                section = new Thickness(0, 0, 0, 7);
-                titleBar = new Thickness(8, 4, 8, 4);
+                heroBase = 28; featureBase = 22; iconBoxBase = 34;
+                shellBrand = 16; shellNav = 13; shellIcon = 15.5; shellLogo = 28; shellControl = 36; shellTabMinH = 34;
+                shellTabPad = new Thickness(9, 5, 9, 5);
+                shellBrandMargin = new Thickness(0, 0, 8, 0);
+                section = new Thickness(0, 0, 0, 6);
+                titleBar = new Thickness(8, 3, 8, 3);
                 statusBar = new Thickness(8, 2, 8, 2);
                 legendExpanded = false;
                 break;
@@ -179,8 +200,12 @@ public static class UiLayoutDensity
                 card = new Thickness(11);
                 cardCompact = new Thickness(9);
                 title = 23; subtitle = 15; body = 15; small = 13.5;
+                heroBase = 36; featureBase = 26; iconBoxBase = 42;
+                shellBrand = 20; shellNav = 15; shellIcon = 18; shellLogo = 36; shellControl = 42; shellTabMinH = 40;
+                shellTabPad = new Thickness(15, 8, 15, 8);
+                shellBrandMargin = new Thickness(0, 0, 20, 0);
                 section = new Thickness(0, 0, 0, 12);
-                titleBar = new Thickness(12, 8, 12, 8);
+                titleBar = new Thickness(12, 6, 12, 6);
                 statusBar = new Thickness(12, 4, 12, 4);
                 legendExpanded = false;
                 break;
@@ -203,10 +228,10 @@ public static class UiLayoutDensity
         small = Math.Round(small * fontScale, 1);
         var icon = Math.Round(17 * fontScale, 1);
         var iconLg = Math.Round(20 * fontScale, 1);
-        var featureIcon = Math.Round(28 * fontScale, 1);
-        var heroIcon = Math.Round(38 * fontScale, 1);
+        var featureIcon = Math.Round(featureBase * fontScale, 1);
+        var heroIcon = Math.Round(heroBase * fontScale, 1);
         var emptyStateIcon = Math.Round(52 * fontScale, 1);
-        var iconBox = Math.Round(44 * fontScale, 0);
+        var iconBox = Math.Round(iconBoxBase * fontScale, 0);
         var quickIcon = Math.Round(28 * fontScale, 0);
 
         Set(app, "PageRootMargin", new Thickness(0));
@@ -224,6 +249,14 @@ public static class UiLayoutDensity
         Set(app, "EmptyStateIconFontSize", emptyStateIcon);
         Set(app, "IconBoxSize", iconBox);
         Set(app, "QuickActionIconSize", quickIcon);
+        Set(app, "ShellBrandFontSize", Math.Round(shellBrand * fontScale, 1));
+        Set(app, "ShellNavFontSize", Math.Round(shellNav * fontScale, 1));
+        Set(app, "ShellIconFontSize", Math.Round(shellIcon * fontScale, 1));
+        Set(app, "ShellLogoSize", Math.Round(shellLogo * fontScale, 0));
+        Set(app, "ShellControlSize", Math.Round(shellControl * fontScale, 0));
+        Set(app, "ShellTabPadding", shellTabPad);
+        Set(app, "ShellTabMinHeight", Math.Round(shellTabMinH * fontScale, 0));
+        Set(app, "ShellBrandMargin", shellBrandMargin);
         Set(app, "UiFontScale", fontScale);
         Set(app, "SectionGap", section);
         Set(app, "TitleBarPadding", titleBar);

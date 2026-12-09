@@ -395,4 +395,6 @@ public partial class KeyDisplayInfo : ObservableObject
         VirtualKeyCode = virtualKeyCode;
         _status = status;
     }
+
+    public override string ToString() => $"{KeyName} ({Status})";
 }

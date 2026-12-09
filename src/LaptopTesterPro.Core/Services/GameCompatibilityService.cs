@@ -205,12 +205,48 @@ public class GameCompatibilityService : IGameCompatibilityService
         if (name.Contains("10700")) return 17000;
         if (name.Contains("10600")) return 13000;
         if (name.Contains("10400")) return 10000;
-        
-        // Intel older
+        if (name.Contains("1065G7")) return 8500;
+        if (name.Contains("1035G1")) return 7200;
+
+        // Intel 9th Gen
+        if (name.Contains("9900")) return 18500;
+        if (name.Contains("9750H")) return 11000;
+        if (name.Contains("9700")) return 14500;
+        if (name.Contains("9400")) return 9500;
+        if (name.Contains("9300H")) return 7800;
+
+        // Intel 8th Gen (4C/8T mobile U vs 6C/12T H)
+        if (name.Contains("8750H")) return 10000;
+        if (name.Contains("8700")) return 13000;
+        if (name.Contains("8650U") || name.Contains("8565U") || name.Contains("8550U")) return 6000;
+        if (name.Contains("8350U") || name.Contains("8265U") || name.Contains("8250U")) return 5500;
+        if (name.Contains("8145U") || name.Contains("8130U")) return 3500;
+
+        // Intel 7th Gen (2C/4T mobile U vs 4C/8T HQ)
+        if (name.Contains("7700HQ")) return 6900;
+        if (name.Contains("7700")) return 9600;
+        if (name.Contains("7600U") || name.Contains("7500U")) return 3700;
+        if (name.Contains("7300HQ")) return 5200;
+        if (name.Contains("7300U") || name.Contains("7200U")) return 3300;
+        if (name.Contains("7100U")) return 2600;
+
+        // Intel 6th Gen (2C/4T mobile U like i7-6600U ~3500 PassMark, NOT 12000!)
+        if (name.Contains("6700HQ")) return 6500;
+        if (name.Contains("6700")) return 8100;
+        if (name.Contains("6600U")) return 3500;
+        if (name.Contains("6500U")) return 3300;
+        if (name.Contains("6300U") || name.Contains("6200U")) return 3000;
+        if (name.Contains("6100U")) return 2400;
+
+        // Older 4th/5th Gen dual-core U-series
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"\b[4567]\d{3}U\b"))
+            return 3200;
+
+        // Intel older generic fallbacks
         if (name.Contains("I9")) return 20000;
-        if (name.Contains("I7")) return 12000;
-        if (name.Contains("I5")) return 8000;
-        if (name.Contains("I3")) return 5000;
+        if (name.Contains("I7")) return 10000;
+        if (name.Contains("I5")) return 7500;
+        if (name.Contains("I3")) return 4500;
         if (name.Contains("PENTIUM")) return 3000;
         if (name.Contains("CELERON")) return 2000;
         

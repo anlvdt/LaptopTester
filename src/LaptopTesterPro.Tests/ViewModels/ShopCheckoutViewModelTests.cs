@@ -67,6 +67,19 @@ public class ShopCheckoutViewModelTests
     }
 
     [Fact]
+    public void SelectModeCommands_SwitchSellAndBuyModesCleanly()
+    {
+        var sut = CreateSut();
+        sut.SelectBuyModeCommand.Execute(null);
+        sut.IsBuyMode.Should().BeTrue();
+        sut.IsSellMode.Should().BeFalse();
+
+        sut.SelectSellModeCommand.Execute(null);
+        sut.IsSellMode.Should().BeTrue();
+        sut.IsBuyMode.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task StartSuiteAsync_OnSuccess_AppliesSessionAndGoesToVerdict()
     {
         var session = MakeSession(78, "Fair");

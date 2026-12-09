@@ -28,6 +28,8 @@ public class GameRequirement
     public int HighRamGB { get; set; }
     
     public string Notes { get; set; } = "";
+
+    public override string ToString() => Name;
 }
 
 /// <summary>
@@ -56,6 +58,11 @@ public class GameCompatibilityResult
     public string StorageStatus { get; set; } = "";
     
     public string Notes { get; set; } = "";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(PlayabilityText)
+            ? GameName
+            : $"{GameName} — {PlayabilityText} ({EstimatedFps})";
 }
 
 public enum GamePlayability

@@ -215,4 +215,6 @@ public class StartupItemDisplay
     public string RiskHint { get; set; } = "";
     public string RiskReason { get; set; } = "";
     public string RiskColor { get; set; } = "TextSecondary";
+
+    public override string ToString() => $"{Name} ({RiskHint}) — {RiskReason}";
 }

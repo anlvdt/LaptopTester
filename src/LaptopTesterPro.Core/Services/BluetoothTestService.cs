@@ -23,6 +23,29 @@ public class BluetoothTestService : IBluetoothTestService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr hObject);
 
+    // === CfgMgr32 P/Invoke for DEVPKEY_Bluetooth_RadioLmpVersion / RadioHciVersion ===
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DEVPROPKEY
+    {
+        public Guid fmtid;
+        public uint pid;
+    }
+
+    // {A92F26CA-EDA7-4B1D-9DB2-27B68AA5A2EB} pid 4 = DEVPKEY_Bluetooth_RadioLmpVersion, pid 6 = RadioHciVersion
+    private static readonly Guid BluetoothRadioPropGuid = new("A92F26CA-EDA7-4B1D-9DB2-27B68AA5A2EB");
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Locate_DevNodeW(out uint pdnDevInst, string pDeviceID, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Get_DevNode_PropertyW(
+        uint dnDevInst,
+        ref DEVPROPKEY propertyKey,
+        out uint propertyType,
+        byte[]? propertyBuffer,
+        ref uint propertyBufferSize,
+        uint ulFlags);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct BLUETOOTH_FIND_RADIO_PARAMS
     {
@@ -51,7 +74,45 @@ public class BluetoothTestService : IBluetoothTestService
         {
             try
             {
-                // === Layer 1: BluetoothFindFirstRadio (direct Win32 BT API) ===
+                // First try to get the actual physical PnP Bluetooth controller (gives real adapter name + DeviceID for LMP query)
+                string? pnpName = null;
+                string? pnpDeviceId = null;
+                bool pnpEnabled = false;
+
+                try
+                {
+                    using var searcher = new ManagementObjectSearcher(
+                        "SELECT Name, DeviceID, Status, Service FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
+
+                    foreach (var device in searcher.Get().Cast<ManagementObject>())
+                    {
+                        var name = device["Name"]?.ToString() ?? "";
+                        var deviceId = device["DeviceID"]?.ToString() ?? "";
+                        var service = device["Service"]?.ToString() ?? "";
+                        var status = device["Status"]?.ToString() ?? "";
+
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+
+                        // Skip child devices and Windows protocol enumerators — keep the actual hardware radio/controller
+                        if (IsBluetoothProtocolEnumeratorOrChild(name, deviceId)) continue;
+
+                        bool isHardwareBus = deviceId.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase) ||
+                                             deviceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase) ||
+                                             deviceId.StartsWith("ACPI\\", StringComparison.OrdinalIgnoreCase) ||
+                                             service.Equals("BTHUSB", StringComparison.OrdinalIgnoreCase);
+
+                        if (isHardwareBus || pnpName == null)
+                        {
+                            pnpName = name;
+                            pnpDeviceId = deviceId;
+                            pnpEnabled = status.Equals("OK", StringComparison.OrdinalIgnoreCase);
+                            if (isHardwareBus) break;
+                        }
+                    }
+                }
+                catch { /* WMI unavailable */ }
+
+                // === Layer 1: BluetoothFindFirstRadio (direct Win32 BT API for MAC + live enabled check) ===
                 try
                 {
                     var btParams = new BLUETOOTH_FIND_RADIO_PARAMS { dwSize = Marshal.SizeOf<BLUETOOTH_FIND_RADIO_PARAMS>() };
@@ -64,11 +125,13 @@ public class BluetoothTestService : IBluetoothTestService
                             var radioInfo = new BLUETOOTH_RADIO_INFO { dwSize = Marshal.SizeOf<BLUETOOTH_RADIO_INFO>() };
                             if (BluetoothGetRadioInfo(radioHandle, ref radioInfo) == 0)
                             {
-                                var name = !string.IsNullOrEmpty(radioInfo.szName) 
-                                    ? radioInfo.szName 
-                                    : "Bluetooth Radio";
+                                // Prefer PnP hardware adapter name (e.g. "Intel(R) Wireless Bluetooth(R)")
+                                // because radioInfo.szName is typically the Windows PC hostname.
+                                var name = !string.IsNullOrWhiteSpace(pnpName)
+                                    ? pnpName
+                                    : (!string.IsNullOrEmpty(radioInfo.szName) ? radioInfo.szName : "Bluetooth Radio");
                                 var mac = FormatBluetoothAddress(radioInfo.address);
-                                var version = DetectBluetoothVersion(name);
+                                var version = DetectBluetoothVersion(name, pnpDeviceId);
                                 var (supportsLe, leNote) = GetLeAudioInfo(version);
                                 return new BluetoothAdapterInfo(name, version, mac, true, supportsLe, leNote);
                             }
@@ -80,26 +143,15 @@ public class BluetoothTestService : IBluetoothTestService
                         }
                     }
                 }
-                catch { /* BluetoothAPIs not available, try WMI */ }
+                catch { /* BluetoothAPIs not available, fall through to PnP result */ }
 
-                // === Layer 2: WMI PNPClass === 
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'");
-
-                foreach (var device in searcher.Get().Cast<ManagementObject>())
+                // === Layer 2: WMI PNPClass result ===
+                if (!string.IsNullOrWhiteSpace(pnpName))
                 {
-                    var name = device["Name"]?.ToString() ?? "Unknown";
-                    var deviceId = device["DeviceID"]?.ToString() ?? "";
-                    
-                    // Skip child devices — only want the adapter itself
-                    if (deviceId.StartsWith("BTHENUM", StringComparison.OrdinalIgnoreCase)) continue;
-                    
-                    var mac = ExtractMacFromDeviceId(deviceId);
-                    var version = DetectBluetoothVersion(name);
-                    var enabled = device["Status"]?.ToString() == "OK";
-
+                    var mac = ExtractMacFromDeviceId(pnpDeviceId ?? "");
+                    var version = DetectBluetoothVersion(pnpName, pnpDeviceId);
                     var (supportsLe, leNote) = GetLeAudioInfo(version);
-                    return new BluetoothAdapterInfo(name, version, mac, enabled, supportsLe, leNote);
+                    return new BluetoothAdapterInfo(pnpName, version, mac, pnpEnabled, supportsLe, leNote);
                 }
 
                 // === Layer 3: USB VID fallback ===
@@ -111,7 +163,7 @@ public class BluetoothTestService : IBluetoothTestService
                     var name = device["Name"]?.ToString() ?? "Unknown";
                     var deviceId = device["DeviceID"]?.ToString() ?? "";
                     var mac = ExtractMacFromDeviceId(deviceId);
-                    var version = DetectBluetoothVersion(name);
+                    var version = DetectBluetoothVersion(name, deviceId);
                     var enabled = device["Status"]?.ToString() == "OK";
 
                     var (supportsLe3, leNote3) = GetLeAudioInfo(version);
@@ -159,10 +211,8 @@ public class BluetoothTestService : IBluetoothTestService
                     var name = device["Name"]?.ToString() ?? "Unknown";
                     var deviceId = device["DeviceID"]?.ToString() ?? "";
 
-                    // Skip the adapter itself
-                    if (name.Contains("Radio", StringComparison.OrdinalIgnoreCase) ||
-                        name.Contains("Adapter", StringComparison.OrdinalIgnoreCase) ||
-                        name.Contains("Controller", StringComparison.OrdinalIgnoreCase))
+                    // Skip adapters, radios, and Windows Bluetooth PnP enumerators/protocol drivers
+                    if (IsSystemBluetoothComponent(name, deviceId))
                         continue;
 
                     var mac = ExtractMacFromDeviceId(deviceId);
@@ -227,9 +277,8 @@ public class BluetoothTestService : IBluetoothTestService
                     var name = device["Name"]?.ToString() ?? "Unknown";
                     var deviceId = device["DeviceID"]?.ToString() ?? "";
 
-                    // Skip adapters
-                    if (name.Contains("Radio", StringComparison.OrdinalIgnoreCase) ||
-                        name.Contains("Adapter", StringComparison.OrdinalIgnoreCase))
+                    // Skip adapters, radios, and Windows Bluetooth PnP enumerators/protocol drivers
+                    if (IsSystemBluetoothComponent(name, deviceId))
                         continue;
 
                     var mac = ExtractMacFromDeviceId(deviceId);
@@ -287,37 +336,157 @@ public class BluetoothTestService : IBluetoothTestService
         return "N/A";
     }
 
-    private static string DetectBluetoothVersion(string adapterName)
+    private static bool IsBluetoothProtocolEnumeratorOrChild(string name, string deviceId)
     {
-        // First try: Get LMP version from registry (most reliable)
+        if (deviceId.StartsWith("BTHENUM\\", StringComparison.OrdinalIgnoreCase) ||
+            deviceId.StartsWith("BTHLE\\", StringComparison.OrdinalIgnoreCase) ||
+            deviceId.StartsWith("BTHLEDEVICE\\", StringComparison.OrdinalIgnoreCase) ||
+            deviceId.StartsWith("BTH\\MS_", StringComparison.OrdinalIgnoreCase) ||
+            deviceId.StartsWith("SWD\\RADIO\\", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return name.Contains("Enumerator", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("RFCOMM", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("Personal Area Network", StringComparison.OrdinalIgnoreCase) ||
+               name.Equals("Bluetooth", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Returns true if a Win32_PnPEntity entry is a local Bluetooth host controller,
+    /// radio interface, or Windows protocol enumerator — NOT a paired remote device.
+    /// </summary>
+    internal static bool IsSystemBluetoothComponent(string? name, string? deviceId)
+    {
+        var n = (name ?? "").Trim();
+        var id = (deviceId ?? "").Trim();
+
+        if (string.IsNullOrEmpty(n))
+            return true;
+
+        // DeviceID prefixes that are host controllers or Windows system Bluetooth stack components
+        if (id.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("ACPI\\", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("SWD\\RADIO\\", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("BTH\\MS_", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Well-known Windows Bluetooth enumerator & adapter names
+        if (n.Equals("Bluetooth", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Enumerator", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("RFCOMM Protocol", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Personal Area Network", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Wireless Bluetooth", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Generic Bluetooth", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Radio", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Adapter", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Controller", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("Bluetooth Device (", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return false;
+    }
+
+    internal static string MapLmpVersion(int lmpVersion) => lmpVersion switch
+    {
+        >= 14 => "6.0",
+        13 => "5.4",
+        12 => "5.3",
+        11 => "5.2",
+        10 => "5.1",
+        9 => "5.0",
+        8 => "4.2",
+        7 => "4.1",
+        6 => "4.0",
+        5 => "3.0",
+        4 => "2.1",
+        _ => "Unknown"
+    };
+
+    internal static string? DetectVersionFromHardwareId(string? deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId))
+            return null;
+
+        var id = deviceId.ToUpperInvariant();
+        if (id.Contains("VID_8087"))
+        {
+            if (id.Contains("PID_0036")) return "5.4"; // Intel BE200
+            if (id.Contains("PID_0033") || id.Contains("PID_0032")) return "5.3"; // Intel AX211 / AX210
+            if (id.Contains("PID_0029") || id.Contains("PID_0026")) return "5.2"; // Intel AX200 / AX201
+            if (id.Contains("PID_0025") || id.Contains("PID_0AAA")) return "5.1"; // Intel 9260 / 9560
+            if (id.Contains("PID_0A2B") || id.Contains("PID_0A2A")) return "4.2"; // Intel 8260 / 8265 / 7265
+            if (id.Contains("PID_07DC")) return "4.0"; // Intel 7260
+        }
+        return null;
+    }
+
+    private static int? TryReadLmpVersionFromDevNode(string? deviceId)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(deviceId))
+            return null;
+
+        try
+        {
+            if (CM_Locate_DevNodeW(out uint devInst, deviceId, 0) != 0)
+                return null;
+
+            // pid 4 = DEVPKEY_Bluetooth_RadioLmpVersion, pid 6 = DEVPKEY_Bluetooth_RadioHciVersion
+            foreach (uint pid in new uint[] { 4, 6 })
+            {
+                var propKey = new DEVPROPKEY { fmtid = BluetoothRadioPropGuid, pid = pid };
+                var buffer = new byte[8];
+                uint size = (uint)buffer.Length;
+                if (CM_Get_DevNode_PropertyW(devInst, ref propKey, out uint propType, buffer, ref size, 0) == 0 && size > 0)
+                {
+                    int val = propType switch
+                    {
+                        3 => buffer[0],                         // DEVPROP_TYPE_BYTE
+                        5 when size >= 2 => BitConverter.ToUInt16(buffer, 0), // DEVPROP_TYPE_UINT16
+                        7 when size >= 4 => (int)BitConverter.ToUInt32(buffer, 0), // DEVPROP_TYPE_UINT32
+                        _ => buffer[0]
+                    };
+                    if (val >= 4 && val <= 20)
+                        return val;
+                }
+            }
+        }
+        catch { /* CfgMgr32 unavailable */ }
+
+        return null;
+    }
+
+    internal static string DetectBluetoothVersion(string adapterName, string? deviceId = null)
+    {
+        // 1. Authoritative: DEVPKEY_Bluetooth_RadioLmpVersion / RadioHciVersion via CfgMgr32
+        var devNodeLmp = TryReadLmpVersionFromDevNode(deviceId);
+        if (devNodeLmp.HasValue)
+        {
+            var mapped = MapLmpVersion(devNodeLmp.Value);
+            if (mapped != "Unknown")
+                return mapped;
+        }
+
+        // 2. Known USB VID/PID hardware mapping (e.g. Intel 8260 VID_8087&PID_0A2B = BT 4.2)
+        var hwVer = DetectVersionFromHardwareId(deviceId);
+        if (!string.IsNullOrEmpty(hwVer))
+            return hwVer;
+
+        // 3. Registry fallback (BTHPORT HCI Version / USB Device Parameters LMPVersion)
         try
         {
             using var radioKey = Registry.LocalMachine.OpenSubKey(
                 @"SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters");
             if (radioKey != null)
             {
-                // Check for HCI version (more accurate for modern adapters)
                 var hciVersion = radioKey.GetValue("HCI Version");
                 if (hciVersion != null)
                 {
-                    var version = Convert.ToInt32(hciVersion);
-                    return version switch
-                    {
-                        >= 12 => "5.3", // BT 5.3+ (Core Spec 5.3)
-                        11 => "5.2",    // BT 5.2
-                        10 => "5.1",    // BT 5.1
-                        9 => "5.0",     // BT 5.0
-                        8 => "4.2",     // BT 4.2
-                        7 => "4.1",     // BT 4.1
-                        6 => "4.0",     // BT 4.0
-                        5 => "3.0",     // BT 3.0+HS
-                        4 => "2.1",     // BT 2.1+EDR
-                        _ => "Unknown"
-                    };
+                    var mapped = MapLmpVersion(Convert.ToInt32(hciVersion));
+                    if (mapped != "Unknown") return mapped;
                 }
             }
             
-            // Fallback: Check LMP Version in Bluetooth radio properties
             using var btRadio = Registry.LocalMachine.OpenSubKey(
                 @"SYSTEM\CurrentControlSet\Enum\USB");
             if (btRadio != null)
@@ -337,18 +506,8 @@ public class BluetoothTestService : IBluetoothTestService
                                     var lmpVersion = instanceKey.GetValue("LMPVersion");
                                     if (lmpVersion != null)
                                     {
-                                        var lmp = Convert.ToInt32(lmpVersion);
-                                        return lmp switch
-                                        {
-                                            >= 12 => "5.3",
-                                            11 => "5.2",
-                                            10 => "5.1",
-                                            9 => "5.0",
-                                            8 => "4.2",
-                                            7 => "4.1",
-                                            6 => "4.0",
-                                            _ => "Unknown"
-                                        };
+                                        var mapped = MapLmpVersion(Convert.ToInt32(lmpVersion));
+                                        if (mapped != "Unknown") return mapped;
                                     }
                                 }
                             }
@@ -357,11 +516,10 @@ public class BluetoothTestService : IBluetoothTestService
                 }
             }
         }
-        catch {
-                    // Intentionally empty - exception swallowed
-                }
+        catch { /* Registry unavailable */ }
         
-        // Fallback: Parse from adapter name (least reliable)
+        // 4. Parse explicit version from adapter name
+        if (adapterName.Contains("5.4")) return "5.4";
         if (adapterName.Contains("5.3")) return "5.3";
         if (adapterName.Contains("5.2")) return "5.2";
         if (adapterName.Contains("5.1")) return "5.1";
@@ -370,14 +528,38 @@ public class BluetoothTestService : IBluetoothTestService
         if (adapterName.Contains("4.1")) return "4.1";
         if (adapterName.Contains("4.0")) return "4.0";
         
-        // Modern Intel/Realtek adapters typically support BT 5.x
+        // Only infer 5.2+ for explicitly modern AX/BE chipsets — NEVER assume generic "Intel" is BT 5.x
         var nameUpper = adapterName.ToUpperInvariant();
-        if (nameUpper.Contains("INTEL") || nameUpper.Contains("AX2") || nameUpper.Contains("BE2"))
-            return "5.2+"; // Intel AX/BE series typically BT 5.2+
-        if (nameUpper.Contains("REALTEK"))
-            return "5.0+"; // Realtek typically BT 5.0+
+        if (nameUpper.Contains("BE200") || nameUpper.Contains("BE202"))
+            return "5.4";
+        if (nameUpper.Contains("AX210") || nameUpper.Contains("AX211"))
+            return "5.3";
+        if (nameUpper.Contains("AX200") || nameUpper.Contains("AX201"))
+            return "5.2";
         
         return "Unknown";
+    }
+
+    public static bool IsIntegratedComboCard(string? wifiName, string? btName)
+    {
+        var w = (wifiName ?? "").ToLowerInvariant();
+        var b = (btName ?? "").ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(w) || string.IsNullOrWhiteSpace(b))
+            return false;
+
+        var manufacturers = new[] { "intel", "realtek", "qualcomm", "atheros", "mediatek", "broadcom", "killer" };
+        foreach (var mfr in manufacturers)
+        {
+            if (w.Contains(mfr) && b.Contains(mfr))
+                return true;
+        }
+
+        // Known Intel/Realtek combo Wi-Fi cards paired with generic Windows Bluetooth radio name
+        var knownComboWifi = new[] { "ac 8260", "ac 8265", "ac 9260", "ac 9560", "ac 7265", "ac 7260", "ax200", "ax201", "ax210", "ax211", "be200", "rtl8822", "rtl8852", "mt7921", "mt7922" };
+        if (knownComboWifi.Any(k => w.Contains(k)) && (b.Contains("bluetooth") || b.Contains("intel") || b.Contains("realtek") || b.Contains("mediatek")))
+            return true;
+
+        return false;
     }
     
     /// <summary>

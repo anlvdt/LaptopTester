@@ -7,7 +7,9 @@ using LaptopTesterPro.UI.Views;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -32,6 +34,14 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
 
     /// <summary>Wizard step 1–4 (Context, Scan, Verdict, Export).</summary>
     [ObservableProperty]
@@ -106,22 +116,20 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     private void OnLanguageChanged()
     {
         if (_disposed || _isDeactivated) return;
-        if (_dispatcher.CheckAccess())
+        void Refresh()
         {
+            if (_disposed || _isDeactivated) return;
             if (!IsRunning)
                 StatusText = L("shopCheckout.ready");
             RefreshModuleTitles();
+            if (_session != null)
+                ApplySession(_session);
         }
+
+        if (_dispatcher.CheckAccess())
+            Refresh();
         else if (!_dispatcher.HasShutdownStarted && !_dispatcher.HasShutdownFinished)
-        {
-            _dispatcher.BeginInvoke(() =>
-            {
-                if (_disposed || _isDeactivated) return;
-                if (!IsRunning)
-                    StatusText = L("shopCheckout.ready");
-                RefreshModuleTitles();
-            });
-        }
+            _dispatcher.BeginInvoke(Refresh);
     }
 
     private void InitializeModules()
@@ -173,6 +181,12 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     {
         if (value) IsSellMode = false;
     }
+
+    [RelayCommand]
+    private void SelectSellMode() => IsSellMode = true;
+
+    [RelayCommand]
+    private void SelectBuyMode() => IsBuyMode = true;
 
     private static void CancelSafe(CancellationTokenSource? cts)
     {
@@ -320,7 +334,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
         RiskBullets.Clear();
         foreach (var b in session.RiskBullets)
-            RiskBullets.Add(b);
+            RiskBullets.Add(LocalizeRiskBullet(b));
 
         DetailHardware = FormatHardwareDetail(session);
         DetailDrivers = session.Drivers == null
@@ -331,7 +345,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             : string.Format(L("shopCheckout.detail.startup"), session.Startup.HealthScore, session.Startup.MediumRiskCount);
         DetailAntiFake = session.AntiFake == null
             ? L("shopCheckout.detail.unavailable")
-            : string.Format(L("shopCheckout.detail.antifake"), session.AntiFake.OverallRisk);
+            : string.Format(L("shopCheckout.detail.antifake"), LocalizeRisk(session.AntiFake.OverallRisk));
         DetailBattery = session.Battery == null
             ? L("shopCheckout.detail.noBattery")
             : string.Format(L("shopCheckout.detail.battery"), session.Battery.HealthPercent, session.Battery.CycleCount);
@@ -389,6 +403,138 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         "Critical" => L("shopCheckout.band.critical"),
         _ => band
     };
+
+    private string LocalizeRisk(SpoofingRisk risk) => risk switch
+    {
+        SpoofingRisk.None => LOr("antifake.riskNone", "Safe"),
+        SpoofingRisk.Low => LOr("antifake.riskLow", "Low"),
+        SpoofingRisk.Medium => LOr("antifake.riskMedium", "Medium"),
+        SpoofingRisk.High => LOr("antifake.riskHigh", "High"),
+        SpoofingRisk.Critical => LOr("antifake.riskCritical", "Critical"),
+        _ => LOr("antifake.riskUnknown", "Unknown")
+    };
+
+    private string LocalizeCmError(uint code, string fallback)
+    {
+        var key = $"driverHealth.cm.{code}";
+        return LOr(key, fallback);
+    }
+
+    private string LocalizeStartupReason(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return LOr("startupAudit.reason.unknown", reason);
+
+        if (reason.Contains("temporary", StringComparison.OrdinalIgnoreCase) ||
+            reason.Contains("download", StringComparison.OrdinalIgnoreCase))
+            return LOr("startupAudit.reason.tempPath", reason);
+        if (reason.Contains("Script", StringComparison.OrdinalIgnoreCase) ||
+            reason.Contains("script-host", StringComparison.OrdinalIgnoreCase))
+            return LOr("startupAudit.reason.script", reason);
+        if (reason.Contains("Double-extension", StringComparison.OrdinalIgnoreCase))
+            return LOr("startupAudit.reason.doubleExt", reason);
+        if (reason.Contains("Known Microsoft", StringComparison.OrdinalIgnoreCase))
+            return LOr("startupAudit.reason.knownSafe", reason);
+        if (reason.Contains("Program Files", StringComparison.OrdinalIgnoreCase))
+            return LOr("startupAudit.reason.programFiles", reason);
+        if (reason.Contains("Unrecognized", StringComparison.OrdinalIgnoreCase) ||
+            reason.Contains("review manually", StringComparison.OrdinalIgnoreCase))
+            return LOr("startupAudit.reason.unknown", reason);
+
+        return reason;
+    }
+
+    private static readonly Regex DriverBulletRegex = new(
+        @"^Driver:\s*(.+?)\s*\(code\s+(\d+)\)\s*[—-]\s*(.+)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex MoreDriversBulletRegex = new(
+        @"^Driver:\s*\+(\d+)\s+more problem device\(s\)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex StartupBulletRegex = new(
+        @"^Startup:\s*(.+?)\s*[—-]\s*(.+)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex AntiFakeBulletRegex = new(
+        @"^Anti-fake:\s*risk\s+(\w+)(\s*\(.+\))?$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex BatteryLowBulletRegex = new(
+        @"^Battery:\s*(\d+(?:\.\d+)?)%\s*health,\s*(\d+)\s*cycles$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex BatteryOkBulletRegex = new(
+        @"^Battery:\s*OK\s*\((\d+(?:\.\d+)?)%,\s*(\d+)\s*cycles\)$",
+        RegexOptions.Compiled);
+
+    private string LocalizeRiskBullet(string bullet)
+    {
+        if (string.IsNullOrWhiteSpace(bullet)) return bullet;
+
+        var mDriver = DriverBulletRegex.Match(bullet);
+        if (mDriver.Success && uint.TryParse(mDriver.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var code))
+        {
+            var devName = mDriver.Groups[1].Value;
+            var errDesc = LocalizeCmError(code, mDriver.Groups[3].Value);
+            return string.Format(
+                LOr("shopCheckout.risk.driverItem", "Driver: {0} (code {1}) — {2}"),
+                devName, code, errDesc);
+        }
+
+        var mMore = MoreDriversBulletRegex.Match(bullet);
+        if (mMore.Success)
+        {
+            return string.Format(
+                LOr("shopCheckout.risk.moreDrivers", "Driver: +{0} more problem device(s)"),
+                mMore.Groups[1].Value);
+        }
+
+        var mStartup = StartupBulletRegex.Match(bullet);
+        if (mStartup.Success)
+        {
+            var itemName = mStartup.Groups[1].Value;
+            var reason = LocalizeStartupReason(mStartup.Groups[2].Value);
+            return string.Format(
+                LOr("shopCheckout.risk.startupItem", "Startup: {0} — {1}"),
+                itemName, reason);
+        }
+
+        var mAf = AntiFakeBulletRegex.Match(bullet);
+        if (mAf.Success && Enum.TryParse<SpoofingRisk>(mAf.Groups[1].Value, true, out var risk))
+        {
+            var suffix = mAf.Groups[2].Success ? mAf.Groups[2].Value : "";
+            return string.Format(
+                LOr("shopCheckout.risk.antifake", "Anti-fake: risk {0}"),
+                LocalizeRisk(risk)) + suffix;
+        }
+
+        var mBatLow = BatteryLowBulletRegex.Match(bullet);
+        if (mBatLow.Success &&
+            double.TryParse(mBatLow.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pctLow))
+        {
+            return string.Format(
+                LOr("shopCheckout.risk.batteryLow", "Battery: {0:F0}% health, {1} cycles"),
+                pctLow, mBatLow.Groups[2].Value);
+        }
+
+        var mBatOk = BatteryOkBulletRegex.Match(bullet);
+        if (mBatOk.Success &&
+            double.TryParse(mBatOk.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pctOk))
+        {
+            return string.Format(
+                LOr("shopCheckout.risk.batteryOk", "Battery: OK ({0:F0}%, {1} cycles)"),
+                pctOk, mBatOk.Groups[2].Value);
+        }
+
+        if (bullet.Equals("Battery: health unknown (capacity not readable)", StringComparison.OrdinalIgnoreCase))
+            return LOr("shopCheckout.risk.batteryUnknown", bullet);
+
+        if (bullet.Equals("No major risks flagged in suite modules.", StringComparison.OrdinalIgnoreCase))
+            return LOr("shopCheckout.risk.none", bullet);
+
+        return bullet;
+    }
 
     private string FormatHardwareDetail(ShopCheckoutSession session)
     {
@@ -847,4 +993,6 @@ public partial class ShopCheckoutModuleItem : ObservableObject
             _ => Status
         };
     }
+
+    public override string ToString() => $"{Title}: {StatusText}";
 }

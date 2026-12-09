@@ -12,7 +12,10 @@ public record CameraInfo(
     string DeviceName,
     string DeviceId,
     bool IsAvailable
-);
+)
+{
+    public override string ToString() => DeviceName;
+}
 
 public record WebcamTestResult(
     CameraInfo Camera,

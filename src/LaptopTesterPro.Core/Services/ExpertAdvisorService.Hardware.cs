@@ -575,8 +575,12 @@ public partial class ExpertAdvisorService
         if (cpu != null)
         {
             scores.Add(cpu.PerformanceRating);
-            if (cpu.Tier >= CpuTier.HighEnd) strengths.Add(_l.Get("advisor.overall.strength.cpu"));
-            else if (cpu.Tier >= CpuTier.MidRange) strengths.Add(_l.Get("advisor.overall.strength.cpu.mid"));
+            // Never contradict "outdated CPU" with "modern high-performance CPU"
+            if (!cpu.ShouldUpgrade && cpu.Generation >= 10)
+            {
+                if (cpu.Tier >= CpuTier.HighEnd) strengths.Add(_l.Get("advisor.overall.strength.cpu"));
+                else if (cpu.Tier >= CpuTier.MidRange) strengths.Add(_l.Get("advisor.overall.strength.cpu.mid"));
+            }
             if (cpu.ShouldUpgrade) weaknesses.Add(_l.Get("advisor.overall.weakness.cpu"));
         }
 
@@ -591,8 +595,9 @@ public partial class ExpertAdvisorService
                 _ => 40 
             });
             if (ram.Tier >= RamTier.HighEnd) strengths.Add(_l.Get("advisor.overall.strength.ram"));
-            else if (ram.Tier >= RamTier.Standard) strengths.Add(_l.Get("advisor.overall.strength.ram.mid"));
-            if (ram.Tier <= RamTier.Basic) weaknesses.Add(_l.Get("advisor.overall.weakness.ram"));
+            else if (ram.Tier >= RamTier.Standard || ram.TotalGB >= 16) strengths.Add(_l.Get("advisor.overall.strength.ram.mid"));
+            // Only flag low RAM capacity weakness when total RAM is genuinely < 16 GB
+            if (ram.TotalGB < 16 && ram.Tier <= RamTier.Basic) weaknesses.Add(_l.Get("advisor.overall.weakness.ram"));
         }
 
         // Storage Analysis
@@ -685,19 +690,19 @@ public partial class ExpertAdvisorService
         {
             // High CPU but low RAM
             if (ram != null && ram.TotalGB < 16 && cpu.Tier >= CpuTier.HighEnd)
-                return _l.Get("advisor.overall.verdict.unbalanced_ram");
+                return _l.Get("advisor.overall.verdict.unbalancedRam");
             
             // High end CPU with integrated graphics (unless it's Apple Silicon which handles it well)
             bool isApple = cpu.CpuName.ToLower().Contains("apple") || cpu.CpuName.ToLower().Contains("m1") || cpu.CpuName.ToLower().Contains("m2") || cpu.CpuName.ToLower().Contains("m3");
             if (cpu.Tier >= CpuTier.HighEnd && (gpu == null || gpu.IsIntegrated) && !isApple)
-                 return _l.Get("advisor.overall.verdict.unbalanced_gpu");
+                 return _l.Get("advisor.overall.verdict.unbalancedGpu");
         }
 
         // 2. Specialized profiles for good machines
         if (tier >= OverallTier.Good)
         {
             if (gpu != null && gpu.Tier >= GpuTier.HighEnd && cpu != null && cpu.Tier >= CpuTier.HighEnd)
-                return _l.Get("advisor.overall.verdict.gaming_beast");
+                return _l.Get("advisor.overall.verdict.gamingBeast");
             
             if (cpu != null && cpu.Tier >= CpuTier.HighEnd && ram != null && ram.TotalGB >= 32)
                 return _l.Get("advisor.overall.verdict.workstation");

@@ -319,7 +319,7 @@
                             <Setter Property="BorderThickness" Value="0"/>
                             <Setter Property="Cursor" Value="Hand"/>
                             <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusVisual}"/>
-                            <Setter Property="AutomationProperties.Name" Value="{Binding MachineName}"/>
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AutomationLabel}"/>
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">

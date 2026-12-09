@@ -223,9 +223,10 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                 var staticMfg = staticRow.GetValueOrDefault("ManufactureName")?.ToString()?.Trim();
                 if (!string.IsNullOrEmpty(staticMfg))
                     manufacturer = staticMfg;
-                var chemistryStr = staticRow.GetValueOrDefault("Chemistry")?.ToString()?.Trim();
-                if (!string.IsNullOrEmpty(chemistryStr) && chemistry is "Unknown" or "Other")
-                    chemistry = chemistryStr;
+                var staticChem = ParseBatteryChemistry(staticRow.GetValueOrDefault("Chemistry"));
+                if (!string.IsNullOrEmpty(staticChem) && staticChem is not ("Unknown" or "Other") &&
+                    chemistry is "Unknown" or "Other")
+                    chemistry = staticChem;
             }
 
             var fullRow = (await fullTask.ConfigureAwait(false))?.FirstOrDefault();
@@ -283,6 +284,23 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                 batteryOriginWarning = batteryOriginWarning != null
                     ? batteryOriginWarning + "\n" + mfgWarning
                     : mfgWarning;
+            }
+
+            // === ABNORMAL BATTERY STATE DETECTION (0% stuck on AC or critically low voltage < 8.5V) ===
+            var chargeKnownEarly = BatteryHealthMath.IsKnownChargePercent(chargePercent);
+            if (voltage > 0 && voltage < 8.5)
+            {
+                var lowVoltWarning = string.Format(_localization.Get("battery.abnormalLowVoltage"), voltage);
+                batteryOriginWarning = batteryOriginWarning != null
+                    ? batteryOriginWarning + "\n" + lowVoltWarning
+                    : lowVoltWarning;
+            }
+            if (isCharging && chargeKnownEarly && chargePercent == 0)
+            {
+                var stuckZeroWarning = _localization.Get("battery.abnormalStuckZero");
+                batteryOriginWarning = batteryOriginWarning != null
+                    ? batteryOriginWarning + "\n" + stuckZeroWarning
+                    : stuckZeroWarning;
             }
 
             // Runtime estimates
@@ -628,6 +646,80 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// Decodes BatteryStaticData.Chemistry (WMI root\WMI stores 4 ASCII bytes as little-endian UInt32,
+    /// e.g. 1852787020 = 0x6E6F694C = "Lion" -> "Li-Ion") or string representations into a clean chemistry name.
+    /// </summary>
+    public static string ParseBatteryChemistry(object? rawChemistry)
+    {
+        if (rawChemistry == null)
+            return "Unknown";
+
+        string? decoded = null;
+
+        if (rawChemistry is uint u32 && u32 > 255)
+        {
+            decoded = DecodeLittleEndianAscii(u32);
+        }
+        else if (rawChemistry is int i32 && i32 > 255)
+        {
+            decoded = DecodeLittleEndianAscii(unchecked((uint)i32));
+        }
+        else if (rawChemistry is long i64 && i64 > 255 && i64 <= uint.MaxValue)
+        {
+            decoded = DecodeLittleEndianAscii((uint)i64);
+        }
+        else if (rawChemistry is ulong u64 && u64 > 255 && u64 <= uint.MaxValue)
+        {
+            decoded = DecodeLittleEndianAscii((uint)u64);
+        }
+        else
+        {
+            var str = rawChemistry.ToString()?.Trim();
+            if (string.IsNullOrEmpty(str))
+                return "Unknown";
+
+            if (uint.TryParse(str, out var parsed) && parsed > 255)
+                decoded = DecodeLittleEndianAscii(parsed);
+            else
+                decoded = str;
+        }
+
+        if (string.IsNullOrWhiteSpace(decoded))
+            return "Unknown";
+
+        var upper = decoded.Trim().ToUpperInvariant();
+        if (upper is "LION" or "LI-ION" or "LIION" or "LITHIUM-ION" or "LITHIUM ION")
+            return "Li-Ion";
+        if (upper is "LIPO" or "LIP" or "LI-PO" or "LI-POLY" or "LITHIUM POLYMER" or "POLY")
+            return "Li-Po";
+        if (upper is "NIMH" or "NI-MH")
+            return "NiMH";
+        if (upper is "NICD" or "NI-CD")
+            return "NiCd";
+        if (upper is "PBAC" or "LEAD ACID")
+            return "Lead Acid";
+
+        return decoded.Trim();
+    }
+
+    private static string DecodeLittleEndianAscii(uint value)
+    {
+        var bytes = BitConverter.GetBytes(value);
+        var chars = bytes
+            .Where(b => b >= 0x20 && b <= 0x7E)
+            .Select(b => (char)b)
+            .ToArray();
+        return new string(chars).Trim();
+    }
+
+    /// <summary>
+    /// Returns true when battery telemetry indicates a severely abnormal/failed battery pack:
+    /// stuck at 0% charge while plugged into AC power, or pack voltage below 8.5V.
+    /// </summary>
+    public static bool IsAbnormalBatteryState(int chargePercent, bool isOnAcPower, double voltageV) =>
+        (isOnAcPower && chargePercent == 0) || (voltageV > 0 && voltageV < 8.5);
 
     private static int ParseInt(string? value)
     {

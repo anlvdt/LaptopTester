@@ -11,4 +11,9 @@ public sealed class CommandPaletteItem
     public string? Subtitle { get; init; }
 
     public string SearchBlob => $"{Title} {Category} {Keywords} {Page} {Subtitle}".ToLowerInvariant();
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Subtitle)
+            ? $"{Title} ({Category})"
+            : $"{Title} — {Subtitle} ({Category})";
 }

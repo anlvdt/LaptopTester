@@ -154,13 +154,20 @@ public class HardwareReferenceDatabase : IHardwareReferenceDatabase
         ["core ultra 5 235u"] = new("Intel Core Ultra 5 235U", 2250, 9500, "Mobile Ultrabook", 15, 100, 2025, "Geekbench 6 / NotebookCheck"),
         ["core ultra 3 215u"] = new("Intel Core Ultra 3 215U", 2000, 7000, "Mobile Entry", 15, 100, 2025, "Geekbench 6 / NotebookCheck"),
         
-        // Intel 7th Gen Desktop (still found in used systems)
+        // Intel 7th Gen (still found in used systems)
         ["i7-7700hq"] = new("Intel Core i7-7700HQ", 1350, 4500, "Mobile High-End", 45, 100, 2017, "Geekbench 6 / NotebookCheck"),
         ["i7-7700k"] = new("Intel Core i7-7700K", 1500, 5500, "Desktop High-End", 91, 100, 2017, "Geekbench 6 / Cinebench R23"),
+        ["i7-7600u"] = new("Intel Core i7-7600U", 1180, 2500, "Mobile Ultrabook", 15, 100, 2017, "Geekbench 6 / NotebookCheck"),
+        ["i7-7500u"] = new("Intel Core i7-7500U", 1120, 2350, "Mobile Ultrabook", 15, 100, 2016, "Geekbench 6 / NotebookCheck"),
+        ["i5-7300u"] = new("Intel Core i5-7300U", 1080, 2250, "Mobile Ultrabook", 15, 100, 2017, "Geekbench 6 / NotebookCheck"),
+        ["i5-7200u"] = new("Intel Core i5-7200U", 1020, 2150, "Mobile Ultrabook", 15, 100, 2016, "Geekbench 6 / NotebookCheck"),
         ["i7-8700k"] = new("Intel Core i7-8700K", 1550, 6500, "Desktop High-End", 95, 100, 2017, "Geekbench 6 / Cinebench R23"),
         
         // Intel 6th Gen (used laptops)
-        ["i5-6200u"] = new("Intel Core i5-6200U", 1050, 2200, "Mobile Ultrabook", 15, 100, 2015, "Geekbench 6 / NotebookCheck"),
+        ["i7-6600u"] = new("Intel Core i7-6600U", 1080, 2300, "Mobile Ultrabook", 15, 100, 2015, "Geekbench 6 / NotebookCheck"),
+        ["i7-6500u"] = new("Intel Core i7-6500U", 1020, 2150, "Mobile Ultrabook", 15, 100, 2015, "Geekbench 6 / NotebookCheck"),
+        ["i5-6300u"] = new("Intel Core i5-6300U", 980, 2050, "Mobile Ultrabook", 15, 100, 2015, "Geekbench 6 / NotebookCheck"),
+        ["i5-6200u"] = new("Intel Core i5-6200U", 950, 1950, "Mobile Ultrabook", 15, 100, 2015, "Geekbench 6 / NotebookCheck"),
         ["i7-6700hq"] = new("Intel Core i7-6700HQ", 1250, 3800, "Mobile High-End", 45, 100, 2015, "Geekbench 6 / NotebookCheck"),
         
         // AMD Athlon
@@ -564,15 +571,29 @@ public class HardwareReferenceDatabase : IHardwareReferenceDatabase
         ["rx 7700s"] = new("AMD Radeon RX 7700S", 7000, 8, "Mobile Mid-Range", 100, 100, 2023, "3DMark / NotebookCheck"),
         ["rx 7600s"] = new("AMD Radeon RX 7600S", 5500, 8, "Mobile Entry", 75, 100, 2023, "3DMark / NotebookCheck"),
         
-        // Intel Iris Xe (Tiger Lake / Alder Lake) - VERY COMMON
+        // Intel Iris Xe / UHD / HD Integrated Graphics
         ["iris xe graphics"] = new("Intel Iris Xe Graphics", 2800, 0, "Integrated Mid", 0, 100, 2020, "3DMark / NotebookCheck"),
         ["iris plus graphics"] = new("Intel Iris Plus Graphics", 1800, 0, "Integrated Entry", 0, 100, 2019, "3DMark / NotebookCheck"),
         ["intel hd graphics 630"] = new("Intel HD Graphics 630", 1200, 0, "Integrated Entry", 0, 100, 2017, "3DMark / NotebookCheck"),
         ["intel hd graphics 620"] = new("Intel HD Graphics 620", 1000, 0, "Integrated Entry", 0, 100, 2016, "3DMark / NotebookCheck"),
+        ["intel hd graphics 615"] = new("Intel HD Graphics 615", 850, 0, "Integrated Entry", 0, 100, 2016, "3DMark / NotebookCheck"),
+        ["intel hd graphics 610"] = new("Intel HD Graphics 610", 700, 0, "Integrated Entry", 0, 100, 2017, "3DMark / NotebookCheck"),
         ["intel hd graphics 530"] = new("Intel HD Graphics 530", 1100, 0, "Integrated Entry", 0, 100, 2015, "3DMark / NotebookCheck"),
+        ["intel hd graphics 520"] = new("Intel HD Graphics 520", 850, 0, "Integrated Entry", 0, 100, 2015, "3DMark / NotebookCheck"),
+        ["intel hd graphics 515"] = new("Intel HD Graphics 515", 750, 0, "Integrated Entry", 0, 100, 2015, "3DMark / NotebookCheck"),
+        ["intel hd graphics 510"] = new("Intel HD Graphics 510", 600, 0, "Integrated Entry", 0, 100, 2015, "3DMark / NotebookCheck"),
+        ["intel hd graphics 5500"] = new("Intel HD Graphics 5500", 650, 0, "Integrated Entry", 0, 100, 2015, "3DMark / NotebookCheck"),
+        ["intel hd graphics 4600"] = new("Intel HD Graphics 4600", 600, 0, "Integrated Entry", 0, 100, 2013, "3DMark / NotebookCheck"),
+        ["intel hd graphics 4400"] = new("Intel HD Graphics 4400", 500, 0, "Integrated Entry", 0, 100, 2013, "3DMark / NotebookCheck"),
+        ["intel hd graphics 4000"] = new("Intel HD Graphics 4000", 400, 0, "Integrated Entry", 0, 100, 2012, "3DMark / NotebookCheck"),
+        ["intel hd graphics"] = new("Intel HD Graphics", 800, 0, "Integrated Entry", 0, 100, 2016, "3DMark / NotebookCheck"),
         ["intel uhd graphics 770"] = new("Intel UHD Graphics 770", 2000, 0, "Integrated Entry", 0, 100, 2021, "3DMark / NotebookCheck"),
+        ["intel uhd graphics 750"] = new("Intel UHD Graphics 750", 1800, 0, "Integrated Entry", 0, 100, 2021, "3DMark / NotebookCheck"),
         ["intel uhd graphics 730"] = new("Intel UHD Graphics 730", 1700, 0, "Integrated Entry", 0, 100, 2021, "3DMark / NotebookCheck"),
+        ["intel uhd graphics 630"] = new("Intel UHD Graphics 630", 1300, 0, "Integrated Entry", 0, 100, 2017, "3DMark / NotebookCheck"),
         ["intel uhd graphics 620"] = new("Intel UHD Graphics 620", 1200, 0, "Integrated Entry", 0, 100, 2017, "3DMark / NotebookCheck"),
+        ["intel uhd graphics 605"] = new("Intel UHD Graphics 605", 700, 0, "Integrated Entry", 0, 100, 2017, "3DMark / NotebookCheck"),
+        ["intel uhd graphics 600"] = new("Intel UHD Graphics 600", 600, 0, "Integrated Entry", 0, 100, 2017, "3DMark / NotebookCheck"),
         
         // AMD Radeon integrated M-series (missing)
         ["amd radeon 660m"] = new("AMD Radeon 660M", 2800, 0, "Integrated Mid", 0, 100, 2022, "3DMark / NotebookCheck"),
@@ -784,13 +805,16 @@ public class HardwareReferenceDatabase : IHardwareReferenceDatabase
                 return GpuDb[key];
         }
         
-        // Fallback cho integrated graphics
+        // Fallback cho integrated graphics — check legacy HD/UHD/Iris before Core Ultra generic "intel graphics"
         if (name.Contains("intel") && name.Contains("graphics"))
         {
             if (name.Contains("arc 140")) return GpuDb["intel arc 140v"];
             if (name.Contains("arc 130")) return GpuDb["intel arc 130v"];
             if (name.Contains("arc")) return GpuDb["intel arc graphics"];
+            if (name.Contains("iris xe")) return GpuDb["iris xe graphics"];
+            if (name.Contains("iris")) return GpuDb["iris plus graphics"];
             if (name.Contains("uhd")) return GpuDb["intel uhd graphics"];
+            if (name.Contains("hd")) return GpuDb["intel hd graphics"];
             return GpuDb["intel graphics"];
         }
         if (name.Contains("radeon") && !name.Contains("rx"))

@@ -3098,4 +3098,54 @@
     <system:String x:Key="Settings.LangVi">Tiếng Việt</system:String>
     <system:String x:Key="Settings.LangEn">Tiếng Anh</system:String>
 
+    <!-- v3.9.2 P0-1: Missing lowercase advisor keys (matched by ExpertAdvisorService) -->
+    <system:String x:Key="advisor.cpu.rec.excellent_latest">🌟 SIÊU CẤP - CPU thế hệ mới nhất, hiệu năng cực mạnh và tiết kiệm điện.</system:String>
+    <system:String x:Key="advisor.cpu.rec.good_latest">✅ HIỆN ĐẠI - CPU đời mới, hỗ trợ đầy đủ các công nghệ AI hiện nay.</system:String>
+    <system:String x:Key="advisor.cpu.rec.good_high">👍 RẤT TỐT - Vẫn cực kỳ mạnh mẽ cho công việc và giải trí chuyên nghiệp.</system:String>
+    <system:String x:Key="advisor.ram.rec.pro">🌟 CHUYÊN NGHIỆP - Dung lượng RAM dồi dào, cân được mọi project lớn.</system:String>
+    <system:String x:Key="advisor.overall.verdict.gaming_beast">🎮 QUÁI VẬT GAMING - Chơi mượt mọi game AAA!</system:String>
+    <system:String x:Key="advisor.overall.verdict.workstation">💼 WORKSTATION - Phù hợp đồ họa chuyên nghiệp.</system:String>
+    <system:String x:Key="advisor.overall.verdict.unbalanced_ram">⚠️ NGHẼN RAM - Thiếu RAM làm giảm hiệu năng.</system:String>
+    <system:String x:Key="advisor.overall.verdict.unbalanced_gpu">⚠️ NGHẼN GPU - Không tối ưu cho chơi game.</system:String>
+
+    <!-- v3.9.2 P2-11: ShopCheckout Risk Bullets -->
+    <system:String x:Key="shopCheckout.risk.driverItem">Driver: {0} (mã {1}) — {2}</system:String>
+    <system:String x:Key="shopCheckout.risk.moreDrivers">Driver: +{0} thiết bị lỗi khác</system:String>
+    <system:String x:Key="shopCheckout.risk.startupItem">Khởi động: {0} — {1}</system:String>
+    <system:String x:Key="shopCheckout.risk.antifake">Anti-fake: rủi ro {0}</system:String>
+    <system:String x:Key="shopCheckout.risk.batteryLow">Pin: sức khỏe {0:F0}%, {1} chu kỳ sạc</system:String>
+    <system:String x:Key="shopCheckout.risk.batteryOk">Pin: ổn ({0:F0}%, {1} chu kỳ sạc)</system:String>
+    <system:String x:Key="shopCheckout.risk.batteryUnknown">Pin: không đọc được dung lượng sức khỏe</system:String>
+    <system:String x:Key="shopCheckout.risk.none">Không phát hiện rủi ro lớn trong các bài kiểm tra.</system:String>
+
+    <!-- v3.9.2 P2-11: Touchpad Precision Settings -->
+    <system:String x:Key="touchpad.setting.precisionTouchpad">Bàn di chuột chính xác</system:String>
+    <system:String x:Key="touchpad.setting.palmRejectionLevel">Mức chống chạm nhầm</system:String>
+    <system:String x:Key="touchpad.setting.tapToClick">Chạm để click</system:String>
+    <system:String x:Key="touchpad.setting.twoFingerTap">Chạm 2 ngón</system:String>
+    <system:String x:Key="touchpad.setting.threeFingerTap">Chạm 3 ngón</system:String>
+    <system:String x:Key="touchpad.setting.twoFingerScroll">Cuộn 2 ngón</system:String>
+    <system:String x:Key="touchpad.setting.pinchZoom">Thu phóng 2 ngón</system:String>
+    <system:String x:Key="touchpad.setting.threeFingerGestures">Cử chỉ 3 ngón</system:String>
+    <system:String x:Key="touchpad.setting.fourFingerGestures">Cử chỉ 4 ngón</system:String>
+    <system:String x:Key="touchpad.setting.cursorSpeed">Tốc độ con trỏ</system:String>
+    <system:String x:Key="touchpad.value.supported">Có hỗ trợ</system:String>
+    <system:String x:Key="touchpad.value.notAvailable">Không khả dụng</system:String>
+    <system:String x:Key="touchpad.value.errorReading">Lỗi đọc cài đặt</system:String>
+    <system:String x:Key="touchpad.value.enabled">Đã bật</system:String>
+    <system:String x:Key="touchpad.value.disabled">Đã tắt</system:String>
+    <system:String x:Key="touchpad.value.default">Mặc định</system:String>
+    <system:String x:Key="touchpad.value.mostSensitive">Rất nhạy</system:String>
+    <system:String x:Key="touchpad.value.highSensitivity">Độ nhạy cao</system:String>
+    <system:String x:Key="touchpad.value.mediumSensitivity">Độ nhạy trung bình</system:String>
+    <system:String x:Key="touchpad.value.lowSensitivity">Độ nhạy thấp</system:String>
+
+    <!-- v3.9.2 P2-11: Temperature / AntiFake / Connectivity / Report -->
+    <system:String x:Key="temperature.unavailable">Không khả dụng</system:String>
+    <system:String x:Key="antifake.comp.biosDate">Ngày BIOS</system:String>
+    <system:String x:Key="antifake.comp.displayPanel">Màn hình (EDID)</system:String>
+    <system:String x:Key="antifake.yearsOld">{0} năm tuổi</system:String>
+    <system:String x:Key="connectivity.statusReady">Sẵn sàng</system:String>
+    <system:String x:Key="connectivity.pairedShort">{0} đã ghép nối</system:String>
+
 </ResourceDictionary>

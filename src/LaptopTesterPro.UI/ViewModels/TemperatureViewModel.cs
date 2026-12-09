@@ -25,6 +25,24 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
+
+    private string LocalizeTempStatus(string status) => status switch
+    {
+        "Normal" => LOr("temperature.normal", "Normal"),
+        "Warm" => LOr("temperature.warm", "Warm"),
+        "Hot" => LOr("temperature.hot", "Hot"),
+        "Critical" => LOr("temperature.critical", "Critical"),
+        "Unavailable" => LOr("temperature.unavailable", "Unavailable"),
+        _ => status
+    };
+
     private static void CancelSafe(CancellationTokenSource? cts)
     {
         if (cts == null) return;
@@ -137,6 +155,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         _temperatureService = temperatureService;
         _localization = localization;
         _aiAdvisor = aiAdvisor;
+        if (_localization != null)
+            _localization.LanguageChanged += OnLanguageChanged;
         MonitoringStatus = L("temperature.notStarted");
         
         // Initialize CPU/RAM usage monitoring and load system info
@@ -155,7 +175,7 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     {
         try
         {
-            CpuName = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "Unknown CPU";
+            CpuName = TemperatureService.GetFriendlyCpuName();
         }
         catch (Exception ex) { Serilog.Log.Debug(ex, "[Temperature] LoadSystemInfo failed"); }
     }
@@ -268,7 +288,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             
             foreach (var (name, value) in temps.OrderBy(t => t.Key))
             {
-                Readings.Add(new TemperatureReading(name, value, GetTempStatus(value)));
+                var status = GetTempStatus(value);
+                Readings.Add(new TemperatureReading(name, value, status, LocalizeTempStatus(status)));
                 var valid = value > 0 && value <= 120;
                 
                 // Track max temps - check for CPU prefix or CPU in name
@@ -309,7 +330,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
                 // Add a note in readings
                 if (!Readings.Any(r => r.Name.Contains("GPU")))
                 {
-                    Readings.Add(new TemperatureReading("GPU: Intel iGPU (= CPU)", maxCpuValue, GetTempStatus(maxCpuValue)));
+                    var gpuStatus = GetTempStatus(maxCpuValue);
+                    Readings.Add(new TemperatureReading("GPU: Intel iGPU (= CPU)", maxCpuValue, gpuStatus, LocalizeTempStatus(gpuStatus)));
                 }
                 MaxGpuTemp = maxCpuValue;
             }
@@ -638,11 +660,27 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        RunOnUi(() =>
+        {
+            if (_disposed || Readings.Count == 0) return;
+            for (int i = 0; i < Readings.Count; i++)
+            {
+                var r = Readings[i];
+                Readings[i] = r with { StatusDisplay = LocalizeTempStatus(r.Status) };
+            }
+        });
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
         _deactivated = true;
+        if (_localization != null)
+            _localization.LanguageChanged -= OnLanguageChanged;
         var timer = Interlocked.Exchange(ref _usageTimer, null);
         timer?.Stop();
         timer?.Dispose();
@@ -652,4 +690,11 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
     }
 }
 
-public record TemperatureReading(string Name, float Value, string Status);
+public record TemperatureReading(string Name, float Value, string Status, string? StatusDisplay = null)
+{
+    public string DisplayStatus => string.IsNullOrEmpty(StatusDisplay) ? Status : StatusDisplay;
+
+    public override string ToString() => Value > 0 && Value <= 120
+        ? $"{Name}: {Value:F0}°C ({DisplayStatus})"
+        : $"{Name}: N/A ({DisplayStatus})";
+}

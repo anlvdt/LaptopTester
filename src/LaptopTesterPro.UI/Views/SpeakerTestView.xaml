@@ -20,7 +20,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="speaker"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid Grid.Row="1" Margin="0,0,0,6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -34,34 +34,34 @@
             </StackPanel>
         </Grid>
 
-        <controls:TestStateBanner Grid.Row="2" Kind="Empty" Margin="0,0,0,12"
+        <controls:TestStateBanner Grid.Row="2" Kind="Empty" Margin="0,0,0,6"
                                   Title="{DynamicResource TestState.SpeakerTipTitle}"
                                   Message="{DynamicResource TestState.SpeakerTip}"/>
 
         <!-- Info Bar -->
-        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,14">
+        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="{Binding SpeakerInfo}" Style="{DynamicResource CardTitle}"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <TextBlock Text="{Binding SampleRate}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}"/>
+                    <TextBlock Text="{Binding SpeakerInfo}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
+                    <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="4" Padding="6,2" Margin="0,0,6,2">
+                            <TextBlock Text="{Binding SampleRate}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource AccentLight}"/>
                         </Border>
-                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <TextBlock Text="{Binding Channels}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,6,2">
+                            <TextBlock Text="{Binding Channels}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                         </Border>
-                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <TextBlock Text="{Binding BitDepth}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,6,2">
+                            <TextBlock Text="{Binding BitDepth}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                         </Border>
-                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2">
-                            <TextBlock Text="{Binding AudioInterface}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}"/>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2" Margin="0,0,6,2">
+                            <TextBlock Text="{Binding AudioInterface}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                         </Border>
                         <!-- Audio Jack Status -->
-                        <Border CornerRadius="4" Padding="6,2" Margin="8,0,0,0">
+                        <Border CornerRadius="4" Padding="6,2" Margin="0,0,0,2">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -72,7 +72,7 @@
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <TextBlock Text="{Binding AudioJackStatus}" FontSize="{DynamicResource BodyFontSize}">
+                            <TextBlock Text="{Binding AudioJackStatus}" FontSize="{DynamicResource SmallFontSize}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
@@ -85,12 +85,12 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </Border>
-                    </StackPanel>
-                    <TextBlock Text="{Binding StatusMessage}" Style="{DynamicResource SmallText}" Margin="0,4,0,0"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusMessage}" Style="{DynamicResource SmallText}" Margin="0,2,0,0"/>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                     <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="✓" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <TextBlock Text="✓" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="4,0,14,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>
@@ -103,7 +103,7 @@
                         </TextBlock.Style>
                     </TextBlock>
                     <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="✓" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center">
+                    <TextBlock Text="✓" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="4,0,0,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>
@@ -133,42 +133,42 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <!-- Group 1: Channel Routing & Validation -->
-                <Border Grid.Row="0" Style="{DynamicResource Card}" Margin="0,0,0,10">
+                <Border Grid.Row="0" Style="{DynamicResource Card}" Margin="0,0,0,8">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="{DynamicResource Speaker.ChannelRouting}" Style="{DynamicResource CardLabel}" Margin="0,0,0,10" Foreground="{DynamicResource AccentLight}"/>
+                        <TextBlock Grid.Row="0" Text="{DynamicResource Speaker.ChannelRouting}" Style="{DynamicResource CardLabel}" Margin="0,0,0,6" Foreground="{DynamicResource AccentLight}"/>
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto" MinWidth="140"/>
+                                <ColumnDefinition Width="Auto" MinWidth="136"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
                             <!-- Left Channel Display -->
                             <StackPanel Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center">
-                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="40" Width="44" Height="44" Margin="0,0,0,8" HorizontalAlignment="Center">
-                                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="36" Width="36" Height="36" Margin="0,0,0,4" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,8" FontWeight="SemiBold"/>
+                                <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,4" FontWeight="SemiBold"/>
 
                                 <!-- Level Meter -->
-                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="96" Width="40" HorizontalAlignment="Center" Margin="0,0,0,8">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="68" Width="34" HorizontalAlignment="Center" Margin="0,0,0,6">
                                     <Border Background="{DynamicResource Success}" CornerRadius="6" VerticalAlignment="Bottom">
                                         <Border.Height>
-                                            <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="96"/>
+                                            <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="68"/>
                                         </Border.Height>
                                     </Border>
                                 </Border>
 
-                                <Button AutomationProperties.Name="{DynamicResource Speaker.PlayLeft}" AutomationProperties.AutomationId="SpeakerLeftButton" Command="{Binding PlayLeftChannelCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="{DynamicResource Speaker.PlayLeft}">
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.PlayLeft}" AutomationProperties.AutomationId="SpeakerLeftButton" Command="{Binding PlayLeftChannelCommand}" Style="{DynamicResource PrimaryButton}" MinHeight="38" Padding="12,6" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip="{DynamicResource Speaker.PlayLeft}">
                                     <TextBlock IsHitTestVisible="False" Text="{Binding LeftButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
                                 </Button>
                                 <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerLeftOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkLeftOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
-                                        MinHeight="44" Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
+                                        MinHeight="34" Padding="0,4" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -186,28 +186,28 @@
 
                             <!-- Master/Both Control (More Compact) -->
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,6,0">
-                                <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="10" Margin="0,0,0,0" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="8" Margin="0,0,0,0" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource Speaker.PlayStereo}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,10" Foreground="{DynamicResource AccentLight}"/>
-                                        <Grid Height="40" Margin="0,0,0,8">
+                                        <TextBlock Text="{DynamicResource Speaker.PlayStereo}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,6" Foreground="{DynamicResource AccentLight}"/>
+                                        <Grid Height="36" Margin="0,0,0,6">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="40" Margin="0,0,4,0">
+                                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="36" Margin="0,0,4,0">
                                                     <Border Background="{DynamicResource Success}" CornerRadius="2" VerticalAlignment="Bottom">
                                                         <Border.Height>
-                                                            <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="40"/>
+                                                            <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="36"/>
                                                         </Border.Height>
                                                     </Border>
                                                 </Border>
-                                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="40">
+                                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="36">
                                                     <Border Background="{DynamicResource Success}" CornerRadius="2" VerticalAlignment="Bottom">
                                                         <Border.Height>
-                                                            <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="40"/>
+                                                            <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="36"/>
                                                         </Border.Height>
                                                     </Border>
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
-                                        <Button AutomationProperties.Name="{DynamicResource Speaker.PlayBoth}" AutomationProperties.AutomationId="SpeakerBothButton" Command="{Binding PlayBothChannelsCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" MinHeight="44">
+                                        <Button AutomationProperties.Name="{DynamicResource Speaker.PlayBoth}" AutomationProperties.AutomationId="SpeakerBothButton" Command="{Binding PlayBothChannelsCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" MinHeight="38" Padding="10,6">
                                             <StackPanel IsHitTestVisible="False" Orientation="Horizontal" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding BothButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{DynamicResource Speaker.Start}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" FontWeight="SemiBold"/>
@@ -219,25 +219,25 @@
 
                             <!-- Right Channel Display -->
                             <StackPanel Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="40" Width="44" Height="44" Margin="0,0,0,8" HorizontalAlignment="Center">
-                                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Success}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="36" Width="36" Height="36" Margin="0,0,0,4" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource Success}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,8" FontWeight="SemiBold"/>
+                                <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" Margin="0,0,0,4" FontWeight="SemiBold"/>
 
-                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="96" Width="40" HorizontalAlignment="Center" Margin="0,0,0,8">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="68" Width="34" HorizontalAlignment="Center" Margin="0,0,0,6">
                                     <Border Background="{DynamicResource Success}" CornerRadius="6" VerticalAlignment="Bottom">
                                         <Border.Height>
-                                            <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="96"/>
+                                            <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="68"/>
                                         </Border.Height>
                                     </Border>
                                 </Border>
 
-                                <Button AutomationProperties.Name="{DynamicResource Speaker.PlayRight}" AutomationProperties.AutomationId="SpeakerRightButton" Command="{Binding PlayRightChannelCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="{DynamicResource Speaker.PlayRight}">
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.PlayRight}" AutomationProperties.AutomationId="SpeakerRightButton" Command="{Binding PlayRightChannelCommand}" Style="{DynamicResource PrimaryButton}" MinHeight="38" Padding="12,6" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip="{DynamicResource Speaker.PlayRight}">
                                     <TextBlock IsHitTestVisible="False" Text="{Binding RightButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
                                 </Button>
                                 <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerRightOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkRightOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
-                                        MinHeight="44" Padding="0,6" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
+                                        MinHeight="34" Padding="0,4" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -259,29 +259,29 @@
                 <!-- Group 2: Professional Audio Toolkit -->
                 <Border Grid.Row="1" Style="{DynamicResource Card}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Speaker.AudioTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12" Foreground="{DynamicResource Success}"/>
+                        <TextBlock Text="{DynamicResource Speaker.AudioTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,8" Foreground="{DynamicResource Success}"/>
                         <UniformGrid Columns="2">
-                            <Button AutomationProperties.Name="{DynamicResource Speaker.PlayDemo}" AutomationProperties.AutomationId="SpeakerMusicButton" Command="{Binding PlayDemoMusicCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,6" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
+                            <Button AutomationProperties.Name="{DynamicResource Speaker.PlayDemo}" AutomationProperties.AutomationId="SpeakerMusicButton" Command="{Binding PlayDemoMusicCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,6" MinHeight="40" Padding="10,6" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
                                 <StackPanel IsHitTestVisible="False" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding DemoButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Success}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding DemoButtonText}" FontWeight="SemiBold" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button AutomationProperties.Name="{Binding StereoButtonText}" AutomationProperties.AutomationId="SpeakerStereoTestButton" Command="{Binding PlayStereoTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,6" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
+                            <Button AutomationProperties.Name="{Binding StereoButtonText}" AutomationProperties.AutomationId="SpeakerStereoTestButton" Command="{Binding PlayStereoTestCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,6" MinHeight="40" Padding="10,6" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                    ToolTip="{DynamicResource Speaker.Stereo.Tip}">
                                 <StackPanel IsHitTestVisible="False" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding StereoButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding StereoButtonText}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button AutomationProperties.Name="{DynamicResource Speaker.FrequencySweep}" AutomationProperties.AutomationId="SpeakerSweepButton" Command="{Binding PlayFrequencySweepCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
+                            <Button AutomationProperties.Name="{DynamicResource Speaker.FrequencySweep}" AutomationProperties.AutomationId="SpeakerSweepButton" Command="{Binding PlayFrequencySweepCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" MinHeight="40" Padding="10,6" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                    ToolTip="{DynamicResource Speaker.FrequencySweep.Tip}">
                                 <StackPanel IsHitTestVisible="False" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding SweepButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Info}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding SweepButtonText}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button AutomationProperties.Name="{Binding PinkNoiseButtonText}" AutomationProperties.AutomationId="SpeakerPinkNoiseButton" Command="{Binding PlayPinkNoiseCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="48" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
+                            <Button AutomationProperties.Name="{Binding PinkNoiseButtonText}" AutomationProperties.AutomationId="SpeakerPinkNoiseButton" Command="{Binding PlayPinkNoiseCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="10,6" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                    ToolTip="{DynamicResource Speaker.PinkNoise.Tip}">
                                 <StackPanel IsHitTestVisible="False" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{Binding PinkNoiseButtonIcon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Error}" VerticalAlignment="Center"/>

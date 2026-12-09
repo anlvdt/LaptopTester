@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Diagnostics;
 
 namespace LaptopTesterPro.Core.Services;
@@ -31,6 +32,22 @@ public class TestSession
     public int FailedTests { get; set; }
     public List<TestResultItem> Results { get; set; } = new();
     public HardwareSummary Hardware { get; set; } = new();
+
+    [JsonIgnore]
+    public string AutomationLabel
+    {
+        get
+        {
+            var host = string.IsNullOrWhiteSpace(MachineModel)
+                ? MachineName
+                : $"{MachineName} ({MachineModel})";
+            var source = string.IsNullOrWhiteSpace(SourceType) ? "" : $" · {SourceType}";
+            var shortId = !string.IsNullOrEmpty(Id) && Id.Length >= 4 ? $" #{Id[..4]}" : "";
+            return $"{host}{source} — {Date:yyyy-MM-dd HH:mm:ss} ({PassedTests}/{TotalTests}){shortId}";
+        }
+    }
+
+    public override string ToString() => AutomationLabel;
 }
 
 public class TestResultItem
@@ -40,6 +57,9 @@ public class TestResultItem
     public string Details { get; set; } = "";
     public DateTime Timestamp { get; set; } = DateTime.Now;
     public Dictionary<string, string> Metrics { get; set; } = new();
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Details) ? $"{TestName}: {Status}" : $"{TestName}: {Status} — {Details}";
 }
 
 public class HardwareSummary

@@ -74,6 +74,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "3.9.3" => new[]
+            {
+                L("whatsnew.v393.1",
+                    "LaptopTester 3.9.3 (GNU GPL v3.0, mở khóa 100%) — tối ưu giao diện responsive cho màn hình nhỏ (1280×720, DPI 125%), không còn cắt nút hoặc tràn nội dung",
+                    "LaptopTester 3.9.3 (GNU GPL v3.0, 100% unlocked) — responsive layout improvements for compact displays (1280×720, 125% DPI) with zero button clipping"),
+                L("whatsnew.v393.2",
+                    "Chuẩn hóa dữ liệu phần cứng thực tế: lọc lỗi ảo Driver #0, cảnh báo điện áp Pin bất thường, đọc SMART SSD đầy đủ, đồng bộ tư vấn cấu hình & game",
+                    "Accurate real-hardware diagnostics: filtered #0 driver false positives, abnormal low-voltage Battery alerts, full SSD SMART metrics, and unified Hardware/Game advisor"),
+                L("whatsnew.v393.3",
+                    "Hoàn thiện Accessibility/UIA: tên phiên duy nhất khi So sánh lịch sử, nút Mua/Bán ShopCheckout chuẩn UIA, khử dump record Anti-Fake & kiểm thử toàn diện qua agent-desktop MCP",
+                    "UI Automation & accessibility polish: unique session labels for History Compare, accessible ShopCheckout mode buttons, clean Anti-Fake labels, and full headless MCP E2E verification"),
+            },
             "3.9.2" => new[]
             {
                 L("whatsnew.v392.1",

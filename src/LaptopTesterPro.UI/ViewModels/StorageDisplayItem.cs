@@ -11,4 +11,9 @@ public class StorageDisplayItem
     public string Details { get; set; } = "";  // "NVMe • Fixed hard disk media"
     public long CapacityBytes { get; set; }
     public bool IsInternal { get; set; }
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Details)
+            ? $"{Model} ({SizeText})"
+            : $"{Model} ({SizeText}) — {Details}";
 }

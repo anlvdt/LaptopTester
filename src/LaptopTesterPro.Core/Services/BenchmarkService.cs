@@ -9,6 +9,7 @@ public class BenchmarkService : IBenchmarkService, IDisposable
 {
     private readonly IHardwareMonitorProvider _monitorProvider;
     private readonly bool _ownsProvider;
+    private readonly UserModeCpuFrequencyReader _freqReader = new();
 
     public BenchmarkService(IHardwareMonitorProvider? monitorProvider = null)
     {
@@ -18,9 +19,9 @@ public class BenchmarkService : IBenchmarkService, IDisposable
 
     private (double maxTemp, double avgClock) GetCpuMetrics()
     {
-        return _monitorProvider.Execute(computer =>
+        var (maxTemp, avgClock) = _monitorProvider.Execute(computer =>
         {
-            double maxTemp = 0;
+            double lhmTemp = 0;
             double totalClock = 0;
             int clockCount = 0;
 
@@ -33,8 +34,8 @@ public class BenchmarkService : IBenchmarkService, IDisposable
                     {
                         if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
                         {
-                            if (sensor.Value.Value > maxTemp)
-                                maxTemp = sensor.Value.Value;
+                            if (sensor.Value.Value > lhmTemp)
+                                lhmTemp = sensor.Value.Value;
                         }
                         if (sensor.SensorType == SensorType.Clock && sensor.Value.HasValue && sensor.Name.Contains("Core"))
                         {
@@ -45,9 +46,24 @@ public class BenchmarkService : IBenchmarkService, IDisposable
                 }
             }
 
-            double avgClock = clockCount > 0 ? totalClock / clockCount : 0;
-            return (maxTemp, avgClock);
+            double lhmClock = clockCount > 0 ? totalClock / clockCount : 0;
+            return (lhmTemp, lhmClock);
         }, (0.0, 0.0));
+
+        // User-mode fallbacks when kernel driver / LibreHardwareMonitor returns 0
+        if (maxTemp <= 0)
+        {
+            var wmiTemp = TemperatureService.TryReadCpuTempFromWmi();
+            if (wmiTemp > 0) maxTemp = Math.Round(wmiTemp, 1);
+        }
+
+        if (avgClock <= 0 && _freqReader.IsAvailable)
+        {
+            var perfClock = _freqReader.ReadClockMHz();
+            if (perfClock > 0) avgClock = Math.Round(perfClock, 0);
+        }
+
+        return (maxTemp, avgClock);
     }
 
     private double GetGpuMaxTemp()
@@ -80,6 +96,7 @@ public class BenchmarkService : IBenchmarkService, IDisposable
 
     public void Dispose()
     {
+        _freqReader.Dispose();
         if (_ownsProvider)
             _monitorProvider.Dispose();
         GC.SuppressFinalize(this);
@@ -95,6 +112,7 @@ public class BenchmarkService : IBenchmarkService, IDisposable
         await Task.Run(() =>
         {
             progress?.Report(5);
+            _freqReader.Prime();
             
             // Warmup phase - let CPU boost and JIT compile
             RunCpuWorkload(1, ct, iterations: 10000);

@@ -329,4 +329,7 @@ public class WorkflowStepDisplayItem
     public string StatusColor { get; set; } = "";
     public string StatusText { get; set; } = "";
     public string Details { get; set; } = "";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(StatusText) ? $"{Order}. {TestName}" : $"{Order}. {TestName} ({StatusText})";
 }

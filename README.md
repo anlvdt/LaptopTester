@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/anlvdt/LaptopTester/releases/latest">
-      <img src="https://img.shields.io/badge/release-v3.9.0-2563eb?style=flat-square" alt="Release v3.9.0" />
+      <img src="https://img.shields.io/badge/release-v3.9.3-2563eb?style=flat-square" alt="Release v3.9.3" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-GPL--3.0--only-16a34a?style=flat-square" alt="License: GPL-3.0-only" />
@@ -51,7 +51,7 @@ Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardwar
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v3.9.0 Home Dashboard (Dark Theme)" width="900" />
+  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v3.9.3 Home Dashboard (Dark Theme)" width="900" />
 </p>
 
 | Light Theme &amp; System Overview | Guided Inspection Workflows |
@@ -66,12 +66,12 @@ Buying a new, open-box, or pre-owned laptop requires verifying dozens of hardwar
 
 ## Download & Verification
 
-Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v3.9.0`):
+Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v3.9.3`):
 
 | Architecture | Package | Notes |
 | :--- | :--- | :--- |
-| **Windows 10/11 x64** | `LaptopTester-v3.9.0-win-x64.zip` | Standard Intel &amp; AMD laptops |
-| **Windows 10/11 ARM64** | `LaptopTester-v3.9.0-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
+| **Windows 10/11 x64** | `LaptopTester-v3.9.3-win-x64.zip` | Standard Intel &amp; AMD laptops |
+| **Windows 10/11 ARM64** | `LaptopTester-v3.9.3-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
 | **Checksums** | `SHA256SUMS.txt` | SHA-256 hashes for all release archives &amp; binaries |
 | **Malware Scan** | `MALWARE_SCAN_REPORT.txt` | ClamAV scan output published with every release |
 
@@ -80,7 +80,7 @@ Download the latest portable builds from [GitHub Releases](https://github.com/an
 Before running the downloaded archive, verify its SHA-256 hash against `SHA256SUMS.txt` in PowerShell:
 
 ```powershell
-Get-FileHash .\LaptopTester-v3.9.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\LaptopTester-v3.9.3-win-x64.zip -Algorithm SHA256
 ```
 
 ### Windows SmartScreen & Built-in Auto-Updater
@@ -115,8 +115,8 @@ Get-FileHash .\LaptopTester-v3.9.0-win-x64.zip -Algorithm SHA256
 - **BYOK AI Hardware Advisor:** Optional Bring-Your-Own-Key hardware verdict assistant supporting **Groq**, **Cloudflare Workers AI**, **OpenRouter**, **Google Gemini**, **OpenAI**, and local **Ollama** endpoints. API keys are encrypted locally using **Windows DPAPI**.
 
 ### Accessibility & Localization
-- **Bilingual UI (English & Vietnamese):** Instant switching across **2,778 localized XAML string keys** with automated localization completeness and length validation in CI.
-- **Modern UI & Shortcuts:** WCAG AA Light and Dark themes, Per-Monitor V2 DPI scaling, responsive layout adaptation, and fast keyboard navigation (`Ctrl+K` Command Palette, `Ctrl+H` Home).
+- **Bilingual UI (English & Vietnamese):** Instant switching across **2,838 localized XAML string keys** (`2,945` C# resource keys) with automated localization completeness and length validation in CI.
+- **Modern UI, Responsive & Accessibility:** WCAG AA Light and Dark themes, Per-Monitor V2 DPI scaling, compact-screen responsive adaptation (verified down to `1280×720` / `125%` DPI), standardized Windows UI Automation (`AutomationId`) coverage, and fast keyboard navigation (`Ctrl+K` Command Palette, `Ctrl+H` Home).
 
 ---
 
@@ -146,8 +146,9 @@ dotnet restore src/LaptopTesterPro.sln
 # Build in Release mode
 dotnet build src/LaptopTesterPro.sln -c Release --no-restore
 
-# Run the full test suite (1,489 tests verified in CI)
-dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build
+# Run the full test suite (1,665 tests verified in CI — two passes for WPF UI Automation isolation)
+dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~MainWindowAutomation"
+dotnet test src/LaptopTesterPro.Tests/LaptopTesterPro.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~MainWindowAutomation"
 ```
 
 ### Publish a Portable Single-File Executable
@@ -183,7 +184,7 @@ cd firebase/functions && npm install && npm test
 
 ```text
 LaptopTesterPro/
-├── .github/workflows/       # CI/CD workflows (build-wpf.yml, release.yml, capture-screenshots.yml)
+├── .github/workflows/       # CI/CD workflows (build-wpf.yml, release.yml, capture-screenshots.yml, e2e-agent-desktop.yml)
 ├── docs/screenshots/        # Native Windows application screenshots for README
 ├── firebase/                # Optional Firebase Cloud Functions & default-deny security rules
 ├── scripts/                 # Developer helpers, screenshot capture & localization checks
@@ -192,19 +193,19 @@ LaptopTesterPro/
 │   ├── LaptopTesterPro.Core/    # Diagnostics, hardware sensors, benchmarks, AI advisor, exports
 │   ├── LaptopTesterPro.UI/      # .NET 8 WPF UI, Views, ViewModels, Themes, EN/VI Resources
 │   └── LaptopTesterPro.Tests/   # Unit, integration & UI automation test suites
-├── CHANGELOG.md             # Release history (through v3.9.0)
+├── CHANGELOG.md             # Release history (through v3.9.3)
 ├── CODE_OF_CONDUCT.md       # Contributor Covenant Code of Conduct
 ├── CODE_SIGNING_POLICY.md   # SignPath Foundation & artifact security policy
 ├── CONTRIBUTING.md          # Contribution workflow & verification guide
 ├── LICENSE                  # GNU General Public License v3.0 (GPL-3.0-only)
-└── VERSION                  # Current release version (3.9.0)
+└── VERSION                  # Current release version (3.9.3)
 ```
 
 ---
 
 ## Documentation & Community
 
-- [Changelog](CHANGELOG.md) — Version history and detailed `v3.9.0` improvements
+- [Changelog](CHANGELOG.md) — Version history and detailed `v3.9.3` improvements
 - [Contributing Guide](CONTRIBUTING.md) — Setup, coding guidelines, localization checks, and PR checklist
 - [Code Signing Policy](CODE_SIGNING_POLICY.md) — Release integrity, SignPath policy, privacy boundaries, and dependency licenses
 - [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards and reporting guidelines

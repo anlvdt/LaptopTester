@@ -606,6 +606,8 @@ public class DisplayInfoDisplay
         IsPrimary = isPrimary;
     }
 
+    public override string ToString() => DisplayInfo;
+
     private static string GetResolutionLabel(int width, int height)
     {
         return (width, height) switch

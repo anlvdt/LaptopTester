@@ -109,7 +109,7 @@ public partial class MainWindow : Window
         // Use icon-only navigation first, then remove the brand block on very
         // narrow effective viewports such as 720p at 150–175% Windows scaling.
         _mainVm?.SetViewportMode(
-            compact: width > 0 && width < 1180,
+            compact: width > 0 && width < 1060,
             narrow: width > 0 && (width < 900 || height < 520));
 
         // Spacing / type scale for 720p shops and high-res / low-DPI-scaling monitors

@@ -216,6 +216,9 @@ public class SmartData
     public bool HasSmartData { get; set; }
     public string? WmiHealthStatus { get; set; }
     public int Temperature { get; set; }
+    /// <summary>Nullable temperature in °C; null when sensor reports 0 / unsupported.</summary>
+    public int? TemperatureC => Temperature > 0 && Temperature <= 120 ? Temperature : null;
+    public bool HasValidTemperature => TemperatureC.HasValue;
     public bool PredictFailure { get; set; }
     public bool HasCriticalAttribute { get; set; }
     

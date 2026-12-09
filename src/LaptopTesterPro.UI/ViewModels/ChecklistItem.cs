@@ -18,4 +18,6 @@ public partial class ChecklistItem : ObservableObject
 
     [ObservableProperty]
     private string _key = "";
+
+    public override string ToString() => IsChecked ? $"✓ {Text}" : Text;
 }

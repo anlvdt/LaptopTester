@@ -67,10 +67,10 @@ public class CameraTestService : ICameraService, IDisposable
     // IMFAttributes GUID for QueryInterface
     private static readonly Guid IID_IMFAttributes = new("2CD2D921-C447-44A7-A13C-4ADABFC247E3");
 
-    // IMFActivate inherits IMFAttributes — vtable offsets for GetString / GetAllocatedString
-    // IMFAttributes::GetString = vtable index 30 (0-based)
-    // IMFAttributes::SetGUID = vtable index 24
-    // IMFAttributes::GetAllocatedString = vtable index 31
+    // IMFActivate inherits IMFAttributes (IUnknown: 0..2, IMFAttributes: 3..32):
+    // IMFAttributes::GetString = vtable index 12 (0-based)
+    // IMFAttributes::GetAllocatedString = vtable index 13 (0-based)
+    // IMFAttributes::SetGUID = vtable index 24 (0-based)
     
     private delegate int SetGUIDDelegate(IntPtr pThis, ref Guid guidKey, ref Guid guidValue);
     private delegate int GetAllocatedStringDelegate(IntPtr pThis, ref Guid guidKey, out IntPtr ppwszValue, out uint pcchLength);
@@ -114,15 +114,17 @@ public class CameraTestService : ICameraService, IDisposable
                         var pActivate = activates[i];
                         if (pActivate == IntPtr.Zero) continue;
 
-                        // Get friendly name
-                        var getName = GetVtableDelegate<GetAllocatedStringDelegate>(pActivate, 31);
+                        // Get friendly name via IMFAttributes::GetAllocatedString (vtable index 13)
+                        var getName = GetVtableDelegate<GetAllocatedStringDelegate>(pActivate, 13);
                         var nameKey = MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME;
                         string name = "Camera " + i;
                         
                         hr = getName(pActivate, ref nameKey, out var pName, out _);
                         if (hr >= 0 && pName != IntPtr.Zero)
                         {
-                            name = Marshal.PtrToStringUni(pName) ?? name;
+                            var friendly = Marshal.PtrToStringUni(pName)?.Trim();
+                            if (!string.IsNullOrEmpty(friendly))
+                                name = friendly;
                             Marshal.FreeCoTaskMem(pName);
                         }
 
@@ -215,9 +217,12 @@ public class CameraTestService : ICameraService, IDisposable
             // Timed out / cancelled — fall through to WMI
         }
 
-        // === Layer 2: WMI fallback (if MediaFoundation didn't find anything) ===
-        if (cameras.Count == 0)
+        // === Layer 2: WMI fallback (if MediaFoundation found nothing or only generic "Camera N" names) ===
+        bool onlyGenericNames = cameras.Count > 0 && cameras.All(c => c.DeviceName.StartsWith("Camera ", StringComparison.OrdinalIgnoreCase));
+        if (cameras.Count == 0 || onlyGenericNames)
         {
+            var wmiCameras = new List<CameraInfo>();
+            var wmiSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var wmiTask = Task.Run(() =>
             {
                 try
@@ -230,7 +235,7 @@ public class CameraTestService : ICameraService, IDisposable
 
                     foreach (var device in searcher.Get().Cast<ManagementObject>())
                     {
-                        var name = device["Name"]?.ToString() ?? "Unknown Camera";
+                        var name = device["Name"]?.ToString()?.Trim() ?? "Unknown Camera";
                         var deviceId = device["DeviceID"]?.ToString() ?? "";
                         var status = device["Status"]?.ToString() ?? "";
                         var pnpClass = device["PNPClass"]?.ToString() ?? "";
@@ -244,11 +249,11 @@ public class CameraTestService : ICameraService, IDisposable
                             continue;
                         }
                         
-                        if (seenNames.Add(name))
-                            cameras.Add(new CameraInfo(name, deviceId, status == "OK"));
+                        if (wmiSeen.Add(name))
+                            wmiCameras.Add(new CameraInfo(name, deviceId, status == "OK"));
                     }
 
-                    if (cameras.Count == 0)
+                    if (wmiCameras.Count == 0)
                     {
                         using var fallbackSearcher = new ManagementObjectSearcher(
                             "SELECT Name, DeviceID, Status FROM Win32_PnPEntity WHERE " +
@@ -257,10 +262,10 @@ public class CameraTestService : ICameraService, IDisposable
                         
                         foreach (var device in fallbackSearcher.Get().Cast<ManagementObject>())
                         {
-                            var name = device["Name"]?.ToString() ?? "Unknown Camera";
+                            var name = device["Name"]?.ToString()?.Trim() ?? "Unknown Camera";
                             var deviceId = device["DeviceID"]?.ToString() ?? "";
-                            if (seenNames.Add(name))
-                                cameras.Add(new CameraInfo(name, deviceId, true));
+                            if (wmiSeen.Add(name))
+                                wmiCameras.Add(new CameraInfo(name, deviceId, true));
                         }
                     }
                 }
@@ -268,6 +273,19 @@ public class CameraTestService : ICameraService, IDisposable
             });
 
             await Task.WhenAny(wmiTask, Task.Delay(3000));
+            if (wmiCameras.Count > 0)
+            {
+                if (onlyGenericNames)
+                {
+                    cameras.Clear();
+                    seenNames.Clear();
+                }
+                foreach (var cam in wmiCameras)
+                {
+                    if (seenNames.Add(cam.DeviceName))
+                        cameras.Add(cam);
+                }
+            }
         }
         
         // === Layer 3: OpenCV direct probing (last resort — tries to open camera by index) ===
@@ -321,11 +339,12 @@ public class CameraTestService : ICameraService, IDisposable
         
         try
         {
-            var completed = await Task.WhenAny(initTask, Task.Delay(5000, ct));
+            var completed = await Task.WhenAny(initTask, Task.Delay(8000, ct));
             
             if (completed != initTask)
             {
                 // Timeout - invalidate session so late init releases any opened VideoCapture
+                // Do NOT permanently set _openCvAvailable = false on a transient driver timeout!
                 lock (_lock)
                 {
                     if (_previewGeneration == sessionGen)
@@ -336,7 +355,6 @@ public class CameraTestService : ICameraService, IDisposable
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                     TaskScheduler.Default);
-                _openCvAvailable = false;
                 return false;
             }
 
@@ -389,23 +407,83 @@ public class CameraTestService : ICameraService, IDisposable
         OpenCvSharp.VideoCapture? capture = null;
         try
         {
-            // Try to create VideoCapture - this is where OpenCvSharp gets loaded
-            capture = new OpenCvSharp.VideoCapture(cameraIndex);
-            
-            if (!capture.IsOpened())
+            // Prefer DirectShow (DSHOW) first on Windows — avoids Windows 11 CAP_MSMF 5-10s hangs
+            // and open failures on UVC laptop webcams (e.g. HP HD Camera VID_05C8&PID_0383),
+            // then fall back to MSMF and ANY.
+            var backends = new[]
             {
-                capture.Dispose();
-                capture = null;
-                
-                // Try other indices
-                for (int i = 0; i <= 2; i++)
+                OpenCvSharp.VideoCaptureAPIs.DSHOW,
+                OpenCvSharp.VideoCaptureAPIs.MSMF,
+                OpenCvSharp.VideoCaptureAPIs.ANY
+            };
+
+            var indices = new List<int> { cameraIndex };
+            for (int i = 0; i <= 2; i++)
+            {
+                if (!indices.Contains(i))
+                    indices.Add(i);
+            }
+
+            foreach (var backend in backends)
+            {
+                foreach (var idx in indices)
                 {
-                    if (i == cameraIndex) continue;
-                    capture = new OpenCvSharp.VideoCapture(i);
-                    if (capture.IsOpened()) break;
-                    capture.Dispose();
-                    capture = null;
+                    lock (_lock)
+                    {
+                        if (_isDisposing || _previewGeneration != sessionGen)
+                            return false;
+                    }
+
+                    OpenCvSharp.VideoCapture? candidate = null;
+                    try
+                    {
+                        candidate = new OpenCvSharp.VideoCapture(idx, backend);
+                        if (!candidate.IsOpened())
+                        {
+                            candidate.Dispose();
+                            continue;
+                        }
+
+                        // Request a standard 640x480 preview (camera may choose nearest supported mode)
+                        candidate.Set(OpenCvSharp.VideoCaptureProperties.FrameWidth, 640);
+                        candidate.Set(OpenCvSharp.VideoCaptureProperties.FrameHeight, 480);
+
+                        // Verify we can actually read a non-empty frame (some backends report IsOpened=true but fail Read)
+                        using var warmup = new OpenCvSharp.Mat();
+                        bool gotFrame = false;
+                        for (int attempt = 0; attempt < 5; attempt++)
+                        {
+                            if (candidate.Read(warmup) && !warmup.Empty())
+                            {
+                                gotFrame = true;
+                                break;
+                            }
+                            Thread.Sleep(50);
+                        }
+
+                        if (!gotFrame)
+                        {
+                            candidate.Release();
+                            candidate.Dispose();
+                            continue;
+                        }
+
+                        capture = candidate;
+                        candidate = null;
+                        break;
+                    }
+                    catch (DllNotFoundException) { throw; }
+                    catch (BadImageFormatException) { throw; }
+                    catch (TypeInitializationException) { throw; }
+                    catch
+                    {
+                        try { candidate?.Release(); } catch { }
+                        try { candidate?.Dispose(); } catch { }
+                    }
                 }
+
+                if (capture != null)
+                    break;
             }
 
             if (capture == null || !capture.IsOpened())
@@ -419,11 +497,14 @@ public class CameraTestService : ICameraService, IDisposable
                 return false;
             }
 
-            capture.Set(OpenCvSharp.VideoCaptureProperties.FrameWidth, 640);
-            capture.Set(OpenCvSharp.VideoCaptureProperties.FrameHeight, 480);
-            
-            var resolution = ((int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameWidth),
-                              (int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameHeight));
+            var width = (int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameWidth);
+            var height = (int)capture.Get(OpenCvSharp.VideoCaptureProperties.FrameHeight);
+            if (width <= 0 || height <= 0)
+            {
+                width = 640;
+                height = 480;
+            }
+            var resolution = (width, height);
 
             lock (_lock)
             {
@@ -439,10 +520,16 @@ public class CameraTestService : ICameraService, IDisposable
             }
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or TypeInitializationException)
         {
             capture?.Dispose();
             _openCvAvailable = false;
+            return false;
+        }
+        catch
+        {
+            try { capture?.Release(); } catch { }
+            capture?.Dispose();
             return false;
         }
     }

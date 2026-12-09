@@ -326,11 +326,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 or "CpuThrottle" or "ChargerTest"
                 => ResolvePageTitle(NavigationPages.HardwareHub),
             "Keyboard" or "Touchpad" or "Camera" or "Microphone" or "Speaker"
-                or "Display" or "USB" or "Connectivity"
+                or "Display" or "USB" or "Connectivity" or "License"
                 => ResolvePageTitle(NavigationPages.DeviceHub),
             "ShopCheckout" or "QuickTest" or "Physical" or "ActiveWorkflow"
                 => ResolvePageTitle(NavigationPages.WorkflowSelection),
-            "Settings" or "License" or "Compare"
+            "Settings" or "Compare"
                 => ResolvePageTitle(NavigationPages.Dashboard),
             _ => null
         };

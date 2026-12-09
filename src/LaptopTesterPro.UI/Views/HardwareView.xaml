@@ -22,7 +22,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="hardware"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -244,7 +244,7 @@
                 </Border>
 
                 <!-- Row 4: ADVISOR BOX (Expert Advice - rule-based, always shown) -->
-                <Border Grid.Row="4" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20" Margin="0,0,0,12"
+                <Border Grid.Row="4" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="{DynamicResource CardPadding}" Margin="0,0,0,10"
                         BorderBrush="{DynamicResource Accent}" BorderThickness="2"
                         Visibility="{Binding OverallAssessment, Converter={StaticResource NullToVisibilityConverter}}">
                     <Grid>
@@ -255,7 +255,7 @@
                         </Grid.RowDefinitions>
 
                         <!-- Header with Score -->
-                        <Grid Grid.Row="0" Margin="0,0,0,16">
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -281,8 +281,8 @@
                         </Grid>
 
                         <!-- Verdict -->
-                        <Border Grid.Row="1" Background="{DynamicResource AppBackground}" CornerRadius="8" Padding="16" Margin="0,0,0,16">
-                            <TextBlock Text="{Binding OverallAssessment.Verdict}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" LineHeight="22"/>
+                        <Border Grid.Row="1" Background="{DynamicResource AppBackground}" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding OverallAssessment.Verdict}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" LineHeight="20"/>
                         </Border>
 
                         <!-- 3 Columns -->
@@ -419,7 +419,7 @@
                 </Border>
 
                 <!-- Row 6: Smart Upgrades -->
-                <Border Grid.Row="6" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="20" Margin="0,0,0,12"
+                <Border Grid.Row="6" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="{DynamicResource CardPadding}" Margin="0,0,0,10"
                         BorderBrush="{DynamicResource Accent}" BorderThickness="1"
                         Visibility="{Binding HasUpgradeRecommendations, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel>

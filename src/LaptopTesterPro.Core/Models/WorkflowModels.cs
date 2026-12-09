@@ -39,7 +39,10 @@ public record WorkflowStep(
     string Description,
     bool IsRequired,
     string NavigationTarget
-);
+)
+{
+    public override string ToString() => $"{Order}. {TestName}";
+}
 
 /// <summary>
 /// Định nghĩa một workflow hoàn chỉnh
@@ -55,6 +58,8 @@ public record WorkflowDefinition(
 {
     public int TotalSteps => Steps.Count;
     public int RequiredSteps => Steps.Count(s => s.IsRequired);
+
+    public override string ToString() => Name;
 }
 
 /// <summary>

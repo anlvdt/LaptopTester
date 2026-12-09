@@ -249,6 +249,11 @@ public class UnifiedUpgradeRecommendation
     public string FormatCost { get; set; } = "";
     public string RoiAnalysis { get; set; } = ""; 
     public string Priority { get; set; } = "Low";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(FormatCost)
+            ? $"{Component}: {Suggestion}"
+            : $"{Component}: {Suggestion} ({FormatCost})";
 }
 
 #endregion

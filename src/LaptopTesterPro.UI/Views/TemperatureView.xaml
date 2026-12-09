@@ -335,7 +335,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Status}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="8,0,0,0">
+                                                <TextBlock Grid.Column="1" Text="{Binding DisplayStatus}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="8,0,0,0">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{DynamicResource Success}"/>

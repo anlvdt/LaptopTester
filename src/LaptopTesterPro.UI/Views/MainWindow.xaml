@@ -41,7 +41,7 @@
                 <!-- Back Button -->
                 <Button Grid.Column="0" Command="{Binding GoBackCommand}"
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"
-                        Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" Margin="0,0,12,0"
+                        Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" Margin="0,0,8,0"
                         ToolTip="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.Name="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.AutomationId="ShellBackButton">
@@ -49,9 +49,9 @@
                 </Button>
 
                 <!-- Logo (vector) + brand name with version -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,32,0"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="{DynamicResource ShellBrandMargin}"
                             Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                    <controls:AppLogoMark Width="{DynamicResource ShellLogoSize}" Height="{DynamicResource ShellLogoSize}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <controls:AppLogoMark Width="{DynamicResource ShellLogoSize}" Height="{DynamicResource ShellLogoSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding AppDisplayName}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="{DynamicResource ShellBrandFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                ToolTip="{Binding AppDisplayName}"/>
                 </StackPanel>
@@ -59,7 +59,7 @@
                 <!-- Navigation Tabs (labels hide when IsCompactNav) -->
                 <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                               PanningMode="HorizontalOnly" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="5" HorizontalAlignment="Center">
+                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="4" HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                         <Button x:Name="TabDashboard" Tag="{Binding IsDashboard, Mode=OneWay}" Style="{DynamicResource TabNavLargeButton}" Command="{Binding NavigateToCommand}" CommandParameter="Dashboard"
                                 ToolTip="{DynamicResource MainWindow.NavDashboardTooltip}"
@@ -121,18 +121,18 @@
 
                 <!-- Window Controls -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal">
-                    <Button Command="{Binding OpenCommandPaletteCommand}" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}"
-                            ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}" Margin="0,0,4,0"
+                    <Button Command="{Binding OpenCommandPaletteCommand}" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36"
+                            ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}" Margin="0,0,2,0"
                             AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}" AutomationProperties.AutomationId="ShellCommandPalette">
                         <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
-                    <Button Click="SettingsButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" ToolTip="{DynamicResource MainWindow.SettingsTooltip}" Margin="0,0,8,0" AutomationProperties.Name="{DynamicResource MainWindow.SettingsTooltip}" AutomationProperties.AutomationId="ShellSettings">
+                    <Button Click="SettingsButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.SettingsTooltip}" Margin="0,0,4,0" AutomationProperties.Name="{DynamicResource MainWindow.SettingsTooltip}" AutomationProperties.AutomationId="ShellSettings">
                         <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
-                    <Button Click="MinimizeButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" ToolTip="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.AutomationId="ShellMinimize">
+                    <Button Click="MinimizeButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.AutomationId="ShellMinimize">
                         <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
-                    <Button x:Name="MaximizeBtn" Click="MaximizeButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" ToolTip="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.AutomationId="ShellMaximize">
+                    <Button x:Name="MaximizeBtn" Click="MaximizeButton_Click" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.AutomationId="ShellMaximize">
                         <Grid Width="19" Height="19" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
                             <!-- Vector shapes keep Maximize and Restore visibly different at every DPI. -->
                             <Border x:Name="MaximizeGlyph"
@@ -159,7 +159,7 @@
                             </Grid>
                         </Grid>
                     </Button>
-                    <Button x:Name="CloseBtn" Click="CloseButton_Click" Style="{DynamicResource TitleBarCloseButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" ToolTip="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.AutomationId="ShellClose">
+                    <Button x:Name="CloseBtn" Click="CloseButton_Click" Style="{DynamicResource TitleBarCloseButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.AutomationId="ShellClose">
                         <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ShellIconFontSize}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Button>
                 </StackPanel>

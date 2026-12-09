@@ -1231,4 +1231,6 @@ public partial class WizardStep : ObservableObject
         "Skipped" => L("quickTest.wizardStatus.skipped"),
         _ => Status
     };
+
+    public override string ToString() => $"{Number}. {Title} ({StatusTextVi})";
 }

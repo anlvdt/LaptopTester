@@ -259,6 +259,11 @@ public partial class USBPortDisplay : ObservableObject
         SpeedLabel = speedLabel ?? "---";
         PowerDelivery = "";
     }
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(DeviceName)
+            ? $"{Name} ({Type}, {SpeedLabel})"
+            : $"{Name} ({Type}) — {DeviceName}";
 }
 
 public class USBDeviceDisplay
@@ -275,6 +280,8 @@ public class USBDeviceDisplay
         Speed = speed;
         Manufacturer = manufacturer;
     }
+
+    public override string ToString() => $"{Name} ({Port}, {Speed})";
 }
 
 public class USBControllerDisplay
@@ -289,4 +296,6 @@ public class USBControllerDisplay
         Type = type;
         PortCount = portCount;
     }
+
+    public override string ToString() => $"{Name} ({Type})";
 }

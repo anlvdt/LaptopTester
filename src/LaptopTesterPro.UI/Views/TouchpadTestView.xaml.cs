@@ -152,6 +152,7 @@ public partial class TouchpadTestView : UserControl
 
     private void OnCanvasMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        e.Handled = true;
         EnsureViewModelTesting();
 
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)

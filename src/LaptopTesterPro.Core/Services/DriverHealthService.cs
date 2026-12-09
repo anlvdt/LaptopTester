@@ -71,12 +71,17 @@ public class DriverHealthService : IDriverHealthService
             if (IsNoiseDevice(name))
                 continue;
 
-            var errorCode = GetUInt(row, "ConfigManagerErrorCode");
+            var hasErrorCode = TryGetUInt(row, "ConfigManagerErrorCode", out var errorCode);
             var status = GetString(row, "Status") ?? "";
 
-            var hasProblem = errorCode != 0 ||
-                             status.Equals("Error", StringComparison.OrdinalIgnoreCase) ||
-                             status.Equals("Degraded", StringComparison.OrdinalIgnoreCase);
+            // ConfigManagerErrorCode == 0 means Windows Device Manager reports the device
+            // as working properly ("Hoạt động bình thường"). SoftwareComponent devices
+            // (e.g., Intel(R) XTU Component Device) can report Status="Degraded" with
+            // ConfigManagerErrorCode=0 and MUST NEVER be flagged as problem devices.
+            var hasProblem = hasErrorCode
+                ? errorCode != 0
+                : (status.Equals("Error", StringComparison.OrdinalIgnoreCase) ||
+                   status.Equals("Degraded", StringComparison.OrdinalIgnoreCase));
 
             if (!hasProblem || IsTransientDeviceState(errorCode))
                 continue;
@@ -207,17 +212,19 @@ public class DriverHealthService : IDriverHealthService
     private static string? GetString(Dictionary<string, object?> row, string key) =>
         row.TryGetValue(key, out var v) ? v?.ToString() : null;
 
-    private static uint GetUInt(Dictionary<string, object?> row, string key)
+    private static bool TryGetUInt(Dictionary<string, object?> row, string key, out uint value)
     {
+        value = 0;
         if (!row.TryGetValue(key, out var v) || v is null)
-            return 0;
+            return false;
         try
         {
-            return Convert.ToUInt32(v);
+            value = Convert.ToUInt32(v);
+            return true;
         }
         catch
         {
-            return 0;
+            return false;
         }
     }
 }

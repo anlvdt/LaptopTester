@@ -79,6 +79,8 @@ public class CompareRow
 {
     public string TestName { get; set; } = "";
     public ObservableCollection<CompareResult> Results { get; set; } = new();
+
+    public override string ToString() => TestName;
 }
 
 public class CompareResult
@@ -86,4 +88,7 @@ public class CompareResult
     public string SessionId { get; set; } = "";
     public string Status { get; set; } = "";
     public string Details { get; set; } = "";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Details) ? Status : $"{Status}: {Details}";
 }

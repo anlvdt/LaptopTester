@@ -18,7 +18,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="benchmark"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,14">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -140,17 +140,16 @@
                                     <DataTemplate>
                                         <Grid Margin="0,2">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="70"/>
+                                                <ColumnDefinition Width="Auto" MinWidth="108"/>
                                                 <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto" MinWidth="56"/>
+                                                <ColumnDefinition Width="Auto" MinWidth="46"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                            <Grid Grid.Column="1" Margin="4,0">
-                                                <Border Background="{DynamicResource AppBackground}" Height="4" CornerRadius="2"/>
-                                                <Border Background="{Binding Color}" Height="4" CornerRadius="2" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
-                                            </Grid>
-                                            <TextBlock Grid.Column="2" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="{DynamicResource BodyFontSize}"
-                                                       HorizontalAlignment="Right" FontWeight="{Binding FontWeight}" Foreground="{Binding TextColor}"/>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
+                                            <ProgressBar Grid.Column="1" Value="{Binding BarWidth}" Maximum="200" Height="6" Margin="4,0" VerticalAlignment="Center"
+                                                         Background="{DynamicResource AppBackground}" Foreground="{Binding Color}"
+                                                         Style="{DynamicResource KiroProgressBar}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="{DynamicResource SmallFontSize}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="{Binding FontWeight}" Foreground="{Binding TextColor}" Margin="6,0,0,0"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

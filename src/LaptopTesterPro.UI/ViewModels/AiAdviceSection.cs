@@ -13,4 +13,7 @@ public class AiAdviceSection
     /// Color key for the section icon/accent. Values: "Info", "Success", "Warning", "Error".
     /// </summary>
     public string IconColor { get; set; } = "Info";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Content) ? Title : $"{Title}: {Content}";
 }

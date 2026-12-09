@@ -16,9 +16,6 @@
     </UserControl.Resources>
 
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  Padding="0,0,4,0">
     <Grid Margin="{DynamicResource PageRootMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -30,7 +27,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="keyboard"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,24">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -39,30 +36,30 @@
                 <TextBlock AutomationProperties.Name="{DynamicResource Keyboard.Title}" AutomationProperties.AutomationId="KeyboardTitle" Text="{DynamicResource Keyboard.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Keyboard.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <Button Grid.Column="1" Content="{DynamicResource Keyboard.Reset}" Click="OnResetClick" Style="{DynamicResource SecondaryButton}" VerticalAlignment="Top"
+            <Button Grid.Column="1" Content="{DynamicResource Keyboard.Reset}" Click="OnResetClick" Style="{DynamicResource SecondaryButton}" VerticalAlignment="Center"
                     AutomationProperties.Name="{DynamicResource Keyboard.Reset}"
                     AutomationProperties.AutomationId="KeyboardResetButton"/>
         </Grid>
 
-        <!-- Top chrome (progress/help) + keyboard fills remaining height so Viewbox can scale UP on large screens -->
+        <!-- Top chrome (progress/help) + keyboard fills remaining viewport height so Viewbox fits 100% with zero clipping -->
         <Grid Grid.Row="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*" MinHeight="180"/>
+                <RowDefinition Height="*" MinHeight="120"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="0" Margin="0,0,0,8">
+            <StackPanel Grid.Row="0" Margin="0,0,0,4">
                 <!-- P3 state kit: empty tip until first key; success when coverage complete -->
                 <controls:TestStateBanner Kind="Empty"
                                           Title="{DynamicResource TestState.KeyboardTipTitle}"
                                           Message="{DynamicResource TestState.KeyboardTip}"
-                                          Margin="0,0,0,12"
+                                          Margin="0,0,0,6"
                                           Visibility="{Binding TestedKeys, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=inverse}"/>
                 <controls:TestStateBanner Kind="Success"
                                           Title="{DynamicResource TestState.KeyboardDoneTitle}"
                                           Message="{DynamicResource TestState.KeyboardDone}"
-                                          Margin="0,0,0,12">
+                                          Margin="0,0,0,6">
                     <controls:TestStateBanner.Style>
                         <Style TargetType="controls:TestStateBanner">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -76,7 +73,7 @@
                 </controls:TestStateBanner>
 
                 <!-- Fn Lock Warning Banner -->
-                <Border CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
+                <Border CornerRadius="6" Padding="10,6" Margin="0,0,0,6"
                         Background="{DynamicResource WarningSubtle}"
                         BorderBrush="{DynamicResource WarningLight}" BorderThickness="1"
                         Visibility="{Binding FnLockWarning, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -85,7 +82,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{DynamicResource Keyboard.FnLockTitle}" FontWeight="Bold" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}"/>
                             <TextBlock Text="{DynamicResource Keyboard.FnLockDesc}"
@@ -94,7 +91,7 @@
                     </Grid>
                 </Border>
 
-                <Border Style="{DynamicResource Card}" Padding="12" Margin="0,0,0,24">
+                <Border Style="{DynamicResource Card}" Padding="10,8" Margin="0,0,0,4">
                     <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -105,22 +102,22 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="TestedCountText" Text="0" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Success}"/>
-                            <TextBlock Text="{Binding TotalKeys, StringFormat=' / {0}'}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Bottom" Margin="2,0,0,3"/>
+                            <TextBlock Text="{Binding TotalKeys, StringFormat=' / {0}'}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
                         </StackPanel>
-                        <ProgressBar Grid.Column="1" x:Name="ProgressBar" Value="0" Maximum="{Binding TotalKeys}" Height="6" Margin="16,0" VerticalAlignment="Center"
+                        <ProgressBar Grid.Column="1" x:Name="ProgressBar" Value="0" Maximum="{Binding TotalKeys}" Height="6" Margin="14,0" VerticalAlignment="Center"
                                     Foreground="{DynamicResource Success}" Background="{DynamicResource Surface}"/>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="{DynamicResource Keyboard.Key}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <Border Background="{DynamicResource AccentSubtle}" CornerRadius="4" Padding="10,4" MinWidth="60">
+                            <Border Background="{DynamicResource AccentSubtle}" CornerRadius="4" Padding="10,3" MinWidth="56">
                                 <TextBlock x:Name="LastKeyText" Text="-" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center"/>
                             </Border>
                         </StackPanel>
                         <!-- Help button - toggle guide visibility -->
-                        <Button Grid.Column="3" Style="{DynamicResource SecondaryButton}" Padding="8,4" Margin="10,0,0,0" ToolTip="{DynamicResource Guide.Expand}" Click="OnHelpClick"
+                        <Button Grid.Column="3" Style="{DynamicResource SecondaryButton}" Padding="8,4" MinHeight="34" Margin="8,0,0,0" ToolTip="{DynamicResource Guide.Expand}" Click="OnHelpClick"
                                 AutomationProperties.Name="{DynamicResource Guide.Title}"
                                 AutomationProperties.AutomationId="KeyboardHelpButton">
                             <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
-                                <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                 <TextBlock Text="{DynamicResource Guide.Title}" FontSize="{DynamicResource SmallFontSize}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="HelpArrow" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
@@ -128,13 +125,13 @@
                     </Grid>
 
                     <!-- N-Key Rollover & Chatter Detection -->
-                    <Grid Margin="0,10,0,0">
+                    <Grid Margin="0,6,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <!-- N-Key Rollover -->
-                        <Border Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="0,0,4,0"
+                        <Border Grid.Column="0" Background="{DynamicResource Surface}" CornerRadius="6" Padding="8,5" Margin="0,0,4,0"
                                 ToolTip="{DynamicResource Keyboard.NKeyTooltip}">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Keyboard.NKey}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
@@ -154,7 +151,7 @@
                             </StackPanel>
                         </Border>
                         <!-- Chatter Detection -->
-                        <Border Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="4,0,0,0"
+                        <Border Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="6" Padding="8,5" Margin="4,0,0,0"
                                 ToolTip="{DynamicResource Keyboard.ChatterTooltip}">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Keyboard.Chatter}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
@@ -178,12 +175,13 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Help Guide - Collapsible Card (like AntiFake pattern) -->
-                <Border x:Name="HelpPanel" Style="{DynamicResource Card}" Background="{DynamicResource InfoSubtle}" Margin="0,0,0,8" Visibility="Collapsed">
+                <!-- Help Guide - Collapsible Card (scrollable if opened on short screens) -->
+                <Border x:Name="HelpPanel" Style="{DynamicResource Card}" Background="{DynamicResource InfoSubtle}" Padding="10,8" Margin="0,0,0,4" Visibility="Collapsed">
+                    <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <!-- Header with icon and label -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Guide.Keyboard.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}"/>
                                 <TextBlock Text="{DynamicResource Guide.ClickArrow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
@@ -191,46 +189,46 @@
                         </StackPanel>
 
                         <!-- Guide content - compact for keyboard view -->
-                        <Grid Margin="0,0,0,12">
+                        <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                <TextBlock Text="{DynamicResource Guide.Keyboard.Legend}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4" LineHeight="20"/>
-                                <TextBlock Text="{DynamicResource Guide.Keyboard.Goal}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4" LineHeight="20"/>
+                                <TextBlock Text="{DynamicResource Guide.Keyboard.Legend}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                <TextBlock Text="{DynamicResource Guide.Keyboard.Goal}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,3"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="{DynamicResource Guide.Keyboard.Notlit}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4" LineHeight="20"/>
-                                <TextBlock Text="{DynamicResource Guide.Keyboard.Broken}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4" LineHeight="20"/>
+                                <TextBlock Text="{DynamicResource Guide.Keyboard.Notlit}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                <TextBlock Text="{DynamicResource Guide.Keyboard.Broken}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,3"/>
                             </StackPanel>
                         </Grid>
 
                         <!-- Tip box -->
-                        <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="10" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
+                        <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="8" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,8,0"/>
                                 <TextBlock Grid.Column="1" Text="{DynamicResource Guide.Keyboard.Tip}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold"/>
                             </Grid>
                         </Border>
                     </StackPanel>
+                    </ScrollViewer>
                 </Border>
 
             </StackPanel>
 
-                <!-- Keyboard Layout: Stretch Both + * row so high-res windows scale UP; small windows scale DOWN -->
+                <!-- Keyboard Layout: Stretch Both inside finite * row so 100% of keyboard fits 1536x816 & 1280x720 -->
                 <Viewbox Grid.Row="1"
                          Stretch="Uniform"
                          StretchDirection="Both"
                          HorizontalAlignment="Stretch"
                          VerticalAlignment="Stretch"
-                         Margin="0,4,0,8">
-                    <Border Background="{DynamicResource Surface}" CornerRadius="8" Padding="12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                            MinHeight="240">
+                         Margin="0,2,0,4">
+                    <Border Background="{DynamicResource Surface}" CornerRadius="8" Padding="10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                         <Grid x:Name="KeyboardPanel">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -403,15 +401,14 @@
                 </Viewbox>
 
                 <!-- Legend -->
-                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,8">
-                    <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3" Width="20" Height="20" Margin="0,0,6,0"/>
-                    <TextBlock Text="{DynamicResource Keyboard.NotTested}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                    <Border Background="{DynamicResource Accent}" CornerRadius="3" Width="20" Height="20" Margin="0,0,6,0"/>
-                    <TextBlock Text="{DynamicResource Keyboard.Pressing}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                    <Border Background="{DynamicResource Success}" CornerRadius="3" Width="20" Height="20" Margin="0,0,6,0"/>
-                    <TextBlock Text="{DynamicResource Keyboard.Tested}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,4">
+                    <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3" Width="16" Height="16" Margin="0,0,6,0"/>
+                    <TextBlock Text="{DynamicResource Keyboard.NotTested}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <Border Background="{DynamicResource Accent}" CornerRadius="3" Width="16" Height="16" Margin="0,0,6,0"/>
+                    <TextBlock Text="{DynamicResource Keyboard.Pressing}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <Border Background="{DynamicResource Success}" CornerRadius="3" Width="16" Height="16" Margin="0,0,6,0"/>
+                    <TextBlock Text="{DynamicResource Keyboard.Tested}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                 </StackPanel>
         </Grid>
     </Grid>
-    </ScrollViewer>
 </UserControl>

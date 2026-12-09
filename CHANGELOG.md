@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.9.3 (2026-12-08)
+
+- Responsive small-screen layout fixes (`1280×720` / `1536×864` / 125% DPI) preventing button clipping across Keyboard, Touchpad, Battery, Speaker, Benchmark, Game Compatibility, and Temperature views
+- Hardware & sensor accuracy: Hardware Advisor (eliminated raw `advisor.*` keys & contradicting bullets), DriverHealth (`#0` false-positive filter), Battery abnormal voltage/0% alerts, Storage SMART telemetry, WiFi/BT connectivity, and Benchmark/GameCompatibility calibration
+- UIA & accessibility polish: readable `ToString()` overrides across display models & `SourceComparison`/`SpoofingIndicator`, unique `AutomationLabel` on `HistorySessionsListBox` unblocking `CompareView`, accessible `TabNavButton` mode switchers on `ShopCheckoutView`, and `DeviceHub` breadcrumb for `LicenseCheckView`
+
 ## v3.9.2 (2026-12-08)
 
 - - Fix Core service concurrency, SMART parsing, hardware/Anti-Fake accuracy, battery stress restoration, and duplicate localization keys

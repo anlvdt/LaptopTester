@@ -181,4 +181,6 @@ public class DriverDeviceIssueDisplay
     public string PnpClass { get; set; } = "";
     public string Manufacturer { get; set; } = "";
     public string Status { get; set; } = "";
+
+    public override string ToString() => $"{Name} (#{ConfigManagerErrorCode}) — {ErrorDescription}";
 }

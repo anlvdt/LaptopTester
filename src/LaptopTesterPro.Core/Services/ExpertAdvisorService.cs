@@ -189,7 +189,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
     public CpuAssessment AnalyzeCpu(string cpuName, int cores, int threads, double clockSpeedMhz, int benchmarkScore)
     {
         var generation = DetectCpuGeneration(cpuName);
-        var tier = DetermineCpuTier(cpuName, cores, benchmarkScore);
+        var tier = DetermineCpuTier(cpuName, cores, benchmarkScore, generation);
         var useCases = GetCpuUseCases(tier);
         var warnings = GetCpuWarnings(cpuName, generation, clockSpeedMhz);
         var recommendation = GetCpuRecommendation(tier, generation);
@@ -301,7 +301,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
         return 5;
     }
 
-    private CpuTier DetermineCpuTier(string cpuName, int cores, int benchmarkScore)
+    private CpuTier DetermineCpuTier(string cpuName, int cores, int benchmarkScore, int generation = -1)
     {
         // 1. Thử lookup từ database trước (chính xác nhất)
         var dbLookup = LookupCpuFromDatabase(cpuName);
@@ -311,6 +311,8 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
         }
         
         var name = cpuName.ToLower();
+        if (generation < 0)
+            generation = DetectCpuGeneration(cpuName);
         
         // 2. Intel Core Ultra Series 2 (2024-2025) - kiểm tra suffix cho performance tier
         if (name.Contains("ultra 9") && (name.Contains("hx") || name.Contains("285") || name.Contains("288"))) return CpuTier.Flagship;
@@ -319,16 +321,32 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
         if (name.Contains("ultra 7")) return CpuTier.HighEnd;
         if (name.Contains("ultra 5")) return CpuTier.MidRange;
         
-        // 3. Traditional Intel Core - xem xét suffix performance
-        if (name.Contains("i9") && (name.Contains("hx") || name.Contains("hk"))) return CpuTier.Flagship;
-        if (name.Contains("i9")) return CpuTier.Flagship;
-        if (name.Contains("i7") && name.Contains("hx")) return CpuTier.Flagship;
-        if (name.Contains("i7") && (name.Contains("h") || name.Contains("hk") || name.Contains("hs"))) return CpuTier.HighEnd;
-        if (name.Contains("i7")) return CpuTier.HighEnd;
-        if (name.Contains("i5") && name.Contains("hx")) return CpuTier.HighEnd;
-        if (name.Contains("i5") && (name.Contains("h") || name.Contains("p"))) return CpuTier.MidRange;
-        if (name.Contains("i5")) return CpuTier.MidRange;
-        if (name.Contains("i3")) return CpuTier.Budget;
+        // 3. Traditional Intel Core - account for generation and core count so legacy
+        //    6th-9th gen mobile CPUs (e.g., 2C/4T i7-6600U) are never labeled HighEnd in 2026.
+        if (name.Contains("i9") || name.Contains("i7") || name.Contains("i5") || name.Contains("i3"))
+        {
+            if (generation <= 7)
+            {
+                if (cores > 0 && cores <= 2) return CpuTier.LowEnd;
+                return name.Contains("i7") || name.Contains("i5") ? CpuTier.Budget : CpuTier.LowEnd;
+            }
+            if (generation is 8 or 9)
+            {
+                if (name.Contains("i9")) return CpuTier.MidRange;
+                if (name.Contains("i7") && (name.Contains("h") || name.Contains("k") || cores >= 6)) return CpuTier.MidRange;
+                if (name.Contains("i7") || name.Contains("i5")) return CpuTier.Budget;
+                return CpuTier.LowEnd;
+            }
+            if (name.Contains("i9") && (name.Contains("hx") || name.Contains("hk"))) return CpuTier.Flagship;
+            if (name.Contains("i9")) return CpuTier.Flagship;
+            if (name.Contains("i7") && name.Contains("hx")) return CpuTier.Flagship;
+            if (name.Contains("i7") && (name.Contains("h") || name.Contains("hk") || name.Contains("hs"))) return CpuTier.HighEnd;
+            if (name.Contains("i7")) return generation >= 12 ? CpuTier.HighEnd : CpuTier.MidRange;
+            if (name.Contains("i5") && name.Contains("hx")) return CpuTier.HighEnd;
+            if (name.Contains("i5") && (name.Contains("h") || name.Contains("p"))) return CpuTier.MidRange;
+            if (name.Contains("i5")) return CpuTier.MidRange;
+            return CpuTier.Budget;
+        }
         
         // 4. AMD Ryzen AI 300 Series (Strix Point - 2024+)
         if (name.Contains("ryzen ai 9") && name.Contains("hx")) return CpuTier.Flagship;
@@ -434,8 +452,8 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
         // 2026 buying recommendations
         if (generation >= 15) // Core Ultra Series 2, Ryzen 9000, M4
         {
-            if (tier >= CpuTier.HighEnd) return _l.Get("advisor.cpu.rec.excellent_latest");
-            return _l.Get("advisor.cpu.rec.good_latest");
+            if (tier >= CpuTier.HighEnd) return _l.Get("advisor.cpu.rec.excellentLatest");
+            return _l.Get("advisor.cpu.rec.goodLatest");
         }
 
         if (generation >= 14) // Core Ultra Series 1, Ryzen 8000, M3
@@ -446,7 +464,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
 
         if (generation >= 12) // Alder/Raptor Lake, Zen 4, M2/M1
         {
-            if (tier >= CpuTier.HighEnd) return _l.Get("advisor.cpu.rec.good_high");
+            if (tier >= CpuTier.HighEnd) return _l.Get("advisor.cpu.rec.goodHigh");
             if (tier >= CpuTier.MidRange) return _l.Get("advisor.cpu.rec.good");
             return _l.Get("advisor.cpu.rec.acceptable");
         }
@@ -508,6 +526,7 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
     {
         if (totalGB >= 64 && speedMhz >= 4800) return RamTier.Professional;
         if (totalGB >= 32 && speedMhz >= 3200) return RamTier.HighEnd;
+        if (totalGB >= 24) return RamTier.Standard;
         if (totalGB >= 16 && speedMhz >= 2666) return RamTier.Standard;
         if (totalGB >= 8) return RamTier.Basic;
         return RamTier.Insufficient;

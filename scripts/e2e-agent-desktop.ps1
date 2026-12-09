@@ -37,6 +37,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+# Ensure UTF-8 encoding on Windows PowerShell 5.1 so Vietnamese output from
+# agent-desktop.exe is never decoded as CP1252/OEM mojibake.
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+try { [Console]::InputEncoding = $utf8NoBom } catch { }
+try { [Console]::OutputEncoding = $utf8NoBom } catch { }
+$OutputEncoding = $utf8NoBom
+
 if (-not (Test-Path -LiteralPath $ExePath)) {
     throw "Executable not found: $ExePath"
 }
@@ -485,7 +492,7 @@ function Invoke-ClickRef {
             if ($null -ne $details -and (Get-PropValue $details "surfaces") -eq "not_read") {
                 [void](Inspect-WindowSurfaces -WindowId $WindowId)
             }
-            if ($null -ne $surfaces -and $surfaces.Count -gt 0) {
+            if ($null -ne $surfaces -and @($surfaces).Count -gt 0) {
                 Add-Info "Action '$Description' reported surfaces: $($surfaces | ConvertTo-Json -Compress)"
             }
             return $res
@@ -865,7 +872,7 @@ try {
         Add-Info "Launch did not immediately include window; waiting for LaptopTester window..."
         [void](Invoke-AD -Args @("wait", "--window", "LaptopTester", "--timeout", "30000"))
         $wins = Get-AppWindows
-        if ($wins.Count -eq 0) { throw "No window found after launch wait" }
+        if (@($wins).Count -eq 0) { throw "No window found after launch wait" }
         $script:MainWindowId = [string](Get-PropValue $wins[0] "id")
     }
     Add-Info "Launched app='$($script:AppName)' pid=$($script:AppPid) windowId=$($script:MainWindowId)"

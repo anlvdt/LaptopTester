@@ -240,6 +240,57 @@ public class TemperatureService : ITemperatureService, IDisposable
         }, cancellationToken);
     }
     
+    /// <summary>
+    /// Returns the friendly CPU marketing brand name (e.g. "Intel Core i7-6600U CPU @ 2.60GHz")
+    /// instead of raw PROCESSOR_IDENTIFIER ("Intel64 Family 6 Model 78 Stepping 3, GenuineIntel").
+    /// </summary>
+    public static string GetFriendlyCpuName()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    @"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+                var regName = key?.GetValue("ProcessorNameString")?.ToString();
+                if (!string.IsNullOrWhiteSpace(regName))
+                    return CleanCpuBrandName(regName);
+            }
+            catch { /* fallback to WMI */ }
+
+            try
+            {
+                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    using (obj)
+                    {
+                        var wmiName = obj["Name"]?.ToString();
+                        if (!string.IsNullOrWhiteSpace(wmiName))
+                            return CleanCpuBrandName(wmiName);
+                    }
+                }
+            }
+            catch { /* fallback to env var */ }
+        }
+
+        var fallback = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER");
+        return !string.IsNullOrWhiteSpace(fallback) ? fallback.Trim() : "Unknown CPU";
+    }
+
+    internal static string CleanCpuBrandName(string rawName)
+    {
+        if (string.IsNullOrWhiteSpace(rawName))
+            return "Unknown CPU";
+
+        var cleaned = rawName
+            .Replace("(R)", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("(TM)", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("\u00AE", "")
+            .Replace("\u2122", "");
+        return System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim();
+    }
+
     internal static float TryReadCpuTempFromWmi()
     {
         if (!OperatingSystem.IsWindows())
@@ -247,9 +298,11 @@ public class TemperatureService : ITemperatureService, IDisposable
 
         try
         {
-            // Try MSAcpi_ThermalZoneTemperature (available on most systems)
+            // Try MSAcpi_ThermalZoneTemperature — prefer CPU zone (e.g. ACPI\ThermalZone\CPUZ_0)
+            // over dummy 0°C zones like GFXZ_0=2732 (273.2K = 0.0°C)
             using var searcher = new ManagementObjectSearcher(@"root\wmi", 
-                "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+                "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+            float firstValid = 0;
             foreach (ManagementObject obj in searcher.Get())
             {
                 using (obj)
@@ -257,12 +310,18 @@ public class TemperatureService : ITemperatureService, IDisposable
                     var temp = Convert.ToDouble(obj["CurrentTemperature"]);
                     // WMI returns temperature in tenths of Kelvin
                     var celsius = (temp - 2732) / 10.0;
-                    if (celsius > 0 && celsius < 150) // Sanity check
+                    if (celsius > 1.0 && celsius < 150) // Exclude 2732 (0.0°C dummy zone)
                     {
-                        return (float)celsius;
+                        var instanceName = obj["InstanceName"]?.ToString() ?? "";
+                        if (instanceName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
+                            return (float)Math.Round(celsius, 1);
+                        if (firstValid <= 0)
+                            firstValid = (float)Math.Round(celsius, 1);
                     }
                 }
             }
+            if (firstValid > 0)
+                return firstValid;
         }
         catch (Exception ex)
         {

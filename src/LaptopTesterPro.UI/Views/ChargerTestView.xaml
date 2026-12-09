@@ -18,7 +18,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="charger"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -90,7 +90,7 @@
                             </Grid>
                             <Border Background="{DynamicResource Surface}" Padding="8" CornerRadius="6">
                                 <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}">
-                                    <Run Text="{DynamicResource Charger.Battery}"/><Run Text="{Binding BatteryStatusText}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                    <Run Text="{DynamicResource Charger.Battery}"/><Run Text=" "/><Run Text="{Binding BatteryStatusText}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                 </TextBlock>
                             </Border>
                         </StackPanel>
@@ -174,37 +174,37 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="{DynamicResource Charger.CommonPower}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Charger.Ultrabook45W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.Ultrabook65W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.Normal90W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.Gaming120W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
+                        <TextBlock Text="{DynamicResource Charger.CommonPower}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Charger.Ultrabook45W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.Ultrabook65W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.Normal90W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.Gaming120W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-                        <TextBlock Text="{DynamicResource Charger.USBPD}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Charger.PD45W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.PD60W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.PD100W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.PD140W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource Charger.USBPD}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Charger.PD45W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.PD60W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.PD100W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.PD140W}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Charger authenticity check -->
-                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="12" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
+                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="10" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                             <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <TextBlock Text="{DynamicResource Charger.AuthTitle}" FontWeight="Bold" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource BodyFontSize}"/>
                         </StackPanel>
 
-                        <TextBlock Text="{DynamicResource Charger.FakeSigns}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Charger.FakeSign1}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.FakeSign2}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.FakeSign3}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.FakeSign4}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.FakeSign5}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource Charger.FakeSign6}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSigns}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,6"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSign1}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSign2}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSign3}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSign4}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSign5}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Charger.FakeSign6}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-                        <TextBlock Text="{DynamicResource Charger.Warning}" Foreground="{DynamicResource Error}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{DynamicResource Charger.Warning}" Foreground="{DynamicResource Error}" FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

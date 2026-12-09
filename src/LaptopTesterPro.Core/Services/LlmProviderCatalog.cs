@@ -36,7 +36,10 @@ public static class LlmProviderCatalog
         string Description,
         bool IsFreeTier = false,
         string FreeTierNote = ""
-    );
+    )
+    {
+        public override string ToString() => DisplayName;
+    }
 
     public static readonly IReadOnlyList<ProviderDef> All = new[]
     {

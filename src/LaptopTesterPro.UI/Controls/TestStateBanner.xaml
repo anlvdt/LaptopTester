@@ -17,23 +17,23 @@
             </Grid.ColumnDefinitions>
 
             <!-- Icon -->
-            <Border x:Name="IconBorder" Width="40" Height="40" CornerRadius="10" Margin="0,0,14,0" VerticalAlignment="Center"
+            <Border x:Name="IconBorder" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Center"
                     Background="{Binding IconBackground, ElementName=Root}">
                 <Grid>
                     <TextBlock x:Name="IconGlyphText"
                                Text="{Binding IconGlyph, ElementName=Root}"
-                               FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
+                               FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}"
                                Foreground="{Binding IconForeground, ElementName=Root}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding IsLoading, ElementName=Root, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                     <!-- Indeterminate spinning ring for loading -->
                     <Path x:Name="SpinnerPath"
-                          Width="22" Height="22"
+                          Width="20" Height="20"
                           Stroke="{Binding IconForeground, ElementName=Root}"
                           StrokeThickness="2.5"
                           StrokeStartLineCap="Round"
                           StrokeEndLineCap="Round"
-                          Data="M 11,2 A 9,9 0 1 1 2,11"
+                          Data="M 10,2 A 8,8 0 1 1 2,10"
                           RenderTransformOrigin="0.5,0.5"
                           VerticalAlignment="Center" HorizontalAlignment="Center"
                           Visibility="{Binding IsLoading, ElementName=Root, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -71,7 +71,7 @@
                            AutomationProperties.Name="{Binding Title, ElementName=Root}"/>
                 <TextBlock Text="{Binding Message, ElementName=Root}"
                            FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
-                           TextWrapping="Wrap" Margin="0,4,0,0"
+                           TextWrapping="Wrap" Margin="0,2,0,0"
                            Visibility="{Binding Message, ElementName=Root, Converter={StaticResource StringToVisibilityConverter}}"/>
             </StackPanel>
 

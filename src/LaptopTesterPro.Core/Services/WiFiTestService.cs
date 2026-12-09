@@ -41,6 +41,31 @@ public class WiFiTestService : IWiFiTestService
         public int isState; // WLAN_INTERFACE_STATE
     }
 
+    public static bool IsVirtualWifiAdapter(string? description, string? name = null)
+    {
+        var desc = description ?? "";
+        var ifaceName = name ?? "";
+        return desc.Contains("Wi-Fi Direct", StringComparison.OrdinalIgnoreCase) ||
+               desc.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ||
+               desc.Contains("Hosted Network", StringComparison.OrdinalIgnoreCase) ||
+               desc.Contains("Miniport", StringComparison.OrdinalIgnoreCase) ||
+               desc.Contains("Loopback", StringComparison.OrdinalIgnoreCase) ||
+               ifaceName.Contains("Local Area Connection*", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static NetworkInterface? SelectPrimaryWifiInterface(IEnumerable<NetworkInterface> interfaces)
+    {
+        var wireless = interfaces
+            .Where(ni => ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
+            .ToList();
+        if (wireless.Count == 0) return null;
+
+        return wireless.FirstOrDefault(ni => !IsVirtualWifiAdapter(ni.Description, ni.Name) && ni.OperationalStatus == OperationalStatus.Up)
+            ?? wireless.FirstOrDefault(ni => !IsVirtualWifiAdapter(ni.Description, ni.Name))
+            ?? wireless.FirstOrDefault(ni => ni.OperationalStatus == OperationalStatus.Up)
+            ?? wireless.First();
+    }
+
     public async Task<WiFiAdapterInfo> GetAdapterInfoAsync()
     {
         return await Task.Run(() =>
@@ -108,14 +133,12 @@ public class WiFiTestService : IWiFiTestService
                     return new WiFiAdapterInfo(name, mac, enabled);
                 }
 
-                // === Layer 3: .NET NetworkInterface ===
-                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                // === Layer 3: .NET NetworkInterface (prefer physical & Up, skip Wi-Fi Direct virtual adapters) ===
+                var primaryWifi = SelectPrimaryWifiInterface(NetworkInterface.GetAllNetworkInterfaces());
+                if (primaryWifi != null)
                 {
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
-                    {
-                        var mac = string.Join(":", ni.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")));
-                        return new WiFiAdapterInfo(ni.Description, mac, ni.OperationalStatus == OperationalStatus.Up);
-                    }
+                    var mac = string.Join(":", primaryWifi.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")));
+                    return new WiFiAdapterInfo(primaryWifi.Description, mac, primaryWifi.OperationalStatus == OperationalStatus.Up);
                 }
 
                 return new WiFiAdapterInfo("Not Found", "N/A", false);
@@ -165,7 +188,7 @@ public class WiFiTestService : IWiFiTestService
                     return new List<WiFiNetworkInfo>();
 
                 var currentConnection = GetCurrentConnectionSync();
-                return ParseNetshNetworksOutput(output, currentConnection?.Ssid);
+                return ParseNetshNetworksOutput(output, currentConnection?.Ssid, currentConnection?.SignalStrength ?? 0);
             }
             catch
             {
@@ -174,17 +197,19 @@ public class WiFiTestService : IWiFiTestService
         });
     }
 
-    internal static List<WiFiNetworkInfo> ParseNetshNetworksOutput(string output, string? connectedSsid)
+    internal static List<WiFiNetworkInfo> ParseNetshNetworksOutput(string output, string? connectedSsid, int connectedSignalStrength = 0)
     {
-        var networks = new List<WiFiNetworkInfo>();
+        var networks = new Dictionary<string, WiFiNetworkInfo>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(output))
-            return networks;
+            return new List<WiFiNetworkInfo>();
 
         // Split into per-SSID blocks so multiple BSSIDs per SSID never misalign signals/auth
-        var blocks = Regex.Split(output, @"(?=^\s*SSID\s+\d+\s*:)", RegexOptions.Multiline);
-        var ssidPattern = new Regex(@"^\s*SSID\s+\d+\s*:\s*(.+)$", RegexOptions.Multiline);
-        var signalPattern = new Regex(@"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)\s*:\s*(\d+)%", RegexOptions.IgnoreCase);
-        var authPattern = new Regex(@"(?:Authentication|X(?:á|a)c\s+th(?:ự|u)c)\s*:\s*(.+)", RegexOptions.IgnoreCase);
+        var blocks = Regex.Split(output, @"(?=^[ \t]*SSID\s+\d+[ \t]*:)", RegexOptions.Multiline);
+        // Use [ \t]* (horizontal whitespace only) and \r?$ (Windows CRLF-safe with RegexOptions.Multiline)
+        // so hidden SSIDs ("SSID 4 : \r\n    Network type : Infrastructure") NEVER cross lines!
+        var ssidPattern = new Regex(@"^[ \t]*SSID\s+\d+[ \t]*:[ \t]*([^\r\n]*)\r?$", RegexOptions.Multiline);
+        var signalPattern = new Regex(@"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)[ \t]*:[ \t]*(\d+)%", RegexOptions.IgnoreCase);
+        var authPattern = new Regex(@"(?:Authentication|X(?:á|a)c\s+th(?:ự|u)c)[ \t]*:[ \t]*([^\r\n]+)", RegexOptions.IgnoreCase);
 
         foreach (var block in blocks)
         {
@@ -208,10 +233,32 @@ public class WiFiTestService : IWiFiTestService
             var isConnected = !string.IsNullOrEmpty(connectedSsid) &&
                               string.Equals(connectedSsid, ssid, StringComparison.Ordinal);
 
-            networks.Add(new WiFiNetworkInfo(ssid, bestSignal, auth, isConnected));
+            // On Windows 11 24H2+, netsh show networks may omit BSSID/Signal lines for non-elevated apps
+            // while netsh show interfaces still reports the connected network's real signal strength.
+            if (isConnected && bestSignal == 0 && connectedSignalStrength > 0)
+                bestSignal = connectedSignalStrength;
+
+            if (networks.TryGetValue(ssid, out var existing))
+            {
+                if (bestSignal > existing.SignalStrength || (isConnected && !existing.IsConnected))
+                {
+                    networks[ssid] = new WiFiNetworkInfo(
+                        ssid,
+                        Math.Max(bestSignal, existing.SignalStrength),
+                        auth != "Unknown" ? auth : existing.Security,
+                        isConnected || existing.IsConnected);
+                }
+            }
+            else
+            {
+                networks[ssid] = new WiFiNetworkInfo(ssid, bestSignal, auth, isConnected);
+            }
         }
 
-        return networks.OrderByDescending(n => n.SignalStrength).ToList();
+        return networks.Values
+            .OrderByDescending(n => n.IsConnected)
+            .ThenByDescending(n => n.SignalStrength)
+            .ToList();
     }
 
     public async Task<WiFiConnectionInfo?> GetCurrentConnectionAsync()
@@ -227,23 +274,19 @@ public class WiFiTestService : IWiFiTestService
             if (string.IsNullOrWhiteSpace(output))
                 return null;
 
-            // Get IP info
+            // Get IP info from primary physical Up Wi-Fi interface (skip Wi-Fi Direct virtual adapters)
             string ip = "N/A", gateway = "N/A";
-            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            var activeWifi = SelectPrimaryWifiInterface(NetworkInterface.GetAllNetworkInterfaces());
+            if (activeWifi != null && activeWifi.OperationalStatus == OperationalStatus.Up)
             {
-                if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 &&
-                    ni.OperationalStatus == OperationalStatus.Up)
-                {
-                    var props = ni.GetIPProperties();
-                    var ipv4 = props.UnicastAddresses
-                        .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
-                    if (ipv4 != null) ip = ipv4.Address.ToString();
+                var props = activeWifi.GetIPProperties();
+                var ipv4 = props.UnicastAddresses
+                    .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+                if (ipv4 != null) ip = ipv4.Address.ToString();
 
-                    var gw = props.GatewayAddresses
-                        .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork);
-                    if (gw != null) gateway = gw.Address.ToString();
-                    break;
-                }
+                var gw = props.GatewayAddresses
+                    .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork);
+                if (gw != null) gateway = gw.Address.ToString();
             }
 
             return ParseNetshInterfaceOutput(output, ip, gateway);
@@ -266,13 +309,13 @@ public class WiFiTestService : IWiFiTestService
             output.Contains("\u0111\u00e3 ng\u1eaft k\u1ebft n\u1ed1i", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        // Bilingual regex patterns for EN and VI netsh output
-        var ssidMatch = Regex.Match(output, @"^\s*SSID\s*:\s*(.+)$", RegexOptions.Multiline);
-        var signalMatch = Regex.Match(output, @"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)\s*:\s*(\d+)%");
-        var speedMatch = Regex.Match(output, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))\s*:\s*(\d+)");
-        var channelMatch = Regex.Match(output, @"(?:Channel|K(?:ê|e)nh)\s*:\s*(\d+)");
-        var bandMatch = Regex.Match(output, @"(?:Band|B(?:ă|a)ng\s+t(?:ầ|a)n)\s*:\s*(.+)");
-        var radioTypeMatch = Regex.Match(output, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)\s*:\s*(.+)");
+        // Bilingual regex patterns for EN and VI netsh output (horizontal whitespace + CRLF-safe \r?$)
+        var ssidMatch = Regex.Match(output, @"^[ \t]*SSID[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline);
+        var signalMatch = Regex.Match(output, @"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)[ \t]*:[ \t]*(\d+)%");
+        var speedMatch = Regex.Match(output, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))[ \t]*:[ \t]*(\d+)");
+        var channelMatch = Regex.Match(output, @"(?:Channel|K(?:ê|e)nh)[ \t]*:[ \t]*(\d+)");
+        var bandMatch = Regex.Match(output, @"(?:Band|B(?:ă|a)ng\s+t(?:ầ|a)n)[ \t]*:[ \t]*([^\r\n]+)");
+        var radioTypeMatch = Regex.Match(output, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)[ \t]*:[ \t]*([^\r\n]+)");
 
         if (!ssidMatch.Success) return null;
 

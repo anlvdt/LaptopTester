@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
@@ -15,6 +16,18 @@ public partial class AntiFakeViewModel : ObservableObject
     private readonly ILocalizationService? _localization;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
+
+    private static readonly Regex YearsOldRegex = new(
+        @"^(\d+(?:[.,]\d+)?)\s+years old$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     [ObservableProperty]
     private bool _isScanning;
@@ -98,14 +111,38 @@ public partial class AntiFakeViewModel : ObservableObject
         var localizedSoftware = raw.DetectedSpoofingSoftware
             .Select(ResolveKey).ToList();
 
+        var localizedComparisons = raw.SourceComparisons.Select(LocalizeComparison).ToList();
+
         return new AntiFakeReport(
             raw.IsSuspicious,
             raw.OverallRisk,
             localizedIndicators,
             localizedSoftware,
-            raw.SourceComparisons,
+            localizedComparisons,
             raw.ScanTime
         );
+    }
+
+    private SourceComparison LocalizeComparison(SourceComparison c)
+    {
+        var comp = c.Component switch
+        {
+            "BIOS Date" => LOr("antifake.comp.biosDate", "BIOS Date"),
+            "Display Panel" => LOr("antifake.comp.displayPanel", "Display Panel"),
+            _ => c.Component
+        };
+
+        var reg = c.RegistryValue;
+        if (!string.IsNullOrEmpty(reg))
+        {
+            var mYears = YearsOldRegex.Match(reg);
+            if (mYears.Success)
+            {
+                reg = string.Format(LOr("antifake.yearsOld", "{0} years old"), mYears.Groups[1].Value);
+            }
+        }
+
+        return c with { Component = comp, RegistryValue = reg };
     }
 
     /// <summary>

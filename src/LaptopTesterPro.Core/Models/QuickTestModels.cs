@@ -29,6 +29,8 @@ public class QuickTestResultItem
     public string Details { get; set; } = "";
     public int MaxPoints { get; set; }
     public int EarnedPoints { get; set; }
+
+    public override string ToString() => $"{TestName}: {Status} ({EarnedPoints}/{MaxPoints})";
 }
 
 /// <summary>
@@ -52,4 +54,9 @@ public class ScoreDeduction
     public int MaxPoints { get; set; }
     public int PointsDeducted { get; set; }
     public string Reason { get; set; } = "";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Reason)
+            ? $"{TestName} (-{PointsDeducted})"
+            : $"{TestName} (-{PointsDeducted}): {Reason}";
 }

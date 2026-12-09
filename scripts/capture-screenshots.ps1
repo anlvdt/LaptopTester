@@ -307,6 +307,16 @@ Add-Type -TypeDefinition $csharpSource -ReferencedAssemblies @(
 function Write-AppSettings {
     param([Parameter(Mandatory = $true)][string]$Theme)
 
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    $versionFile = Join-Path $repoRoot "VERSION"
+    $currentVersion = "3.9.3"
+    if (Test-Path -LiteralPath $versionFile) {
+        $rawVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim()
+        if (-not [string]::IsNullOrWhiteSpace($rawVersion)) {
+            $currentVersion = $rawVersion
+        }
+    }
+
     $appDataDir = Join-Path $env:LOCALAPPDATA "LaptopTesterPro"
     New-Item -ItemType Directory -Path $appDataDir -Force | Out-Null
     $settingsPath = Join-Path $appDataDir "settings.json"
@@ -315,13 +325,14 @@ function Write-AppSettings {
         Theme                       = $Theme
         Language                    = "en"
         ShowOnboarding              = $false
-        LastSeenVersion             = "3.9.0"
+        LastSeenVersion             = $currentVersion
         ShowPageUsageHints          = $false
         EnableAnonymousUsageMetrics = $false
+        MaskSensitiveData           = $true
     } | ConvertTo-Json -Depth 3
 
     [System.IO.File]::WriteAllText($settingsPath, $payload, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "Wrote $settingsPath (Theme=$Theme, Language=en)"
+    Write-Host "Wrote $settingsPath (Theme=$Theme, Language=en, Version=$currentVersion)"
 }
 
 function Start-AppAndWaitReady {

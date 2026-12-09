@@ -400,6 +400,13 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         DesignCapacity = info.DesignCapacityMWh / 1000.0;
         CurrentCapacity = info.FullChargeCapacityMWh / 1000.0;
 
+        Voltage = info.VoltageV;
+        Wattage = info.CurrentRateW;
+        BatteryType = info.Chemistry;
+        Manufacturer = info.Manufacturer;
+
+        var isAbnormal = BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
+
         if (!healthValid || !capacityValid || VmDetectionService.IsVirtualMachine && !capacityValid)
         {
             HealthPercent = 0;
@@ -407,6 +414,12 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             HealthStatus = L("battery.healthUnavailable");
             if (!capacityValid)
                 ChargingStatus = L("quickTest.battery.noBattery");
+        }
+        else if (isAbnormal)
+        {
+            HealthPercent = rawHealth;
+            HealthStatusKey = "Poor";
+            HealthStatus = L("battery.abnormalStatus");
         }
         else
         {
@@ -422,15 +435,15 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             ?? (isFullyCharged 
                 ? L("battery.fullyCharged")
                 : "N/A");
-        Voltage = info.VoltageV;
-        Wattage = info.CurrentRateW;
-        BatteryType = info.Chemistry;
-        Manufacturer = info.Manufacturer;
-        // Check feature gate for Recell Detection
+        // Check feature gate for Recell Detection / Abnormal State Warning
         // Origin/recell heuristics are meaningful only when Windows reports a
         // real battery with usable capacity data. VMs and desktops otherwise
         // surface a false "suspicious battery" warning from Unknown/zero fields.
         if (capacityValid && !string.IsNullOrEmpty(info.BatteryOriginWarning))
+        {
+            BatteryOriginWarning = info.BatteryOriginWarning;
+        }
+        else if (isAbnormal && !string.IsNullOrEmpty(info.BatteryOriginWarning))
         {
             BatteryOriginWarning = info.BatteryOriginWarning;
         }
@@ -461,6 +474,8 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            var isAbnormal = BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
+
             // Generate Expert Assessment
             if (_expertAdvisor != null)
             {
@@ -470,20 +485,32 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                     CycleCount,
                     BatteryType
                 );
-                StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, BatteryAssessment.Recommendation);
+                StatusMessage = isAbnormal
+                    ? (BatteryOriginWarning?.Split('\n')[0] ?? L("battery.abnormalStatus"))
+                    : string.Format(L("battery.healthResult"), HealthPercent, BatteryAssessment.Recommendation);
             }
             else
             {
-                StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, HealthStatus);
+                StatusMessage = isAbnormal
+                    ? (BatteryOriginWarning?.Split('\n')[0] ?? L("battery.abnormalStatus"))
+                    : string.Format(L("battery.healthResult"), HealthPercent, HealthStatus);
             }
 
-            // Update TestResultsStore — unified threshold: >= 80 Passed, >= 60 Warning, < 60 Failed
+            // Update TestResultsStore — abnormal 0%/low-voltage overrides green Passed status
             TestStatus status;
             string details;
-            status = HealthPercent >= 80 ? TestStatus.Passed
-                   : HealthPercent >= 60 ? TestStatus.Warning
-                   : TestStatus.Failed;
-            details = string.Format(L("battery.healthDetails"), HealthPercent, HealthStatus);
+            if (isAbnormal)
+            {
+                status = TestStatus.Failed;
+                details = $"{CurrentCharge}% · {Voltage:F2}V · {L("battery.abnormalStatus")}";
+            }
+            else
+            {
+                status = HealthPercent >= 80 ? TestStatus.Passed
+                       : HealthPercent >= 60 ? TestStatus.Warning
+                       : TestStatus.Failed;
+                details = string.Format(L("battery.healthDetails"), HealthPercent, HealthStatus);
+            }
             TestResultsStore.Instance.UpdateResult(TestNames.Battery, status, details);
 
             // Get AI Advice asynchronously

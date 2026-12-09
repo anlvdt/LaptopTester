@@ -18,7 +18,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="storage"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -77,7 +77,7 @@
                     </Border>
 
                     <!-- Health Status Banner -->
-                    <Border Margin="0,0,0,12" Padding="20" CornerRadius="10">
+                    <Border Margin="0,0,0,10" Padding="14" CornerRadius="10">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
@@ -226,11 +226,14 @@
                             <StackPanel Grid.Column="3" HorizontalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Storage.Temp}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
                                            Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
-                                <TextBlock FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding TemperatureDisplay, FallbackValue='N/A'}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" HorizontalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
                                             <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasValidTemperature}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding Temperature, Converter={StaticResource GreaterThanConverter}, ConverterParameter=50}" Value="True">
                                                     <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
                                                 </DataTrigger>
@@ -240,14 +243,13 @@
                                             </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
-                                    <Run Text="{Binding Temperature, Mode=OneWay, FallbackValue='--'}"/><Run Text="°C" FontSize="{DynamicResource IconFontSizeLarge}"/>
                                 </TextBlock>
                             </StackPanel>
                         </Grid>
                     </Border>
 
                     <!-- Speed Test Results -->
-                    <Border Style="{DynamicResource Card}" Margin="0,0,0,12" Padding="20">
+                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10" Padding="14">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                                 <TextBlock Text="&#xE9F5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"

@@ -138,15 +138,54 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
 
     private async Task LoadRealtimeStatsAsync()
     {
-        if (_hardwareService == null) return;
+        if (_hardwareService == null && _temperatureService == null) return;
         
         try
         {
-            var cpuInfo = await _hardwareService.GetCpuInfoAsync();
-            ClockSpeed = cpuInfo.MaxClockSpeed;
-            CpuUsage = 5;
+            if (_hardwareService != null)
+            {
+                var cpuInfo = await _hardwareService.GetCpuInfoAsync();
+                if (_disposed) return;
+                ClockSpeed = cpuInfo.MaxClockSpeed;
+                _lastClockSpeed = cpuInfo.MaxClockSpeed;
+                CpuUsage = 5;
+            }
+
+            if (_temperatureService != null)
+            {
+                var temps = await _temperatureService.GetTemperaturesAsync();
+                if (_disposed) return;
+                var cpuTemp = ExtractCpuTemp(temps);
+                if (cpuTemp > 0)
+                {
+                    _lastTemperature = cpuTemp;
+                    Temperature = cpuTemp;
+                }
+
+                var clocks = await _temperatureService.GetCpuClockSpeedsAsync();
+                if (_disposed) return;
+                var liveClock = clocks.Values.Where(v => v > 0).DefaultIfEmpty(0).Average();
+                if (liveClock > 0)
+                {
+                    _lastClockSpeed = Math.Round(liveClock, 0);
+                    ClockSpeed = _lastClockSpeed;
+                }
+            }
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] Ignore errors : {ex.Message}"); }
+    }
+
+    private static double ExtractCpuTemp(Dictionary<string, float>? temps)
+    {
+        if (temps == null || temps.Count == 0) return 0;
+        var cpuTemps = temps
+            .Where(kv => kv.Value > 0 && kv.Value <= 120 &&
+                         (kv.Key.StartsWith("CPU", StringComparison.OrdinalIgnoreCase) ||
+                          kv.Key.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
+                          kv.Key.Contains("Core", StringComparison.OrdinalIgnoreCase)))
+            .Select(kv => (double)kv.Value)
+            .ToList();
+        return cpuTemps.Count > 0 ? Math.Round(cpuTemps.Max(), 1) : 0;
     }
 
     private static void CancelSafe(CancellationTokenSource? cts)
@@ -246,6 +285,23 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                     System.Diagnostics.Debug.WriteLine($"[BenchmarkViewModel] CPU usage WMI failed: {ex.Message}");
                 }
 
+                double liveTemp = _lastTemperature;
+                double liveClock = _lastClockSpeed;
+                if (_temperatureService != null)
+                {
+                    try
+                    {
+                        var temps = await _temperatureService.GetTemperaturesAsync().ConfigureAwait(false);
+                        var t = ExtractCpuTemp(temps);
+                        if (t > 0) liveTemp = t;
+
+                        var clocks = await _temperatureService.GetCpuClockSpeedsAsync().ConfigureAwait(false);
+                        var avgClk = clocks.Values.Where(v => v > 0).DefaultIfEmpty(0).Average();
+                        if (avgClk > 0) liveClock = Math.Round(avgClk, 0);
+                    }
+                    catch { /* keep last known stats */ }
+                }
+
                 if (_disposed || !IsTesting) return;
 
                 await RunOnUiAsync(() =>
@@ -253,6 +309,16 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                     if (_disposed || !IsTesting) return;
                     _lastCpuUsage = cpu;
                     CpuUsage = cpu;
+                    if (liveTemp > 0)
+                    {
+                        _lastTemperature = liveTemp;
+                        Temperature = liveTemp;
+                    }
+                    if (liveClock > 0)
+                    {
+                        _lastClockSpeed = liveClock;
+                        ClockSpeed = liveClock;
+                    }
                     IsOverheating = _lastTemperature > 90 && _lastTemperature <= 120;
                 }).ConfigureAwait(false);
 
@@ -691,8 +757,19 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         
         if (comparison != null)
         {
-            // Use reference-based assessment
-            OverallScore = (int)((comparison.SingleCorePercent + comparison.MultiCorePercent + comparison.GpuPercent) / 3);
+            // Average ONLY components that were actually benchmarked (and fallback if CPU/GPU isn't in RefDb)
+            // so running CPU-only benchmark NEVER displays "ĐIỂM: 0".
+            var parts = new List<double>();
+            if (SingleCoreScore > 0)
+                parts.Add(comparison.SingleCorePercent > 0 ? comparison.SingleCorePercent : Math.Clamp(SingleCoreScore / 35.0, 10, 100));
+            if (MultiCoreScore > 0)
+                parts.Add(comparison.MultiCorePercent > 0 ? comparison.MultiCorePercent : Math.Clamp(MultiCoreScore / 150.0, 10, 100));
+            if (GpuScore > 0)
+                parts.Add(comparison.GpuPercent > 0 ? comparison.GpuPercent : Math.Clamp(GpuScore / 150.0, 10, 100));
+            if (parts.Count == 0 && MemoryReadSpeed > 0)
+                parts.Add(Math.Clamp(MemoryReadSpeed / 400.0, 10, 100));
+
+            OverallScore = parts.Count > 0 ? Math.Clamp((int)Math.Round(parts.Average()), 1, 100) : 0;
             
             SuitableUseCases.Clear();
             Warnings.Clear();
@@ -960,12 +1037,14 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     
 
 
-    private string GetSingleCoreRating(int score)
+    internal string GetSingleCoreRating(int score)
     {
-        if (score >= 2000) return L("benchmark.tier.flagship");
-        if (score >= 1700) return L("benchmark.tier.highend");
-        if (score >= 1400) return L("benchmark.tier.midrange");
-        if (score >= 1000) return L("benchmark.tier.budget");
+        // Calibrated to BenchmarkService ops/s scale (2015 Skylake i7-6600U ≈ 1,800 = Budget/Entry,
+        // modern mid-range ≈ 2,500-3,200, high-end ≈ 3,500+, flagship ≈ 4,200+)
+        if (score >= 4200) return L("benchmark.tier.flagship");
+        if (score >= 3200) return L("benchmark.tier.highend");
+        if (score >= 2400) return L("benchmark.tier.midrange");
+        if (score >= 1500) return L("benchmark.tier.budget");
         return L("benchmark.tier.entry");
     }
 
@@ -1028,4 +1107,6 @@ public partial class CpuComparisonItem : ObservableObject
         BarWidth = barWidth;
         IsCurrentCpu = isCurrentCpu;
     }
+
+    public override string ToString() => $"{Name}: {Score:N0}";
 }

@@ -1102,4 +1102,9 @@ public partial class TestResultDisplay : ObservableObject
         }
         OnPropertyChanged(nameof(StatusText));
     }
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Details)
+            ? $"{TestName} — {StatusText}"
+            : $"{TestName} ({StatusText}): {Details}";
 }

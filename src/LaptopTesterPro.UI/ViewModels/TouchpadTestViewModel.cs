@@ -13,9 +13,18 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
     private readonly ITouchpadTestService? _touchpadService;
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
+    private Dictionary<string, string>? _rawPrecisionSettings;
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
 
     [ObservableProperty]
     private bool _isTesting;
@@ -89,6 +98,10 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         {
             _quickTestNav.NavigateToTestRequested += OnQuickTestNavigationChanged;
             _quickTestNav.NavigateBackToWizardRequested += OnQuickTestNavigationChanged;
+        }
+        if (_localization != null)
+        {
+            _localization.LanguageChanged += OnLanguageChanged;
         }
 
         TouchpadInfo = L("touchpad.loading");
@@ -182,11 +195,8 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
 
                 if (settings != null)
                 {
-                    PrecisionSettings.Clear();
-                    foreach (var kvp in settings)
-                    {
-                        PrecisionSettings.Add(new PrecisionSettingItem(kvp.Key, kvp.Value));
-                    }
+                    _rawPrecisionSettings = settings;
+                    PopulatePrecisionSettings(settings);
                 }
 
                 if (!IsPresent)
@@ -404,6 +414,57 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnLanguageChanged()
+    {
+        if (_disposed || _rawPrecisionSettings == null) return;
+        _ = RunOnUiAsync(() =>
+        {
+            if (_rawPrecisionSettings != null)
+                PopulatePrecisionSettings(_rawPrecisionSettings);
+        });
+    }
+
+    private void PopulatePrecisionSettings(Dictionary<string, string> settings)
+    {
+        PrecisionSettings.Clear();
+        foreach (var kvp in settings)
+        {
+            PrecisionSettings.Add(new PrecisionSettingItem(
+                LocalizePrecisionSettingName(kvp.Key),
+                LocalizePrecisionSettingValue(kvp.Value)));
+        }
+    }
+
+    private string LocalizePrecisionSettingName(string key) => key switch
+    {
+        "PrecisionTouchpad" => LOr("touchpad.setting.precisionTouchpad", "Precision Touchpad"),
+        "PalmRejectionLevel" => LOr("touchpad.setting.palmRejectionLevel", "Palm Rejection Level"),
+        "TapToClick" => LOr("touchpad.setting.tapToClick", "Tap to Click"),
+        "TwoFingerTap" => LOr("touchpad.setting.twoFingerTap", "Two-Finger Tap"),
+        "ThreeFingerTap" => LOr("touchpad.setting.threeFingerTap", "Three-Finger Tap"),
+        "TwoFingerScroll" => LOr("touchpad.setting.twoFingerScroll", "Two-Finger Scroll"),
+        "PinchZoom" => LOr("touchpad.setting.pinchZoom", "Pinch to Zoom"),
+        "ThreeFingerGestures" => LOr("touchpad.setting.threeFingerGestures", "Three-Finger Gestures"),
+        "FourFingerGestures" => LOr("touchpad.setting.fourFingerGestures", "Four-Finger Gestures"),
+        "CursorSpeed" => LOr("touchpad.setting.cursorSpeed", "Cursor Speed"),
+        _ => key
+    };
+
+    private string LocalizePrecisionSettingValue(string value) => value switch
+    {
+        "Supported" => LOr("touchpad.value.supported", value),
+        "Not Available" => LOr("touchpad.value.notAvailable", value),
+        "Error Reading Settings" => LOr("touchpad.value.errorReading", value),
+        "Enabled" => LOr("touchpad.value.enabled", value),
+        "Disabled" => LOr("touchpad.value.disabled", value),
+        "Default" => LOr("touchpad.value.default", value),
+        "Most Sensitive" => LOr("touchpad.value.mostSensitive", value),
+        "High Sensitivity" => LOr("touchpad.value.highSensitivity", value),
+        "Medium Sensitivity" => LOr("touchpad.value.mediumSensitivity", value),
+        "Low Sensitivity" => LOr("touchpad.value.lowSensitivity", value),
+        _ => value
+    };
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -412,6 +473,10 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         {
             _quickTestNav.NavigateToTestRequested -= OnQuickTestNavigationChanged;
             _quickTestNav.NavigateBackToWizardRequested -= OnQuickTestNavigationChanged;
+        }
+        if (_localization != null)
+        {
+            _localization.LanguageChanged -= OnLanguageChanged;
         }
         GC.SuppressFinalize(this);
     }
@@ -443,6 +508,8 @@ public partial class GestureTestItem : ObservableObject
         Description = description;
         _isPassed = isPassed;
     }
+
+    public override string ToString() => $"{Name} — {Description} ({StatusIcon})";
 }
 
 public class PrecisionSettingItem
@@ -455,4 +522,6 @@ public class PrecisionSettingItem
         Name = name;
         Value = value;
     }
+
+    public override string ToString() => $"{Name}: {Value}";
 }

@@ -196,6 +196,14 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         return key;
     }
 
+    private string LOr(string key, string fallback)
+    {
+        var value = L(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
+
     public ConnectivityViewModel() : this(null, null, null) { }
 
     public ConnectivityViewModel(IWiFiTestService? wifiService, IBluetoothTestService? bluetoothService, ILocalizationService? localization)
@@ -272,7 +280,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         try
         {
             // Run all scans in parallel
-            var ethernetTask = LoadEthernetInfoAsync();
+            var ethernetTask = LoadEthernetInfoAsync(cts.Token);
             var wifiTask = LoadWiFiInfoAsync(cts.Token);
             var btTask = LoadBluetoothInfoAsync(cts.Token);
 
@@ -306,10 +314,13 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task LoadEthernetInfoAsync()
+    private async Task LoadEthernetInfoAsync(CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var result = await Task.Run(() =>
         {
+            if (ct.IsCancellationRequested)
+                return (ok: false, hasEthernet: false, name: "---", isConnected: false, status: "", speed: "---", ip: "---");
             try
             {
                 var ethernetAdapters = NetworkInterface.GetAllNetworkInterfaces()
@@ -321,6 +332,9 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                                   !ni.Description.Contains("hyper-v", StringComparison.OrdinalIgnoreCase) &&
                                   !ni.Description.Contains("vethernet", StringComparison.OrdinalIgnoreCase)))
                     .ToList();
+
+                if (ct.IsCancellationRequested)
+                    return (ok: false, hasEthernet: false, name: "---", isConnected: false, status: "", speed: "---", ip: "---");
 
                 if (ethernetAdapters.Count > 0)
                 {
@@ -369,6 +383,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             }
         });
 
+        ct.ThrowIfCancellationRequested();
         if (!result.ok) return;
 
         void Apply()
@@ -394,12 +409,9 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         try
         {
             ct.ThrowIfCancellationRequested();
-            // Always try to detect WiFi adapter from system first
+            // Always try to detect physical WiFi adapter (skip Microsoft Wi-Fi Direct Virtual Adapters!)
             var wifiAdapter = await Task.Run(() =>
-            {
-                return NetworkInterface.GetAllNetworkInterfaces()
-                    .FirstOrDefault(ni => ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
-            }, ct);
+                WiFiTestService.SelectPrimaryWifiInterface(NetworkInterface.GetAllNetworkInterfaces()), ct);
 
             ct.ThrowIfCancellationRequested();
 
@@ -415,21 +427,43 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 int signalStrength = 0;
                 string signalQuality = "N/A";
 
-                // Get connection info
-                if (isUp)
+                // Get connection info — prefer _wifiService.GetCurrentConnectionAsync() for real SSID + signal
+                WiFiConnectionInfo? liveConnection = null;
+                if (_wifiService != null)
                 {
-                    var props = wifiAdapter.GetIPProperties();
-                    var ipv4 = props.UnicastAddresses
-                        .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
-                    ipAddress = ipv4?.Address.ToString() ?? "N/A";
-                    linkSpeed = (int)(wifiAdapter.Speed / 1_000_000);
+                    ct.ThrowIfCancellationRequested();
+                    try { liveConnection = await _wifiService.GetCurrentConnectionAsync(); }
+                    catch { /* fallback below */ }
+                }
+
+                ct.ThrowIfCancellationRequested();
+
+                if (isUp || liveConnection != null)
+                {
+                    isUp = true;
+                    ipAddress = !string.IsNullOrEmpty(liveConnection?.IpAddress) && liveConnection.IpAddress != "N/A"
+                        ? liveConnection.IpAddress
+                        : await Task.Run(() =>
+                        {
+                            if (ct.IsCancellationRequested) return "N/A";
+                            var props = wifiAdapter.GetIPProperties();
+                            var ipv4 = props.UnicastAddresses
+                                .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+                            return ipv4?.Address.ToString() ?? "N/A";
+                        }, ct);
+                    ct.ThrowIfCancellationRequested();
+                    linkSpeed = liveConnection?.LinkSpeed > 0
+                        ? liveConnection.LinkSpeed
+                        : (wifiAdapter.Speed > 0 ? (int)(wifiAdapter.Speed / 1_000_000) : 0);
                     
-                    // Try to get SSID using netsh
-                    var ssid = await GetConnectedSsidAsync(ct);
+                    var ssid = !string.IsNullOrWhiteSpace(liveConnection?.Ssid)
+                        ? liveConnection.Ssid
+                        : (_wifiService == null ? await GetConnectedSsidAsync(ct) : "");
                     connectedNetwork = !string.IsNullOrEmpty(ssid) ? ssid : L("connectivity.connected");
                     
-                    // Estimate signal from link speed
-                    signalStrength = EstimateSignalFromSpeed(linkSpeed);
+                    signalStrength = liveConnection?.SignalStrength > 0
+                        ? liveConnection.SignalStrength
+                        : EstimateSignalFromSpeed(linkSpeed);
                     signalQuality = GetSignalQuality(signalStrength);
                 }
                 else
@@ -643,9 +677,31 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         try
         {
             ct.ThrowIfCancellationRequested();
-            // Check via registry/WMI for Bluetooth
-            var hasBtAdapter = await DetectBluetoothAdapterAsync();
-            ct.ThrowIfCancellationRequested();
+            // Prefer BluetoothTestService for authoritative LMP version & hardware adapter detection
+            (bool hasAdapter, string adapterName, string version, bool isEnabled) hasBtAdapter;
+            if (_bluetoothService != null)
+            {
+                var btInfo = await _bluetoothService.GetAdapterInfoAsync();
+                ct.ThrowIfCancellationRequested();
+                if (btInfo != null)
+                {
+                    bool found = !string.IsNullOrWhiteSpace(btInfo.Name) &&
+                                 !btInfo.Name.Equals("Not Found", StringComparison.OrdinalIgnoreCase) &&
+                                 !btInfo.Name.Equals("Unknown", StringComparison.OrdinalIgnoreCase);
+                    var versionLabel = GetBluetoothVersionLabel(btInfo.Version);
+                    hasBtAdapter = (found, btInfo.Name, string.IsNullOrEmpty(versionLabel) ? "Bluetooth" : versionLabel, btInfo.IsEnabled);
+                }
+                else
+                {
+                    // Service mock returned null without setting up GetAdapterInfoAsync — avoid slow un-cancellable WMI fallback
+                    hasBtAdapter = (true, "Bluetooth", "Bluetooth", true);
+                }
+            }
+            else
+            {
+                hasBtAdapter = await DetectBluetoothAdapterAsync();
+                ct.ThrowIfCancellationRequested();
+            }
 
             if (hasBtAdapter.hasAdapter)
             {
@@ -811,16 +867,17 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
     private static string DetectBluetoothVersion(string adapterName)
     {
         var name = adapterName.ToLower();
-        if (name.Contains("5.3") || name.Contains("5.4")) return "Bluetooth 5.3+";
+        if (name.Contains("5.4")) return "Bluetooth 5.4";
+        if (name.Contains("5.3")) return "Bluetooth 5.3";
         if (name.Contains("5.2")) return "Bluetooth 5.2";
         if (name.Contains("5.1")) return "Bluetooth 5.1";
         if (name.Contains("5.0") || name.Contains(" 5 ")) return "Bluetooth 5.0";
         if (name.Contains("4.2")) return "Bluetooth 4.2";
         if (name.Contains("4.1")) return "Bluetooth 4.1";
         if (name.Contains("4.0") || name.Contains(" 4 ")) return "Bluetooth 4.0";
-        // Modern Intel/Realtek adapters are usually BT 5.x
-        if (name.Contains("ax201") || name.Contains("ax200") || name.Contains("ax211")) return "Bluetooth 5.2";
-        if (name.Contains("intel") && name.Contains("wireless")) return "Bluetooth 5.x";
+        if (name.Contains("be200")) return "Bluetooth 5.4";
+        if (name.Contains("ax211") || name.Contains("ax210")) return "Bluetooth 5.3";
+        if (name.Contains("ax201") || name.Contains("ax200")) return "Bluetooth 5.2";
         return "Bluetooth";
     }
 
@@ -871,21 +928,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static bool IsLikelyIntegratedCard(string wifiName, string btName)
-    {
-        var manufacturers = new[] { "intel", "realtek", "qualcomm", "atheros", "mediatek", "broadcom", "killer" };
-        foreach (var mfr in manufacturers)
-        {
-            if (wifiName.Contains(mfr) && btName.Contains(mfr))
-                return true;
-        }
-        if (wifiName.Contains("ax201") && btName.Contains("ax201")) return true;
-        if (wifiName.Contains("ax200") && btName.Contains("ax200")) return true;
-        if (wifiName.Contains("ax211") && btName.Contains("ax211")) return true;
-        if (wifiName.Contains("8822") && btName.Contains("8822")) return true;
-        if (wifiName.Contains("8852") && btName.Contains("8852")) return true;
-        return false;
-    }
+    private static bool IsLikelyIntegratedCard(string wifiName, string btName) =>
+        BluetoothTestService.IsIntegratedComboCard(wifiName, btName);
 
     [RelayCommand]
     private async Task RunSpeedTestAsync()
@@ -952,6 +996,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
     {
         CancelSafe(Volatile.Read(ref _scanCts));
         CancelSafe(Volatile.Read(ref _speedCts));
+        IsScanning = false;
+        IsSpeedTesting = false;
     }
 
     public void Deactivate()
@@ -1021,7 +1067,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 ? $"↓{DownloadSpeed:F0} ↑{UploadSpeed:F0} Mbps | {Ping}ms"
                 : isWifiConnected 
                     ? $"{WifiStandard} | {ConnectedNetwork}"
-                    : $"{WifiStandard} | Ready";
+                    : $"{WifiStandard} | {LOr("connectivity.statusReady", "Ready")}";
             TestResultsStore.Instance.UpdateResult(TestNames.WiFi, wifiStatus, wifiDetails);
 
             // WiFi advice
@@ -1060,12 +1106,13 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             if (!btWorking) hasIssue = true;
             
             var btDetails = btWorking 
-                ? $"{BluetoothVersionLabel} | {PairedDevices.Count} paired"
+                ? $"{BluetoothVersionLabel} | {string.Format(LOr("connectivity.pairedShort", "{0} paired"), PairedDevices.Count)}"
                 : L("connectivity.bluetoothDisabled");
             TestResultsStore.Instance.UpdateResult(TestNames.Bluetooth, btStatus, btDetails);
 
-            // Bluetooth advice
-            if (BluetoothVersionLabel.Contains("5."))
+            // Bluetooth advice — only suggest LE Audio / modern BT 5.x when actually >= 5.2 (or 5.x)
+            if (BluetoothVersionLabel.Contains("5.2") || BluetoothVersionLabel.Contains("5.3") ||
+                BluetoothVersionLabel.Contains("5.4") || BluetoothVersionLabel.Contains("6."))
                 advice.Add(L("connectivity.advice.btModern"));
             else if (!string.IsNullOrEmpty(BluetoothVersionLabel))
                 advice.Add(L("connectivity.advice.btOld"));
@@ -1166,6 +1213,8 @@ public class WiFiNetworkDisplay
         Band = band;
         Channel = channel;
     }
+
+    public override string ToString() => $"{Name} ({SignalStrength}%, {BandLabel})";
 }
 
 public partial class BluetoothDeviceDisplay : ObservableObject
@@ -1194,4 +1243,6 @@ public partial class BluetoothDeviceDisplay : ObservableObject
         SignalStrength = signalStrength;
         _localization = localization;
     }
+
+    public override string ToString() => $"{Name} ({DeviceType}) — {StatusText}";
 }

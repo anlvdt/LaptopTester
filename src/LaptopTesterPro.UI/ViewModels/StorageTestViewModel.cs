@@ -83,7 +83,14 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     private string _healthStatus = "Good";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemperatureC))]
+    [NotifyPropertyChangedFor(nameof(HasValidTemperature))]
+    [NotifyPropertyChangedFor(nameof(TemperatureDisplay))]
     private int _temperature;
+
+    public int? TemperatureC => Temperature > 0 && Temperature <= 120 ? Temperature : null;
+    public bool HasValidTemperature => TemperatureC.HasValue;
+    public string TemperatureDisplay => HasValidTemperature ? $"{Temperature}°C" : "N/A";
 
     [ObservableProperty]
     private string _failureRiskLevel = "Low";
@@ -252,6 +259,20 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
 
             // Update UI - await marshalling before clearing IsLoading
             await RunOnUiAsync(() => UpdateDrivesUI(driveList));
+
+            // Immediately populate SMART metadata (FW, S/N, PowerOnHours, Temperature) for the selected drive
+            if (SelectedDrive != null && !_disposed)
+            {
+                try
+                {
+                    IsNVMe = SelectedDrive.Type.Contains("NVMe");
+                    IsHDD = SelectedDrive.Type.Contains("HDD");
+                    await ReadRealSMARTDataAsync();
+                    if (!_disposed && (FirmwareVersion != "---" || PowerOnHours != "---" || HealthPercent > 0))
+                        HasSMARTData = true;
+                }
+                catch { /* Keep basic drive info if SMART read unavailable */ }
+            }
         }
         catch (Exception ex)
         {
@@ -764,6 +785,7 @@ public class StorageDriveDisplay
 
     public string DisplayName => $"{Letter} ({Model})";
     public string SizeInfo => $"{UsedSpace:F0} / {TotalSpace:F0} GB ({UsedPercent}%)";
+    public override string ToString() => DisplayName;
 
     public StorageDriveDisplay(string letter, string model, string type, long totalBytes, long freeBytes, string fileSystem)
     {

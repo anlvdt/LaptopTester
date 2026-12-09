@@ -109,9 +109,9 @@
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
         <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, sans-serif"/>
         <Setter Property="FontSize" Value="{DynamicResource ShellNavFontSize}"/>
-        <Setter Property="MinHeight" Value="44"/>
-        <Setter Property="Padding" Value="18,10"/>
-        <Setter Property="Margin" Value="3,0"/>
+        <Setter Property="MinHeight" Value="{DynamicResource ShellTabMinHeight}"/>
+        <Setter Property="Padding" Value="{DynamicResource ShellTabPadding}"/>
+        <Setter Property="Margin" Value="2,0"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusVisual}"/>
