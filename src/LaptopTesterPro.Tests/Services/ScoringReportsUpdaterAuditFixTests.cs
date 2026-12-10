@@ -408,9 +408,9 @@ public class ScoringReportsUpdaterAuditFixTests
                 Verdict = "evaluation.verdictDoNotBuy",
                 Results =
                 [
-                    new QuickTestResultItem { TestName = "Battery", Status = "Failed", Details = "Dead", MaxPoints = 15, EarnedPoints = 0 },
+                    new QuickTestResultItem { TestName = "Battery", Status = "Passed", Details = "OK", MaxPoints = 15, EarnedPoints = 15 },
                     new QuickTestResultItem { TestName = "Hardware", Status = "Passed", Details = "OK", MaxPoints = 15, EarnedPoints = 15 },
-                    new QuickTestResultItem { TestName = "Storage", Status = "Passed", Details = "OK", MaxPoints = 15, EarnedPoints = 15 },
+                    new QuickTestResultItem { TestName = "Storage", Status = "Failed", Details = "SMART critical", MaxPoints = 15, EarnedPoints = 0 },
                     new QuickTestResultItem { TestName = "Display", Status = "Passed", Details = "OK", MaxPoints = 10, EarnedPoints = 10 },
                     new QuickTestResultItem { TestName = "Keyboard", Status = "Passed", Details = "OK", MaxPoints = 10, EarnedPoints = 10 },
                     new QuickTestResultItem { TestName = "Touchpad", Status = "Passed", Details = "OK", MaxPoints = 10, EarnedPoints = 10 },
@@ -422,11 +422,12 @@ public class ScoringReportsUpdaterAuditFixTests
                 [
                     new ScoreDeduction
                     {
-                        TestName = "Battery",
+                        // A deal-breaker (Storage) must still render red; a failed battery is Fair since P1-01.
+                        TestName = "Storage",
                         Status = "Failed",
                         MaxPoints = 15,
                         PointsDeducted = 15,
-                        Reason = "evaluation.deduction.failed|Battery|15"
+                        Reason = "evaluation.deduction.failed|Storage|15"
                     }
                 ]
             };
@@ -437,7 +438,7 @@ public class ScoringReportsUpdaterAuditFixTests
             html.Should().Contain(VerdictBands.ColorBad);
             html.Should().NotContain($"color: {VerdictBands.ColorGood};");
             html.Should().NotContain("evaluation.deduction.failed|");
-            html.Should().Contain("Battery failed (-15 pts)");
+            html.Should().Contain("Storage failed (-15 pts)");
         }
         finally
         {
