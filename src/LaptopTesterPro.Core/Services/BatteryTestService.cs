@@ -289,6 +289,8 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
             // === ABNORMAL BATTERY STATE DETECTION (0% stuck on AC or critically low voltage < 6.0V) ===
             var chargeKnownEarly = BatteryHealthMath.IsKnownChargePercent(chargePercent);
+            var isAbnormal = (chargeKnownEarly && IsAbnormalBatteryState(chargePercent, isCharging, voltage)) ||
+                             (voltage > 0 && voltage < 6.0);
             if (voltage > 0 && voltage < 6.0)
             {
                 var lowVoltWarning = string.Format(_localization.Get("battery.abnormalLowVoltage"), voltage);
@@ -304,66 +306,73 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                     : stuckZeroWarning;
             }
 
-            // Runtime estimates
-            if (runtime == null && currentRate > 0 && currentCharge > 0 && !isCharging)
+            if (isAbnormal)
             {
-                var runtimeHours = currentCharge / (currentRate * 1000);
-                if (runtimeHours > 0 && runtimeHours < 24)
-                    runtime = TimeSpan.FromHours(runtimeHours);
+                runtime = null;
             }
-
-            if (runtime == null && !isCharging && powerStatus.BatteryLifeTime != 0xFFFFFFFF && powerStatus.BatteryLifeTime > 0)
-                runtime = TimeSpan.FromSeconds(powerStatus.BatteryLifeTime);
-
-            var chargeKnown = BatteryHealthMath.IsKnownChargePercent(chargePercent);
-
-            if (runtime == null && isCharging && chargeKnown && chargePercent < 100)
+            else
             {
-                double chargeRateW = 0;
-                if (statusRow != null)
+                // Runtime estimates
+                if (runtime == null && currentRate > 0 && currentCharge > 0 && !isCharging)
                 {
-                    chargeRateW = SanitizeWmiPowerW(statusRow.GetValueOrDefault("ChargeRate"));
+                    var runtimeHours = currentCharge / (currentRate * 1000);
+                    if (runtimeHours > 0 && runtimeHours < 24)
+                        runtime = TimeSpan.FromHours(runtimeHours);
                 }
 
-                if (chargeRateW > 0 && fullChargeCapacity > 0)
-                {
-                    var remainingToChargeMWh = fullChargeCapacity * (100 - chargePercent) / 100.0;
-                    var hoursToFull = remainingToChargeMWh / (chargeRateW * 1000);
-                    if (hoursToFull > 0 && hoursToFull < 12)
-                        runtime = TimeSpan.FromHours(hoursToFull);
-                }
-                else
-                {
-                    double capacityWh = fullChargeCapacity > 0 ? fullChargeCapacity / 1000.0 : 50.0;
-                    var remainingToChargeWh = capacityWh * (100 - chargePercent) / 100.0;
-                    var hoursToFull = remainingToChargeWh / DEFAULT_CHARGE_RATE_W;
-                    if (hoursToFull > 0 && hoursToFull < 8)
-                        runtime = TimeSpan.FromHours(hoursToFull);
-                }
-            }
+                if (runtime == null && !isCharging && powerStatus.BatteryLifeTime != 0xFFFFFFFF && powerStatus.BatteryLifeTime > 0)
+                    runtime = TimeSpan.FromSeconds(powerStatus.BatteryLifeTime);
 
-            if (runtime == null && !isCharging && fullChargeCapacity > 0 && chargeKnown && chargePercent > 0)
-            {
-                var remainingCapacityWh = fullChargeCapacity * chargePercent / 100.0 / 1000.0;
-                var estimatedHours = remainingCapacityWh / DEFAULT_AVG_POWER_W;
-                if (estimatedHours > 0 && estimatedHours < 20)
-                    runtime = TimeSpan.FromHours(estimatedHours);
-            }
+                var chargeKnown = chargeKnownEarly;
 
-            if (runtime == null && chargeKnown && chargePercent > 0)
-            {
-                if (isCharging && chargePercent < 100)
+                if (runtime == null && isCharging && chargeKnown && chargePercent < 100)
                 {
-                    var remainingToChargeWh = DEFAULT_BATTERY_WH * (100 - chargePercent) / 100.0;
-                    var hoursToFull = remainingToChargeWh / DEFAULT_CHARGE_RATE_W;
-                    if (hoursToFull > 0)
-                        runtime = TimeSpan.FromHours(hoursToFull);
+                    double chargeRateW = 0;
+                    if (statusRow != null)
+                    {
+                        chargeRateW = SanitizeWmiPowerW(statusRow.GetValueOrDefault("ChargeRate"));
+                    }
+
+                    if (chargeRateW > 0 && fullChargeCapacity > 0)
+                    {
+                        var remainingToChargeMWh = fullChargeCapacity * (100 - chargePercent) / 100.0;
+                        var hoursToFull = remainingToChargeMWh / (chargeRateW * 1000);
+                        if (hoursToFull > 0 && hoursToFull < 12)
+                            runtime = TimeSpan.FromHours(hoursToFull);
+                    }
+                    else
+                    {
+                        double capacityWh = fullChargeCapacity > 0 ? fullChargeCapacity / 1000.0 : 50.0;
+                        var remainingToChargeWh = capacityWh * (100 - chargePercent) / 100.0;
+                        var hoursToFull = remainingToChargeWh / DEFAULT_CHARGE_RATE_W;
+                        if (hoursToFull > 0 && hoursToFull < 8)
+                            runtime = TimeSpan.FromHours(hoursToFull);
+                    }
                 }
-                else if (!isCharging)
+
+                if (runtime == null && !isCharging && fullChargeCapacity > 0 && chargeKnown && chargePercent > 0)
                 {
-                    var estimatedHours = (DEFAULT_BATTERY_WH * chargePercent / 100.0) / DEFAULT_AVG_POWER_W;
-                    if (estimatedHours > 0)
+                    var remainingCapacityWh = fullChargeCapacity * chargePercent / 100.0 / 1000.0;
+                    var estimatedHours = remainingCapacityWh / DEFAULT_AVG_POWER_W;
+                    if (estimatedHours > 0 && estimatedHours < 20)
                         runtime = TimeSpan.FromHours(estimatedHours);
+                }
+
+                if (runtime == null && chargeKnown && chargePercent > 0)
+                {
+                    if (isCharging && chargePercent < 100)
+                    {
+                        var remainingToChargeWh = DEFAULT_BATTERY_WH * (100 - chargePercent) / 100.0;
+                        var hoursToFull = remainingToChargeWh / DEFAULT_CHARGE_RATE_W;
+                        if (hoursToFull > 0)
+                            runtime = TimeSpan.FromHours(hoursToFull);
+                    }
+                    else if (!isCharging)
+                    {
+                        var estimatedHours = (DEFAULT_BATTERY_WH * chargePercent / 100.0) / DEFAULT_AVG_POWER_W;
+                        if (estimatedHours > 0)
+                            runtime = TimeSpan.FromHours(estimatedHours);
+                    }
                 }
             }
 
@@ -712,6 +721,22 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             .Select(b => (char)b)
             .ToArray();
         return new string(chars).Trim();
+    }
+
+    /// <summary>
+    /// Returns true when a localized or raw battery status string indicates AC power / charging.
+    /// </summary>
+    public static bool IsStatusOnAcPower(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return false;
+        if (status.Contains("Discharging", StringComparison.OrdinalIgnoreCase) ||
+            status.Contains("Not Charging", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return status.Contains("Đang sạc", StringComparison.OrdinalIgnoreCase) ||
+               status.Contains("Charging", StringComparison.OrdinalIgnoreCase) ||
+               status.Contains("Plugged", StringComparison.OrdinalIgnoreCase) ||
+               status.Contains("AC", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

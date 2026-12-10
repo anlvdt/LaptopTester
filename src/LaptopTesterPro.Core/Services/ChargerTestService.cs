@@ -10,8 +10,12 @@ public record ChargerPowerStatus(
     bool IsCharging,
     int BatteryPercent,
     double WattageW,
-    double VoltageV
-);
+    double VoltageV,
+    bool? IsActivelyCharging = null
+)
+{
+    public bool EffectivelyCharging => IsActivelyCharging ?? IsCharging;
+}
 
 /// <summary>
 /// Adapter assessment result
@@ -77,8 +81,58 @@ public class ChargerTestService : IChargerTestService
         public uint BatteryFullLifeTime;
     }
 
+    private const int SystemBatteryStateInformationLevel = 5;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_BATTERY_STATE
+    {
+        public byte AcOnLine;
+        public byte BatteryPresent;
+        public byte Charging;
+        public byte Discharging;
+        public byte Spare1;
+        public byte Spare2;
+        public byte Spare3;
+        public byte Tag;
+        public uint MaxCapacity;
+        public uint RemainingCapacity;
+        public int Rate;
+        public uint EstimatedTime;
+        public uint DefaultAlert1;
+        public uint DefaultAlert2;
+    }
+
     [DllImport("kernel32.dll")]
     private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint CallNtPowerInformation(
+        int InformationLevel,
+        IntPtr lpInputBuffer,
+        uint nInputBufferSize,
+        out SYSTEM_BATTERY_STATE lpOutputBuffer,
+        uint nOutputBufferSize);
+
+    private static bool TryGetSystemBatteryState(out SYSTEM_BATTERY_STATE state)
+    {
+        state = default;
+        if (!OperatingSystem.IsWindows())
+            return false;
+        try
+        {
+            return CallNtPowerInformation(
+                SystemBatteryStateInformationLevel,
+                IntPtr.Zero,
+                0,
+                out state,
+                (uint)Marshal.SizeOf<SYSTEM_BATTERY_STATE>()) == 0;
+        }
+        catch
+        {
+            state = default;
+            return false;
+        }
+    }
 
     public ChargerPowerStatus GetPowerStatus()
     {
@@ -102,7 +156,16 @@ public class ChargerTestService : IChargerTestService
 
             var (wattage, voltage) = hasBattery ? GetChargingPower() : (0d, 0d);
 
-            return new ChargerPowerStatus(hasBattery, isCharging, batteryPercent, wattage, voltage);
+            bool? isActivelyCharging = null;
+            if (hasBattery)
+            {
+                if (wattage > 0)
+                    isActivelyCharging = true;
+                else if (TryGetSystemBatteryState(out var batState) && batState.BatteryPresent != 0)
+                    isActivelyCharging = batState.Charging != 0;
+            }
+
+            return new ChargerPowerStatus(hasBattery, isCharging, batteryPercent, wattage, voltage, isActivelyCharging);
         }
         catch
         {
@@ -177,6 +240,13 @@ public class ChargerTestService : IChargerTestService
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] DesignVoltage WMI failed: {ex.Message}"); }
+        }
+
+        // Method 3: Native Win32 CallNtPowerInformation(SystemBatteryState) fallback
+        if (wattage == 0 && TryGetSystemBatteryState(out var batteryState))
+        {
+            if (batteryState.Charging != 0 && batteryState.Rate > 0 && batteryState.Rate < 500_000)
+                wattage = batteryState.Rate / 1000.0;
         }
 
         // Method 4: Estimate from charge time if available

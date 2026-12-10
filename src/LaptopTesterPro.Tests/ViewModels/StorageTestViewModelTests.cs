@@ -9,6 +9,7 @@ using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.Tests.ViewModels;
 
+[Collection("TestResultsStore")]
 public class StorageTestViewModelTests
 {
     [Fact]

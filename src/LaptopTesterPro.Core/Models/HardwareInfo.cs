@@ -1,4 +1,4 @@
-namespace LaptopTesterPro.Core.Models;
+﻿namespace LaptopTesterPro.Core.Models;
 
 public record CpuInfo(
     string Name,
@@ -69,7 +69,12 @@ public record BatteryInfo(
     int CycleCount,
     double HealthPercent,
     string Status
-);
+)
+{
+    public double VoltageV { get; init; }
+    public bool IsOnAcPower { get; init; }
+    public bool IsAbnormal { get; init; }
+}
 
 public record SystemInfo(
     string Manufacturer,

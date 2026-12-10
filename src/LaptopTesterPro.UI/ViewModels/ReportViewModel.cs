@@ -111,6 +111,25 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _workflowDuration = "";
 
+    /// <summary>Traffic-Light Verdict (Green | Yellow | Red) for plain-language summary.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTrafficGreen))]
+    [NotifyPropertyChangedFor(nameof(IsTrafficYellow))]
+    [NotifyPropertyChangedFor(nameof(IsTrafficRed))]
+    private string _trafficLightLevel = "Yellow";
+
+    public bool IsTrafficGreen => string.Equals(TrafficLightLevel, "Green", StringComparison.Ordinal);
+    public bool IsTrafficYellow => string.Equals(TrafficLightLevel, "Yellow", StringComparison.Ordinal);
+    public bool IsTrafficRed => string.Equals(TrafficLightLevel, "Red", StringComparison.Ordinal);
+
+    [ObservableProperty]
+    private string _trafficLightTitle = "";
+
+    [ObservableProperty]
+    private string _trafficLightDescription = "";
+
+    public ObservableCollection<string> AttentionHighlights { get; } = new();
+
     /// <summary>
     /// Selected source filter for report generation
     /// </summary>
@@ -444,7 +463,9 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     private static bool IsHardwareExtendedTest(string testKeyOrName) =>
         string.Equals(testKeyOrName, TestNames.DriverHealth, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(testKeyOrName, TestNames.StartupAudit, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(testKeyOrName, TestNames.Charger, StringComparison.OrdinalIgnoreCase);
+        string.Equals(testKeyOrName, TestNames.Charger, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(testKeyOrName, TestNames.Bios, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(testKeyOrName, TestNames.GameCompat, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsDeviceExtendedTest(string testKeyOrName) =>
         string.Equals(testKeyOrName, TestNames.License, StringComparison.OrdinalIgnoreCase) ||
@@ -458,6 +479,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         TestNames.DriverHealth => "\uE950",
         TestNames.StartupAudit => "\uE7B5",
         TestNames.Charger => "\uEBB1",
+        TestNames.Bios => "\uE964",
+        TestNames.GameCompat => "\uE7FC",
         TestNames.License => "\uE8D7",
         TestNames.Physical => "\uE773",
         _ => "\uE9D9"
@@ -476,6 +499,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             TestNames.License => "deviceHub.license",
             TestNames.Physical => "deviceHub.physical",
             TestNames.Charger => "hardwareHub.charger",
+            TestNames.Bios => "hardwareHub.bios",
+            TestNames.GameCompat => "hardwareHub.gaming",
             _ => null
         };
         if (fallbackKey != null)
@@ -492,6 +517,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             TestNames.License => "Windows License",
             TestNames.Physical => "Physical Inspection",
             TestNames.Charger => "Charger & Power",
+            TestNames.Bios => "BIOS / UEFI",
+            TestNames.GameCompat => "Game Compatibility",
             _ => !string.IsNullOrEmpty(localized) ? localized : testKeyOrName
         };
     }
@@ -637,6 +664,48 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             OverallStatus = L("Report.Passed");
             OverallStatusColor = "Success";
             OverallRating = L("Report.WorthBuying");
+        }
+
+        // === TRAFFIC-LIGHT SUMMARY + TOP 3 ATTENTION HIGHLIGHTS ===
+        AttentionHighlights.Clear();
+        foreach (var item in TestResults
+                     .Where(r => r.Status is TestStatus.Failed or TestStatus.Warning)
+                     .OrderByDescending(r => r.Status == TestStatus.Failed)
+                     .Take(3))
+        {
+            var detail = string.IsNullOrWhiteSpace(item.Details) ? item.StatusText : item.Details;
+            AttentionHighlights.Add($"{item.TestName}: {detail}");
+        }
+
+        if (testedCount == 0)
+        {
+            TrafficLightLevel = "Yellow";
+            TrafficLightTitle = L("Report.NoData");
+            TrafficLightDescription = L("Report.EmptyDesc");
+        }
+        else if (hasFailedCritical || FailedTests > 0)
+        {
+            TrafficLightLevel = "Red";
+            TrafficLightTitle = L("report.verdictRed");
+            TrafficLightDescription = string.Format(
+                L("report.verdictSummary"),
+                testedCount, PassedTests, WarningTests, FailedTests);
+        }
+        else if (WarningTests > 0 || completionRate < VerdictBands.InsufficientCompletionPercent || criticalNotTested)
+        {
+            TrafficLightLevel = "Yellow";
+            TrafficLightTitle = L("report.verdictYellow");
+            TrafficLightDescription = string.Format(
+                L("report.verdictSummary"),
+                testedCount, PassedTests, WarningTests, FailedTests);
+        }
+        else
+        {
+            TrafficLightLevel = "Green";
+            TrafficLightTitle = L("report.verdictGreen");
+            TrafficLightDescription = string.Format(
+                L("report.verdictSummary"),
+                testedCount, PassedTests, WarningTests, FailedTests);
         }
     }
 
@@ -1161,6 +1230,21 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void StartGuidedCheck()
+    {
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+            mainVm.OpenGuidedCheck();
+    }
+
+    [RelayCommand]
+    private void RetestItem(TestResultDisplay? item)
+    {
+        if (item == null || string.IsNullOrEmpty(item.TargetPage)) return;
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+            mainVm.NavigateToCommand.Execute(item.TargetPage);
+    }
+
+    [RelayCommand]
     private void StartShopCheckout()
     {
         if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
@@ -1241,6 +1325,35 @@ public partial class TestResultDisplay : ObservableObject
     public TestStatus Status { get; set; }
     public string Details { get; }
     public string Icon { get; set; } = "\uE9D9";
+
+    public string TargetPage => ResolveTargetPage(TestKey);
+    public bool CanRetest => Status is TestStatus.Failed or TestStatus.Warning && !string.IsNullOrEmpty(TargetPage);
+
+    internal static string ResolveTargetPage(string testKey) => testKey switch
+    {
+        TestNames.Hardware or TestNames.RAM => NavigationPages.Hardware,
+        TestNames.CPUBenchmark or TestNames.GPUBenchmark => NavigationPages.Benchmark,
+        TestNames.Storage => NavigationPages.Storage,
+        TestNames.Battery => NavigationPages.Battery,
+        TestNames.Temperature => NavigationPages.Temperature,
+        TestNames.AntiFake => NavigationPages.AntiFake,
+        TestNames.DriverHealth => NavigationPages.DriverHealth,
+        TestNames.StartupAudit => NavigationPages.StartupAudit,
+        TestNames.Charger => NavigationPages.ChargerTest,
+        TestNames.Bios => NavigationPages.BIOS,
+        TestNames.GameCompat => NavigationPages.GameCompatibility,
+        TestNames.Keyboard => NavigationPages.Keyboard,
+        TestNames.Touchpad => NavigationPages.Touchpad,
+        TestNames.Display => NavigationPages.Display,
+        TestNames.Speaker => NavigationPages.Speaker,
+        TestNames.Microphone => NavigationPages.Microphone,
+        TestNames.Camera => NavigationPages.Camera,
+        TestNames.USB => NavigationPages.USB,
+        TestNames.WiFi or TestNames.Bluetooth => NavigationPages.Connectivity,
+        TestNames.License => NavigationPages.License,
+        TestNames.Physical => NavigationPages.Physical,
+        _ => ""
+    };
 
     public string StatusIcon => Status switch
     {

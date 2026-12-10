@@ -78,13 +78,13 @@ public class UpdateServiceUrlTests
     [Fact]
     public void ComputeVersionCode_IsStrictlyMonotonicAcrossMinorAndMajorBoundaries()
     {
-        var codes = new[] { "3.8.19", "3.8.20", "3.9.0", "4.0.0", "4.0.1", "4.0.2", "4.1.0" }
+        var codes = new[] { "3.8.19", "3.8.20", "3.9.0", "4.0.0", "4.0.1", "4.0.2", "4.1.0", "5.0.0" }
             .Select(UpdateService.ComputeVersionCode)
             .ToArray();
 
         codes.Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
-        UpdateService.CurrentVersion.Should().Be("4.1.0");
-        UpdateService.CurrentVersionCode.Should().Be(UpdateService.ComputeVersionCode("4.1.0"));
+        UpdateService.CurrentVersion.Should().Be("5.0.0");
+        UpdateService.CurrentVersionCode.Should().Be(UpdateService.ComputeVersionCode("5.0.0"));
     }
 
     [Theory]

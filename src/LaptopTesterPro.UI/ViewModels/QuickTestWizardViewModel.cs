@@ -569,7 +569,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         ProgressPercent = 18;
     }
 
-    private async Task RunStep3BatteryAsync(CancellationToken ct)
+    internal async Task RunStep3BatteryAsync(CancellationToken ct)
     {
         if (TryReusePassedStepFromStore(TestNames.Battery, 2, 28, (st, res) =>
             {
@@ -589,10 +589,23 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         var battery = await Task.Run(() => _batteryService.GetBatteryInfoAsync(ct), ct);
         ct.ThrowIfCancellationRequested();
         HasBattery = battery.DesignCapacityMWh > 0;
-        BatteryHealth = HasBattery ? (int)battery.HealthPercent : 0;
+        var isAbnormal = HasBattery &&
+                         (battery.IsAbnormal ||
+                          BatteryTestService.IsAbnormalBatteryState(
+                              battery.ChargePercent,
+                              _batteryService.IsOnAcPower(),
+                              battery.VoltageV));
+        BatteryHealth = HasBattery && !isAbnormal ? (int)battery.HealthPercent : 0;
         BatteryCapacity = HasBattery ? $"{battery.FullChargeCapacityMWh / 1000.0:F1} / {battery.DesignCapacityMWh / 1000.0:F1} Wh" : L("quickTest.battery.noBattery");
 
         if (!HasBattery) { BatteryStatus = "Skipped"; BatteryResult = L("quickTest.battery.noBattery"); }
+        else if (isAbnormal)
+        {
+            BatteryStatus = "Failed";
+            BatteryResult = battery.VoltageV > 0
+                ? $"{battery.ChargePercent}% · {battery.VoltageV:F1}V — {L("battery.abnormalStatus")}"
+                : $"{battery.ChargePercent}% — {L("battery.abnormalStatus")}";
+        }
         else if (BatteryHealth < 0) { BatteryStatus = "Warning"; BatteryResult = L("quickTest.battery.unknownHealth"); }
         else if (BatteryHealth >= 80) { BatteryStatus = "Passed"; BatteryResult = $"{L("quickTest.battery.good")} ({BatteryHealth}%)"; }
         else if (BatteryHealth >= 50) { BatteryStatus = "Warning"; BatteryResult = $"{L("quickTest.battery.degraded")} ({BatteryHealth}%)"; }

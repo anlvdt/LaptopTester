@@ -17,6 +17,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     private DateTime _testStartTime;
     private readonly List<double> _wattageReadings = new();
     private double _batteryCapacityWh;
+    private ChargerPowerStatus? _lastPowerStatus;
 
     // For percentage-based power estimation
     private int _lastBatteryPercent = -1;
@@ -142,6 +143,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     {
         try
         {
+            _lastPowerStatus = power;
             HasBattery = power.HasBattery;
             BatteryPercent = power.BatteryPercent;
             BatteryStatusText = power.HasBattery ? $"{power.BatteryPercent}%" : L("charger.noBattery");
@@ -167,10 +169,27 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            var wattage = power.WattageW;
+            var voltage = power.VoltageV;
+
             if (power.IsCharging)
             {
-                ChargingStatusText = L("dashboard.charging");
-                ChargingStatusColor = "Success";
+                if (wattage == 0 && !power.EffectivelyCharging &&
+                    (power.BatteryPercent <= 5 || (voltage > 0 && voltage < 8.5)))
+                {
+                    ChargingStatusText = L("charger.acBatteryNotCharging");
+                    ChargingStatusColor = "Warning";
+                }
+                else if (wattage == 0 && !power.EffectivelyCharging && power.BatteryPercent >= 80)
+                {
+                    ChargingStatusText = L("charger.acBatteryFull");
+                    ChargingStatusColor = "Success";
+                }
+                else
+                {
+                    ChargingStatusText = L("dashboard.charging");
+                    ChargingStatusColor = "Success";
+                }
             }
             else
             {
@@ -178,15 +197,18 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                 ChargingStatusColor = "TextMuted";
             }
 
-            var wattage = power.WattageW;
-            var voltage = power.VoltageV;
-
-            // If WMI doesn't return data, estimate from battery % change
-            if (wattage == 0 && power.IsCharging && IsTesting)
+            // If WMI/NtPower doesn't return live charge rate, estimate from battery % change when charging
+            if (wattage == 0 && power.IsCharging && IsTesting && power.EffectivelyCharging)
             {
                 wattage = _chargerService.EstimateWattageFromPercentChange(
                     power.BatteryPercent, _batteryCapacityWh,
                     ref _lastBatteryPercent, ref _lastPercentChangeTime, ref _estimatedWattageFromPercent);
+            }
+
+            if (IsTesting)
+            {
+                var elapsed = DateTime.Now - _testStartTime;
+                TestDurationText = $"{elapsed.Minutes:D2}:{elapsed.Seconds:D2}";
             }
 
             if (wattage > 0)
@@ -199,6 +221,22 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                     _wattageReadings.Add(wattage);
                     UpdateTestResults();
                 }
+            }
+            else if (power.IsCharging && !power.EffectivelyCharging &&
+                     (power.BatteryPercent <= 5 || (voltage > 0 && voltage < 8.5)))
+            {
+                CurrentWattageText = "0.0 W";
+                CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
+                StatusText = string.Format(
+                    L("charger.batteryNotAcceptingCharge"),
+                    power.BatteryPercent,
+                    CurrentVoltageText);
+            }
+            else if (power.IsCharging && !power.EffectivelyCharging && power.BatteryPercent >= 80)
+            {
+                CurrentWattageText = "0.0 W";
+                CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
+                StatusText = L("charger.batteryFullHint");
             }
             else
             {
@@ -262,6 +300,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         _estimatedWattageFromPercent = 0;
 
         StatusText = L("charger.measuring");
+        ApplyPowerStatus(power);
 
         _testTimer?.Stop();
         _testTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -288,6 +327,34 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
     private void RunAssessment()
     {
+        if (_wattageReadings.Count < 5 &&
+            _lastPowerStatus is { IsCharging: true, EffectivelyCharging: false } last)
+        {
+            if (last.BatteryPercent <= 5 || (last.VoltageV > 0 && last.VoltageV < 8.5))
+            {
+                AdapterAssessmentText = L("charger.assessBatteryNotCharging");
+                AdapterAssessmentColor = "Warning";
+                TestResultsStore.Instance.UpdateResult(
+                    TestNames.Charger,
+                    TestStatus.Warning,
+                    AdapterAssessmentText,
+                    TestSource.Manual);
+                return;
+            }
+
+            if (last.BatteryPercent >= 80)
+            {
+                AdapterAssessmentText = L("charger.assessBatteryFull");
+                AdapterAssessmentColor = "Warning";
+                TestResultsStore.Instance.UpdateResult(
+                    TestNames.Charger,
+                    TestStatus.Warning,
+                    AdapterAssessmentText,
+                    TestSource.Manual);
+                return;
+            }
+        }
+
         var assessment = _chargerService.AssessAdapter(_wattageReadings);
 
         var text = string.Format(L(assessment.AssessmentKey), assessment.MaxWattage.ToString("F0"));

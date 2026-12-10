@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.0" => new[]
+            {
+                L("whatsnew.v500.1",
+                    "LaptopTester 5.0.0 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Chế độ Phổ thông & Kỹ thuật viên: tự động gọn nhẹ cho người mới (WinPE tự bật đủ 22 công cụ) kèm nút đổi 1-click trên thanh trên cùng",
+                    "LaptopTester 5.0.0 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Simple & Pro Mode: streamlined 4-tab guided mode for everyday buyers (auto Pro mode on WinPE) with 1-click shell toggle"),
+                L("whatsnew.v500.2",
+                    "Kiểm tra có hướng dẫn hợp nhất & Trang chủ theo tình huống: 1 nút bắt đầu duy nhất + 3 thẻ mục đích, gộp quét tự động, test ngoại vi tùy chọn, Kết luận Đèn Giao Thông và xuất PDF",
+                    "Unified Guided Check & Intent-First Home: 1 clear hero CTA + 3 situation cards merging auto hardware/anti-fake/battery/SSD scan, optional peripherals, Traffic-Light Verdict, and PDF export"),
+                L("whatsnew.v500.3",
+                    "Chẩn đoán chính xác hơn: thống nhất phát hiện pin lỗi 0%/áp thấp trên toàn bộ app, giải thích rõ nguồn AC 0 W khi pin khóa, Báo cáo có bảng Đèn Giao Thông và nút Kiểm tra lại 1-click",
+                    "Accuracy & Reliability: unified 0%/low-voltage abnormal battery detection across every screen, accurate 0 W charger diagnosis, Traffic-Light Report banner, and 1-click Retest on failed items"),
+            },
             "4.1.0" => new[]
             {
                 L("whatsnew.v410.1",

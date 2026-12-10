@@ -1,4 +1,4 @@
-using LaptopTesterPro.Core.Models;
+﻿using LaptopTesterPro.Core.Models;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -179,7 +179,11 @@ public record BatteryDetailInfo(
     List<BatteryCapacityHistory>? CapacityHistory = null,  // Lịch sử dung lượng từ battery report
                                                            // Recelled/aftermarket battery detection
     string? BatteryOriginWarning = null      // Cảnh báo pin đã thay cell / aftermarket / lỗi EEPROM
-);
+)
+{
+    public bool IsOnAcOrCharging => LaptopTesterPro.Core.Services.BatteryTestService.IsStatusOnAcPower(Status);
+    public bool IsAbnormal => LaptopTesterPro.Core.Services.BatteryTestService.IsAbnormalBatteryState(ChargePercent, IsOnAcOrCharging, VoltageV);
+}
 
 // Battery capacity history entry from powercfg /batteryreport
 public record BatteryCapacityHistory(

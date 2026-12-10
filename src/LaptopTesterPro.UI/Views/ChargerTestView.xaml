@@ -59,13 +59,14 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Charging Icon -->
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0" HorizontalAlignment="Center" Width="80">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0" HorizontalAlignment="Center" MinWidth="104" MaxWidth="156">
                             <TextBlock Text="&#xEBB1;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}"
                                        Foreground="{Binding ChargingStatusColor, Converter={StaticResource ResourceKeyToBrush}}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding ChargingStatusText}" HorizontalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap"
                                        Foreground="{Binding ChargingStatusColor, Converter={StaticResource ResourceKeyToBrush}}"
-                                       FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                       FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="0,4,0,0"/>
                         </StackPanel>
 
                         <!-- Power Stats -->

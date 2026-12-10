@@ -546,13 +546,8 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
-    private void StopMonitoring()
+    private void RecordTemperatureResult()
     {
-        CancelSafe(Volatile.Read(ref _cts));
-        MonitoringStatus = L("temperature.stopped");
-        
-        // Update TestResultsStore — detect sensor unavailability
         TestStatus status;
         string details;
         if (Readings.Count == 0 || MaxCpuTemp <= 0)
@@ -566,7 +561,16 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             details = $"CPU max: {MaxCpuTemp:F0}°C | GPU max: {MaxGpuTemp:F0}°C";
         }
         TestResultsStore.Instance.UpdateResult(TestNames.Temperature, status, details);
-        
+    }
+
+    [RelayCommand]
+    private void StopMonitoring()
+    {
+        CancelSafe(Volatile.Read(ref _cts));
+        MonitoringStatus = L("temperature.stopped");
+
+        RecordTemperatureResult();
+
         // Get AI Advice asynchronously
         _ = GetAiAdviceAsync();
     }
@@ -646,8 +650,13 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         var temps = await _temperatureService.GetTemperaturesAsync();
         if (_disposed) return;
         OnTemperatureUpdate(temps);
-        MonitoringStatus = L("temperature.updated");
-        
+        RunOnUi(() =>
+        {
+            if (_disposed) return;
+            MonitoringStatus = L("temperature.updated");
+            RecordTemperatureResult();
+        });
+
         // Get AI Advice after reading temperatures
         _ = GetAiAdviceAsync();
     }

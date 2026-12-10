@@ -52,7 +52,7 @@ public partial class HardwareHubViewModel : ObservableObject, IDisposable
 
     // Overall completion summary
     [ObservableProperty] private int _testedCount;
-    [ObservableProperty] private int _totalCount = 9;
+    [ObservableProperty] private int _totalCount = 11;
     [ObservableProperty] private string _completionSummary = "";
     
     // Section headers
@@ -176,20 +176,20 @@ public partial class HardwareHubViewModel : ObservableObject, IDisposable
 
         UpdateTile(HardwareStatus, AggregateStatuses(_resultsStore, TestNames.Hardware));
         UpdateTile(AntiFakeStatus, AggregateStatuses(_resultsStore, TestNames.AntiFake));
-        UpdateTile(BiosStatus, TestStatus.NotStarted);
+        UpdateTile(BiosStatus, AggregateStatuses(_resultsStore, TestNames.Bios));
         UpdateTile(DriverHealthStatus, AggregateStatuses(_resultsStore, TestNames.DriverHealth));
         UpdateTile(StartupAuditStatus, AggregateStatuses(_resultsStore, TestNames.StartupAudit));
         UpdateTile(BenchmarkStatus, AggregateStatuses(_resultsStore, TestNames.CPUBenchmark, TestNames.GPUBenchmark, TestNames.RAM));
         UpdateTile(TemperatureStatus, AggregateStatuses(_resultsStore, TestNames.Temperature));
-        UpdateTile(GameCompatStatus, TestStatus.NotStarted);
+        UpdateTile(GameCompatStatus, AggregateStatuses(_resultsStore, TestNames.GameCompat));
         UpdateTile(StorageStatus, AggregateStatuses(_resultsStore, TestNames.Storage));
         UpdateTile(BatteryStatus, AggregateStatuses(_resultsStore, TestNames.Battery));
         UpdateTile(ChargerStatus, AggregateStatuses(_resultsStore, TestNames.Charger));
 
         var tracked = new[]
         {
-            HardwareStatus, AntiFakeStatus, DriverHealthStatus, StartupAuditStatus,
-            BenchmarkStatus, TemperatureStatus, StorageStatus, BatteryStatus, ChargerStatus
+            HardwareStatus, AntiFakeStatus, BiosStatus, DriverHealthStatus, StartupAuditStatus,
+            BenchmarkStatus, TemperatureStatus, GameCompatStatus, StorageStatus, BatteryStatus, ChargerStatus
         };
         TotalCount = tracked.Length;
         TestedCount = tracked.Count(IsTestedStatus);

@@ -635,6 +635,40 @@ public static class WinPeSelfTestRunner
             return (hasSession && reachedExport ? "PASS" : "WARN", $"{summary} ExportStepOk={reachedExport}");
         }, checks, timeoutSeconds: 30);
 
+        // 26b. Unified Guided Check + Simple/Pro Mode Toggle (v5.0)
+        await RunFeatureAsync("Feature.GuidedCheck", async ct =>
+        {
+            if (mainVm == null) return ("FAIL", "MainViewModel missing");
+            var settingsSvc = services.GetService<ISettingsService>();
+            var origUiMode = settingsSvc?.Settings.UiMode ?? "";
+            var origSimple = mainVm.IsSimpleMode;
+
+            await ExecuteUiCommandAsync(mainVm.ToggleUiModeCommand);
+            var toggledOk = mainVm.IsSimpleMode != origSimple;
+            await ExecuteUiCommandAsync(mainVm.ToggleUiModeCommand);
+            if (settingsSvc != null)
+            {
+                settingsSvc.Settings.UiMode = origUiMode;
+                settingsSvc.Save();
+            }
+
+            await NavigateAsync(NavigationPages.GuidedCheck);
+            var guidedVm = await ResolveViewModelAsync<GuidedCheckViewModel>();
+            if (guidedVm == null) return ("FAIL", "GuidedCheckViewModel missing");
+
+            await ExecuteUiCommandAsync(guidedVm.SelectBuyUsedPresetCommand);
+            await ExecuteAsyncCommandOnUiAsync(guidedVm.StartAutoScanCommand, null, ct);
+            await WaitUntilAsync(() => !guidedVm.IsRunning && guidedVm.CurrentStep >= 3, ct);
+            var reachedPeriph = guidedVm.CurrentStep == 3;
+            await ExecuteUiCommandAsync(guidedVm.SkipPeripheralsCommand);
+            var reachedVerdict = guidedVm.CurrentStep == 4;
+            await CaptureScreenshotAsync(mainWindow, screenshotsDir, "24b-winpe-guidedcheck.png", capturedScreenshots);
+            string summary = $"ModeToggle={toggledOk} Step={guidedVm.CurrentStep}/4 Verdict={guidedVm.VerdictLevel} Score={guidedVm.OverallScore}/100 Periph={reachedPeriph} Final={reachedVerdict}";
+            await ExecuteUiCommandAsync(guidedVm.StartNewCheckCommand);
+
+            return (guidedVm.CurrentStep == 1 && reachedPeriph && reachedVerdict && toggledOk ? "PASS" : "WARN", summary);
+        }, checks, timeoutSeconds: 30);
+
         // 27. Hubs (populated!) & Guided Workflows (HardwareHub, DeviceHub, WorkflowSelection -> ActiveWorkflow -> clean cancel)
         await RunFeatureAsync("Feature.HubsAndWorkflow", async _ =>
         {

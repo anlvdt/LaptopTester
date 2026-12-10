@@ -101,6 +101,8 @@ public partial class CompareViewModel : ObservableObject
             TestNames.License => "deviceHub.license",
             TestNames.Physical => "deviceHub.physical",
             TestNames.Charger => "hardwareHub.charger",
+            TestNames.Bios => "hardwareHub.bios",
+            TestNames.GameCompat => "hardwareHub.gaming",
             _ => null
         };
         if (fallbackKey != null && loc != null)
@@ -130,6 +132,8 @@ public partial class CompareViewModel : ObservableObject
             TestNames.License => "Windows License",
             TestNames.Physical => "Physical Inspection",
             TestNames.Charger => "Charger & Power",
+            TestNames.Bios => "BIOS / UEFI",
+            TestNames.GameCompat => "Game Compatibility",
             _ => rawName
         };
     }

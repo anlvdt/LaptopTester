@@ -6,6 +6,7 @@ using Xunit;
 
 namespace LaptopTesterPro.Tests.ViewModels;
 
+[Collection("TestResultsStore")]
 public class ChargerTestViewModelTests
 {
     [Fact]

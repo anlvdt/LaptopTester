@@ -495,7 +495,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         _ => fallback
     };
 
-    private void ApplySession(ShopCheckoutSession session)
+    internal void ApplySession(ShopCheckoutSession session)
     {
         _session = session;
         HasSession = true;
@@ -527,7 +527,14 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             : string.Format(L("shopCheckout.detail.antifake"), LocalizeRisk(session.AntiFake.OverallRisk));
         DetailBattery = session.Battery == null
             ? L("shopCheckout.detail.noBattery")
-            : string.Format(L("shopCheckout.detail.battery"), session.Battery.HealthPercent, session.Battery.CycleCount);
+            : session.Battery.IsAbnormal
+                ? string.Format(
+                    L("shopCheckout.detail.batteryAbnormal"),
+                    session.Battery.CurrentCharge,
+                    session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC")
+                : session.Battery.HealthPercent < 0
+                    ? L("shopCheckout.risk.batteryUnknown")
+                    : string.Format(L("shopCheckout.detail.battery"), session.Battery.HealthPercent, session.Battery.CycleCount);
         DetailStorage = session.Storage == null
             ? L("shopCheckout.detail.unavailable")
             : IsStorageSmartUnavailable(session.Storage)
@@ -579,7 +586,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
             if (session.Battery != null)
             {
-                var batStatus = GetBatteryHealthStatus(session.Battery.HealthPercent);
+                var batStatus = GetBatteryHealthStatus(session.Battery);
                 store.UpdateResult(TestNames.Battery, batStatus, DetailBattery, TestSource.Workflow);
             }
             else
@@ -619,6 +626,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             : storage.HealthPercent >= 50 ? TestStatus.Warning
             : TestStatus.Failed;
     }
+
+    private static TestStatus GetBatteryHealthStatus(BatteryInfo battery) =>
+        battery.IsAbnormal ? TestStatus.Failed : GetBatteryHealthStatus(battery.HealthPercent);
 
     private static TestStatus GetBatteryHealthStatus(double healthPercent)
     {
@@ -700,6 +710,10 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     private static readonly Regex BatteryOkBulletRegex = new(
         @"^Battery:\s*OK\s*\((\d+(?:\.\d+)?)%,\s*(\d+)\s*cycles\)$",
         RegexOptions.Compiled);
+
+    private static readonly Regex BatteryAbnormalBulletRegex = new(
+        @"^Battery:\s*abnormal state\s*\((.+)\)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex StorageHealthBulletRegex = new(
         @"^Storage:\s*(\d+)%\s*health\s*\((.+)\)$",
@@ -822,6 +836,14 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             return string.Format(
                 LOr("shopCheckout.risk.batteryOk", "Battery: OK ({0:F0}%, {1} cycles)"),
                 pctOk, mBatOk.Groups[2].Value);
+        }
+
+        var mBatAbnormal = BatteryAbnormalBulletRegex.Match(bullet);
+        if (mBatAbnormal.Success)
+        {
+            return string.Format(
+                LOr("shopCheckout.risk.batteryAbnormal", "Battery: abnormal ({0})"),
+                mBatAbnormal.Groups[1].Value);
         }
 
         if (bullet.Equals("Battery: health unknown (capacity not readable)", StringComparison.OrdinalIgnoreCase))
@@ -1238,7 +1260,12 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
         if (session.Battery != null)
         {
-            if (session.Battery.HealthPercent < 0)
+            if (session.Battery.IsAbnormal)
+            {
+                var volt = session.Battery.VoltageV > 0 ? $", {session.Battery.VoltageV:F1}V" : "";
+                Add("Battery", TestStatus.Failed, $"Abnormal ({session.Battery.CurrentCharge}%{volt} — not charging)");
+            }
+            else if (session.Battery.HealthPercent < 0)
             {
                 Add("Battery", TestStatus.Warning, "Health unknown (capacity not readable)");
             }

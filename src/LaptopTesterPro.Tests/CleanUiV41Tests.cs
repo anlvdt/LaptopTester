@@ -125,24 +125,30 @@ public class CleanUiV41Tests
     public void V410_VersionBump_IsConsistentAcrossRepoFilesAndServices()
     {
         var repo = FindRepoRoot();
-        File.ReadAllText(Path.Combine(repo, "VERSION")).Trim().Should().Be("4.1.0");
+        File.ReadAllText(Path.Combine(repo, "VERSION")).Trim().Should().Be("5.0.0");
 
         var csproj = File.ReadAllText(Path.Combine(repo, "src", "LaptopTesterPro.UI", "LaptopTesterPro.UI.csproj"));
-        csproj.Should().Contain("<Version>4.1.0</Version>");
-        csproj.Should().Contain("<AssemblyVersion>4.1.0.0</AssemblyVersion>");
-        csproj.Should().Contain("<FileVersion>4.1.0.0</FileVersion>");
-        csproj.Should().Contain("<InformationalVersion>4.1.0</InformationalVersion>");
+        csproj.Should().Contain("<Version>5.0.0</Version>");
+        csproj.Should().Contain("<AssemblyVersion>5.0.0.0</AssemblyVersion>");
+        csproj.Should().Contain("<FileVersion>5.0.0.0</FileVersion>");
+        csproj.Should().Contain("<InformationalVersion>5.0.0</InformationalVersion>");
         csproj.Should().Contain("<AssemblyName>LaptopTester-v$(Version)</AssemblyName>");
 
-        UpdateService.CurrentVersion.Should().Be("4.1.0");
-        UpdateService.CurrentVersionCode.Should().Be(4_001_000);
+        UpdateService.CurrentVersion.Should().Be("5.0.0");
+        UpdateService.CurrentVersionCode.Should().Be(5_000_000);
 
         var changelog = File.ReadAllText(Path.Combine(repo, "CHANGELOG.md"));
-        changelog.Should().Contain("## v4.1.0");
+        changelog.Should().Contain("## v4.1.0").And.Contain("## v5.0.0");
 
-        var highlights = WhatsNewDialog.GetHighlightsForVersion("4.1.0");
-        highlights.Should().HaveCount(3);
-        highlights.Should().OnlyContain(item =>
+        var highlights410 = WhatsNewDialog.GetHighlightsForVersion("4.1.0");
+        highlights410.Should().HaveCount(3);
+        highlights410.Should().OnlyContain(item =>
+            !string.IsNullOrWhiteSpace(item) &&
+            !item.StartsWith("whatsnew.", StringComparison.Ordinal));
+
+        var highlights500 = WhatsNewDialog.GetHighlightsForVersion("5.0.0");
+        highlights500.Should().HaveCount(3);
+        highlights500.Should().OnlyContain(item =>
             !string.IsNullOrWhiteSpace(item) &&
             !item.StartsWith("whatsnew.", StringComparison.Ordinal));
     }
@@ -198,9 +204,10 @@ public class CleanUiV41Tests
         {
             "DashboardView",
             "DashboardWinPeBadge",
-            "DashboardShopCheckoutButton",
-            "DashboardQuickTestButton",
-            "DashboardScanHardwareButton",
+            "DashboardStartGuidedCheckButton",
+            "DashboardIntentBuyUsedButton",
+            "DashboardIntentHealthButton",
+            "DashboardIntentProToolsButton",
             "DashboardLiveSummaryButton",
             "DashboardRecommendWorkflowButton",
             "DashboardGitHubButton",
@@ -208,10 +215,8 @@ public class CleanUiV41Tests
         });
 
         var buttons = doc.Descendants(WpfNs + "Button").ToList();
-        buttons.Count(b => ((string?)b.Attribute("Command") ?? "").Contains("NavigateToShopCheckoutCommand"))
-            .Should().Be(1, "ShopCheckout CTA must not be duplicated on Dashboard");
-        buttons.Count(b => ((string?)b.Attribute("Command") ?? "").Contains("NavigateToQuickTestCommand"))
-            .Should().Be(1, "QuickTest CTA must not be duplicated on Dashboard");
+        buttons.Count(b => ((string?)b.Attribute("Command") ?? "").Contains("NavigateToGuidedCheckCommand"))
+            .Should().Be(1, "Hero GuidedCheck CTA must not be duplicated on Dashboard");
 
         raw.Should().NotContain("Dashboard.ForWho");
         raw.Should().NotContain("Dashboard.Advantages");

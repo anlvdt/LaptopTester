@@ -330,6 +330,7 @@ public class ShopCheckoutService : IShopCheckoutService
     internal static int? ScoreBatteryPercent(BatteryInfo? battery)
     {
         if (battery == null) return null;
+        if (battery.IsAbnormal) return 0;
         if (battery.HealthPercent < 0) return null; // unknown — never invent
         return (int)Math.Round(Math.Min(battery.HealthPercent, 100));
     }
@@ -372,7 +373,7 @@ public class ShopCheckoutService : IShopCheckoutService
         if (IsHardwareCriticallyMissing(hardware))
             return true;
 
-        if (battery != null && battery.HealthPercent >= 0 && battery.HealthPercent < 50)
+        if (battery != null && (battery.IsAbnormal || (battery.HealthPercent >= 0 && battery.HealthPercent < 50)))
             return true;
 
         if (storage != null &&
@@ -474,7 +475,12 @@ public class ShopCheckoutService : IShopCheckoutService
 
         if (battery != null)
         {
-            if (battery.HealthPercent >= 0 && battery.HealthPercent < 70)
+            if (battery.IsAbnormal)
+            {
+                var voltPart = battery.VoltageV > 0 ? $", {battery.VoltageV:F1}V" : "";
+                bullets.Add($"Battery: abnormal state ({battery.CurrentCharge}%{voltPart} — not charging)");
+            }
+            else if (battery.HealthPercent >= 0 && battery.HealthPercent < 70)
                 bullets.Add($"Battery: {battery.HealthPercent:F0}% health, {battery.CycleCount} cycles");
             else if (battery.HealthPercent >= 0 && battery.HealthPercent < 85)
                 bullets.Add($"Battery: OK ({battery.HealthPercent:F0}%, {battery.CycleCount} cycles)");

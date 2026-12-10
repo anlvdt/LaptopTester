@@ -13,6 +13,7 @@ namespace LaptopTesterPro.Tests.ViewModels;
 /// Tests cover: initialization, auto-start guard, user confirmations, reset, stop, scoring, and report creation.
 /// All hardware services are mocked to enable deterministic CI-friendly testing.
 /// </summary>
+[Collection("TestResultsStore")]
 public class QuickTestWizardViewModelTests
 {
     private readonly Mock<IHardwareService> _hwMock;

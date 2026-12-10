@@ -13,6 +13,7 @@ namespace LaptopTesterPro.Tests.Services;
 /// Primary battery 0% on AC @ 6.735V Chemistry=1852787020 'Lion', Intel AC 8260 Wi-Fi + BT 4.2,
 /// Intel XTU Component Device Status=Degraded/ErrorCode=0, HP HD Camera).
 /// </summary>
+[Collection("TestResultsStore")]
 public class PhysicalHardwareFixesTests
 {
     #region 1. Hardware Advisor & GPU Reference Lookup

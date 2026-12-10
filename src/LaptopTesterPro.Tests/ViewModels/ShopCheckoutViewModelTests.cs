@@ -3,12 +3,14 @@ using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.ViewModels;
 using Moq;
+using Xunit;
 
 namespace LaptopTesterPro.Tests.ViewModels;
 
 /// <summary>
 /// Coverage for Shop Checkout wizard VM (v3.6). Satisfies TestCoverageAudit baseline.
 /// </summary>
+[Collection("TestResultsStore")]
 public class ShopCheckoutViewModelTests
 {
     private static ShopCheckoutSession MakeSession(int score = 82, string band = "Healthy") =>

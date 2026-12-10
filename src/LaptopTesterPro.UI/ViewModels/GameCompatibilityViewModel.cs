@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.Views;
 using System.Collections.ObjectModel;
 
@@ -145,9 +146,7 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
 
             // Detect real internal storage capacity (decimal GB matches marketing size e.g. 256 GB, 512 GB, 1000 GB)
             var internalStorages = (storageList ?? new List<StorageInfo>())
-                .Where(s => !s.InterfaceType.Contains("USB", StringComparison.OrdinalIgnoreCase) &&
-                            !s.InterfaceType.Contains("SD Card", StringComparison.OrdinalIgnoreCase) &&
-                            s.Capacity > 0)
+                .Where(s => s.Capacity > 0 && HardwareViewModel.IsInternalDrive(s))
                 .ToList();
             long detectedBytes = internalStorages.Count > 0
                 ? internalStorages.Sum(s => s.Capacity)
@@ -266,6 +265,12 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
                 }
 
                 StatusMessage = string.Format(L("gamecompat.canPlay"), PlayableCount, TotalGames);
+
+                TestResultsStore.Instance.UpdateResult(
+                    TestNames.GameCompat,
+                    TestStatus.Passed,
+                    $"{PlayableCount}/{TotalGames} | CPU: {CpuScore:N0} | GPU: {GpuScore:N0}",
+                    TestSource.Manual);
 
                 // Get AI Advice asynchronously
                 _ = GetAiAdviceAsync();

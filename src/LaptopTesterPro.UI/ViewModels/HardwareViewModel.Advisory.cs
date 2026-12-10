@@ -43,8 +43,10 @@ public partial class HardwareViewModel : ObservableObject
             // Storage details - list all drives
             var storageDetails = BuildStorageDetails();
             
-            // Use actual battery health if available, otherwise default to 100
-            var batteryHealth = (int)(Report.Battery?.HealthPercent ?? 100);
+            // Use actual battery health if available (abnormal/dead battery -> 0), otherwise default to 100
+            var batteryHealth = Report.Battery?.IsAbnormal == true
+                ? 0
+                : (int)(Report.Battery?.HealthPercent ?? 100);
             
             // Get actual display resolution
             var displayRes = GetActualDisplayResolution();
@@ -525,8 +527,10 @@ public partial class HardwareViewModel : ObservableObject
 
         try
         {
-            // Use actual battery health if available
-            var batteryHealth = Report.Battery?.HealthPercent ?? 90.0; 
+            // Use actual battery health if available (abnormal/dead battery -> 0)
+            var batteryHealth = Report.Battery?.IsAbnormal == true
+                ? 0.0
+                : Report.Battery?.HealthPercent ?? 90.0;
 
             var valuation = _unifiedAdvisor.EstimateSystemValue(cpuName, gpuName, ramGB, storageMarketingGB, batteryHealth);
             

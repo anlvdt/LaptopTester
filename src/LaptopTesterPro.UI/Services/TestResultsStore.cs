@@ -139,6 +139,8 @@ public static class TestNames
     public const string License = "testName.license";
     public const string Physical = "testName.physical";
     public const string Charger = "testName.charger";
+    public const string Bios = "testName.bios";
+    public const string GameCompat = "testName.gameCompat";
 
     public static readonly IReadOnlyList<string> ExtendedTestNames = new[]
     {
@@ -146,6 +148,8 @@ public static class TestNames
         StartupAudit,
         License,
         Physical,
-        Charger
+        Charger,
+        Bios,
+        GameCompat
     };
 }

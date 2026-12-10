@@ -143,7 +143,15 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         IsShopPersona = persona == "shop";
         IsBuyerPersona = persona == "buyer";
         _settingsService.Settings.OnboardingPersona = persona;
+        var simple = !IsShopPersona;
+        _settingsService.Settings.UiMode = simple ? "Simple" : "Pro";
         _settingsService.Save();
+        try
+        {
+            if (Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+                mainVm.SetUiMode(simple);
+        }
+        catch { /* ignore */ }
     }
 
     private void Complete()
@@ -168,7 +176,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             var land = SelectedPersona switch
             {
                 "shop" => "ShopCheckout",
-                "buyer" => "QuickTest",
+                "buyer" => "GuidedCheck",
                 _ => "Dashboard"
             };
             mainVm.NavigateToCommand.Execute(land);

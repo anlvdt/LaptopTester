@@ -309,6 +309,17 @@ internal static class ServiceCollectionExtensions
             sp.GetRequiredService<ILocalizationService>()
         ));
 
+        // GuidedCheckViewModel: Transient — unified guided inspection wizard (v5.0)
+        services.AddTransient<GuidedCheckViewModel>(sp => new GuidedCheckViewModel(
+            sp.GetRequiredService<IShopCheckoutService>(),
+            sp.GetService<IReportService>(),
+            sp.GetService<ITestHistoryService>(),
+            sp.GetService<ILocalizationService>(),
+            sp.GetService<IAppDataPathResolver>(),
+            sp.GetService<IWinPeEnvironment>(),
+            sp
+        ));
+
         // ShopCheckoutViewModel: Transient — each checkout session starts clean
         services.AddTransient<ShopCheckoutViewModel>(sp => new ShopCheckoutViewModel(
             sp.GetRequiredService<IShopCheckoutService>(),

@@ -405,7 +405,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         BatteryType = info.Chemistry;
         Manufacturer = info.Manufacturer;
 
-        var isAbnormal = BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
+        var isAbnormal = info.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
 
         if (!healthValid || !capacityValid || VmDetectionService.IsVirtualMachine && !capacityValid)
         {
@@ -417,7 +417,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         }
         else if (isAbnormal)
         {
-            HealthPercent = rawHealth;
+            HealthPercent = 0;
             HealthStatusKey = "Poor";
             HealthStatus = L("battery.abnormalStatus");
         }
@@ -477,7 +477,24 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             var isAbnormal = BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
 
             // Generate Expert Assessment
-            if (_expertAdvisor != null)
+            if (isAbnormal)
+            {
+                var abnormalReason = BatteryOriginWarning?.Split('\n')[0] ?? L("battery.abnormalStatus");
+                BatteryAssessment = new BatteryAssessment(
+                    DesignCapacityWh: DesignCapacity,
+                    CurrentCapacityWh: CurrentCapacity,
+                    HealthPercent: 0,
+                    CycleCount: CycleCount,
+                    Chemistry: BatteryType,
+                    Tier: BatteryTier.Critical,
+                    UseCases: new List<string>(),
+                    Warnings: new List<string> { abnormalReason },
+                    Recommendation: L("battery.abnormalRecommendation"),
+                    EstimatedLifespan: L("battery.abnormalStatus"),
+                    ShouldReplace: true);
+                StatusMessage = abnormalReason;
+            }
+            else if (_expertAdvisor != null)
             {
                 BatteryAssessment = _expertAdvisor.AnalyzeBattery(
                     (int)(DesignCapacity * 1000),
@@ -485,15 +502,11 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                     CycleCount,
                     BatteryType
                 );
-                StatusMessage = isAbnormal
-                    ? (BatteryOriginWarning?.Split('\n')[0] ?? L("battery.abnormalStatus"))
-                    : string.Format(L("battery.healthResult"), HealthPercent, BatteryAssessment.Recommendation);
+                StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, BatteryAssessment.Recommendation);
             }
             else
             {
-                StatusMessage = isAbnormal
-                    ? (BatteryOriginWarning?.Split('\n')[0] ?? L("battery.abnormalStatus"))
-                    : string.Format(L("battery.healthResult"), HealthPercent, HealthStatus);
+                StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, HealthStatus);
             }
 
             // Update TestResultsStore — abnormal 0%/low-voltage overrides green Passed status

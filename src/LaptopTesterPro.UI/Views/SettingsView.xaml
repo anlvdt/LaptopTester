@@ -86,6 +86,31 @@
                             </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Settings.UiMode}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.UiModeDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{DynamicResource Settings.UiModeSimple}"
+                                        Tag="{Binding IsSimpleMode, Mode=OneWay}"
+                                        Command="{Binding SetUiModeCommand}" CommandParameter="Simple"
+                                        Style="{DynamicResource TabNavButton}" Margin="0,0,4,0"
+                                        AutomationProperties.Name="{DynamicResource Settings.UiModeSimple}"
+                                        AutomationProperties.AutomationId="SettingsModeSimpleRadio"/>
+                                <Button Content="{DynamicResource Settings.UiModePro}"
+                                        Tag="{Binding IsProMode, Mode=OneWay}"
+                                        Command="{Binding SetUiModeCommand}" CommandParameter="Pro"
+                                        Style="{DynamicResource TabNavButton}"
+                                        AutomationProperties.Name="{DynamicResource Settings.UiModePro}"
+                                        AutomationProperties.AutomationId="SettingsModeProRadio"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

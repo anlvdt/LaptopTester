@@ -28,6 +28,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly IServiceProvider? _services;
     private readonly IUsageMetricsService? _usageMetrics;
     private readonly IWinPeEnvironment _winPe;
+    private readonly ISettingsService? _settingsService;
     private string _cachedDisplayInfo = "";
     private bool _deferredScanScheduled;
     private bool _subscribedHardware;
@@ -148,6 +149,12 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _hasTestSummary;
     [ObservableProperty] private string _testSummaryText = "";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsProMode))]
+    private bool _isSimpleMode = true;
+
+    public bool IsProMode => !IsSimpleMode;
+
     public DashboardViewModel(
         ILocalizationService localization,
         HardwareViewModel? hardwareViewModel = null,
@@ -160,6 +167,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         _services = services;
         _usageMetrics = usageMetrics;
         _winPe = winPe ?? WinPeEnvironment.Current;
+        _settingsService = _services?.GetService<ISettingsService>();
+        _isSimpleMode = AppSettings.ResolveIsSimpleMode(_settingsService?.Settings.UiMode, _winPe.IsWinPe);
+        if (_settingsService != null)
+            _settingsService.SettingsChanged += OnSettingsChangedForDashboard;
         
         _localization.LanguageChanged += OnLanguageChanged;
         TestResultsStore.Instance.ResultUpdated += OnTestResultUpdated;
@@ -173,6 +184,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     }
 
     private void OnLanguageChanged() => RunOnUi(UpdateLabels);
+
+    private void OnSettingsChangedForDashboard(object? sender, EventArgs e)
+    {
+        RunOnUi(() =>
+        {
+            IsSimpleMode = AppSettings.ResolveIsSimpleMode(_settingsService?.Settings.UiMode, _winPe.IsWinPe);
+        });
+    }
 
     private void OnTestResultUpdated(object? sender, TestResultEntry e) => RunOnUi(RefreshTestSummary);
 
@@ -486,6 +505,47 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void NavigateToGuidedCheck()
+    {
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+            mainVm.OpenGuidedCheck();
+        else
+            NavigateTo(NavigationPages.GuidedCheck);
+    }
+
+    [RelayCommand]
+    private void StartGuidedBuyUsed()
+    {
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+            mainVm.OpenGuidedCheck(GuidedCheckPreset.BuyUsed);
+        else
+            NavigateTo(NavigationPages.GuidedCheck);
+    }
+
+    [RelayCommand]
+    private void StartGuidedHealthCheck()
+    {
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+            mainVm.OpenGuidedCheck(GuidedCheckPreset.HealthCheck);
+        else
+            NavigateTo(NavigationPages.GuidedCheck);
+    }
+
+    [RelayCommand]
+    private void OpenProTools()
+    {
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+        {
+            mainVm.SetUiMode(false);
+            mainVm.NavigateToCommand.Execute(NavigationPages.HardwareHub);
+        }
+        else
+        {
+            NavigateTo(NavigationPages.HardwareHub);
+        }
+    }
+
+    [RelayCommand]
     private void NavigateToQuickTest() => NavigateTo(PageQuickTest);
 
     [RelayCommand]
@@ -587,7 +647,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         return "";
     }
 
-    private string FormatBatterySummaryFromReport(LaptopTesterPro.Core.Models.BatteryInfo? battery)
+    internal string FormatBatterySummaryFromReport(LaptopTesterPro.Core.Models.BatteryInfo? battery)
     {
         if (battery == null)
         {
@@ -597,6 +657,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         }
 
         var charge = battery.CurrentCharge;
+        var isOnAc = battery.IsOnAcPower;
         var statusText = battery.Status?.Contains("Charging", StringComparison.OrdinalIgnoreCase) == true
             ? ChargingText
             : BatteryText;
@@ -604,7 +665,13 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         {
             if (status.BatteryLifePercent <= 100)
                 charge = status.BatteryLifePercent;
-            statusText = status.ACLineStatus == 1 ? ChargingText : BatteryText;
+            isOnAc = status.ACLineStatus == 1;
+            statusText = isOnAc ? ChargingText : BatteryText;
+        }
+
+        if (battery.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(charge, isOnAc, battery.VoltageV))
+        {
+            return $"{charge}% ({_localization.Get("dashboard.batteryFault")})";
         }
 
         if (battery.HealthPercent > 0)
@@ -627,7 +694,11 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             {
                 var charge = obj.GetValueOrDefault("EstimatedChargeRemaining")?.ToString() ?? "0";
                 var status = Convert.ToInt32(obj.GetValueOrDefault("BatteryStatus") ?? 0);
-                var statusText = status == 2 ? ChargingText : BatteryText;
+                var isOnAc = status is 2 or 6 or 7 or 8 or 9;
+                if (isOnAc && charge == "0")
+                    return $"0% ({_localization.Get("dashboard.batteryFault")})";
+
+                var statusText = isOnAc ? ChargingText : BatteryText;
 
                 if (healthPercent.HasValue && healthPercent.Value > 0)
                 {
@@ -647,6 +718,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
             if (powerStatus.BatteryLifePercent <= 100)
             {
+                if (powerStatus.ACLineStatus == 1 && powerStatus.BatteryLifePercent == 0)
+                    return $"0% ({_localization.Get("dashboard.batteryFault")})";
+
                 var statusText = powerStatus.ACLineStatus == 1 ? ChargingText : BatteryText;
                 if (healthPercent.HasValue && healthPercent.Value > 0)
                 {
@@ -665,6 +739,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _localization.LanguageChanged -= OnLanguageChanged;
+        if (_settingsService != null)
+            _settingsService.SettingsChanged -= OnSettingsChangedForDashboard;
         TestResultsStore.Instance.ResultUpdated -= OnTestResultUpdated;
         TestResultsStore.Instance.ResultsCleared -= OnTestResultsCleared;
         if (_subscribedHardware && _hardwareViewModel != null)

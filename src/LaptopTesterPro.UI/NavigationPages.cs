@@ -4,6 +4,7 @@ namespace LaptopTesterPro.UI;
 internal static class NavigationPages
 {
     public const string Dashboard = "Dashboard";
+    public const string GuidedCheck = "GuidedCheck";
     public const string WorkflowSelection = "WorkflowSelection";
     public const string HardwareHub = "HardwareHub";
     public const string DeviceHub = "DeviceHub";

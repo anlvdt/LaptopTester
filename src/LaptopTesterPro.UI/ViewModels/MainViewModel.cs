@@ -118,6 +118,32 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>When true, non-essential shell chrome is hidden to preserve navigation space.</summary>
     [ObservableProperty] private bool _isNarrowViewport;
 
+    /// <summary>When true, shell uses Simple (non-technical) mode; when false, Pro mode shows all 22 tools.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsProMode))]
+    [NotifyPropertyChangedFor(nameof(UiModeToggleText))]
+    [NotifyPropertyChangedFor(nameof(UiModeToggleTooltip))]
+    [NotifyPropertyChangedFor(nameof(NavWorkflowLabel))]
+    private bool _isSimpleMode = true;
+
+    public bool IsProMode => !IsSimpleMode;
+
+    public string UiModeToggleText => IsSimpleMode
+        ? L("shell.modeSimple", "Phổ thông")
+        : L("shell.modePro", "Kỹ thuật");
+
+    public string UiModeToggleTooltip => IsSimpleMode
+        ? L("shell.modeSwitchToProTooltip", "Chuyển sang chế độ Kỹ thuật viên (hiện đủ 22 công cụ)")
+        : L("shell.modeSwitchToSimpleTooltip", "Chuyển sang chế độ Phổ thông (gọn nhẹ, có hướng dẫn)");
+
+    public string NavWorkflowLabel => IsSimpleMode
+        ? L("nav.guidedCheck", "Kiểm tra nhanh")
+        : L("nav.workflow", "Quy trình");
+
+    /// <summary>True when inspecting a peripheral from GuidedCheck Step 3, showing quick return bar.</summary>
+    [ObservableProperty]
+    private bool _isReturningToGuidedCheck;
+
     private readonly IServiceProvider? _serviceProvider;
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
@@ -125,6 +151,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     
     // Save QuickTestWizardViewModel when in quick test mode
     private QuickTestWizardViewModel? _activeQuickTestWizard;
+    private GuidedCheckViewModel? _activeGuidedCheck;
 
     [ActivatorUtilitiesConstructor]
     public MainViewModel() : this(null) { }
@@ -148,11 +175,94 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _quickTestNav.NavigateBackToWizardRequested += OnNavigateBackToWizardRequested;
         }
         
+        var settings = _serviceProvider?.GetService<ISettingsService>();
+        var winPe = _serviceProvider?.GetService<IWinPeEnvironment>() ?? WinPeEnvironment.Current;
+        _isSimpleMode = AppSettings.ResolveIsSimpleMode(settings?.Settings.UiMode, winPe.IsWinPe);
+
         CurrentPage = NavigationPages.Dashboard;
         CurrentView = _serviceProvider?.GetService<DashboardViewModel>();
         CanGoBack = false;
         RebuildCommandCatalog();
         FilterCommands();
+    }
+
+    [RelayCommand]
+    private void ToggleUiMode() => SetUiMode(!IsSimpleMode);
+
+    public void SetUiMode(bool simple)
+    {
+        if (IsSimpleMode != simple)
+            IsSimpleMode = simple;
+        try
+        {
+            var settings = _serviceProvider?.GetService<ISettingsService>();
+            if (settings != null)
+            {
+                var target = simple ? "Simple" : "Pro";
+                if (!string.Equals(settings.Settings.UiMode, target, StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.Settings.UiMode = target;
+                    settings.Save();
+                }
+            }
+        }
+        catch { /* non-critical */ }
+        if (simple && (IsHardwareHub || IsDeviceHub) &&
+            CurrentPage is not NavigationPages.HardwareHub and not NavigationPages.DeviceHub)
+        {
+            // Keep current page open if user is already viewing it; switching only cleans top tabs
+        }
+    }
+
+    public void OpenGuidedCheck(GuidedCheckPreset? preset = null)
+    {
+        if (_disposed) return;
+        IsReturningToGuidedCheck = false;
+        if (CurrentPage != NavigationPages.GuidedCheck)
+        {
+            CleanupCurrentView();
+            if (CurrentPage != NavigationPages.Onboarding)
+                _navigationHistory.Push(CurrentPage);
+            CanGoBack = _navigationHistory.Count > 0;
+            CurrentPage = NavigationPages.GuidedCheck;
+        }
+        var vm = _activeGuidedCheck ?? _serviceProvider?.GetService<GuidedCheckViewModel>();
+        if (vm != null)
+        {
+            _activeGuidedCheck = vm;
+            if (preset is { } p)
+                vm.SelectPreset(p);
+        }
+        CurrentView = vm;
+        RememberRecentPage(NavigationPages.GuidedCheck);
+    }
+
+    public void OpenPeripheralTestFromGuidedCheck(GuidedCheckViewModel owner, string targetPage)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(targetPage)) return;
+        _activeGuidedCheck = owner;
+        CleanupCurrentView(isQuickTestSubNavigation: true);
+        IsReturningToGuidedCheck = true;
+        _navigationHistory.Push(NavigationPages.GuidedCheck);
+        CanGoBack = _navigationHistory.Count > 0;
+        CurrentPage = targetPage;
+        CurrentView = GetViewModelForPage(targetPage);
+    }
+
+    [RelayCommand]
+    private void ReturnToGuidedCheck()
+    {
+        if (_disposed) return;
+        CleanupCurrentView(isQuickTestSubNavigation: true);
+        IsReturningToGuidedCheck = false;
+        CurrentPage = NavigationPages.GuidedCheck;
+        var vm = _activeGuidedCheck ?? _serviceProvider?.GetService<GuidedCheckViewModel>();
+        if (vm != null)
+        {
+            _activeGuidedCheck = vm;
+            vm.RefreshFromStore();
+        }
+        CurrentView = vm;
     }
 
     private void OnNavigateToTestRequested(object? sender, QuickTestNavigationEventArgs e)
@@ -203,6 +313,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             TabDevices = _localization.Get("nav.devices");
             TabReport = _localization.Get("nav.report");
             TabHistory = _localization.Get("nav.history");
+            OnPropertyChanged(nameof(UiModeToggleText));
+            OnPropertyChanged(nameof(UiModeToggleTooltip));
+            OnPropertyChanged(nameof(NavWorkflowLabel));
             OnPropertyChanged(nameof(CurrentPageTitle));
             OnPropertyChanged(nameof(BreadcrumbText));
             OnPropertyChanged(nameof(PageUsageHint));
@@ -231,6 +344,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var key = page switch
         {
             NavigationPages.Dashboard => "pageUsage.dashboard",
+            NavigationPages.GuidedCheck => "pageUsage.guidedCheck",
             NavigationPages.WorkflowSelection => "pageUsage.workflow",
             NavigationPages.HardwareHub => "pageUsage.hardwareHub",
             NavigationPages.DeviceHub => "pageUsage.deviceHub",
@@ -284,6 +398,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var key = page switch
         {
             NavigationPages.Dashboard => "nav.home",
+            NavigationPages.GuidedCheck => "nav.guidedCheck",
             NavigationPages.WorkflowSelection => "nav.workflow",
             NavigationPages.HardwareHub => "nav.hardware",
             NavigationPages.DeviceHub => "nav.devices",
@@ -346,7 +461,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         };
 
         // Top-level tabs: no hub prefix
-        if (hub == null || page is NavigationPages.Dashboard or NavigationPages.WorkflowSelection or NavigationPages.HardwareHub
+        if (hub == null || page is NavigationPages.Dashboard or NavigationPages.GuidedCheck
+            or NavigationPages.WorkflowSelection or NavigationPages.HardwareHub
             or NavigationPages.DeviceHub or NavigationPages.Report or NavigationPages.History or NavigationPages.Onboarding)
             return title;
 
@@ -359,6 +475,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _allCommands = new List<CommandPaletteItem>
         {
             Item("Dashboard", Cat("nav.home", "Home"), Cat("cmd.cat.nav", "Navigation"), "home dashboard tổng quan", "\uE80F"),
+            Item("GuidedCheck", Cat("nav.guidedCheck", "Guided Check"), Cat("cmd.cat.jobs", "Jobs"), "guided check mua bán sức khỏe kiểm tra nhanh", "\uE9D5", Cat("guidedCheck.subtitle", "All-in-one guided check")),
             Item("WorkflowSelection", Cat("nav.workflow", "Workflow"), Cat("cmd.cat.nav", "Navigation"), "workflow quy trình", "\uE9D5"),
             Item("HardwareHub", Cat("nav.hardware", "Hardware"), Cat("cmd.cat.nav", "Navigation"), "hardware phần cứng hub", "\uE950"),
             Item("DeviceHub", Cat("nav.devices", "Devices"), Cat("cmd.cat.nav", "Navigation"), "devices thiết bị", "\uE772"),
@@ -509,7 +626,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             page = NavigationPages.Connectivity;
         }
         if (CurrentPage == page) return;
-        
+
+        IsReturningToGuidedCheck = false;
         CleanupCurrentView();
         
         if (CurrentPage == NavigationPages.Onboarding)
@@ -526,10 +644,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         CurrentView = GetViewModelForPage(page);
         RememberRecentPage(page);
         
-        // If navigating to QuickTest, save reference
+        // If navigating to QuickTest / GuidedCheck, save reference
         if (page == "QuickTest" && CurrentView is QuickTestWizardViewModel wizard)
         {
             _activeQuickTestWizard = wizard;
+        }
+        else if (page == NavigationPages.GuidedCheck && CurrentView is GuidedCheckViewModel guided)
+        {
+            _activeGuidedCheck = guided;
+            guided.RefreshFromStore();
         }
     }
 
@@ -558,14 +681,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_navigationHistory.Count > 0)
         {
-            CleanupCurrentView();
+            var isSubReturn = IsReturningToGuidedCheck;
+            CleanupCurrentView(isQuickTestSubNavigation: isSubReturn);
             
             var previousPage = _navigationHistory.Pop();
+            if (previousPage == NavigationPages.GuidedCheck)
+                IsReturningToGuidedCheck = false;
             CurrentPage = previousPage;
             CurrentView = GetViewModelForPage(previousPage);
             if (previousPage == NavigationPages.QuickTest && CurrentView is QuickTestWizardViewModel wizard)
             {
                 _activeQuickTestWizard = wizard;
+            }
+            else if (previousPage == NavigationPages.GuidedCheck && CurrentView is GuidedCheckViewModel guided)
+            {
+                _activeGuidedCheck = guided;
+                guided.RefreshFromStore();
             }
             CanGoBack = _navigationHistory.Count > 0;
         }
@@ -574,11 +705,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void GoHome()
     {
+        IsReturningToGuidedCheck = false;
         CleanupCurrentView();
 
         _activeQuickTestWizard?.StopTestCommand.Execute(null);
         _quickTestNav?.EndQuickTestMode();
         _activeQuickTestWizard = null;
+        _activeGuidedCheck?.Deactivate();
+        _activeGuidedCheck = null;
 
         _navigationHistory.Clear();
         CurrentPage = NavigationPages.Dashboard;
@@ -652,6 +786,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             checkoutVm.Deactivate();
         }
+        else if (!isQuickTestSubNavigation && CurrentView is GuidedCheckViewModel guidedVm)
+        {
+            guidedVm.Deactivate();
+        }
 
         if (!isQuickTestSubNavigation)
         {
@@ -722,6 +860,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             "Compare" => _serviceProvider?.GetService<CompareViewModel>(),
             "Onboarding" => _serviceProvider?.GetService<OnboardingViewModel>(),
             "QuickTest" => _activeQuickTestWizard ?? _serviceProvider?.GetService<QuickTestWizardViewModel>(),
+            "GuidedCheck" => _activeGuidedCheck ?? _serviceProvider?.GetService<GuidedCheckViewModel>(),
             "ShopCheckout" => _serviceProvider?.GetService<ShopCheckoutViewModel>(),
             _ => _serviceProvider?.GetService<DashboardViewModel>()
         };

@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.0.0 (2026-12-09)
+
+- **Simple & Pro Mode (`ShellUiModeToggle`)**: Added `AppSettings.UiMode` (`Auto`: Simple 4-tab mode on standard Windows, full 22-tool Pro mode automatically on WinPE) with a 1-click mode toggle pill on the top shell bar, `Settings` toggle, and persona sync in `Onboarding`.
+- **Unified Guided Check (`GuidedCheckViewModel` / `GuidedCheckView`)**: Merged automatic diagnostics (`ShopCheckoutService`) with optional 6-item peripheral checks (`Display`, `Keyboard`, `Touchpad`, `Speaker`, `Microphone`, `Camera`) and a zero dead-end return bar when launching peripheral tools, producing a Traffic-Light Verdict (`Green` / `Yellow` / `Red`), plain-language buyer recommendations, and 1-click PDF/HTML export.
+- **Intent-First Dashboard**: Streamlined `DashboardView` to 1 single hero CTA + 3 intent cards (*Buy / Sell Used Laptop*, *Check My Laptop Health*, *Individual Tools (Technician)*) while preserving live test progress and author attribution.
+- **Report Traffic-Light Banner & 1-Click Retest**: Added a Traffic-Light summary banner with top 3 attention highlights at the top of `ReportView` plus a direct `Retest` button on any `Failed` or `Warning` row.
+- **Battery & Charger Diagnostic Reliability**: Unified abnormal battery detection (`0% on AC` / `< 6.0V`, bypassing misleading `99%` EEPROM health) across `BatteryTest`, `QuickTest`, `ShopCheckout`, `GuidedCheck`, `Dashboard`, and `HardwareAdvisory`, and added `CallNtPowerInformation(SystemBatteryState)` + accurate `0 W` AC-bypass battery-fault diagnosis in `ChargerTest`.
+
 ## v4.1.0 (2026-12-09)
 
 - **Clean UI**: Streamlined `DashboardView` by removing duplicate Shop Checkout / Quick Test CTAs and excessive promotional marketing copy while keeping Shop Checkout, Quick Test, Full Hardware Scan, Guided Workflows, and a live `TestResultsStore` summary indicator; converted `WorkflowSelectionView` from 4 tall stacked cards to a responsive 2×2 `UniformGrid` so all 4 cards remain completely visible on `1280×720`; and trimmed redundant shortcut hints & banner chrome in `MainWindow`.

@@ -314,8 +314,12 @@ public partial class HardwareViewModel : ObservableObject
     /// <summary>
     /// Kiểm tra xem ổ cứng có phải là ổ trong (internal) hay không
     /// </summary>
-    private static bool IsInternalDrive(StorageInfo storage)
+    internal static bool IsInternalDrive(StorageInfo storage)
     {
+        // USB BusType (7) catches UASP/SCSI external enclosures cleanly even when InterfaceType reports SCSI
+        if (storage.BusType == 7)
+            return false;
+
         var interfaceType = storage.InterfaceType?.ToLower() ?? "";
         var model = storage.Model?.ToLower() ?? "";
         var mediaType = storage.MediaType?.ToLower() ?? "";

@@ -74,10 +74,10 @@
                 <TextBlock Text="{DynamicResource Report.EmptyDesc}" Style="{DynamicResource EmptyStateDescription}"/>
                 <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Style="{DynamicResource PrimaryButton}" MinHeight="44" Padding="18,10" Margin="5"
-                            Command="{Binding StartShopCheckoutCommand}"
-                            Content="{DynamicResource History.EmptyStartCheckout}"
-                            AutomationProperties.Name="{DynamicResource History.EmptyStartCheckout}"
-                            AutomationProperties.AutomationId="ReportEmptyStartCheckoutButton"/>
+                            Command="{Binding StartGuidedCheckCommand}"
+                            Content="{DynamicResource Report.EmptyStartGuided}"
+                            AutomationProperties.Name="{DynamicResource Report.EmptyStartGuided}"
+                            AutomationProperties.AutomationId="ReportEmptyStartGuidedButton"/>
                     <Button Style="{DynamicResource SecondaryButton}" MinHeight="44" Padding="18,10" Margin="5"
                             Command="{Binding StartQuickTestCommand}"
                             Content="{DynamicResource History.EmptyStartQuick}"
@@ -87,9 +87,60 @@
             </StackPanel>
         </Border>
 
+        <StackPanel Grid.Row="1" Margin="0,0,0,8"
+                    Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibilityConverter}}">
+            <!-- Plain-language Traffic-Light Verdict Banner -->
+            <Border Margin="0,0,0,8" CornerRadius="10" Padding="12,10" BorderThickness="1"
+                    AutomationProperties.AutomationId="ReportTrafficLightBanner">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsTrafficGreen}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsTrafficRed}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Error}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{Binding TrafficLightTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTrafficGreen}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsTrafficRed}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding TrafficLightDescription}" FontSize="{DynamicResource SmallFontSize}"
+                               Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    <ItemsControl ItemsSource="{Binding AttentionHighlights}" Margin="0,6,0,0"
+                                  Visibility="{Binding AttentionHighlights.Count, Converter={StaticResource CountToVisibilityConverter}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,1,0,0">
+                                    <Run Text="• "/><Run Text="{Binding Mode=OneWay}"/>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
         <!-- Stats Summary - 5 columns with Pass Rate -->
-        <UniformGrid x:Name="ReportStatsGrid" Grid.Row="1" Columns="5" Margin="-4,0,-4,8"
-                     Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibilityConverter}}">
+        <UniformGrid x:Name="ReportStatsGrid" Columns="5" Margin="-4,0,-4,0">
             <!-- Pass Rate Indicator -->
             <Border Background="{DynamicResource CardBackground}" CornerRadius="6" Padding="12,10" Margin="4">
                 <Grid>
@@ -155,6 +206,7 @@
                 </Border>
             </Grid>
         </UniformGrid>
+        </StackPanel>
 
         <!-- Main content: 3 columns wide, results + action rail medium, stacked narrow -->
         <ScrollViewer x:Name="ReportContentScrollViewer" Grid.Row="2"
@@ -203,9 +255,18 @@
                                                 <TextBlock Text="{Binding Details}" ToolTip="{Binding Details}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
 
-                                            <Border x:Name="StatusBadge" Grid.Column="2" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource Surface}">
-                                                <TextBlock x:Name="StatusText" Text="{Binding StatusText}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
-                                            </Border>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="{DynamicResource Report.Retest}"
+                                                        Command="{Binding DataContext.RetestItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{DynamicResource SecondaryButton}"
+                                                        Padding="8,3" MinHeight="26" Margin="0,0,6,0" FontSize="{DynamicResource SmallFontSize}"
+                                                        Visibility="{Binding CanRetest, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        AutomationProperties.Name="{DynamicResource Report.Retest}"/>
+                                                <Border x:Name="StatusBadge" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource Surface}">
+                                                    <TextBlock x:Name="StatusText" Text="{Binding StatusText}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
+                                                </Border>
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
                                     <DataTemplate.Triggers>
@@ -259,9 +320,18 @@
                                                 <TextBlock Text="{Binding Details}" ToolTip="{Binding Details}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
 
-                                            <Border x:Name="StatusBadge" Grid.Column="2" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource Surface}">
-                                                <TextBlock x:Name="StatusText" Text="{Binding StatusText}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
-                                            </Border>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="{DynamicResource Report.Retest}"
+                                                        Command="{Binding DataContext.RetestItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{DynamicResource SecondaryButton}"
+                                                        Padding="8,3" MinHeight="26" Margin="0,0,6,0" FontSize="{DynamicResource SmallFontSize}"
+                                                        Visibility="{Binding CanRetest, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        AutomationProperties.Name="{DynamicResource Report.Retest}"/>
+                                                <Border x:Name="StatusBadge" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource Surface}">
+                                                    <TextBlock x:Name="StatusText" Text="{Binding StatusText}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
+                                                </Border>
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
                                     <DataTemplate.Triggers>

@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
@@ -39,6 +41,11 @@ public partial class BIOSCheckViewModel : ObservableObject
         StatusMessage = "✓ " + L("bios.okStatus");
         Recommendation = "🌟 " + L("bios.okRecommendation");
         HasRecommendation = true;
+        TestResultsStore.Instance.UpdateResult(
+            TestNames.Bios,
+            TestStatus.Passed,
+            L("bios.okStatus"),
+            TestSource.Manual);
     }
 
     public void SetBiosFail()
@@ -48,5 +55,10 @@ public partial class BIOSCheckViewModel : ObservableObject
         StatusMessage = "⚠ " + L("bios.failStatus");
         Recommendation = "🔴 " + L("bios.failRecommendation");
         HasRecommendation = true;
+        TestResultsStore.Instance.UpdateResult(
+            TestNames.Bios,
+            TestStatus.Failed,
+            L("bios.failStatus"),
+            TestSource.Manual);
     }
 }

@@ -1054,21 +1054,27 @@ public class HardwareService : IHardwareService
 
     public async Task<BatteryInfo?> GetBatteryInfoAsync()
     {
-        // Parallel: basic + design + full + cycle (cycle was always 0 before — accuracy fix)
+        // Parallel: basic + design + full + cycle + live voltage/AC telemetry
         var batteryTask = _wmiService.QueryAsync(
-            "SELECT EstimatedChargeRemaining, Status, DesignCapacity, FullChargeCapacity FROM Win32_Battery");
+            "SELECT EstimatedChargeRemaining, Status, BatteryStatus, DesignCapacity, FullChargeCapacity FROM Win32_Battery");
         var designTask = _wmiService.QueryAsync(
             "SELECT DesignedCapacity FROM BatteryStaticData", @"root\WMI");
         var fullTask = _wmiService.QueryAsync(
             "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", @"root\WMI");
         var cycleTask = _wmiService.QueryAsync(
             "SELECT CycleCount FROM BatteryCycleCount", @"root\WMI");
-        await Task.WhenAll(batteryTask, designTask, fullTask, cycleTask);
+        var statusTask = _wmiService.QueryAsync(
+            "SELECT Voltage, PowerOnline, Charging FROM BatteryStatus", @"root\WMI");
+        await Task.WhenAll(batteryTask, designTask, fullTask, cycleTask, statusTask);
 
         var battery = (await batteryTask)?.FirstOrDefault();
         if (battery == null) return null;
 
-        int currentCharge = BatteryTestService.SanitizeWmiInt(battery.GetValueOrDefault("EstimatedChargeRemaining"), maxValid: 100);
+        var rawChargeObj = battery.GetValueOrDefault("EstimatedChargeRemaining");
+        int currentCharge = BatteryTestService.SanitizeWmiInt(rawChargeObj, maxValid: 100);
+        bool hasKnownCharge = rawChargeObj != null &&
+                              int.TryParse(rawChargeObj.ToString(), out var parsedCharge) &&
+                              parsedCharge is >= 0 and <= 100;
         string status = GetValue(battery, "Status") ?? "Unknown";
 
         int designCapacity = 0;
@@ -1087,6 +1093,30 @@ public class HardwareService : IHardwareService
         if (cycleObj != null)
             cycleCount = BatteryTestService.SanitizeWmiCycleCount(cycleObj.GetValueOrDefault("CycleCount"));
 
+        var statusObj = (await statusTask)?.FirstOrDefault();
+        double voltageV = BatteryTestService.SanitizeWmiVoltageV(statusObj?.GetValueOrDefault("Voltage"));
+
+        bool isOnAc = false;
+        if (statusObj?.GetValueOrDefault("PowerOnline") is bool po)
+        {
+            isOnAc = po;
+        }
+        else if (statusObj?.GetValueOrDefault("Charging") is bool ch && ch)
+        {
+            isOnAc = true;
+        }
+        else if (battery.GetValueOrDefault("BatteryStatus") is { } bsRaw &&
+                 int.TryParse(bsRaw.ToString(), out var bsCode) &&
+                 bsCode is 2 or 6 or 7 or 8 or 9)
+        {
+            isOnAc = true;
+        }
+        else if (_wmiService is WindowsWmiService &&
+                 TryGetAcLineStatus(out var acLine))
+        {
+            isOnAc = acLine;
+        }
+
         // Fallback to Win32_Battery values if root/WMI failed
         if (designCapacity == 0)
             designCapacity = BatteryTestService.SanitizeWmiCapacityMWh(battery.GetValueOrDefault("DesignCapacity"));
@@ -1095,6 +1125,9 @@ public class HardwareService : IHardwareService
         // designCapacity == 0 or fullCharge == 0 → unknown health (never invent 100%)
         double health = BatteryHealthMath.ComputePercent(designCapacity, fullCharge);
 
+        bool isAbnormal = (hasKnownCharge && BatteryTestService.IsAbnormalBatteryState(currentCharge, isOnAc, voltageV)) ||
+                          (voltageV > 0 && voltageV < 6.0);
+
         return new BatteryInfo(
             DesignCapacity: designCapacity,
             FullChargeCapacity: fullCharge,
@@ -1102,7 +1135,12 @@ public class HardwareService : IHardwareService
             CycleCount: cycleCount,
             HealthPercent: health,
             Status: status
-        );
+        )
+        {
+            VoltageV = voltageV,
+            IsOnAcPower = isOnAc,
+            IsAbnormal = isAbnormal
+        };
     }
 
     public async Task<HardwareReport> GetFullReportAsync()
@@ -1198,4 +1236,38 @@ public class HardwareService : IHardwareService
         35 => "LPDDR5",
         _ => "Unknown"
     };
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HardwareSystemPowerStatus
+    {
+        public byte ACLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public int BatteryLifeTime;
+        public int BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemPowerStatus(out HardwareSystemPowerStatus lpSystemPowerStatus);
+
+    private static bool TryGetAcLineStatus(out bool isOnAc)
+    {
+        try
+        {
+            if (GetSystemPowerStatus(out var s))
+            {
+                isOnAc = s.ACLineStatus == 1;
+                return true;
+            }
+        }
+        catch
+        {
+            // P/Invoke failure — leave false
+        }
+
+        isOnAc = false;
+        return false;
+    }
 }

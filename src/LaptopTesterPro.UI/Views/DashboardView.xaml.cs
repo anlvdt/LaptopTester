@@ -16,10 +16,16 @@ public partial class DashboardView : UserControl
     {
         if (width <= 0) return;
 
-        var singleRecommendCol = width < 720;
-        RecommendedGrid.Columns = singleRecommendCol ? 1 : 2;
-        LiveSummaryCardButton.Margin = singleRecommendCol ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 8, 0);
-        WorkflowCardButton.Margin = singleRecommendCol ? new Thickness(0) : new Thickness(8, 0, 0, 0);
+        var singleCol = width < 720;
+        IntentGrid.Columns = singleCol ? 1 : 3;
+        IntentBuyUsedButton.Margin = singleCol ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 8, 0);
+        IntentHealthButton.Margin = singleCol ? new Thickness(0, 0, 0, 8) : new Thickness(4, 0, 4, 0);
+        IntentProToolsButton.Margin = singleCol ? new Thickness(0) : new Thickness(8, 0, 0, 0);
+
+        var showSingleRecommend = singleCol || WorkflowCardButton.Visibility != Visibility.Visible;
+        RecommendedGrid.Columns = showSingleRecommend ? 1 : 2;
+        LiveSummaryCardButton.Margin = showSingleRecommend ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 8, 0);
+        WorkflowCardButton.Margin = showSingleRecommend ? new Thickness(0) : new Thickness(8, 0, 0, 0);
 
         var stackHeader = width < 860;
         Grid.SetRow(HeaderActions, stackHeader ? 1 : 0);

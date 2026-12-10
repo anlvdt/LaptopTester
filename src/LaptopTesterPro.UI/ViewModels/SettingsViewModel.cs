@@ -44,6 +44,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private bool _isVietnamese = true;
     [ObservableProperty] private bool _isEnglish = false;
+    [ObservableProperty] private bool _isSimpleMode = true;
+    [ObservableProperty] private bool _isProMode = false;
     [ObservableProperty] private bool _isThemeDark = true;
     [ObservableProperty] private bool _isThemeLight = false;
     [ObservableProperty] private bool _isThemeSystem = false;
@@ -254,6 +256,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             var settings = _settingsService.Settings;
             IsVietnamese = settings.Language == "vi";
             IsEnglish = settings.Language == "en";
+            var simple = AppSettings.ResolveIsSimpleMode(settings.UiMode, _winPe.IsWinPe);
+            IsSimpleMode = simple;
+            IsProMode = !simple;
             var theme = settings.Theme ?? ThemeManager.Dark;
             IsThemeDark = string.Equals(theme, ThemeManager.Dark, StringComparison.OrdinalIgnoreCase);
             IsThemeLight = string.Equals(theme, ThemeManager.Light, StringComparison.OrdinalIgnoreCase);
@@ -452,6 +457,23 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             IsEnglish = true;
         else if (string.Equals(lang, "vi", StringComparison.OrdinalIgnoreCase))
             IsVietnamese = true;
+    }
+
+    [RelayCommand]
+    private void SetUiMode(string? mode)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(mode)) return;
+        var simple = string.Equals(mode, "Simple", StringComparison.OrdinalIgnoreCase);
+        IsSimpleMode = simple;
+        IsProMode = !simple;
+        _settingsService.Settings.UiMode = simple ? "Simple" : "Pro";
+        _settingsService.Save();
+        try
+        {
+            if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
+                mainVm.SetUiMode(simple);
+        }
+        catch { /* ignore */ }
     }
 
     private void ApplyThemeMode(string mode)

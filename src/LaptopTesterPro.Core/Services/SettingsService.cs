@@ -33,6 +33,17 @@ public class AppSettings
     /// <summary>Onboarding persona: shop | buyer | (empty).</summary>
     public string OnboardingPersona { get; set; } = "";
 
+    /// <summary>UI mode: Simple | Pro | (empty = Auto: Simple on Windows, Pro on WinPE).</summary>
+    public string UiMode { get; set; } = "";
+
+    /// <summary>Resolve whether Simple Mode is active given explicit setting + WinPE environment.</summary>
+    public static bool ResolveIsSimpleMode(string? uiMode, bool isWinPe)
+    {
+        if (string.Equals(uiMode, "Pro", StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.Equals(uiMode, "Simple", StringComparison.OrdinalIgnoreCase)) return true;
+        return !isWinPe;
+    }
+
     /// <summary>Recent command-palette destinations (page keys), newest first.</summary>
     public List<string> RecentPages { get; set; } = new();
     
