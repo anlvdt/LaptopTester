@@ -106,8 +106,13 @@ public class EvaluationService : IEvaluationService
         // If no tests were run, score is 0
         result.TotalScore = VerdictBands.WeightedScore(earnedPoints, testedMaxPoints);
         var hasFailedCritical = VerdictBands.HasFailedCritical(testStatuses);
-        result.Verdict = GetVerdict(result.TotalScore, hasFailedCritical, result.HasWarningTests, result.CompletionRate);
-        result.VerdictColor = GetVerdictColor(result.TotalScore, hasFailedCritical, result.CompletionRate);
+        var hasFailedFixableMajor = VerdictBands.HasFailedFixableMajor(testStatuses);
+        // TotalScore stays the raw weighted points; the verdict applies the shared caps
+        // (deal-breaker → Do Not Buy, failed battery → at most Fair).
+        result.Verdict = VerdictBands.GetVerdictKey(
+            result.TotalScore, hasFailedCritical, result.HasWarningTests, result.CompletionRate, hasFailedFixableMajor);
+        result.VerdictColor = VerdictBands.GetColorHex(
+            result.TotalScore, hasFailedCritical, result.CompletionRate, hasFailedFixableMajor);
         
         return result;
     }

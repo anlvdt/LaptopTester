@@ -105,6 +105,8 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
 
     // Property to check if charging (for warning banner and time label)
     // Check using localization keys to avoid hardcoded locale-specific strings
+    private bool _isZeroChargePending;
+
     public bool IsCharging => !IsAbnormalBattery
                            && (ChargingStatus == (_localization?.Get("battery.charging") ?? "Charging")
                                || (ChargingStatus.Contains("Charging", StringComparison.OrdinalIgnoreCase)
@@ -425,6 +427,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             || info.Status.Contains("sạc", StringComparison.OrdinalIgnoreCase);
         var isAbnormal = info.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, infoCharging, Voltage);
         IsAbnormalBattery = isAbnormal;
+        _isZeroChargePending = chargeValid && !isAbnormal && BatteryTestService.IsZeroChargePending(CurrentCharge, infoCharging, Voltage);
 
         if (!healthValid || !capacityValid || VmDetectionService.IsVirtualMachine && !capacityValid)
         {
@@ -494,7 +497,8 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var isAbnormal = IsAbnormalBattery || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
+            // Captured in LoadBatteryInfoAsync: re-reading the clock here could flip pending→abnormal mid-run.
+            var isAbnormal = IsAbnormalBattery;
 
             // Generate Expert Assessment
             if (isAbnormal)
@@ -536,6 +540,13 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             {
                 status = TestStatus.Failed;
                 details = $"{CurrentCharge}% · {Voltage:F2}V · {L("battery.abnormalStatus")}";
+            }
+            else if (_isZeroChargePending)
+            {
+                // Single 0%-on-AC reading: not proof of a dead pack yet — ask for a re-check.
+                status = TestStatus.Warning;
+                details = string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining());
+                StatusMessage = details;
             }
             else
             {

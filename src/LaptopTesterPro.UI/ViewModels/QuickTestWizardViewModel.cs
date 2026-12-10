@@ -606,6 +606,11 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                 ? $"{battery.ChargePercent}% · {battery.VoltageV:F1}V — {L("battery.abnormalStatus")}"
                 : $"{battery.ChargePercent}% — {L("battery.abnormalStatus")}";
         }
+        else if (BatteryTestService.IsZeroChargePending(battery.ChargePercent, _batteryService.IsOnAcPower(), battery.VoltageV))
+        {
+            BatteryStatus = "Warning";
+            BatteryResult = string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining());
+        }
         else if (BatteryHealth < 0) { BatteryStatus = "Warning"; BatteryResult = L("quickTest.battery.unknownHealth"); }
         else if (BatteryHealth >= 80) { BatteryStatus = "Passed"; BatteryResult = $"{L("quickTest.battery.good")} ({BatteryHealth}%)"; }
         else if (BatteryHealth >= 50) { BatteryStatus = "Warning"; BatteryResult = $"{L("quickTest.battery.degraded")} ({BatteryHealth}%)"; }

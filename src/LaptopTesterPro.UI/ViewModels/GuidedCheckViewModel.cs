@@ -56,6 +56,9 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
+    private string ZeroChargePendingText() =>
+        string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining());
+
     private string LOr(string key, string fallback)
     {
         var val = _localization?.Get(key);
@@ -528,6 +531,11 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                             session.Battery.CurrentCharge,
                             session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC");
                     }
+                    else if (session.Battery.IsZeroChargePending)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = ZeroChargePendingText();
+                    }
                     else if (session.Battery.HealthPercent < 0)
                     {
                         m.Outcome = "Warning";
@@ -656,6 +664,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
             {
                 var batStatus = session.Battery.IsAbnormal
                     ? TestStatus.Failed
+                    : session.Battery.IsZeroChargePending ? TestStatus.Warning
                     : session.Battery.HealthPercent < 0 ? TestStatus.Warning
                     : session.Battery.HealthPercent >= 80 ? TestStatus.Passed
                     : session.Battery.HealthPercent >= 60 ? TestStatus.Warning
@@ -664,6 +673,8 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                     ? string.Format(LOr("shopCheckout.detail.batteryAbnormal", "Abnormal: {0}% ({1})"),
                         session.Battery.CurrentCharge,
                         session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC")
+                    : session.Battery.IsZeroChargePending
+                        ? ZeroChargePendingText()
                     : session.Battery.HealthPercent < 0
                         ? LOr("shopCheckout.risk.batteryUnknown", "Battery health unavailable")
                         : string.Format(L("shopCheckout.detail.battery"),
@@ -725,6 +736,8 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                 ? string.Format(LOr("shopCheckout.detail.batteryAbnormal", "Battery faulty: {0}% ({1}) — won't charge"),
                     session.Battery.CurrentCharge,
                     session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC")
+                : session.Battery.IsZeroChargePending
+                    ? ZeroChargePendingText()
                 : session.Battery.HealthPercent < 0
                     ? LOr("shopCheckout.risk.batteryUnknown", "Battery: health unknown")
                     : string.Format(LOr("shopCheckout.detail.battery", "Battery: {0:F0}% health, {1} cycles"),
@@ -746,6 +759,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         var advice = new List<string>();
         bool isCriticalBand = string.Equals(session.VerdictBand, "Critical", StringComparison.OrdinalIgnoreCase);
         bool hasFixableBatteryIssue = session.Battery?.IsAbnormal == true ||
+                                      session.Battery?.IsZeroChargePending == true ||
                                       (session.Battery != null && session.Battery.HealthPercent >= 0 && session.Battery.HealthPercent < 50);
         bool hasCritical = isCriticalBand ||
                            session.AntiFake?.OverallRisk >= SpoofingRisk.High ||
@@ -756,6 +770,8 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
 
         if (session.Battery?.IsAbnormal == true)
             advice.Add(LOr("guidedCheck.advice.batteryAbnormal", "Battery faulty / won't charge (0%) — replaceable part (~500k-1M VND), negotiate a price discount or replacement."));
+        else if (session.Battery?.IsZeroChargePending == true)
+            advice.Add(ZeroChargePendingText());
         else if (session.Battery is { HealthPercent: >= 0 and < 60 })
             advice.Add(string.Format(LOr("guidedCheck.advice.batteryWeak", "Battery heavily worn ({0:F0}%) — expect short unplugged runtime and likely replacement."), session.Battery.HealthPercent));
 

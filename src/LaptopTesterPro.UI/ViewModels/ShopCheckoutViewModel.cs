@@ -532,6 +532,8 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
                     L("shopCheckout.detail.batteryAbnormal"),
                     session.Battery.CurrentCharge,
                     session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC")
+                : session.Battery.IsZeroChargePending
+                    ? string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining())
                 : session.Battery.HealthPercent < 0
                     ? L("shopCheckout.risk.batteryUnknown")
                     : string.Format(L("shopCheckout.detail.battery"), session.Battery.HealthPercent, session.Battery.CycleCount);
@@ -628,7 +630,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
     }
 
     private static TestStatus GetBatteryHealthStatus(BatteryInfo battery) =>
-        battery.IsAbnormal ? TestStatus.Failed : GetBatteryHealthStatus(battery.HealthPercent);
+        battery.IsAbnormal ? TestStatus.Failed
+        : battery.IsZeroChargePending ? TestStatus.Warning
+        : GetBatteryHealthStatus(battery.HealthPercent);
 
     private static TestStatus GetBatteryHealthStatus(double healthPercent)
     {
@@ -1264,6 +1268,11 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             {
                 var volt = session.Battery.VoltageV > 0 ? $", {session.Battery.VoltageV:F1}V" : "";
                 Add("Battery", TestStatus.Failed, $"Faulty battery ({session.Battery.CurrentCharge}%{volt} — won't charge)");
+            }
+            else if (session.Battery.IsZeroChargePending)
+            {
+                Add("Battery", TestStatus.Warning,
+                    $"0% on AC, not charging yet — re-check in {BatteryTestService.ZeroChargeMinutesRemaining()} min before judging");
             }
             else if (session.Battery.HealthPercent < 0)
             {

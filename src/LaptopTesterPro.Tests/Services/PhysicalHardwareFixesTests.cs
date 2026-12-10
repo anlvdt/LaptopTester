@@ -1,3 +1,4 @@
+using LaptopTesterPro.Tests.Helpers;
 using FluentAssertions;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
@@ -218,6 +219,8 @@ public class PhysicalHardwareFixesTests
     [Fact]
     public async Task Battery_AbnormalZeroOnAcOrLowVoltage_TriggersWarningInsteadOfGreenExcellent()
     {
+        // Battery observed stuck at 0% on AC for the full confirmation window (P1-02).
+        using var zeroChargeScope = ZeroChargeTestScope.Confirmed();
         BatteryTestService.IsAbnormalBatteryState(chargePercent: 0, isOnAcPower: true, voltageV: 6.735).Should().BeTrue();
         BatteryTestService.IsAbnormalBatteryState(chargePercent: 50, isOnAcPower: false, voltageV: 5.5).Should().BeTrue();
         BatteryTestService.IsAbnormalBatteryState(chargePercent: 50, isOnAcPower: false, voltageV: 7.4).Should().BeFalse();

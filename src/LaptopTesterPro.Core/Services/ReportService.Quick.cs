@@ -56,7 +56,10 @@ public partial class ReportService
         var results = session.Results;
         var hasFailedCritical = results?.Any(r =>
             string.Equals(EvaluationService.NormalizeStatus(r.Status), "Failed", StringComparison.OrdinalIgnoreCase) &&
-            VerdictBands.IsCriticalTestName(r.TestName)) ?? false;
+            VerdictBands.IsDealBreakerTestName(r.TestName)) ?? false;
+        var hasFailedFixableMajor = results?.Any(r =>
+            string.Equals(EvaluationService.NormalizeStatus(r.Status), "Failed", StringComparison.OrdinalIgnoreCase) &&
+            VerdictBands.IsFixableMajorTestName(r.TestName)) ?? false;
 
         double completionRate = 0;
         if (results is { Count: > 0 })
@@ -67,7 +70,7 @@ public partial class ReportService
             completionRate = (double)testedCount / denominator * 100;
         }
 
-        var color = EvaluationService.GetVerdictColorCore(session.Score, hasFailedCritical, completionRate);
+        var color = VerdictBands.GetColorHex(session.Score, hasFailedCritical, completionRate, hasFailedFixableMajor);
         if (!p.IsBlackAndWhite)
             return color;
 

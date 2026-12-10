@@ -833,6 +833,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             return ($"{charge}% ({_localization.Get("dashboard.batteryFault")})", "Error");
         }
 
+        // 0% on AC, not yet confirmed as stuck: amber, not red.
+        if (BatteryTestService.IsZeroChargePending(charge, isOnAc, battery.VoltageV))
+            return ($"{charge}% ({statusText})", "Warning");
+
         if (battery.HealthPercent > 0)
         {
             var wearPercent = 100 - battery.HealthPercent;

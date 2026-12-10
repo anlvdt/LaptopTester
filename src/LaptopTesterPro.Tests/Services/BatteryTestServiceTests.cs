@@ -1,3 +1,4 @@
+using LaptopTesterPro.Tests.Helpers;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
 using Moq;
@@ -89,11 +90,32 @@ public class BatteryTestServiceTests
     [InlineData(80, false, 7.6, false)]  // Healthy 2-cell 7.6V battery
     [InlineData(50, false, 7.4, false)]  // Healthy 2-cell 7.4V battery
     [InlineData(50, false, 5.5, true)]   // Critically low < 6.0V
-    [InlineData(0, true, 11.4, true)]    // Stuck at 0% on AC
+    [InlineData(0, true, 11.4, false)]   // First 0%-on-AC sample: pending, not yet abnormal
+    [InlineData(0, true, 5.5, true)]     // Low voltage is abnormal immediately
     public void IsAbnormalBatteryState_Supports2CellBatteriesAndFlagsBelow6V(
         int charge, bool onAc, double voltage, bool expectedAbnormal)
     {
+        using var scope = ZeroChargeTestScope.Fresh();
         BatteryTestService.IsAbnormalBatteryState(charge, onAc, voltage).Should().Be(expectedAbnormal);
+    }
+
+    [Fact]
+    public void IsAbnormalBatteryState_ZeroOnAc_AbnormalOnlyAfterConfirmationWindow()
+    {
+        using (ZeroChargeTestScope.Fresh())
+        {
+            BatteryTestService.IsAbnormalBatteryState(0, true, 6.735).Should().BeFalse();
+            BatteryTestService.IsZeroChargePending(0, true, 6.735).Should().BeTrue();
+        }
+
+        using (ZeroChargeTestScope.Confirmed())
+        {
+            BatteryTestService.IsAbnormalBatteryState(0, true, 6.735).Should().BeTrue();
+            BatteryTestService.IsZeroChargePending(0, true, 6.735).Should().BeFalse();
+            // Confirmation only applies to a 0%-on-AC reading.
+            BatteryTestService.IsAbnormalBatteryState(40, true, 7.6).Should().BeFalse();
+            BatteryTestService.IsAbnormalBatteryState(0, false, 7.6).Should().BeFalse();
+        }
     }
 
     [Fact]

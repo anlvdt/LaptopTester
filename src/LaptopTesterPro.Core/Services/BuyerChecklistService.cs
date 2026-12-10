@@ -230,12 +230,15 @@ public class BuyerChecklistService : IBuyerChecklistService
 
         var checklistScore = totalItems > 0 ? (int)Math.Round(100.0 * passCount / totalItems) : 0;
         var completionRate = items.Count > 0 ? (double)totalItems / items.Count * 100 : 0;
+        // Battery is a replaceable part: a failure caps the verdict at Fair instead of "Do Not Buy".
         var hasFailedCritical =
             antiFakeOk == false ||
-            batteryTest?.Status == TestStatus.Failed ||
             storageTest?.Status == TestStatus.Failed ||
             keyboardTest?.Status == TestStatus.Failed ||
-            report.TestResults.Any(r => r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
+            report.TestResults.Any(r => r.Status == TestStatus.Failed && VerdictBands.IsDealBreakerTestName(r.TestName));
+        var hasFailedFixableMajor =
+            batteryTest?.Status == TestStatus.Failed ||
+            report.TestResults.Any(r => r.Status == TestStatus.Failed && VerdictBands.IsFixableMajorTestName(r.TestName));
         var hasWarningTests =
             checklistScore < VerdictBands.GoodMin ||
             passCount < totalItems ||
@@ -247,7 +250,7 @@ public class BuyerChecklistService : IBuyerChecklistService
             PassedCount: passCount,
             TotalCount: totalItems,
             ChecklistScore: checklistScore,
-            Verdict: VerdictBands.GetVerdictKey(checklistScore, hasFailedCritical, hasWarningTests, completionRate)
+            Verdict: VerdictBands.GetVerdictKey(checklistScore, hasFailedCritical, hasWarningTests, completionRate, hasFailedFixableMajor)
         );
     }
 

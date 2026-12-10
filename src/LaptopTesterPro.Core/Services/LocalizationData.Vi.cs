@@ -1209,6 +1209,7 @@ internal static partial class LocalizationData
             ["battery.unknownManufacturer"] = "ℹ️ Không rõ nhà sản xuất pin — có thể là pin thay thế.",
             ["battery.abnormalLowVoltage"] = "⚠️ Cảnh báo pin bất thường: Điện áp quá thấp ({0:F2}V < 6.0V) — pin có thể bị hỏng cell hoặc mạch sạc lỗi.",
             ["battery.abnormalStuckZero"] = "⚠️ Cảnh báo pin lỗi: Pin kẹt 0% dù đang cắm sạc AC — pin bị lỗi/hỏng cell nên sạc không vào.",
+            ["battery.zeroChargePending"] = "Pin đang ở 0% khi cắm sạc và chưa nhận sạc. Pin cạn hoàn toàn có thể đứng 0% vài phút sau khi cắm — hãy giữ nguyên sạc và kiểm tra lại sau {0} phút trước khi kết luận pin hỏng.",
             ["battery.abnormalStatus"] = "Pin bất thường — cần kiểm tra/thay thế",
             ["battery.testResultSummary"] = "Đã xả {0}% pin trong {1}. Công suất tiêu thụ trung bình {2}W. Thời lượng pin ước tính khi sử dụng thực tế: {3}.",
             ["battery.autoConfigDone"] = "Đã tự động: {0}",

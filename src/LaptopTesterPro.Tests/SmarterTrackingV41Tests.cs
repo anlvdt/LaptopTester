@@ -537,6 +537,8 @@ public class SmarterTrackingV41Tests
     [Fact]
     public async Task AbnormalBattery_ZeroPercentOnAcWith99Capacity_IsConsistentAcrossAllModules()
     {
+        // Battery observed stuck at 0% on AC for the full confirmation window (P1-02).
+        using var zeroChargeScope = ZeroChargeTestScope.Confirmed();
         TestResultsStore.Instance.ClearAll();
         try
         {

@@ -263,7 +263,7 @@ public class ShopCheckoutService : IShopCheckoutService
         bool hasCritical = HasCriticalFailure(hardware, antiFake, battery, storage);
         var overall = VerdictBands.ApplyCriticalFloorCap(rawOverall, hasCritical);
         if (!hasCritical && HasFixableMajorWarning(battery, drivers))
-            overall = Math.Min(overall, 74);
+            overall = Math.Min(overall, VerdictBands.FixableMajorScoreCeiling);
         var band = GetVerdictBand(overall, antiFake, battery, storage, hardware);
         var bullets = BuildRiskBullets(drivers, startup, antiFake, battery, maxBullets: 5, storage: storage, isWinPe: isWinPe);
 
@@ -417,7 +417,11 @@ public class ShopCheckoutService : IShopCheckoutService
         if (HasCriticalFailure(hardware, antiFake, battery, storage))
             return "Critical";
 
-        return VerdictBands.GetBand(score);
+        var band = VerdictBands.GetBand(score);
+        // 0% on AC, not yet confirmed (P1-02): never "Healthy" until re-checked.
+        if (battery?.IsZeroChargePending == true && band == "Healthy")
+            return "Fair";
+        return band;
     }
 
     internal static string GetVerdictBrushKey(string band) => VerdictBands.GetBrushKey(band);
@@ -487,6 +491,8 @@ public class ShopCheckoutService : IShopCheckoutService
                 var voltPart = battery.VoltageV > 0 ? $", {battery.VoltageV:F1}V" : "";
                 bullets.Add($"Battery: faulty cell — won't charge ({battery.CurrentCharge}%{voltPart}; replaceable)");
             }
+            else if (battery.IsZeroChargePending)
+                bullets.Add($"Battery: 0% on AC, not charging yet — re-check in {BatteryTestService.ZeroChargeMinutesRemaining()} min before judging");
             else if (battery.HealthPercent >= 0 && battery.HealthPercent < 70)
                 bullets.Add($"Battery: {battery.HealthPercent:F0}% health, {battery.CycleCount} cycles");
             else if (battery.HealthPercent >= 0 && battery.HealthPercent < 85)

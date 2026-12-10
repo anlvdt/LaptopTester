@@ -38,8 +38,9 @@ public partial class ReportService
         var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
         var completionRate = report.TotalTests > 0 ? (double)testedCount / report.TotalTests * 100 : 0;
         var actualPassRate = testedCount > 0 ? (double)report.PassedTests / testedCount * 100 : 0;
+        // Failed battery is a replaceable part: it lands in the Warning band, never "Failed / Do Not Buy".
         var hasFailedCritical = report.TestResults.Any(r =>
-            r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
+            r.Status == TestStatus.Failed && VerdictBands.IsDealBreakerTestName(r.TestName));
         var criticalNotTested = report.TestResults
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(r => VerdictBands.IsCriticalTestName(r.TestName));
@@ -59,8 +60,9 @@ public partial class ReportService
         var testedCount = report.PassedTests + report.FailedTests + report.WarningTests;
         var completionRate = report.TotalTests > 0 ? (double)testedCount / report.TotalTests * 100 : 0;
         var actualPassRate = testedCount > 0 ? (double)report.PassedTests / testedCount * 100 : 0;
+        // Failed battery is a replaceable part: it lands in the Warning band, never "Failed / Do Not Buy".
         var hasFailedCritical = report.TestResults.Any(r =>
-            r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
+            r.Status == TestStatus.Failed && VerdictBands.IsDealBreakerTestName(r.TestName));
         var criticalNotTested = report.TestResults
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(r => VerdictBands.IsCriticalTestName(r.TestName));

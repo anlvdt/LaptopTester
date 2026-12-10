@@ -1177,6 +1177,7 @@ internal static partial class LocalizationData
             ["battery.unknownManufacturer"] = "ℹ️ Battery manufacturer is unknown — may be aftermarket replacement.",
             ["battery.abnormalLowVoltage"] = "⚠️ Abnormal battery warning: Voltage is critically low ({0:F2}V < 6.0V) — cells or charging circuit may be faulty.",
             ["battery.abnormalStuckZero"] = "⚠️ Battery fault warning: Battery stuck at 0% while on AC power — cells have failed so battery won't charge.",
+            ["battery.zeroChargePending"] = "Battery reads 0% on AC and is not taking charge yet. A fully drained battery can stay at 0% for a few minutes after plugging in — keep the charger connected and re-check in {0} min before judging the battery.",
             ["battery.abnormalStatus"] = "Abnormal battery — inspection/replacement needed",
             ["battery.testResultSummary"] = "Drained {0}% battery in {1}. Average power consumption {2}W. Estimated battery runtime under real usage: {3}.",
             ["battery.autoConfigDone"] = "Auto configured: {0}",

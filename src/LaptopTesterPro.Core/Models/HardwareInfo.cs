@@ -74,6 +74,8 @@ public record BatteryInfo(
     public double VoltageV { get; init; }
     public bool IsOnAcPower { get; init; }
     public bool IsAbnormal { get; init; }
+    /// <summary>0% on AC seen once but not yet confirmed as stuck (see <c>ZeroChargeConfirmation</c>).</summary>
+    public bool IsZeroChargePending { get; init; }
 }
 
 public record SystemInfo(

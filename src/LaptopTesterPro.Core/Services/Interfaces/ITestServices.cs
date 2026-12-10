@@ -183,6 +183,8 @@ public record BatteryDetailInfo(
 {
     public bool IsOnAcOrCharging => LaptopTesterPro.Core.Services.BatteryTestService.IsStatusOnAcPower(Status);
     public bool IsAbnormal => LaptopTesterPro.Core.Services.BatteryTestService.IsAbnormalBatteryState(ChargePercent, IsOnAcOrCharging, VoltageV);
+    /// <summary>0% on AC seen but not yet confirmed as stuck; ChargePercent -1 (unknown) never counts.</summary>
+    public bool IsZeroChargePending => LaptopTesterPro.Core.Services.BatteryTestService.IsZeroChargePending(ChargePercent, IsOnAcOrCharging, VoltageV);
 }
 
 // Battery capacity history entry from powercfg /batteryreport

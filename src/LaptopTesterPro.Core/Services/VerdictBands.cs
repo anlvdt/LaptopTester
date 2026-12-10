@@ -31,6 +31,22 @@ public static class VerdictBands
         "Phần Cứng", "Phan Cung", "Anti-Fake", "AntiFake", "Chống Giả"
     };
 
+    /// <summary>
+    /// Critical tests whose failure is a replaceable-part problem (battery), not a deal-breaker.
+    /// They still count as "must test" for completeness, but a failure caps the score at
+    /// <see cref="FixableMajorScoreCeiling"/> (Fair / Yellow) instead of forcing "Do Not Buy".
+    /// Same policy as Shop Checkout and Guided Check.
+    /// </summary>
+    public static readonly HashSet<string> FixableMajorTestIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Battery"
+    };
+
+    private static readonly string[] FixableMajorNameTokens = { "Battery", "Pin" };
+
+    /// <summary>Score ceiling when a fixable major part (battery) failed: Fair band, never Good.</summary>
+    public const int FixableMajorScoreCeiling = 74;
+
     public static bool IsCriticalTestId(string? testId) =>
         !string.IsNullOrEmpty(testId) && CriticalTestIds.Contains(testId);
 
@@ -41,21 +57,51 @@ public static class VerdictBands
         return CriticalNameTokens.Any(t => testName.Contains(t, StringComparison.OrdinalIgnoreCase));
     }
 
+    public static bool IsFixableMajorTestName(string? testName)
+    {
+        if (string.IsNullOrWhiteSpace(testName)) return false;
+        if (FixableMajorTestIds.Contains(testName)) return true;
+        return FixableMajorNameTokens.Any(t => testName.Contains(t, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A failure of this test means "Do Not Buy" (critical and not a replaceable part).</summary>
+    public static bool IsDealBreakerTestName(string? testName) =>
+        IsCriticalTestName(testName) && !IsFixableMajorTestName(testName);
+
+    private static bool IsFailedStatus(string? status) =>
+        string.Equals(EvaluationService.NormalizeStatus(status), "Failed", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when a deal-breaker test (Hardware/Storage/Keyboard/Anti-Fake) failed. Battery is excluded.</summary>
     public static bool HasFailedCritical(IEnumerable<KeyValuePair<string, string>> statuses) =>
-        statuses.Any(kv =>
-            string.Equals(EvaluationService.NormalizeStatus(kv.Value), "Failed", StringComparison.OrdinalIgnoreCase)
-            && IsCriticalTestId(kv.Key));
+        statuses.Any(kv => IsFailedStatus(kv.Value)
+                           && IsCriticalTestId(kv.Key)
+                           && !FixableMajorTestIds.Contains(kv.Key));
+
+    public static bool HasFailedFixableMajor(IEnumerable<KeyValuePair<string, string>> statuses) =>
+        statuses.Any(kv => IsFailedStatus(kv.Value) && FixableMajorTestIds.Contains(kv.Key));
+
+    /// <summary>
+    /// Single score policy: deal-breaker failure caps at 39; fixable-part failure caps at 74.
+    /// </summary>
+    public static int ApplyVerdictCaps(int rawScore, bool hasFailedCritical, bool hasFailedFixableMajor)
+    {
+        var capped = ApplyCriticalFloorCap(rawScore, hasFailedCritical);
+        return hasFailedFixableMajor ? Math.Min(capped, FixableMajorScoreCeiling) : capped;
+    }
 
     public static string GetVerdictKey(
         int score,
         bool hasFailedCritical,
         bool hasWarningTests,
-        double completionRate = 100)
+        double completionRate = 100,
+        bool hasFailedFixableMajor = false)
     {
         if (completionRate < InsufficientCompletionPercent)
             return "evaluation.verdictInsufficientData";
         if (hasFailedCritical)
             return "evaluation.verdictDoNotBuy";
+        if (hasFailedFixableMajor)
+            score = Math.Min(score, FixableMajorScoreCeiling);
         return score switch
         {
             ExcellentScore => "evaluation.verdictExcellent",
@@ -67,10 +113,13 @@ public static class VerdictBands
         };
     }
 
-    public static string GetColorHex(int score, bool hasFailedCritical, double completionRate = 100)
+    public static string GetColorHex(int score, bool hasFailedCritical, double completionRate = 100,
+        bool hasFailedFixableMajor = false)
     {
         if (completionRate < InsufficientCompletionPercent) return ColorInsufficient;
         if (hasFailedCritical) return ColorBad;
+        if (hasFailedFixableMajor)
+            score = Math.Min(score, FixableMajorScoreCeiling);
         return score switch
         {
             >= GoodMin => ColorGood,
