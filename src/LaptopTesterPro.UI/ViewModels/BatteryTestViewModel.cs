@@ -104,10 +104,12 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowSecondaryOriginWarning))]
     private bool _isAbnormalBattery;
 
-    public bool ShowSecondaryOriginWarning => HasBatteryOriginWarning && !IsAbnormalBattery;
+    public bool ShowSecondaryOriginWarning => HasBatteryOriginWarning && !IsAbnormalBattery && !IsZeroChargePending;
 
     // Property to check if charging (for warning banner and time label)
     // Check using localization keys to avoid hardcoded locale-specific strings
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSecondaryOriginWarning))]
     private bool _isZeroChargePending;
 
     public bool IsCharging => !IsAbnormalBattery
@@ -430,7 +432,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             || info.Status.Contains("sạc", StringComparison.OrdinalIgnoreCase);
         var isAbnormal = info.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, infoCharging, Voltage);
         IsAbnormalBattery = isAbnormal;
-        _isZeroChargePending = chargeValid && !isAbnormal && BatteryTestService.IsZeroChargePending(CurrentCharge, infoCharging, Voltage);
+        IsZeroChargePending = chargeValid && !isAbnormal && BatteryTestService.IsZeroChargePending(CurrentCharge, infoCharging, Voltage);
 
         if (!healthValid || !capacityValid || VmDetectionService.IsVirtualMachine && !capacityValid)
         {
@@ -446,6 +448,12 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             HealthStatusKey = "Poor";
             Texts.Set(nameof(HealthStatus), () => L("battery.abnormalStatus"), v => HealthStatus = v);
             Texts.Set(nameof(ChargingStatus), () => L("battery.notCharging"), v => ChargingStatus = v);
+        }
+        else if (IsZeroChargePending)
+        {
+            HealthPercent = rawHealth;
+            HealthStatusKey = "Pending";
+            Texts.Set(nameof(HealthStatus), () => GetHealthStatus(HealthPercent), v => HealthStatus = v);
         }
         else
         {
@@ -476,6 +484,15 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         else
         {
             BatteryOriginWarning = null;
+        }
+    }
+
+    /// <summary>Re-check battery status when navigating back from a temporary 0%-on-AC pending verdict.</summary>
+    public void Activate()
+    {
+        if (IsZeroChargePending && !IsTesting && !IsStressTesting && !IsLoading)
+        {
+            _ = RunBatteryTestAsync();
         }
     }
 
@@ -553,7 +570,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                 status = TestStatus.Failed;
                 details = $"{CurrentCharge}% · {Voltage:F2}V · {L("battery.abnormalStatus")}";
             }
-            else if (_isZeroChargePending)
+            else if (IsZeroChargePending)
             {
                 // Single 0%-on-AC reading: not proof of a dead pack yet — ask for a re-check.
                 status = TestStatus.Warning;

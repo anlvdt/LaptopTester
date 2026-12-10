@@ -1110,7 +1110,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             "Touchpad" => _serviceProvider?.GetService<TouchpadTestViewModel>(),
             "USB" => _serviceProvider?.GetService<USBTestViewModel>(),
             "Storage" => _serviceProvider?.GetService<StorageTestViewModel>(),
-            "Battery" => _serviceProvider?.GetService<BatteryTestViewModel>(),
+            "Battery" => ActivateBattery(_serviceProvider?.GetService<BatteryTestViewModel>()),
             "ChargerTest" => ActivateCharger(_serviceProvider?.GetService<ChargerTestViewModel>()),
             "Benchmark" => _serviceProvider?.GetService<BenchmarkViewModel>(),
             "Report" => _serviceProvider?.GetService<ReportViewModel>(),
@@ -1148,6 +1148,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private static TemperatureViewModel? ActivateTemperature(TemperatureViewModel? vm)
+    {
+        vm?.Activate();
+        return vm;
+    }
+
+    private static BatteryTestViewModel? ActivateBattery(BatteryTestViewModel? vm)
     {
         vm?.Activate();
         return vm;

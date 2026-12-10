@@ -870,7 +870,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         var ramGb = hw.Ram != null ? hw.Ram.TotalCapacity / (1024.0 * 1024 * 1024) : 0;
         var gpu = HardwareService.SelectPrimaryGpu(hw.Gpus)?.Name ?? "—";
         return string.Format(L("shopCheckout.detail.hardware"),
-            hw.System.Manufacturer, hw.System.Model, cpu, ramGb, gpu);
+            hw.System.DisplayName, cpu, ramGb, gpu);
     }
 
     [RelayCommand]

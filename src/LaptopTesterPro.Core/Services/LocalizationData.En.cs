@@ -3074,7 +3074,7 @@ internal static partial class LocalizationData
             ["shopCheckout.band.critical"] = "Critical",
             ["shopCheckout.detail.unavailable"] = "Module data unavailable",
             ["shopCheckout.detail.noBattery"] = "No battery detected",
-            ["shopCheckout.detail.hardware"] = "HW: {0} {1} · CPU {2} · RAM {3:F0} GB · GPU {4}",
+            ["shopCheckout.detail.hardware"] = "HW: {0} · CPU {1} · RAM {2:F0} GB · GPU {3}",
             ["shopCheckout.detail.drivers"] = "Drivers: score {0}, {1}/{2} problem devices",
             ["shopCheckout.detail.startup"] = "Startup: score {0}, {1} medium-risk items",
             ["shopCheckout.detail.antifake"] = "Anti-fake: risk {0}",

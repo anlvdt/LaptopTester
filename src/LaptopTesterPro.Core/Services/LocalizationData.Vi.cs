@@ -3069,7 +3069,7 @@ internal static partial class LocalizationData
             ["shopCheckout.band.critical"] = "Nghiêm trọng",
             ["shopCheckout.detail.unavailable"] = "Không có dữ liệu module",
             ["shopCheckout.detail.noBattery"] = "Không phát hiện pin",
-            ["shopCheckout.detail.hardware"] = "HW: {0} {1} · CPU {2} · RAM {3:F0} GB · GPU {4}",
+            ["shopCheckout.detail.hardware"] = "HW: {0} · CPU {1} · RAM {2:F0} GB · GPU {3}",
             ["shopCheckout.detail.drivers"] = "Driver: điểm {0}, {1}/{2} thiết bị lỗi",
             ["shopCheckout.detail.startup"] = "Startup: điểm {0}, {1} mục rủi ro trung bình",
             ["shopCheckout.detail.antifake"] = "Anti-fake: rủi ro {0}",

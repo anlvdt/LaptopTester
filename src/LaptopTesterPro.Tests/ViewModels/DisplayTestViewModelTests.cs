@@ -80,4 +80,68 @@ public class DisplayTestViewModelTests
         sut.ProvenanceSummary.Should().Contain("display.provenance.vm");
         sut.ResolutionLabel.Should().Be("display.resolution.virtual");
     }
+
+    [Fact]
+    public void SwitchingLanguage_UpdatesEdidProvenanceQualityAndPanelSubtitlesLive()
+    {
+        var displayService = new Mock<IDisplayTestService>();
+        displayService
+            .Setup(service => service.GetAllDisplaysAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new DisplayInfo(
+                    "Panel",
+                    1920,
+                    1080,
+                    60,
+                    32,
+                    true,
+                    new PanelInfo("BOE", "BOE Technology", "0691", "", 2016, 1, ModelName: "BOE0691"))
+            ]);
+
+        var lang = "en";
+        var locMock = new Mock<ILocalizationService>();
+        locMock.SetupGet(l => l.CurrentLanguage).Returns(() => lang);
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string key) => (lang, key) switch
+        {
+            ("en", "display.provenance.identity") => "Panel identified through EDID",
+            ("vi", "display.provenance.identity") => "Đã nhận diện thông số gốc màn hình",
+            ("en", "display.quality.excellent") => "Excellent configuration",
+            ("vi", "display.quality.excellent") => "Cấu hình rất tốt",
+            ("en", "display.quality.good") => "Good configuration",
+            ("vi", "display.quality.good") => "Cấu hình tốt",
+            ("en", "display.quality.average") => "Average configuration",
+            ("vi", "display.quality.average") => "Cấu hình trung bình",
+            ("en", "display.quality.basic") => "Basic",
+            ("vi", "display.quality.basic") => "Cơ bản",
+            ("en", "display.quality.limited") => "Limited",
+            ("vi", "display.quality.limited") => "Hạn chế",
+            ("en", "display.confidence.high") => "high confidence",
+            ("vi", "display.confidence.high") => "độ tin cậy cao",
+            ("en", "display.confidence.medium") => "medium confidence",
+            ("vi", "display.confidence.medium") => "độ tin cậy trung bình",
+            ("en", "display.confidence.low") => "low confidence",
+            ("vi", "display.confidence.low") => "độ tin cậy thấp",
+            ("en", "display.panelWithVendor") => "Panel ({0})",
+            ("vi", "display.panelWithVendor") => "Tấm nền ({0})",
+            _ => key
+        });
+
+        using var sut = new DisplayTestViewModel(
+            displayService.Object,
+            localization: locMock.Object,
+            displaySessionProvider: () => new DisplaySessionContext(false, "", false));
+
+        sut.HasPanelInfo.Should().BeTrue();
+        sut.HasQuality.Should().BeTrue();
+        sut.ProvenanceSummary.Should().Be("Panel identified through EDID");
+        sut.PanelType.Should().Be("Panel (BOE)");
+        var enQuality = sut.QualitySummary;
+
+        lang = "vi";
+        locMock.Raise(l => l.LanguageChanged += null);
+
+        sut.ProvenanceSummary.Should().Be("Đã nhận diện thông số gốc màn hình");
+        sut.QualitySummary.Should().NotBe(enQuality);
+        sut.PanelType.Should().Be("Tấm nền (BOE)");
+    }
 }

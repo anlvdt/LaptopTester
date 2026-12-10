@@ -628,7 +628,14 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         var hasFailedCritical = TestResults.Any(r =>
             r.Status == TestStatus.Failed && IsCriticalResult(r));
         var hasFailedNonBatteryCritical = TestResults.Any(r =>
-            r.Status == TestStatus.Failed && !VerdictBands.IsFixableMajorTestName(r.TestKey) && IsCriticalResult(r));
+            r.Status == TestStatus.Failed
+            && IsCriticalResult(r)
+            && !VerdictBands.IsFixableMajorTestName(r.TestKey)
+            && !VerdictBands.IsFixableMajorTestName(r.TestName));
+        var hasNonFixableFailure = TestResults.Any(r =>
+            r.Status == TestStatus.Failed
+            && !VerdictBands.IsFixableMajorTestName(r.TestKey)
+            && !VerdictBands.IsFixableMajorTestName(r.TestName));
         var criticalNotTested = TestResults
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(IsCriticalResult);
@@ -700,7 +707,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             TrafficLightTitle = L("Report.NoData");
             TrafficLightDescription = L("Report.EmptyDesc");
         }
-        else if (hasFailedCritical || FailedTests > 0)
+        else if (hasFailedNonBatteryCritical || (hasNonFixableFailure && PassRate < VerdictBands.PoorMin))
         {
             TrafficLightLevel = "Red";
             TrafficLightTitle = L("report.verdictRed");
@@ -708,10 +715,10 @@ public partial class ReportViewModel : ObservableObject, IDisposable
                 L("report.verdictSummary"),
                 testedCount, PassedTests, WarningTests, FailedTests);
         }
-        else if (WarningTests > 0 || completionRate < VerdictBands.InsufficientCompletionPercent || criticalNotTested)
+        else if (FailedTests > 0 || WarningTests > 0 || completionRate < VerdictBands.InsufficientCompletionPercent || criticalNotTested)
         {
             TrafficLightLevel = "Yellow";
-            TrafficLightTitle = WarningTests > 0 ? L("report.verdictYellow") : L("report.verdictPartial");
+            TrafficLightTitle = (FailedTests > 0 || WarningTests > 0) ? L("report.verdictYellow") : L("report.verdictPartial");
             TrafficLightDescription = string.Format(
                 L("report.verdictSummary"),
                 testedCount, PassedTests, WarningTests, FailedTests);
