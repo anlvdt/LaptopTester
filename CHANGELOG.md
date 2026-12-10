@@ -1,5 +1,15 @@
 # Changelog
 
+## v5.0.2 (2026-12-10)
+
+- - Fix Light-mode icon contrast on Dashboard checkup intent cards
+- - Refresh Dashboard Storage and Battery strings live on VI/EN language switch
+- - Sync Settings keyboard shortcut labels with current sidebar navigation
+- - Fix double bullets in Anti-Fake, hide empty Class label in Driver Health, and wrap USB speed badges
+- - Prevent Connectivity SpeedTest clicks during initial scan and accept high-throughput link samples
+- - Record quiet-room Microphone captures as Warning instead of false Failed
+- - Stop History Compare from flagging identical statuses with different details as Changed
+
 ## v5.0.1 (2026-12-10)
 
 - **Battery verdict consistency**: A failed battery is now treated as a replaceable part and caps the verdict at Fair (Yellow) across GuidedCheck, Report, History cards, Buyer Checklist, and exports, instead of Do
