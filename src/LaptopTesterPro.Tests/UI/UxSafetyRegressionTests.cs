@@ -91,13 +91,14 @@ public class UxSafetyRegressionTests
     public void Home_KeepsConciseAppIntroduction()
     {
         var dashboard = ReadUi(Path.Combine("Views", "DashboardView.xaml"));
+        var mainWindow = ReadUi(Path.Combine("Views", "MainWindow.xaml"));
 
-        dashboard.Should().Contain("Dashboard.AppTagline");
-        dashboard.Should().Contain("Attribution.DevelopedByGpl");
-        dashboard.Should().Contain("Dashboard.IntroCoverage");
-        dashboard.Should().Contain("Dashboard.IntroReports");
-        dashboard.Should().Contain("Dashboard.IntroPortable");
-        dashboard.Should().Contain("DashboardGitHubButton");
-        dashboard.Should().Contain("DashboardFacebookButton");
+        dashboard.Should().Contain("Nav.Checkup");
+        dashboard.Should().Contain("Dashboard.Subtitle");
+        dashboard.Should().Contain("SystemModel");
+        dashboard.Should().Contain("Dashboard.StartCheckup");
+        dashboard.Should().Contain("DashboardStartGuidedCheckButton");
+        mainWindow.Should().Contain("StatusGitHubLink");
+        mainWindow.Should().Contain("StatusFacebookLink");
     }
 }

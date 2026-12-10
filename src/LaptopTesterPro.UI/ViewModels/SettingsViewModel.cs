@@ -119,6 +119,21 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>When true, sends anonymous hashed installation/session counts.</summary>
     [ObservableProperty] private bool _enableAnonymousUsageMetrics = true;
 
+    /// <summary>When true, proportionally scales workspace UI to fit any window size.</summary>
+    [ObservableProperty] private bool _autoFitWindow = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StarButtonText))]
+    private bool _hasStarredRepo;
+
+    [ObservableProperty] private string _starStatusText = "";
+    [ObservableProperty] private bool _hasCommunityStats;
+    [ObservableProperty] private string _communityStatsDisplay = "";
+
+    public string StarButtonText => HasStarredRepo
+        ? (_localization.Get("sidebar.starred") is var s && s != "sidebar.starred" ? s : "Starred ★")
+        : (_localization.Get("sidebar.starGitHub") is var g && g != "sidebar.starGitHub" ? g : "Star on GitHub");
+
     // Manual update check
     [ObservableProperty] private bool _isCheckingUpdate;
     [ObservableProperty] private string _updateCheckStatus = "";
@@ -149,10 +164,31 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _pathResolver = pathResolver ?? AppDataPathResolver.Current;
         _winPe = winPe ?? WinPeEnvironment.Current;
         _localization.LanguageChanged += OnLanguageChanged;
+        _settingsService.SettingsChanged += OnExternalSettingsChanged;
         if (_historyService != null)
             _historyService.HistoryChanged += OnHistoryChanged;
         LoadSettings();
         UpdateLabels();
+    }
+
+    private void OnExternalSettingsChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || _isLoadingSettings) return;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed && !_isLoadingSettings) LoadSettings();
+            });
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            LoadSettings();
+        }
     }
 
     private void OnLanguageChanged()
@@ -282,6 +318,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             MaskSensitiveData = settings.MaskSensitiveData;
             ShowPageUsageHints = settings.ShowPageUsageHints;
             EnableAnonymousUsageMetrics = settings.EnableAnonymousUsageMetrics;
+            AutoFitWindow = settings.AutoFitWindow;
+            HasStarredRepo = settings.HasStarredRepo;
+            UpdateCommunityStatsDisplay();
             UpdateAiConfigStatus();
         }
         finally
@@ -380,6 +419,24 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         LastTestDisplay = string.IsNullOrEmpty(LastTestDate)
             ? string.Format(_localization.Get("settings.lastTest"), _localization.Get("common.noData"))
             : string.Format(_localization.Get("settings.lastTest"), LastTestDate);
+        UpdateCommunityStatsDisplay();
+        OnPropertyChanged(nameof(StarButtonText));
+    }
+
+    private void UpdateCommunityStatsDisplay()
+    {
+        var s = _settingsService.Settings;
+        if (s.CachedCommunityTests <= 0 && s.CachedCommunityMachines <= 0)
+        {
+            HasCommunityStats = false;
+            CommunityStatsDisplay = "";
+            return;
+        }
+        HasCommunityStats = true;
+        var fmt = _localization.Get("settings.communityStatsFormat");
+        if (string.IsNullOrEmpty(fmt) || fmt == "settings.communityStatsFormat")
+            fmt = "{0} tests · {1} laptops inspected";
+        CommunityStatsDisplay = string.Format(fmt, s.CachedCommunityTests.ToString("N0"), s.CachedCommunityMachines.ToString("N0"));
     }
 
     partial void OnIsVietnameseChanged(bool value)
@@ -568,6 +625,39 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (_isLoadingSettings) return;
         _settingsService.Settings.EnableAnonymousUsageMetrics = value;
         _settingsService.Save();
+    }
+
+    partial void OnAutoFitWindowChanged(bool value)
+    {
+        if (_isLoadingSettings) return;
+        _settingsService.Settings.AutoFitWindow = value;
+        _settingsService.Save();
+    }
+
+    [RelayCommand]
+    private async Task StarOnGitHubAsync()
+    {
+        if (_disposed) return;
+        try
+        {
+            var svc = System.Windows.Application.Current != null
+                ? App.Services?.GetService<IGitHubStarService>()
+                : null;
+            svc ??= new GitHubStarService(_settingsService);
+            var res = await svc.StarRepositoryAsync();
+            if (_disposed) return;
+            if (res.Success)
+                HasStarredRepo = true;
+            var msg = _localization.Get(res.MessageKey);
+            StarStatusText = (!string.IsNullOrEmpty(msg) && msg != res.MessageKey)
+                ? msg
+                : (res.StarredDirectly ? "Starred on GitHub!" : "Opened GitHub!");
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Settings] StarOnGitHub failed");
+            StarStatusText = _localization.Get("star.failed");
+        }
     }
 
     private void ApplyProviderUi()
@@ -792,6 +882,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _localization.LanguageChanged -= OnLanguageChanged;
+        _settingsService.SettingsChanged -= OnExternalSettingsChanged;
         if (_historyService != null)
             _historyService.HistoryChanged -= OnHistoryChanged;
         GC.SuppressFinalize(this);

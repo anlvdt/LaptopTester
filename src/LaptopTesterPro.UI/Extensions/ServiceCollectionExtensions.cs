@@ -122,6 +122,7 @@ internal static class ServiceCollectionExtensions
             sp.GetService<IAppDataPathResolver>(),
             sp.GetService<IWinPeEnvironment>()));
         services.AddSingleton<IFeedbackService, FeedbackService>();
+        services.AddSingleton<IGitHubStarService>(sp => new GitHubStarService(sp.GetService<ISettingsService>()));
         services.AddSingleton<ITestHistoryService>(sp => new TestHistoryService(
             sp.GetService<IUsageMetricsService>(),
             sp.GetService<IAppDataPathResolver>()));

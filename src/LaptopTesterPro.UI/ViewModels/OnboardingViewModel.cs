@@ -38,6 +38,12 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isBuyerPersona;
 
+    [ObservableProperty]
+    private bool _hasCommunityMetrics;
+
+    [ObservableProperty]
+    private string _communityTrustText = "";
+
     public OnboardingViewModel(ISettingsService settingsService, ILocalizationService localization)
     {
         _settingsService = settingsService;
@@ -46,6 +52,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         SelectedPersona = settingsService.Settings.OnboardingPersona ?? "";
         IsShopPersona = SelectedPersona == "shop";
         IsBuyerPersona = SelectedPersona == "buyer";
+        UpdateCommunityTrustText();
         UpdateNavigation();
     }
 
@@ -69,7 +76,24 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     private void UpdateLabels()
     {
         if (_disposed) return;
+        UpdateCommunityTrustText();
         UpdateNavigation();
+    }
+
+    private void UpdateCommunityTrustText()
+    {
+        var s = _settingsService.Settings;
+        if (s.CachedCommunityTests <= 0 && s.CachedCommunityMachines <= 0)
+        {
+            HasCommunityMetrics = false;
+            CommunityTrustText = "";
+            return;
+        }
+        HasCommunityMetrics = true;
+        var fmt = _localization.Get("dashboard.communityTrustBadge");
+        if (string.IsNullOrEmpty(fmt) || fmt == "dashboard.communityTrustBadge")
+            fmt = "Community: {0} tests on {1} laptops";
+        CommunityTrustText = string.Format(fmt, s.CachedCommunityTests.ToString("N0"), s.CachedCommunityMachines.ToString("N0"));
     }
 
     private string GetLocalizedString(string key)

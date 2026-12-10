@@ -207,11 +207,7 @@ public class CleanUiV41Tests
             "DashboardStartGuidedCheckButton",
             "DashboardIntentBuyUsedButton",
             "DashboardIntentHealthButton",
-            "DashboardIntentProToolsButton",
-            "DashboardLiveSummaryButton",
-            "DashboardRecommendWorkflowButton",
-            "DashboardGitHubButton",
-            "DashboardFacebookButton"
+            "DashboardIntentFullButton"
         });
 
         var buttons = doc.Descendants(WpfNs + "Button").ToList();
@@ -222,6 +218,9 @@ public class CleanUiV41Tests
         raw.Should().NotContain("Dashboard.Advantages");
         raw.Should().NotContain("Dashboard.AppDesc");
         raw.Should().NotContain("Dashboard.Tip");
+        raw.Should().NotContain("DashboardIntentProToolsButton");
+        raw.Should().NotContain("DashboardLiveSummaryButton");
+        raw.Should().NotContain("DashboardRecommendWorkflowButton");
     }
 
     [Fact]
@@ -274,10 +273,9 @@ public class CleanUiV41Tests
         {
             "MainWindow",
             "ShellBackButton",
+            "ShellSidebar",
             "MainNavHome",
-            "MainNavWorkflow",
             "MainNavHardware",
-            "MainNavDevices",
             "MainNavReport",
             "MainNavHistory",
             "ShellCommandPalette",
@@ -285,12 +283,14 @@ public class CleanUiV41Tests
             "ShellMinimize",
             "ShellMaximize",
             "ShellClose",
-            "PageUsageDismissButton",
-            "ShellBreadcrumb",
             "StatusAttributionChip",
             "StatusGitHubLink",
             "StatusFacebookLink",
-            "StatusCommandPaletteButton",
+            "GuidedCheckReturnBar",
+            "GuidedCheckReturnButton",
+            "GuidedPeripheralSkipButton",
+            "GuidedPeripheralFailButton",
+            "GuidedPeripheralPassButton",
             "CommandPaletteOverlay",
             "CommandPaletteSearchBox",
             "CommandPaletteCloseButton",

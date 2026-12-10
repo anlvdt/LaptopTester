@@ -20,6 +20,13 @@ public enum GuidedCheckPreset
     FullInspection
 }
 
+public enum GuidedPeripheralStatus
+{
+    Passed,
+    Failed,
+    Skipped
+}
+
 /// <summary>
 /// Unified Guided Check Wizard (v5.0):
 /// 1. Choose scenario preset (Buy Used / Health Check / Full Inspection)
@@ -42,6 +49,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
     private ShopCheckoutSession? _session;
     private string? _lastExportPath;
+    private int _activePeripheralIndex = -1;
     private volatile bool _isDeactivated;
     private bool _isPublishingToStore;
     private bool _disposed;
@@ -63,6 +71,12 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StepIndicator))]
+    [NotifyPropertyChangedFor(nameof(CurrentStage))]
+    [NotifyPropertyChangedFor(nameof(IsStage1Active))]
+    [NotifyPropertyChangedFor(nameof(IsStage1Done))]
+    [NotifyPropertyChangedFor(nameof(IsStage2Active))]
+    [NotifyPropertyChangedFor(nameof(IsStage2Done))]
+    [NotifyPropertyChangedFor(nameof(IsStage3Active))]
     [NotifyPropertyChangedFor(nameof(IsPresetStep))]
     [NotifyPropertyChangedFor(nameof(IsAutoScanStep))]
     [NotifyPropertyChangedFor(nameof(IsPeripheralStep))]
@@ -83,7 +97,16 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     public bool IsAutoScanStep => CurrentStep == 2;
     public bool IsPeripheralStep => CurrentStep == 3;
     public bool IsVerdictStep => CurrentStep == 4;
-    public string StepIndicator => $"{CurrentStep}/4";
+    public int CurrentStage => CurrentStep <= 2 ? 1 : CurrentStep == 3 ? 2 : 3;
+    public bool IsStage1Active => CurrentStage == 1;
+    public bool IsStage1Done => CurrentStage > 1;
+    public bool IsStage2Active => CurrentStage == 2;
+    public bool IsStage2Done => CurrentStage > 2;
+    public bool IsStage3Active => CurrentStage == 3;
+    public string StepIndicator => $"{CurrentStage}/3";
+
+    [ObservableProperty] private string _activePeripheralLabel = "";
+    [ObservableProperty] private string _activePeripheralHint = "";
 
     [ObservableProperty] private string _note = "";
     [ObservableProperty] private bool _isRunning;
@@ -127,7 +150,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _hasExportPath;
     [ObservableProperty] private string _exportMessage = "";
 
-    public ObservableCollection<ShopCheckoutModuleItem> Modules { get; } = new();
+    public ObservableCollection<GuidedModuleItem> Modules { get; } = new();
     public ObservableCollection<GuidedPeripheralItem> PeripheralItems { get; } = new();
     public ObservableCollection<string> PlainAdviceItems { get; } = new();
 
@@ -169,6 +192,8 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
             if (_disposed || _isDeactivated) return;
             RefreshModuleTitles();
             RefreshPeripheralLabels();
+            if (_activePeripheralIndex >= 0 && _activePeripheralIndex < PeripheralItems.Count)
+                SetActivePeripheralInfo(_activePeripheralIndex, PeripheralItems[_activePeripheralIndex]);
             if (HasSession)
             {
                 BuildPlainSummaryAndVerdict();
@@ -201,13 +226,14 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     private void InitializeModules()
     {
         Modules.Clear();
-        Modules.Add(new ShopCheckoutModuleItem("hardware", LOr("guidedCheck.mod.hardware", "Hardware & Specs")));
-        Modules.Add(new ShopCheckoutModuleItem("antifake", LOr("guidedCheck.mod.antifake", "Genuine Hardware Check")));
-        Modules.Add(new ShopCheckoutModuleItem("battery", LOr("guidedCheck.mod.battery", "Battery Health")));
-        Modules.Add(new ShopCheckoutModuleItem("storage", LOr("guidedCheck.mod.storage", "SSD/HDD Health")));
-        Modules.Add(new ShopCheckoutModuleItem("drivers", LOr("guidedCheck.mod.drivers", "System Drivers")));
-        Modules.Add(new ShopCheckoutModuleItem("startup", LOr("guidedCheck.mod.startup", "Background Startup Apps")));
-        Modules.Add(new ShopCheckoutModuleItem("score", LOr("guidedCheck.mod.score", "Evaluating Verdict")));
+        Modules.Add(new GuidedModuleItem("hardware", LOr("guidedCheck.mod.hardware", "Hardware & Specs")));
+        Modules.Add(new GuidedModuleItem("antifake", LOr("guidedCheck.mod.antifake", "Genuine Hardware Check")));
+        Modules.Add(new GuidedModuleItem("battery", LOr("guidedCheck.mod.battery", "Battery Health")));
+        Modules.Add(new GuidedModuleItem("storage", LOr("guidedCheck.mod.storage", "SSD/HDD Health")));
+        Modules.Add(new GuidedModuleItem("drivers", LOr("guidedCheck.mod.drivers", "System Drivers")));
+        Modules.Add(new GuidedModuleItem("startup", LOr("guidedCheck.mod.startup", "Background Startup Apps")));
+        Modules.Add(new GuidedModuleItem("score", LOr("guidedCheck.mod.score", "Evaluating Verdict")));
+        RefreshModuleTitles();
     }
 
     private void RefreshModuleTitles()
@@ -225,6 +251,17 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                 "score" => LOr("guidedCheck.mod.score", "Evaluating Verdict"),
                 _ => m.Title
             };
+            m.Description = m.Key switch
+            {
+                "hardware" => LOr("guidedCheck.prog.hardware", "Checking CPU, RAM and graphics"),
+                "antifake" => LOr("guidedCheck.prog.antifake", "Verifying genuine components"),
+                "battery" => LOr("guidedCheck.prog.battery", "Inspecting battery wear and cells"),
+                "storage" => LOr("guidedCheck.prog.storage", "Reading SSD/HDD health"),
+                "drivers" => LOr("guidedCheck.prog.drivers", "Checking Windows drivers"),
+                "startup" => LOr("guidedCheck.prog.startup", "Scanning background startup apps"),
+                "score" => LOr("guidedCheck.prog.score", "Preparing overall verdict"),
+                _ => m.Description
+            };
             m.NotifyStatusText(L);
         }
     }
@@ -234,7 +271,9 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         foreach (var m in Modules)
         {
             m.Status = "Pending";
+            m.Outcome = "Pending";
             m.Message = "";
+            m.ReasonText = "";
             m.NotifyStatusText(L);
         }
         ProgressPercent = 0;
@@ -421,7 +460,9 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                 {
                     var isDone = p.Message.StartsWith("Done", StringComparison.OrdinalIgnoreCase);
                     m.Status = isDone ? "Done" : "Running";
+                    m.Outcome = isDone ? "Passed" : "Running";
                     m.Message = p.Message;
+                    m.ReasonText = isDone ? "" : m.Description;
                     m.NotifyStatusText(L);
                 }
             }
@@ -438,18 +479,122 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         HasSession = true;
         ProgressPercent = 100;
 
-        foreach (var m in Modules)
-        {
-            if (m.Status is "Running" or "Pending")
-                m.Status = "Done";
-            m.NotifyStatusText(L);
-        }
-
         PublishAutoResultsToStore(session);
+        ApplyModuleOutcomes(session);
         RefreshFromStore();
         BuildPlainSummaryAndVerdict();
 
         CurrentStep = SelectedPreset == GuidedCheckPreset.HealthCheck ? 4 : 3;
+    }
+
+    private void ApplyModuleOutcomes(ShopCheckoutSession session)
+    {
+        foreach (var m in Modules)
+        {
+            m.Status = "Done";
+            switch (m.Key)
+            {
+                case "hardware":
+                    m.Outcome = session.Hardware != null ? "Passed" : "Warning";
+                    m.ReasonText = FormatHardwareDetail(session);
+                    break;
+                case "antifake":
+                    if (session.AntiFake == null)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = LOr("shopCheckout.detail.unavailable", "Data unavailable");
+                    }
+                    else
+                    {
+                        m.Outcome = session.AntiFake.OverallRisk switch
+                        {
+                            SpoofingRisk.None or SpoofingRisk.Low => "Passed",
+                            SpoofingRisk.Medium => "Warning",
+                            _ => "Failed"
+                        };
+                        m.ReasonText = string.Format(L("shopCheckout.detail.antifake"), LocalizeRisk(session.AntiFake.OverallRisk));
+                    }
+                    break;
+                case "battery":
+                    if (session.Battery == null)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = LOr("shopCheckout.detail.noBattery", "No battery");
+                    }
+                    else if (session.Battery.IsAbnormal)
+                    {
+                        m.Outcome = "Failed";
+                        m.ReasonText = string.Format(LOr("shopCheckout.detail.batteryAbnormal", "Abnormal: {0}% ({1})"),
+                            session.Battery.CurrentCharge,
+                            session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC");
+                    }
+                    else if (session.Battery.HealthPercent < 0)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = LOr("shopCheckout.risk.batteryUnknown", "Battery health unavailable");
+                    }
+                    else
+                    {
+                        m.Outcome = session.Battery.HealthPercent >= 80 ? "Passed"
+                            : session.Battery.HealthPercent >= 60 ? "Warning" : "Failed";
+                        m.ReasonText = string.Format(L("shopCheckout.detail.battery"),
+                            session.Battery.HealthPercent, session.Battery.CycleCount);
+                    }
+                    break;
+                case "storage":
+                    if (session.Storage == null)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = LOr("shopCheckout.detail.unavailable", "Data unavailable");
+                    }
+                    else if (VerdictBands.IsStorageUnavailableStatus(session.Storage.Status, session.Storage.HealthPercent))
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = string.Format(LOr("shopCheckout.risk.storageUnavailable", "Storage ({0}): SMART unavailable"), session.Storage.DriveLetter);
+                    }
+                    else
+                    {
+                        m.Outcome = session.Storage.HealthPercent >= 80 ? "Passed"
+                            : session.Storage.HealthPercent >= 50 ? "Warning" : "Failed";
+                        m.ReasonText = string.Format(L("shopCheckout.detail.storage"),
+                            session.Storage.DriveLetter, session.Storage.HealthPercent, session.Storage.Status);
+                    }
+                    break;
+                case "drivers":
+                    if (session.Drivers == null)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = LOr("shopCheckout.detail.unavailable", "Data unavailable");
+                    }
+                    else
+                    {
+                        m.Outcome = session.Drivers.ProblemDeviceCount == 0 ? "Passed"
+                            : session.Drivers.ProblemDeviceCount <= 2 ? "Warning" : "Failed";
+                        m.ReasonText = string.Format(L("shopCheckout.detail.drivers"),
+                            session.Drivers.HealthScore, session.Drivers.ProblemDeviceCount, session.Drivers.TotalDevicesScanned);
+                    }
+                    break;
+                case "startup":
+                    if (session.Startup == null)
+                    {
+                        m.Outcome = "Warning";
+                        m.ReasonText = LOr("shopCheckout.detail.unavailable", "Data unavailable");
+                    }
+                    else
+                    {
+                        m.Outcome = session.Startup.MediumRiskCount == 0 ? "Passed" : "Warning";
+                        m.ReasonText = string.Format(L("shopCheckout.detail.startup"),
+                            session.Startup.HealthScore, session.Startup.MediumRiskCount);
+                    }
+                    break;
+                case "score":
+                    m.Outcome = session.VerdictBand == "Critical" ? "Failed"
+                        : session.VerdictBand is "Fair" or "Poor" ? "Warning" : "Passed";
+                    m.ReasonText = $"{session.OverallScore}/100";
+                    break;
+            }
+            m.NotifyStatusText(L);
+        }
     }
 
     private void PublishAutoResultsToStore(ShopCheckoutSession session)
@@ -577,7 +722,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         DetailBattery = session.Battery == null
             ? LOr("shopCheckout.detail.noBattery", "No battery detected")
             : session.Battery.IsAbnormal
-                ? string.Format(LOr("shopCheckout.detail.batteryAbnormal", "Abnormal: {0}% ({1}) — not charging"),
+                ? string.Format(LOr("shopCheckout.detail.batteryAbnormal", "Battery faulty: {0}% ({1}) — won't charge"),
                     session.Battery.CurrentCharge,
                     session.Battery.VoltageV > 0 ? $"{session.Battery.VoltageV:F1}V" : "AC")
                 : session.Battery.HealthPercent < 0
@@ -599,16 +744,18 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                 session.Drivers.HealthScore, session.Drivers.ProblemDeviceCount, session.Drivers.TotalDevicesScanned);
 
         var advice = new List<string>();
-        bool hasCritical = session.VerdictBand == "Critical" ||
-                           session.Battery?.IsAbnormal == true ||
+        bool isCriticalBand = string.Equals(session.VerdictBand, "Critical", StringComparison.OrdinalIgnoreCase);
+        bool hasFixableBatteryIssue = session.Battery?.IsAbnormal == true ||
+                                      (session.Battery != null && session.Battery.HealthPercent >= 0 && session.Battery.HealthPercent < 50);
+        bool hasCritical = isCriticalBand ||
                            session.AntiFake?.OverallRisk >= SpoofingRisk.High ||
-                           (session.Battery != null && session.Battery.HealthPercent >= 0 && session.Battery.HealthPercent < 50);
+                           (session.OverallScore < 45 && !hasFixableBatteryIssue);
 
         bool hasPeripheralFailure = PeripheralItems.Any(p => p.Status == TestStatus.Failed);
         bool hasPeripheralWarning = PeripheralItems.Any(p => p.Status == TestStatus.Warning);
 
         if (session.Battery?.IsAbnormal == true)
-            advice.Add(LOr("guidedCheck.advice.batteryAbnormal", "Battery failed (0% / not charging) — ask for battery replacement or price discount before buying."));
+            advice.Add(LOr("guidedCheck.advice.batteryAbnormal", "Battery faulty / won't charge (0%) — replaceable part (~500k-1M VND), negotiate a price discount or replacement."));
         else if (session.Battery is { HealthPercent: >= 0 and < 60 })
             advice.Add(string.Format(LOr("guidedCheck.advice.batteryWeak", "Battery heavily worn ({0:F0}%) — expect short unplugged runtime and likely replacement."), session.Battery.HealthPercent));
 
@@ -619,7 +766,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
             advice.Add(string.Format(LOr("guidedCheck.advice.storageLow", "Drive {0} durability is down to {1}% — back up data and consider replacement."), session.Storage.DriveLetter, session.Storage.HealthPercent));
 
         if (session.Drivers is { ProblemDeviceCount: > 0 })
-            advice.Add(string.Format(LOr("guidedCheck.advice.driverIssues", "{0} hardware driver error(s) found — update or reinstall drivers and retest."), session.Drivers.ProblemDeviceCount));
+            advice.Add(string.Format(LOr("guidedCheck.advice.driverIssues", "{0} device(s) have driver warnings (e.g. Code 28) — usually fixed free via Windows Update, not a hardware failure."), session.Drivers.ProblemDeviceCount));
 
         foreach (var p in PeripheralItems.Where(p => p.Status == TestStatus.Failed))
             advice.Add(string.Format(LOr("guidedCheck.advice.peripheralFailed", "{0} reported an issue — inspect hardware physically or ask for a repair."), p.Title));
@@ -643,11 +790,11 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
             VerdictTitle = LOr("guidedCheck.verdict.redTitle", "Attention Required — Do Not Buy As-Is");
             VerdictSubtitle = LOr("guidedCheck.verdict.redDesc", "Critical fault found. Review the checklist below and request a fix or discount.");
         }
-        else if (session.VerdictBand is "Fair" or "Poor" || hasPeripheralWarning || session.Drivers is { ProblemDeviceCount: > 0 })
+        else if (hasFixableBatteryIssue || session.VerdictBand is "Fair" or "Poor" || hasPeripheralWarning || session.Drivers is { ProblemDeviceCount: > 0 })
         {
             VerdictLevel = "Yellow";
-            VerdictTitle = LOr("guidedCheck.verdict.yellowTitle", "Fair Condition — Minor Warnings");
-            VerdictSubtitle = LOr("guidedCheck.verdict.yellowDesc", "Core hardware works, with minor wear or warnings worth negotiating.");
+            VerdictTitle = LOr("guidedCheck.verdict.yellowTitle", "WORTH CONSIDERING — Fixable Issues Found");
+            VerdictSubtitle = LOr("guidedCheck.verdict.yellowDesc", "Core hardware works well; minor wear or software/replaceable warnings found to negotiate or fix.");
         }
         else
         {
@@ -663,10 +810,72 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void StartSequentialPeripherals()
+    {
+        if (_disposed || PeripheralItems.Count == 0) return;
+        _activePeripheralIndex = 0;
+        var first = PeripheralItems[0];
+        SetActivePeripheralInfo(0, first);
+        ResolveMainViewModel()?.OpenPeripheralTestFromGuidedCheck(this, first.PageName);
+    }
+
+    [RelayCommand]
     private void OpenPeripheralTest(GuidedPeripheralItem? item)
     {
         if (item == null || _disposed) return;
+        var idx = PeripheralItems.IndexOf(item);
+        if (idx < 0) idx = 0;
+        _activePeripheralIndex = idx;
+        SetActivePeripheralInfo(idx, item);
         ResolveMainViewModel()?.OpenPeripheralTestFromGuidedCheck(this, item.PageName);
+    }
+
+    public string? CompleteActivePeripheralAndAdvance(GuidedPeripheralStatus status)
+    {
+        if (_disposed || PeripheralItems.Count == 0)
+            return null;
+
+        var idx = (_activePeripheralIndex >= 0 && _activePeripheralIndex < PeripheralItems.Count)
+            ? _activePeripheralIndex
+            : 0;
+        var current = PeripheralItems[idx];
+
+        var (testStatus, note) = status switch
+        {
+            GuidedPeripheralStatus.Passed => (TestStatus.Passed, LOr("guidedCheck.quickPassNote", "Confirmed OK by user")),
+            GuidedPeripheralStatus.Failed => (TestStatus.Failed, LOr("guidedCheck.quickFailNote", "Issue reported by user")),
+            _ => (TestStatus.Skipped, LOr("quicktest.skipped", "Skipped"))
+        };
+
+        TestResultsStore.Instance.UpdateResult(
+            current.TestNameKey,
+            testStatus,
+            note,
+            TestSource.Workflow);
+        RefreshFromStore();
+
+        var nextIdx = idx + 1;
+        if (nextIdx < PeripheralItems.Count)
+        {
+            _activePeripheralIndex = nextIdx;
+            var next = PeripheralItems[nextIdx];
+            SetActivePeripheralInfo(nextIdx, next);
+            return next.PageName;
+        }
+
+        _activePeripheralIndex = -1;
+        ActivePeripheralLabel = "";
+        ActivePeripheralHint = "";
+        RefreshFromStore();
+        BuildPlainSummaryAndVerdict();
+        CurrentStep = 4;
+        return null;
+    }
+
+    private void SetActivePeripheralInfo(int index, GuidedPeripheralItem item)
+    {
+        ActivePeripheralLabel = $"{index + 1}/{PeripheralItems.Count} · {item.Title}";
+        ActivePeripheralHint = item.Instruction;
     }
 
     [RelayCommand]
@@ -744,6 +953,9 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         _lastExportPath = null;
         HasExportPath = false;
         ExportMessage = "";
+        _activePeripheralIndex = -1;
+        ActivePeripheralLabel = "";
+        ActivePeripheralHint = "";
         OverallScore = 0;
         VerdictTitle = "";
         VerdictSubtitle = "";
@@ -986,6 +1198,50 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         TestResultsStore.Instance.ResultsChanged -= OnResultsStoreChanged;
         GC.SuppressFinalize(this);
     }
+}
+
+public sealed partial class GuidedModuleItem : ObservableObject
+{
+    public string Key { get; }
+
+    [ObservableProperty] private string _title = "";
+    [ObservableProperty] private string _description = "";
+    [ObservableProperty] private string _status = "Pending"; // Pending, Running, Done, Error
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRunning))]
+    [NotifyPropertyChangedFor(nameof(IsPassed))]
+    [NotifyPropertyChangedFor(nameof(IsWarning))]
+    [NotifyPropertyChangedFor(nameof(IsFailed))]
+    private string _outcome = "Pending"; // Pending, Running, Passed, Warning, Failed
+    [ObservableProperty] private string _message = "";
+    [ObservableProperty] private string _reasonText = "";
+    [ObservableProperty] private string _statusText = "";
+
+    public bool IsRunning => string.Equals(Outcome, "Running", StringComparison.Ordinal);
+    public bool IsPassed => string.Equals(Outcome, "Passed", StringComparison.Ordinal);
+    public bool IsWarning => string.Equals(Outcome, "Warning", StringComparison.Ordinal);
+    public bool IsFailed => string.Equals(Outcome, "Failed", StringComparison.Ordinal);
+
+    public GuidedModuleItem(string key, string title)
+    {
+        Key = key;
+        _title = title;
+        _statusText = "Pending";
+    }
+
+    public void NotifyStatusText(Func<string, string> localize)
+    {
+        StatusText = Outcome switch
+        {
+            "Running" => localize("shopCheckout.moduleStatus.running"),
+            "Passed" => $"✓ {localize("guidedCheck.btnQuickOk")}",
+            "Warning" => $"⚠ {localize("status.warning")}",
+            "Failed" => $"✗ {localize("guidedCheck.btnQuickFail")}",
+            _ => localize("shopCheckout.moduleStatus.pending")
+        };
+    }
+
+    public override string ToString() => $"{Title}: {StatusText}";
 }
 
 public sealed partial class GuidedPeripheralItem : ObservableObject

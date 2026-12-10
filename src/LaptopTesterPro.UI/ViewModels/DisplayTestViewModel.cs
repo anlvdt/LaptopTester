@@ -259,9 +259,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                     {
                         HasPanelInfo = true;
                         PanelManufacturer = BuildPanelSummary(primary.Panel);
-                        PanelType = string.Equals(primary.Panel.PanelType, "Unknown", StringComparison.OrdinalIgnoreCase)
-                            ? (_localization?.Get("display.unknownPanel") ?? "Unknown")
-                            : primary.Panel.PanelType;
+                        PanelType = ResolveDisplayPanelLabel(primary.Panel, L("display.unknownPanel"));
                         PanelWarning = primary.PanelWarning ?? "";
                     }
                 }
@@ -279,6 +277,35 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     {
         _disposed = true;
         GC.SuppressFinalize(this);
+    }
+
+    internal static string ResolveDisplayPanelLabel(PanelInfo? panel, string unknownFallback)
+    {
+        if (panel == null) return unknownFallback;
+        if (!string.IsNullOrWhiteSpace(panel.PanelType) &&
+            !string.Equals(panel.PanelType, "Unknown", StringComparison.OrdinalIgnoreCase))
+            return panel.PanelType.Trim();
+
+        if (!string.IsNullOrWhiteSpace(panel.ManufacturerName))
+            return $"LCD ({ShortenPanelVendor(panel.ManufacturerName)})";
+
+        return unknownFallback;
+    }
+
+    internal static string ShortenPanelVendor(string? manufacturer)
+    {
+        if (string.IsNullOrWhiteSpace(manufacturer)) return "";
+        var m = manufacturer.Trim();
+        if (m.Contains("BOE", StringComparison.OrdinalIgnoreCase)) return "BOE";
+        if (m.Contains("LG", StringComparison.OrdinalIgnoreCase)) return "LG";
+        if (m.Contains("AUO", StringComparison.OrdinalIgnoreCase) || m.Contains("AU Optronics", StringComparison.OrdinalIgnoreCase)) return "AUO";
+        if (m.Contains("Samsung", StringComparison.OrdinalIgnoreCase)) return "Samsung";
+        if (m.Contains("Innolux", StringComparison.OrdinalIgnoreCase) || m.Contains("Chi Mei", StringComparison.OrdinalIgnoreCase)) return "Innolux";
+        if (m.Contains("Sharp", StringComparison.OrdinalIgnoreCase)) return "Sharp";
+        if (m.Contains("CSOT", StringComparison.OrdinalIgnoreCase) || m.Contains("TCL", StringComparison.OrdinalIgnoreCase)) return "CSOT";
+        if (m.Contains("IVO", StringComparison.OrdinalIgnoreCase)) return "IVO";
+        if (m.Contains("Panasonic", StringComparison.OrdinalIgnoreCase)) return "Panasonic";
+        return m.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? m;
     }
 
     private string BuildPanelSummary(PanelInfo panel)

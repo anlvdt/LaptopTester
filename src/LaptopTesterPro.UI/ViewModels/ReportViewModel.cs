@@ -129,6 +129,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
     private string _trafficLightDescription = "";
 
     public ObservableCollection<string> AttentionHighlights { get; } = new();
+    public ObservableCollection<TestResultDisplay> AttentionItems { get; } = new();
 
     /// <summary>
     /// Selected source filter for report generation
@@ -555,6 +556,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         TestResults.Clear();
         HardwareResults.Clear();
         DeviceResults.Clear();
+        AttentionHighlights.Clear();
+        AttentionItems.Clear();
 
         // Hardware tests - use canonical TestNames.* keys to match TestResultsStore
         var hwTests = new[]
@@ -624,16 +627,24 @@ public partial class ReportViewModel : ObservableObject, IDisposable
 
         var hasFailedCritical = TestResults.Any(r =>
             r.Status == TestStatus.Failed && IsCriticalResult(r));
+        var hasFailedNonBatteryCritical = TestResults.Any(r =>
+            r.Status == TestStatus.Failed && r.TestKey != TestNames.Battery && IsCriticalResult(r));
         var criticalNotTested = TestResults
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(IsCriticalResult);
 
         // === UNIFIED EVALUATION LOGIC (VerdictBands) ===
-        if (hasFailedCritical)
+        if (hasFailedNonBatteryCritical)
         {
             OverallStatus = L("Report.Failed");
             OverallStatusColor = "Error";
             OverallRating = L("Report.DontBuy");
+        }
+        else if (hasFailedCritical)
+        {
+            OverallStatus = L("Report.PassedWithWarning");
+            OverallStatusColor = "Warning";
+            OverallRating = L("Report.ConsiderCarefully");
         }
         else if (testedCount == 0)
         {
@@ -666,12 +677,18 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             OverallRating = L("Report.WorthBuying");
         }
 
-        // === TRAFFIC-LIGHT SUMMARY + TOP 3 ATTENTION HIGHLIGHTS ===
+        // === TRAFFIC-LIGHT SUMMARY + PINNED ATTENTION ITEMS ===
         AttentionHighlights.Clear();
-        foreach (var item in TestResults
-                     .Where(r => r.Status is TestStatus.Failed or TestStatus.Warning)
-                     .OrderByDescending(r => r.Status == TestStatus.Failed)
-                     .Take(3))
+        AttentionItems.Clear();
+        var attentionList = TestResults
+            .Where(r => r.Status is TestStatus.Failed or TestStatus.Warning)
+            .OrderByDescending(r => r.Status == TestStatus.Failed)
+            .ToList();
+        foreach (var item in attentionList)
+        {
+            AttentionItems.Add(item);
+        }
+        foreach (var item in attentionList.Take(3))
         {
             var detail = string.IsNullOrWhiteSpace(item.Details) ? item.StatusText : item.Details;
             AttentionHighlights.Add($"{item.TestName}: {detail}");
@@ -737,8 +754,23 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         if (_hardwareService != null)
         {
             var systemInfo = await _hardwareService.GetSystemInfoAsync();
-            DeviceName = systemInfo.Manufacturer;
-            DeviceModel = systemInfo.Model;
+            var mfg = systemInfo.Manufacturer?.Trim() ?? "";
+            var mdl = systemInfo.Model?.Trim() ?? "";
+            DeviceName = mfg;
+            if (!string.IsNullOrEmpty(mfg) && !string.IsNullOrEmpty(mdl) &&
+                mdl.StartsWith(mfg, StringComparison.OrdinalIgnoreCase))
+            {
+                DeviceModel = mdl[mfg.Length..].TrimStart(' ', '-', '_');
+                if (string.IsNullOrEmpty(DeviceModel))
+                {
+                    DeviceName = "";
+                    DeviceModel = mdl;
+                }
+            }
+            else
+            {
+                DeviceModel = mdl;
+            }
         }
 
         ReportDate = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
@@ -1134,6 +1166,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         TestResults.Clear();
         HardwareResults.Clear();
         DeviceResults.Clear();
+        AttentionHighlights.Clear();
+        AttentionItems.Clear();
         TotalTests = 0;
         PassedTests = 0;
         FailedTests = 0;
@@ -1324,10 +1358,12 @@ public partial class TestResultDisplay : ObservableObject
 
     public TestStatus Status { get; set; }
     public string Details { get; }
+    public string DiagnosisText => string.IsNullOrWhiteSpace(Details) ? StatusText : Details;
     public string Icon { get; set; } = "\uE9D9";
 
     public string TargetPage => ResolveTargetPage(TestKey);
     public bool CanRetest => Status is TestStatus.Failed or TestStatus.Warning && !string.IsNullOrEmpty(TargetPage);
+    public string RetestActionName => $"{TestName} — {L("Report.Retest")}";
 
     internal static string ResolveTargetPage(string testKey) => testKey switch
     {
@@ -1407,6 +1443,7 @@ public partial class TestResultDisplay : ObservableObject
                 TestName = localized;
         }
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(RetestActionName));
     }
 
     public override string ToString() =>

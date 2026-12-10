@@ -76,21 +76,21 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Background="{DynamicResource WarningSubtle}" Padding="10,8" Margin="0,0,4,0" CornerRadius="6">
-                                    <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="{DynamicResource Charger.Power}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                                        <TextBlock Text="{Binding CurrentWattageText}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Warning}" HorizontalAlignment="Center"/>
+                                <Border Grid.Column="0" Style="{DynamicResource KpiCard}" Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" Margin="0,0,4,0">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Charger.Power}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding CurrentWattageText}" Style="{DynamicResource KpiHeroValue}" Foreground="{DynamicResource Warning}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Border>
-                                <Border Grid.Column="1" Background="{DynamicResource InfoSubtle}" Padding="10,8" Margin="4,0,0,0" CornerRadius="6">
-                                    <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="{DynamicResource Charger.Voltage}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                                        <TextBlock Text="{Binding CurrentVoltageText}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center"/>
+                                <Border Grid.Column="1" Style="{DynamicResource KpiCard}" Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" Margin="4,0,0,0">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Charger.Voltage}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding CurrentVoltageText}" Style="{DynamicResource KpiHeroValue}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
-                            <Border Background="{DynamicResource Surface}" Padding="8" CornerRadius="6">
-                                <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}">
+                            <Border Background="{DynamicResource Surface}" Padding="8,6" CornerRadius="6">
+                                <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" TextAlignment="Center">
                                     <Run Text="{DynamicResource Charger.Battery}"/><Run Text=" "/><Run Text="{Binding BatteryStatusText}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                 </TextBlock>
                             </Border>
@@ -114,12 +114,12 @@
                             </Grid.RowDefinitions>
 
                             <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
-                                <TextBlock Text="{DynamicResource Charger.AvgPower}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}"/>
-                                <TextBlock Text="{Binding AvgWattageText}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}"/>
+                                <TextBlock Text="{DynamicResource Charger.AvgPower}" Style="{DynamicResource KpiLabelText}"/>
+                                <TextBlock Text="{Binding AvgWattageText}" Style="{DynamicResource KpiValueText}"/>
                             </StackPanel>
                             <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,8">
-                                <TextBlock Text="{DynamicResource Charger.MaxPower}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}"/>
-                                <TextBlock Text="{Binding MaxWattageText}" FontWeight="SemiBold" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource BodyFontSize}"/>
+                                <TextBlock Text="{DynamicResource Charger.MaxPower}" Style="{DynamicResource KpiLabelText}"/>
+                                <TextBlock Text="{Binding MaxWattageText}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Warning}"/>
                             </StackPanel>
 
                             <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,8">
@@ -167,11 +167,11 @@
                         </StackPanel>
 
                         <!-- Formula -->
-                        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="{DynamicResource Charger.Formula}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                                <TextBlock Text="{DynamicResource Charger.FormulaText}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{DynamicResource Charger.FormulaExample}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                <TextBlock Text="{DynamicResource Charger.Formula}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource Charger.FormulaText}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource Charger.FormulaExample}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" Margin="0,2,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
                             </StackPanel>
                         </Border>
 

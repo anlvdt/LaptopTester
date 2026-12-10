@@ -12,6 +12,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -19,35 +20,98 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="microphone"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
+            <StackPanel Margin="0,0,10,0">
                 <TextBlock AutomationProperties.Name="{DynamicResource Microphone.Title}" AutomationProperties.AutomationId="MicrophoneTitle" Text="{DynamicResource Microphone.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Microphone.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button AutomationProperties.Name="{DynamicResource Microphone.Record}" AutomationProperties.AutomationId="MicStartButton" Content="{DynamicResource Microphone.Record}" Command="{Binding StartRecordingCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,8,0"
-                       IsEnabled="{Binding IsRecording, Converter={StaticResource InverseBoolConverter}}"/>
-                <Button AutomationProperties.Name="{DynamicResource Microphone.Stop}" AutomationProperties.AutomationId="MicStopButton" Content="{DynamicResource Microphone.Stop}" Command="{Binding StopRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
-                       IsEnabled="{Binding IsRecording}"/>
-                <Button AutomationProperties.Name="{DynamicResource Microphone.Playback}" AutomationProperties.AutomationId="MicPlayButton" Content="{DynamicResource Microphone.Playback}" Command="{Binding PlayRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
-                       IsEnabled="{Binding HasRecording}"/>
-                <Button AutomationProperties.Name="{DynamicResource Microphone.Clear}" AutomationProperties.AutomationId="MicClearButton" Content="{DynamicResource Microphone.Clear}" Command="{Binding ClearRecordingCommand}" Style="{DynamicResource SecondaryButton}"
-                       IsEnabled="{Binding HasRecording}"/>
-            </StackPanel>
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Record}" AutomationProperties.AutomationId="MicStartButton" Content="{DynamicResource Microphone.Record}" Command="{Binding StartRecordingCommand}" Style="{DynamicResource SuccessButton}" Margin="0,0,8,4"
+                        IsEnabled="{Binding IsRecording, Converter={StaticResource InverseBoolConverter}}"/>
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Stop}" AutomationProperties.AutomationId="MicStopButton" Content="{DynamicResource Microphone.Stop}" Command="{Binding StopRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,4"
+                        IsEnabled="{Binding IsRecording}"/>
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Playback}" AutomationProperties.AutomationId="MicPlayButton" Content="{DynamicResource Microphone.Playback}" Command="{Binding PlayRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,4"
+                        IsEnabled="{Binding HasRecording}"/>
+                <Button AutomationProperties.Name="{DynamicResource Microphone.Clear}" AutomationProperties.AutomationId="MicClearButton" Content="{DynamicResource Microphone.Clear}" Command="{Binding ClearRecordingCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,4"
+                        IsEnabled="{Binding HasRecording}"/>
+            </WrapPanel>
         </Grid>
 
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="280"/>
-                <ColumnDefinition Width="*" MinWidth="200" MaxWidth="360"/>
-            </Grid.ColumnDefinitions>
+        <!-- Key Mic KPI Strip -->
+        <UniformGrid Grid.Row="2" Margin="-4,0,-4,8">
+            <UniformGrid.Style>
+                <Style TargetType="UniformGrid">
+                    <Setter Property="Columns" Value="2"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                            <Setter Property="Columns" Value="4"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </UniformGrid.Style>
 
-            <!-- Main Recording Area — waveform fills remaining height on large screens -->
-            <Border Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,14,0">
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Microphone.PeakLabel}" Style="{DynamicResource KpiLabelText}" ToolTip="{DynamicResource Microphone.Peak.Tip}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding PeakLevel, StringFormat={}{0:P0}}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Microphone.DurationLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
+                        <Run Text="{Binding RecordingDuration, StringFormat={}{0:F1}, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding MaxRecordingDuration, Mode=OneWay}"/><Run Text="s" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Audio.SampleRateLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding SampleRate}" Style="{DynamicResource KpiValueText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Audio.ChannelsLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Channels}" Style="{DynamicResource KpiValueText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Main Content - Auto-Reflow 2 Columns -> 1 Column (< 980px) -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Main Recording Area -->
+            <Border>
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                        <Setter Property="Margin" Value="0,0,0,10"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="0,0,12,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid Margin="{DynamicResource PageRootMargin}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -56,9 +120,9 @@
                     </Grid.RowDefinitions>
 
                     <!-- Header with mic icon and name -->
-                    <StackPanel Grid.Row="0" HorizontalAlignment="Stretch" Margin="16,8,16,12">
-                        <Border Background="{DynamicResource InfoSubtle}" CornerRadius="40" Width="64" Height="64" Margin="0,0,0,12" HorizontalAlignment="Center">
-                            <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Row="0" HorizontalAlignment="Stretch" Margin="8,4,8,10">
+                        <Border Background="{DynamicResource InfoSubtle}" CornerRadius="28" Width="52" Height="52" Margin="0,0,0,8" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="{Binding MicrophoneName, FallbackValue={StaticResource Microphone.SearchingDevice}}"
                                    FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
@@ -68,59 +132,54 @@
                                    Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="None"/>
                     </StackPanel>
 
-                    <!-- Audio Waveform Visualizer (grows with window) -->
-                    <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}" Margin="16,0" Padding="0" MinHeight="120">
+                    <!-- Audio Waveform Visualizer -->
+                    <Border Grid.Row="1" Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Margin="8,0" Padding="4" MinHeight="120">
                         <controls:AudioWaveformControl Level="{Binding InputLevel}"
                                                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
                     </Border>
 
-                    <!-- Recording info and level meter -->
-                    <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,16,0,8">
-                        <!-- Level Meter (compact) -->
-                        <Border Background="{DynamicResource Surface}" Padding="16,12" Width="360" MaxWidth="360" HorizontalAlignment="Center" CornerRadius="8" Margin="0,0,0,12">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{DynamicResource Microphone.Level}" Style="{DynamicResource SmallText}"/>
-                                    <TextBlock Grid.Column="1" Margin="16,0,0,0" HorizontalAlignment="Right" Style="{DynamicResource SmallText}" Foreground="{DynamicResource Success}"
-                                               ToolTip="{DynamicResource Microphone.Peak.Tip}">
-                                        <Run Text="{DynamicResource Microphone.Peak}"/><Run Text=" "/><Run Text="{Binding PeakLevel, StringFormat={}{0:P0}}" FontWeight="SemiBold"/>
-                                    </TextBlock>
-                                </Grid>
-                                <ProgressBar Value="{Binding InputLevel}" Maximum="1" Height="16" Foreground="{DynamicResource Success}" Background="{DynamicResource BorderBrush}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Recording duration -->
-                        <TextBlock HorizontalAlignment="Center" Style="{DynamicResource CardDescription}">
-                            <Run Text="{DynamicResource Microphone.RecordingTime}"/>
-                            <Run Text="{Binding RecordingDuration, StringFormat={}{0:F1}, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
-                            <Run Text="/"/>
-                            <Run Text="{Binding MaxRecordingDuration, Mode=OneWay}"/>
-                            <Run Text=" "/><Run Text="{DynamicResource Microphone.Seconds}"/>
-                        </TextBlock>
-                    </StackPanel>
+                    <!-- Level Meter -->
+                    <Border Grid.Row="2" Background="{DynamicResource Surface}" Padding="14,10" MaxWidth="420" HorizontalAlignment="Stretch" CornerRadius="8" Margin="8,12,8,4">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Microphone.Level}" Style="{DynamicResource SmallText}"/>
+                                <TextBlock Grid.Column="1" Margin="16,0,0,0" HorizontalAlignment="Right" Style="{DynamicResource SmallText}" Foreground="{DynamicResource Success}"
+                                           ToolTip="{DynamicResource Microphone.Peak.Tip}">
+                                    <Run Text="{DynamicResource Microphone.Peak}"/><Run Text=" "/><Run Text="{Binding PeakLevel, StringFormat={}{0:P0}}" FontWeight="SemiBold"/>
+                                </TextBlock>
+                            </Grid>
+                            <ProgressBar Value="{Binding InputLevel}" Maximum="1" Height="14" Foreground="{DynamicResource Success}" Background="{DynamicResource BorderBrush}"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
             <!-- Right Panel -->
-            <StackPanel Grid.Column="1">
-                <!-- Microphone Info -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,14">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Microphone.Specs}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Grid.Row" Value="1"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Width" Value="320"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
 
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Microphone.SampleRate}" Style="{DynamicResource SmallText}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding SampleRate}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold"/>
-                        </Grid>
+                <!-- Microphone Info -->
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Microphone.Specs}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,8"/>
 
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
@@ -129,15 +188,6 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Microphone.BitDepth}" Style="{DynamicResource SmallText}"/>
                             <TextBlock Grid.Column="1" Text="{Binding BitDepth}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold"/>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Microphone.Channels}" Style="{DynamicResource SmallText}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Channels}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold"/>
                         </Grid>
 
                         <Grid>
@@ -176,12 +226,12 @@
                 </Border>
 
                 <!-- Instructions Panel -->
-                <Border Style="{DynamicResource Card}">
+                <Border Style="{DynamicResource CardCompact}" Padding="12,10">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Microphone.Instructions}" Style="{DynamicResource CardLabel}" Margin="0,0,0,10"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction1}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction2}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction3}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instructions}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction1}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction2}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction3}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                         <TextBlock Text="{DynamicResource Microphone.Instruction4}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>

@@ -49,75 +49,52 @@
                                   Message="{DynamicResource TestState.LoadingDrivers}"
                                   Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-        <!-- Legend: what yellow bang / codes / score mean -->
-        <Expander Grid.Row="2" Margin="0,0,0,12"
-                  IsExpanded="{DynamicResource HelpLegendExpandedDefault}"
-                  Style="{DynamicResource HelpExpander}"
-                  Background="{DynamicResource InfoSubtle}"
-                  Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-            <Expander.Header>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                               Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="{DynamicResource DriverHealth.LegendTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Expander.Header>
-            <StackPanel Margin="4,4,4,8">
-                <TextBlock Text="{DynamicResource DriverHealth.LegendIntro}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="20" Margin="0,0,0,10"/>
-
-                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="10" Margin="0,0,0,8"
-                        BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource Warning}" Margin="0,0,10,0">
-                            <TextBlock Text="!" FontWeight="Bold" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource TextOnAccent}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="{DynamicResource DriverHealth.LegendYellowTitle}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <TextBlock Text="{DynamicResource DriverHealth.LegendYellow}" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </Grid>
+        <!-- Subtle inline tip + compact ? chip (replaces bulky blue Expander) -->
+        <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                CornerRadius="8" Padding="10,6" Margin="0,0,0,10"
+                Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                           Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource DriverHealth.LegendIntro}" FontSize="{DynamicResource SmallFontSize}"
+                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" BorderThickness="1"
+                        Width="24" Height="24" CornerRadius="12" Margin="10,0,0,0" VerticalAlignment="Center" Cursor="Help"
+                        ToolTipService.InitialShowDelay="100">
+                    <Border.ToolTip>
+                        <ToolTip MaxWidth="380">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendYellowTitle}" FontWeight="Bold" Foreground="{DynamicResource Warning}"/>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendYellow}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendCodeTitle}" FontWeight="Bold"/>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendCode}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendScoreTitle}" FontWeight="Bold"/>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendScore}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource DriverHealth.LegendTip}" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
+                            </StackPanel>
+                        </ToolTip>
+                    </Border.ToolTip>
+                    <TextBlock Text="?" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-
-                <TextBlock Text="{DynamicResource DriverHealth.LegendCodeTitle}" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}" Margin="0,4,0,2"/>
-                <TextBlock Text="{DynamicResource DriverHealth.LegendCode}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,0,0,8"/>
-                <TextBlock Text="{DynamicResource DriverHealth.LegendScoreTitle}" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,0,2"/>
-                <TextBlock Text="{DynamicResource DriverHealth.LegendScore}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,0,0,8"/>
-                <TextBlock Text="{DynamicResource DriverHealth.LegendVerdictTitle}" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,0,2"/>
-                <TextBlock Text="{DynamicResource DriverHealth.LegendVerdict}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,0,0,8"/>
-                <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10">
-                    <TextBlock Text="{DynamicResource DriverHealth.LegendTip}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18"/>
-                </Border>
-            </StackPanel>
-        </Expander>
+            </Grid>
+        </Border>
 
         <!-- Status / Score row -->
-        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,16"
+        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,10"
                 Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Style="{DynamicResource IconBox}" Margin="0,0,14,0">
+                <Border Style="{DynamicResource IconBox}" Margin="0,0,12,0" VerticalAlignment="Center">
                     <TextBlock Text="&#xE950;" Style="{DynamicResource BrandIconGlyph}"/>
                 </Border>
 
@@ -126,30 +103,29 @@
                                FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimary}"
                                TextWrapping="Wrap"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
-                                Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <WrapPanel Margin="0,6,0,0"
+                               Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{DynamicResource DriverHealth.Verdict}" Style="{DynamicResource SmallText}" Margin="0,0,6,0"/>
-                        <TextBlock Text="{Binding Verdict}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}"
+                        <TextBlock Text="{Binding Verdict}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,12,0"
                                    Foreground="{Binding VerdictColor, Converter={StaticResource ResourceKeyToBrush}}"/>
-                        <TextBlock Text="  ·  " Foreground="{DynamicResource TextMuted}"/>
                         <TextBlock Text="{DynamicResource DriverHealth.TotalDevices}" Style="{DynamicResource SmallText}" Margin="0,0,4,0"/>
                         <TextBlock Text="{Binding TotalDevices}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,12,0"/>
                         <TextBlock Text="{DynamicResource DriverHealth.Problems}" Style="{DynamicResource SmallText}" Margin="0,0,4,0"/>
                         <TextBlock Text="{Binding ProblemCount}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextSecondary}"/>
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- Health score KPI card -->
+                <Border Grid.Column="2" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="12,0,0,0" MinWidth="100"
+                        Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="{DynamicResource DriverHealth.Score}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding HealthScore}" Style="{DynamicResource KpiHeroValue}"
+                                   Foreground="{Binding HealthScore, Converter={StaticResource HealthToColorConverter}}"
+                                   HorizontalAlignment="Center"/>
                     </StackPanel>
-                </StackPanel>
-
-                <!-- Health score badge (color by score: green / amber / red) -->
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0,8,0"
-                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{DynamicResource DriverHealth.Score}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding HealthScore}" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold"
-                               Foreground="{Binding HealthScore, Converter={StaticResource HealthToColorConverter}}"
-                               HorizontalAlignment="Center"/>
-                </StackPanel>
-
-                <Border Grid.Column="3" Width="8"/>
+                </Border>
             </Grid>
         </Border>
 

@@ -48,85 +48,43 @@
                                   Message="{DynamicResource TestState.LoadingStartup}"
                                   Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-        <!-- Legend: risk levels -->
-        <Expander Grid.Row="2" Margin="0,0,0,12"
-                  IsExpanded="{DynamicResource HelpLegendExpandedDefault}"
-                  Style="{DynamicResource HelpExpander}"
-                  Background="{DynamicResource InfoSubtle}"
-                  Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-            <Expander.Header>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                               Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="{DynamicResource StartupAudit.LegendTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Expander.Header>
-            <StackPanel Margin="4,4,4,8">
-                <TextBlock Text="{DynamicResource StartupAudit.LegendIntro}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="20" Margin="0,0,0,10"/>
-
-                <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="8" Padding="10" Margin="0,0,0,6"
-                        BorderBrush="{DynamicResource Success}" BorderThickness="1">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Success}" Margin="0,0,8,0">
-                                <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="{DynamicResource StartupAudit.LegendLowTitle}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Success}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Text="{DynamicResource StartupAudit.LegendLow}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="36,4,0,0"/>
-                    </StackPanel>
+        <!-- Subtle inline tip + compact ? chip (replaces bulky blue Expander) -->
+        <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                CornerRadius="8" Padding="10,6" Margin="0,0,0,10"
+                Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                           Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource StartupAudit.LegendIntro}" FontSize="{DynamicResource SmallFontSize}"
+                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" BorderThickness="1"
+                        Width="24" Height="24" CornerRadius="12" Margin="10,0,0,0" VerticalAlignment="Center" Cursor="Help"
+                        ToolTipService.InitialShowDelay="100">
+                    <Border.ToolTip>
+                        <ToolTip MaxWidth="380">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendLowTitle}" FontWeight="Bold" Foreground="{DynamicResource Success}"/>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendLow}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendMediumTitle}" FontWeight="Bold" Foreground="{DynamicResource Warning}"/>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendMedium}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendUnknownTitle}" FontWeight="Bold"/>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendUnknown}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource StartupAudit.LegendScore}" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
+                            </StackPanel>
+                        </ToolTip>
+                    </Border.ToolTip>
+                    <TextBlock Text="?" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-
-                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="10" Margin="0,0,0,6"
-                        BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Warning}" Margin="0,0,8,0">
-                                <TextBlock Text="!" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="{DynamicResource StartupAudit.LegendMediumTitle}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Text="{DynamicResource StartupAudit.LegendMedium}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="36,4,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Background="{DynamicResource Surface}" CornerRadius="8" Padding="10" Margin="0,0,0,8"
-                        BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource TextMuted}" Margin="0,0,8,0">
-                                <TextBlock Text="?" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="{DynamicResource StartupAudit.LegendUnknownTitle}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Text="{DynamicResource StartupAudit.LegendUnknown}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="36,4,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Text="{DynamicResource StartupAudit.LegendScoreTitle}" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,0,2"/>
-                <TextBlock Text="{DynamicResource StartupAudit.LegendScore}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,0,0,8"/>
-                <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10">
-                    <TextBlock Text="{DynamicResource StartupAudit.LegendTip}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18"/>
-                </Border>
-            </StackPanel>
-        </Expander>
+            </Grid>
+        </Border>
 
         <!-- Status / Score row -->
-        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,16"
+        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,10"
                 Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -135,7 +93,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Style="{DynamicResource IconBox}" Margin="0,0,14,0">
+                <Border Style="{DynamicResource IconBox}" Margin="0,0,12,0" VerticalAlignment="Center">
                     <TextBlock Text="&#xE7B5;" Style="{DynamicResource BrandIconGlyph}"/>
                 </Border>
 
@@ -160,13 +118,15 @@
                     </WrapPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0,0,0"
-                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{DynamicResource StartupAudit.Score}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding HealthScore}" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold"
-                               Foreground="{Binding HealthScore, Converter={StaticResource HealthToColorConverter}}"
-                               HorizontalAlignment="Center"/>
-                </StackPanel>
+                <Border Grid.Column="2" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="12,0,0,0" MinWidth="100"
+                        Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="{DynamicResource StartupAudit.Score}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding HealthScore}" Style="{DynamicResource KpiHeroValue}"
+                                   Foreground="{Binding HealthScore, Converter={StaticResource HealthToColorConverter}}"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
 

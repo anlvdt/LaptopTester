@@ -20,7 +20,7 @@
     <Color x:Key="BorderColor">#D5DDD8</Color>
     <Color x:Key="BorderHoverColor">#B8C4BD</Color>
     <Color x:Key="BorderActiveColor">#8FA396</Color>
-    <Color x:Key="BorderSubtleColor">#E8EEEA</Color>
+    <Color x:Key="BorderSubtleColor">#E0E7E3</Color>
 
     <!-- TEXT -->
     <Color x:Key="TextPrimaryColor">#0F1A14</Color>

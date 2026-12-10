@@ -12,7 +12,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Grid Grid.Row="0" Margin="{DynamicResource SectionGap}">
+        <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -21,63 +21,87 @@
                 <TextBlock Text="{DynamicResource GuidedCheck.Title}" Style="{DynamicResource PageTitle}" Margin="0,0,0,4"/>
                 <TextBlock Text="{DynamicResource GuidedCheck.Subtitle}" Style="{DynamicResource PageSubtitle}" TextWrapping="Wrap"/>
             </StackPanel>
-            <Border Grid.Column="1" Background="{DynamicResource AccentSubtle}" CornerRadius="{StaticResource AppCornerRadius}"
+            <Border Grid.Column="1" Background="{DynamicResource AccentSubtle}" CornerRadius="8"
                     Padding="12,6" VerticalAlignment="Top">
                 <TextBlock Text="{Binding StepIndicator, Mode=OneWay}" FontSize="{DynamicResource PageSubtitleFontSize}"
                            FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
             </Border>
         </Grid>
 
-        <!-- 4-Step Linear Progress Header -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="12"
-                Padding="12,10" Margin="{DynamicResource SectionGap}">
-            <UniformGrid Columns="4">
-                <StackPanel HorizontalAlignment="Center">
-                    <Border Width="32" Height="32" CornerRadius="16" HorizontalAlignment="Center" Margin="0,0,0,4">
+        <!-- Crisp 3-Stage Linear Progress Header -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,10">
+            <UniformGrid Columns="3">
+                <!-- Stage 1: Auto Scan -->
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" Margin="0,0,8,0">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="Background" Value="{DynamicResource Success}"/>
+                                <Setter Property="Background" Value="{DynamicResource Accent}"/>
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="1">
-                                        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+                                    <DataTrigger Binding="{Binding IsStage1Done}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource Success}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock Text="1" FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="1"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStage1Done}" Value="True">
+                                            <Setter Property="Text" Value="✓"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Border>
-                    <TextBlock Text="{DynamicResource GuidedCheck.Step1Label}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
-                </StackPanel>
-                <StackPanel HorizontalAlignment="Center">
-                    <Border Width="32" Height="32" CornerRadius="16" HorizontalAlignment="Center" Margin="0,0,0,4">
+                    <TextBlock Grid.Column="1" Text="{DynamicResource GuidedCheck.Stage1Label}" FontSize="{DynamicResource SmallFontSize}"
+                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
+
+                <!-- Stage 2: Live Peripheral Check -->
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" Margin="0,0,8,0">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{DynamicResource Surface}"/>
                                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                                 <Setter Property="BorderThickness" Value="1.5"/>
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="2">
+                                    <DataTrigger Binding="{Binding IsStage2Active}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource Accent}"/>
                                         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                     </DataTrigger>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="3">
-                                        <Setter Property="Background" Value="{DynamicResource Success}"/>
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="4">
+                                    <DataTrigger Binding="{Binding IsStage2Done}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource Success}"/>
                                         <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock Text="2" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="2"/>
                                     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPresetStep}" Value="False">
+                                        <DataTrigger Binding="{Binding IsStage2Active}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsStage2Done}" Value="True">
+                                            <Setter Property="Text" Value="✓"/>
                                             <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -85,37 +109,36 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Border>
-                    <TextBlock Text="{DynamicResource GuidedCheck.Step2Label}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
-                </StackPanel>
-                <StackPanel HorizontalAlignment="Center">
-                    <Border Width="32" Height="32" CornerRadius="16" HorizontalAlignment="Center" Margin="0,0,0,4">
+                    <TextBlock Grid.Column="1" Text="{DynamicResource GuidedCheck.Stage2Label}" FontSize="{DynamicResource SmallFontSize}"
+                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
+
+                <!-- Stage 3: Verdict & Report -->
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" Margin="0,0,8,0">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{DynamicResource Surface}"/>
                                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                                 <Setter Property="BorderThickness" Value="1.5"/>
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="3">
+                                    <DataTrigger Binding="{Binding IsStage3Active}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource Accent}"/>
                                         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="4">
-                                        <Setter Property="Background" Value="{DynamicResource Success}"/>
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Success}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock Text="3" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="3" FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPeripheralStep}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsVerdictStep}" Value="True">
+                                        <DataTrigger Binding="{Binding IsStage3Active}" Value="True">
                                             <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -123,40 +146,9 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Border>
-                    <TextBlock Text="{DynamicResource GuidedCheck.Step3Label}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
-                </StackPanel>
-                <StackPanel HorizontalAlignment="Center">
-                    <Border Width="32" Height="32" CornerRadius="16" HorizontalAlignment="Center" Margin="0,0,0,4">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="{DynamicResource Surface}"/>
-                                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                                <Setter Property="BorderThickness" Value="1.5"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding CurrentStep}" Value="4">
-                                        <Setter Property="Background" Value="{DynamicResource Accent}"/>
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock Text="4" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsVerdictStep}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Border>
-                    <TextBlock Text="{DynamicResource GuidedCheck.Step4Label}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource GuidedCheck.Stage3Label}" FontSize="{DynamicResource SmallFontSize}"
+                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
             </UniformGrid>
         </Border>
 
@@ -164,14 +156,14 @@
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid>
                 <!-- STEP 1: Choose Scenario -->
-                <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}"
-                        Padding="{DynamicResource CardPadding}"
+                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                        CornerRadius="10" Padding="{DynamicResource CardPadding}"
                         Visibility="{Binding IsPresetStep, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource GuidedCheck.ChoosePreset}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,12"/>
-                        <UniformGrid Columns="3" Margin="0,0,0,16">
+                        <TextBlock Text="{DynamicResource GuidedCheck.ChoosePreset}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,10"/>
+                        <UniformGrid x:Name="PresetGrid" Columns="3" Margin="0,0,0,14">
                             <!-- Buy Used -->
-                            <Button Command="{Binding SelectBuyUsedPresetCommand}" Margin="0,0,8,0" Padding="14" MinHeight="120"
+                            <Button x:Name="PresetBuyUsedButton" Command="{Binding SelectBuyUsedPresetCommand}" Margin="0,0,8,0" Padding="14" MinHeight="116"
                                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                                     AutomationProperties.Name="{DynamicResource GuidedCheck.PresetBuyUsedTitle}"
                                     AutomationProperties.AutomationId="GuidedCheckPresetBuyUsed">
@@ -187,18 +179,24 @@
                                     </Style>
                                 </Button.Style>
                                 <StackPanel IsHitTestVisible="False">
-                                    <Border Background="{DynamicResource Accent}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" Margin="0,0,0,6">
-                                        <TextBlock Text="{DynamicResource Dashboard.IntentRecommendedBadge}" FontSize="{DynamicResource SmallFontSize}"
-                                                   FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}"/>
-                                    </Border>
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <Border Background="{DynamicResource Accent}" CornerRadius="4" Padding="6,2" Margin="0,0,6,0">
+                                            <TextBlock Text="{DynamicResource Dashboard.IntentRecommendedBadge}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                                       FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}"/>
+                                        </Border>
+                                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                            <TextBlock Text="{DynamicResource Dashboard.ModeBuyUsedDuration}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
+                                        </Border>
+                                    </WrapPanel>
                                     <TextBlock Text="{DynamicResource GuidedCheck.PresetBuyUsedTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold"
                                                Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{DynamicResource GuidedCheck.PresetBuyUsedDesc}" FontSize="{DynamicResource SmallFontSize}"
-                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Button>
                             <!-- Health Check -->
-                            <Button Command="{Binding SelectHealthCheckPresetCommand}" Margin="4,0" Padding="14" MinHeight="120"
+                            <Button x:Name="PresetHealthButton" Command="{Binding SelectHealthCheckPresetCommand}" Margin="4,0" Padding="14" MinHeight="116"
                                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                                     AutomationProperties.Name="{DynamicResource GuidedCheck.PresetHealthTitle}"
                                     AutomationProperties.AutomationId="GuidedCheckPresetHealth">
@@ -214,16 +212,22 @@
                                     </Style>
                                 </Button.Style>
                                 <StackPanel IsHitTestVisible="False">
-                                    <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
-                                               Foreground="{DynamicResource Success}" Margin="0,0,0,6"/>
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}"
+                                                   Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                            <TextBlock Text="{DynamicResource Dashboard.ModeQuickDuration}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
+                                        </Border>
+                                    </WrapPanel>
                                     <TextBlock Text="{DynamicResource GuidedCheck.PresetHealthTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold"
                                                Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{DynamicResource GuidedCheck.PresetHealthDesc}" FontSize="{DynamicResource SmallFontSize}"
-                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Button>
                             <!-- Full Inspection -->
-                            <Button Command="{Binding SelectFullInspectionPresetCommand}" Margin="8,0,0,0" Padding="14" MinHeight="120"
+                            <Button x:Name="PresetFullButton" Command="{Binding SelectFullInspectionPresetCommand}" Margin="8,0,0,0" Padding="14" MinHeight="116"
                                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                                     AutomationProperties.Name="{DynamicResource GuidedCheck.PresetFullTitle}"
                                     AutomationProperties.AutomationId="GuidedCheckPresetFull">
@@ -239,46 +243,52 @@
                                     </Style>
                                 </Button.Style>
                                 <StackPanel IsHitTestVisible="False">
-                                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
-                                               Foreground="{DynamicResource InfoLight}" Margin="0,0,0,6"/>
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}"
+                                                   Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                            <TextBlock Text="{DynamicResource Dashboard.ModeFullDuration}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
+                                        </Border>
+                                    </WrapPanel>
                                     <TextBlock Text="{DynamicResource GuidedCheck.PresetFullTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold"
                                                Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{DynamicResource GuidedCheck.PresetFullDesc}" FontSize="{DynamicResource SmallFontSize}"
-                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Button>
                         </UniformGrid>
 
-                        <TextBlock Text="{DynamicResource ShopCheckout.Context.Note}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                        <TextBlock Text="{DynamicResource GuidedCheck.NoteLabelPlain}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,6"/>
                         <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
                                  MinHeight="40" Padding="12,8" FontSize="{DynamicResource BodyFontSize}"
                                  Style="{DynamicResource KiroTextBox}"
-                                 AutomationProperties.Name="{DynamicResource ShopCheckout.Context.Note}"/>
+                                 AutomationProperties.Name="{DynamicResource GuidedCheck.NoteLabelPlain}"/>
                     </StackPanel>
                 </Border>
 
-                <!-- STEP 2: Auto Scan -->
-                <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}"
-                        Padding="{DynamicResource CardPadding}"
+                <!-- STEP 2: Auto Scan with Live Checklist Items -->
+                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                        CornerRadius="10" Padding="{DynamicResource CardPadding}"
                         Visibility="{Binding IsAutoScanStep, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <Grid Margin="0,0,0,14">
+                        <Grid Margin="0,0,0,12">
                             <StackPanel Margin="0,0,90,0">
                                 <TextBlock Text="{DynamicResource GuidedCheck.Step2Heading}" FontSize="{DynamicResource IconFontSizeLarge}"
-                                           FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                           FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource BodyFontSize}"
-                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             </StackPanel>
                             <Border Background="{DynamicResource AccentSubtle}" CornerRadius="8" Padding="12,6" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}">
+                                <TextBlock FontSize="{DynamicResource KpiValueFontSize}" FontWeight="Bold" Foreground="{DynamicResource Accent}">
                                     <Run Text="{Binding ProgressPercent}"/><Run Text="%" FontSize="{DynamicResource BodyFontSize}"/>
                                 </TextBlock>
                             </Border>
                         </Grid>
 
-                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Height="10" Margin="0,0,0,16">
-                            <Border Background="{DynamicResource Accent}" CornerRadius="6" HorizontalAlignment="Left">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="5" Height="8" Margin="0,0,0,14">
+                            <Border Background="{DynamicResource Accent}" CornerRadius="5" HorizontalAlignment="Left">
                                 <Border.Width>
                                     <MultiBinding Converter="{StaticResource PercentToWidthConverter}">
                                         <Binding Path="ProgressPercent"/>
@@ -291,32 +301,107 @@
                         <ItemsControl ItemsSource="{Binding Modules}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource Surface}" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                            CornerRadius="8" Padding="12,9" Margin="0,0,0,7">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="10" Height="10" CornerRadius="5" Margin="0,0,10,0" VerticalAlignment="Center">
+
+                                            <!-- Indicator: Spinner when Running, Dot/Check otherwise -->
+                                            <Grid Grid.Column="0" Width="22" Height="22" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                <ProgressBar Style="{DynamicResource PureWpfProgressRingStyle}" Width="18" Height="18"
+                                                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                <Border Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource TextDisabled}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Passed">
+                                                                    <Setter Property="Background" Value="{DynamicResource Success}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Warning">
+                                                                    <Setter Property="Background" Value="{DynamicResource Warning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Failed">
+                                                                    <Setter Property="Background" Value="{DynamicResource Error}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                            </Grid>
+
+                                            <!-- Title + Plain-language explanation/reason -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"/>
+                                                <TextBlock FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{Binding ReasonText}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ReasonText}" Value="">
+                                                                    <Setter Property="Text" Value="{Binding Description}"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding ReasonText}" Value="{x:Null}">
+                                                                    <Setter Property="Text" Value="{Binding Description}"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+
+                                            <!-- Status Pill -->
+                                            <Border Grid.Column="2" CornerRadius="5" Padding="8,3" VerticalAlignment="Center">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{DynamicResource TextDisabled}"/>
+                                                        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Status}" Value="Running">
-                                                                <Setter Property="Background" Value="{DynamicResource Accent}"/>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="Running">
+                                                                <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
                                                             </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Status}" Value="Done">
-                                                                <Setter Property="Background" Value="{DynamicResource Success}"/>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="Passed">
+                                                                <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="Warning">
+                                                                <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Outcome}" Value="Failed">
+                                                                <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
+                                                <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Running">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Passed">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Warning">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Outcome}" Value="Failed">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                             </Border>
-                                            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="{DynamicResource SmallFontSize}"
-                                                       Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -325,12 +410,12 @@
                     </StackPanel>
                 </Border>
 
-                <!-- STEP 3: Optional Peripherals -->
-                <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}"
-                        Padding="{DynamicResource CardPadding}"
+                <!-- STEP 3: Live Peripheral Check (Sequential Runner + Quick Mark) -->
+                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                        CornerRadius="10" Padding="{DynamicResource CardPadding}"
                         Visibility="{Binding IsPeripheralStep, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <Grid Margin="0,0,0,12">
+                        <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -345,11 +430,19 @@
                             </Border>
                         </Grid>
 
+                        <!-- Sequential Runner Primary CTA -->
+                        <Button Command="{Binding StartSequentialPeripheralsCommand}"
+                                Style="{DynamicResource TestPrimaryAction}"
+                                HorizontalAlignment="Left" MinHeight="44" Padding="20,10" Margin="0,0,0,12"
+                                Content="{DynamicResource GuidedCheck.StartSequentialPeripherals}"
+                                AutomationProperties.Name="{DynamicResource GuidedCheck.StartSequentialPeripherals}"
+                                AutomationProperties.AutomationId="GuidedCheckStartSequentialButton"/>
+
                         <ItemsControl ItemsSource="{Binding PeripheralItems}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                            CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                            CornerRadius="8" Padding="12,9" Margin="0,0,0,7">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
@@ -426,13 +519,13 @@
                     </StackPanel>
                 </Border>
 
-                <!-- STEP 4: Traffic-Light Verdict + Export -->
-                <Border Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}"
-                        Padding="{DynamicResource CardPadding}"
+                <!-- STEP 4: Hero Verdict Screen -->
+                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                        CornerRadius="10" Padding="{DynamicResource CardPadding}"
                         Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <!-- Traffic-Light Banner -->
-                        <Border CornerRadius="12" Padding="18" Margin="0,0,0,16" BorderThickness="1.5"
+                        <!-- Unmistakable Traffic-Light Hero Banner with 44px Bold Score -->
+                        <Border CornerRadius="12" Padding="20,16" Margin="0,0,0,16" BorderThickness="1.5"
                                 AutomationProperties.AutomationId="GuidedCheckVerdictBanner">
                             <Border.Style>
                                 <Style TargetType="Border">
@@ -455,26 +548,32 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource CardBackground}" Margin="0,0,18,0">
-                                    <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsGreenVerdict}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Success}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding IsRedVerdict}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Error}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                <Border MinWidth="92" Height="92" CornerRadius="14" Padding="10,6"
+                                        Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        Margin="0,0,18,0" VerticalAlignment="Center">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding OverallScore}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold"
+                                                   HorizontalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsGreenVerdict}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsRedVerdict}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="/ 100" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding VerdictTitle}" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" TextWrapping="Wrap">
+                                    <TextBlock Text="{Binding VerdictTitle}" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" TextWrapping="Wrap">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
@@ -495,57 +594,34 @@
                             </Grid>
                         </Border>
 
-                        <!-- Plain-Language Buyer/User Advice -->
+                        <!-- Plain-Language Negotiation / Repair Advice Bullets -->
                         <TextBlock Text="{DynamicResource GuidedCheck.AdviceHeading}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"/>
-                        <ItemsControl ItemsSource="{Binding PlainAdviceItems}" Margin="0,0,0,14">
+                        <ItemsControl ItemsSource="{Binding PlainAdviceItems}" Margin="0,0,0,12">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,0,0,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="•" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,8,0"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding}" FontSize="{DynamicResource BodyFontSize}"
-                                                   Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                                    </Grid>
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="•" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,0,8,0"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding}" FontSize="{DynamicResource BodyFontSize}"
+                                                       Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <!-- Export & Privacy -->
-                        <Border Background="{DynamicResource Surface}" CornerRadius="8" Padding="12" Margin="0,0,0,10">
-                            <StackPanel>
-                                <CheckBox IsChecked="{Binding MaskSensitiveData}" Content="{DynamicResource ShopCheckout.Export.MaskSerial}"
-                                          FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"/>
-                                <WrapPanel Orientation="Horizontal">
-                                    <Button Command="{Binding ExportPdfCommand}" Style="{DynamicResource PrimaryButton}" MinHeight="40" Padding="14,8" Margin="0,0,8,6"
-                                            Content="{DynamicResource ShopCheckout.Export.Pdf}"
-                                            IsEnabled="{Binding IsExporting, Converter={StaticResource InverseBoolConverter}}"
-                                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Pdf}"
-                                            AutomationProperties.AutomationId="GuidedCheckExportPdfButton"/>
-                                    <Button Command="{Binding ExportHtmlCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="14,8" Margin="0,0,8,6"
-                                            Content="{DynamicResource ShopCheckout.Export.Html}"
-                                            IsEnabled="{Binding IsExporting, Converter={StaticResource InverseBoolConverter}}"
-                                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Html}"/>
-                                    <Button Command="{Binding SaveToHistoryCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="14,8" Margin="0,0,8,6"
-                                            Content="{DynamicResource ShopCheckout.Export.SaveHistory}"
-                                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.SaveHistory}"/>
-                                    <Button Command="{Binding OpenExportFolderCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="14,8" Margin="0,0,0,6"
-                                            Content="{DynamicResource ShopCheckout.Export.OpenFolder}"
-                                            Visibility="{Binding HasExportPath, Converter={StaticResource BoolToVisibility}}"
-                                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.OpenFolder}"/>
-                                </WrapPanel>
-                                <TextBlock Text="{Binding ExportMessage}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
-                                           TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Visibility="{Binding ExportMessage, Converter={StaticResource StringToVisibility}}"/>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Text="{Binding ExportMessage}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"
+                                   TextWrapping="Wrap" Margin="0,0,0,10"
+                                   Visibility="{Binding ExportMessage, Converter={StaticResource StringToVisibility}}"/>
 
                         <!-- Collapsible Technical Details -->
                         <Expander Header="{DynamicResource ShopCheckout.Verdict.Details}" Foreground="{DynamicResource TextPrimary}">
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Margin="0,8,0,0">
                                 <TextBlock Text="{Binding DetailHardware}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding DetailAntiFake}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding DetailBattery}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
@@ -558,50 +634,72 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Pinned Footer Bar -->
-        <Border Grid.Row="3" Margin="0,10,0,0" Padding="0,10,0,0" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0">
+        <!-- Sticky Bottom Action Bar -->
+        <Border Grid.Row="3" Style="{DynamicResource StickyActionBar}" Margin="0,8,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+
+                <!-- Left actions: Cancel / Back / Mask Serial -->
+                <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="{DynamicResource ShopCheckout.Cancel}" Command="{Binding CancelScanCommand}"
-                            Style="{DynamicResource DangerButton}" MinHeight="42" Padding="16,8"
+                            Style="{DynamicResource DangerButton}" MinHeight="40" Padding="14,8"
                             Visibility="{Binding IsAutoScanStep, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{DynamicResource ShopCheckout.Cancel}"/>
                     <Button Content="{DynamicResource ShopCheckout.Back}" Command="{Binding BackStepCommand}"
-                            Style="{DynamicResource SecondaryButton}" MinHeight="42" Padding="16,8" Margin="0,0,8,0"
+                            Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="14,8" Margin="0,0,8,0"
                             Visibility="{Binding IsPeripheralStep, Converter={StaticResource BoolToVisibility}}"
-                            AutomationProperties.Name="{DynamicResource ShopCheckout.Back}"/>
-                    <Button Content="{DynamicResource ShopCheckout.Back}" Command="{Binding BackStepCommand}"
-                            Style="{DynamicResource SecondaryButton}" MinHeight="42" Padding="16,8" Margin="0,0,8,0"
-                            Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
-                            AutomationProperties.Name="{DynamicResource ShopCheckout.Back}"/>
-                </StackPanel>
+                            AutomationProperties.Name="{DynamicResource GuidedCheck.BackToPreset}"/>
+                    <CheckBox IsChecked="{Binding MaskSensitiveData}" Content="{DynamicResource ShopCheckout.Export.MaskSerial}"
+                              FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}"
+                              VerticalAlignment="Center" Margin="0,0,12,0"
+                              Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"/>
+                </WrapPanel>
+
+                <!-- Right actions -->
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Content="{DynamicResource GuidedCheck.StartButton}" Command="{Binding StartAutoScanCommand}"
-                            Style="{DynamicResource TestPrimaryAction}" MinHeight="42" Padding="18,8"
+                            Style="{DynamicResource TestPrimaryAction}" MinHeight="40" Padding="18,8"
                             Visibility="{Binding IsPresetStep, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{DynamicResource GuidedCheck.StartButton}"
                             AutomationProperties.AutomationId="GuidedCheckStartButton"/>
+
                     <Button Content="{DynamicResource GuidedCheck.SkipPeripherals}" Command="{Binding SkipPeripheralsCommand}"
-                            Style="{DynamicResource SecondaryButton}" MinHeight="42" Padding="14,8" Margin="0,0,8,0"
+                            Style="{DynamicResource SecondaryButton}" MinHeight="40" Padding="14,8" Margin="0,0,8,0"
                             Visibility="{Binding IsPeripheralStep, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{DynamicResource GuidedCheck.SkipPeripherals}"
                             AutomationProperties.AutomationId="GuidedCheckSkipPeripheralsButton"/>
                     <Button Content="{DynamicResource GuidedCheck.GoVerdict}" Command="{Binding GoToVerdictCommand}"
-                            Style="{DynamicResource TestPrimaryAction}" MinHeight="42" Padding="18,8"
+                            Style="{DynamicResource TestPrimaryAction}" MinHeight="40" Padding="16,8"
                             Visibility="{Binding IsPeripheralStep, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{DynamicResource GuidedCheck.GoVerdict}"
                             AutomationProperties.AutomationId="GuidedCheckGoVerdictButton"/>
+
+                    <!-- Verdict Sticky Actions -->
+                    <Button Command="{Binding SaveToHistoryCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="38" Padding="12,7" Margin="0,2,6,2"
+                            Content="{DynamicResource ShopCheckout.Export.SaveHistory}"
+                            Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.SaveHistory}"/>
+                    <Button Command="{Binding ExportHtmlCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="38" Padding="12,7" Margin="0,2,6,2"
+                            Content="{DynamicResource ShopCheckout.Export.Html}"
+                            IsEnabled="{Binding IsExporting, Converter={StaticResource InverseBoolConverter}}"
+                            Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Html}"/>
+                    <Button Command="{Binding ExportPdfCommand}" Style="{DynamicResource PrimaryButton}" MinHeight="38" Padding="14,7" Margin="0,2,6,2"
+                            Content="{DynamicResource ShopCheckout.Export.Pdf}"
+                            IsEnabled="{Binding IsExporting, Converter={StaticResource InverseBoolConverter}}"
+                            Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.Name="{DynamicResource ShopCheckout.Export.Pdf}"
+                            AutomationProperties.AutomationId="GuidedCheckExportPdfButton"/>
                     <Button Content="{DynamicResource ShopCheckout.OpenFullReport}" Command="{Binding OpenFullReportCommand}"
-                            Style="{DynamicResource SecondaryButton}" MinHeight="42" Padding="14,8" Margin="0,0,8,0"
+                            Style="{DynamicResource SecondaryButton}" MinHeight="38" Padding="12,7" Margin="0,2,6,2"
                             Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{DynamicResource ShopCheckout.OpenFullReport}"
                             AutomationProperties.AutomationId="GuidedCheckOpenReportButton"/>
                     <Button Content="{DynamicResource GuidedCheck.StartAnother}" Command="{Binding StartNewCheckCommand}"
-                            Style="{DynamicResource PrimaryButton}" MinHeight="42" Padding="16,8"
+                            Style="{DynamicResource SecondaryButton}" MinHeight="38" Padding="12,7" Margin="0,2,0,2"
                             Visibility="{Binding IsVerdictStep, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{DynamicResource GuidedCheck.StartAnother}"/>
                 </WrapPanel>

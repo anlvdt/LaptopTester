@@ -76,8 +76,8 @@
                         </Grid>
                     </Border>
 
-                    <!-- Health Status Banner -->
-                    <Border Margin="0,0,0,10" Padding="14" CornerRadius="10">
+                    <!-- Drive Identity Strip (compact) -->
+                    <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="10">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
@@ -103,12 +103,10 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
                             <!-- Health Icon -->
-                            <Border Width="64" Height="64" CornerRadius="32" Margin="0,0,20,0">
+                            <Border Width="40" Height="40" CornerRadius="20" Margin="0,0,12,0" VerticalAlignment="Center">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -125,7 +123,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}"
+                                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -150,9 +148,9 @@
                                 </TextBlock>
                             </Border>
 
-                            <!-- Health Info -->
+                            <!-- Drive Info -->
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}">
+                                <TextBlock FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Text" Value="{Binding SelectedDrive.Model}"/>
@@ -164,25 +162,90 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <TextBlock FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0">
+                                <TextBlock FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap">
                                     <Run Text="{Binding SelectedDrive.Type, Mode=OneWay, FallbackValue='---'}"/>
                                     <Run Text=" • "/>
                                     <Run Text="{Binding SelectedDrive.TotalSpace, StringFormat={}{0:F0} GB, Mode=OneWay, FallbackValue='---'}"/>
                                     <Run Text=" • "/>
                                     <Run Text="{Binding InterfaceType, FallbackValue='---'}"/>
-                                </TextBlock>
-                                <TextBlock FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0">
+                                    <Run Text="  |  "/>
                                     <Run Text="{DynamicResource Storage.Serial}"/><Run Text=" "/><Run Text="{Binding SerialNumber, Mode=OneWay, FallbackValue='---'}"/>
-                                    <!-- S/N kept as industry shorthand -->
-                                    <Run Text=" | "/><Run Text="{DynamicResource Storage.Firmware}"/><Run Text=" "/><Run Text="{Binding FirmwareVersion, Mode=OneWay, FallbackValue='---'}"/>
                                 </TextBlock>
                             </StackPanel>
+                        </Grid>
+                    </Border>
 
-                            <!-- Health Percent -->
-                            <StackPanel Grid.Column="2" HorizontalAlignment="Center" Margin="20,0">
-                                <TextBlock Text="{DynamicResource Storage.Health}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
-                                           Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
-                                <TextBlock FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" HorizontalAlignment="Center">
+                    <!-- 4-Card KPI Hero Strip: Read MB/s, Write MB/s, Health %, Temp °C -->
+                    <UniformGrid Columns="4" Margin="0,0,0,10">
+                        <!-- Read MB/s -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="0,0,4,0">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Storage.SeqRead}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
+                                    <Run Text="{Binding ReadSpeed, StringFormat={}{0:F0}, Mode=OneWay, FallbackValue='---'}"/><Run Text=" MB/s" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="---"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ReadSpeedVerdictLevel}" Value="Slow">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.VerdictSlow}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ReadSpeedVerdictLevel}" Value="Good">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.VerdictGood}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentLight}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ReadSpeedVerdictLevel}" Value="Fast">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.VerdictFast}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Write MB/s -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Storage.SeqWrite}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
+                                    <Run Text="{Binding WriteSpeed, StringFormat={}{0:F0}, Mode=OneWay, FallbackValue='---'}"/><Run Text=" MB/s" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="---"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding WriteSpeedVerdictLevel}" Value="Slow">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.VerdictSlow}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding WriteSpeedVerdictLevel}" Value="Good">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.VerdictGood}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentLight}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding WriteSpeedVerdictLevel}" Value="Fast">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.VerdictFast}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Health % -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Storage.Health}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Margin="0,2,0,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
@@ -199,21 +262,24 @@
                                             </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
-                                    <Run Text="{Binding HealthPercent, Mode=OneWay, FallbackValue='--'}"/><Run Text="%" FontSize="{DynamicResource IconFontSizeLarge}"/>
+                                    <Run Text="{Binding HealthPercent, Mode=OneWay, FallbackValue='--'}"/><Run Text="%" FontSize="{DynamicResource SmallFontSize}"/>
                                 </TextBlock>
-                                <TextBlock Text="{Binding HealthStatus, FallbackValue='Unknown'}" FontSize="{DynamicResource BodyFontSize}"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center">
+                                <TextBlock FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding HealthStatus, FallbackValue='---'}"/>
                                             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Good">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.HealthGood}"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource Success}"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Caution">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.HealthCaution}"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Bad">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.HealthBad}"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource Error}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -221,12 +287,13 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </StackPanel>
+                        </Border>
 
-                            <!-- Temperature -->
-                            <StackPanel Grid.Column="3" HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Storage.Temp}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
-                                           Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{Binding TemperatureDisplay, FallbackValue='N/A'}" FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" HorizontalAlignment="Center">
+                        <!-- Temperature °C -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="4,0,0,0">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Storage.Temp}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding TemperatureDisplay, FallbackValue='N/A'}" FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Margin="0,2,0,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
@@ -244,109 +311,69 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
+                                <TextBlock FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="---"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasValidTemperature}" Value="True">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.TempCool}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Temperature, Converter={StaticResource GreaterThanConverter}, ConverterParameter=50}" Value="True">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.TempWarm}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Temperature, Converter={StaticResource GreaterThanConverter}, ConverterParameter=60}" Value="True">
+                                                    <Setter Property="Text" Value="{DynamicResource Storage.TempHot}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
-                        </Grid>
-                    </Border>
+                        </Border>
+                    </UniformGrid>
 
-                    <!-- Speed Test Results -->
-                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10" Padding="14">
+                    <!-- Random 4K IOPS & Progress -->
+                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                                <TextBlock Text="&#xE9F5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}"
-                                           Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <TextBlock Text="{DynamicResource Storage.SpeedTest}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold"
-                                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                            </StackPanel>
-
-                            <!-- Sequential Speed -->
-                            <Grid Margin="0,0,0,16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Read -->
-                                <Border Grid.Column="0" Background="{DynamicResource SuccessSubtle}"
-                                        Padding="20" Margin="0,0,6,0" CornerRadius="8">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
-                                            <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                                       Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <TextBlock Text="{DynamicResource Storage.SeqRead}" FontSize="{DynamicResource BodyFontSize}"
-                                                       Foreground="{DynamicResource Success}" FontWeight="SemiBold"/>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding ReadSpeed, StringFormat={}{0:F0}, FallbackValue='---'}"
-                                                   FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource Success}"/>
-                                        <TextBlock Text="{DynamicResource Storage.Mbps}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Success}"
-                                                   HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- Write -->
-                                <Border Grid.Column="1" Background="{DynamicResource AccentSubtle}"
-                                        Padding="20" Margin="6,0,0,0" CornerRadius="8">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
-                                            <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
-                                                       Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <TextBlock Text="{DynamicResource Storage.SeqWrite}" FontSize="{DynamicResource BodyFontSize}"
-                                                       Foreground="{DynamicResource AccentLight}" FontWeight="SemiBold"/>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding WriteSpeed, StringFormat={}{0:F0}, FallbackValue='---'}"
-                                                   FontSize="{DynamicResource HeroIconFontSize}" FontWeight="Bold" HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource AccentLight}"/>
-                                        <TextBlock Text="{DynamicResource Storage.Mbps}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}"
-                                                   HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- Random 4K IOPS -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <Border Grid.Column="0" Background="{DynamicResource Surface}"
-                                        Padding="16" Margin="0,0,6,0" CornerRadius="8">
-                                    <StackPanel>
-                                        <TextBlock Text="{DynamicResource Storage.Random4kRead}" FontSize="{DynamicResource SmallFontSize}"
-                                                   Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
-                                        <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0">
-                                            <Run Text="{Binding RandomReadIOPS, StringFormat={}{0:N0}, Mode=OneWay, FallbackValue='---'}"/>
+                                <Border Grid.Column="0" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="0,0,6,0">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Storage.Random4kRead}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                        <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Margin="0,2,0,0">
+                                            <Run Text="{Binding RandomReadIOPS, StringFormat={}{0:N0}, Mode=OneWay, FallbackValue='---'}"/><Run Text=" IOPS" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                         </TextBlock>
-                                        <TextBlock Text="{DynamicResource Storage.Iops}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
-                                                   HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Grid.Column="1" Background="{DynamicResource Surface}"
-                                        Padding="16" Margin="6,0,0,0" CornerRadius="8">
-                                    <StackPanel>
-                                        <TextBlock Text="{DynamicResource Storage.Random4kWrite}" FontSize="{DynamicResource SmallFontSize}"
-                                                   Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>
-                                        <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0">
-                                            <Run Text="{Binding RandomWriteIOPS, StringFormat={}{0:N0}, Mode=OneWay, FallbackValue='---'}"/>
+                                <Border Grid.Column="1" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="6,0,0,0">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Storage.Random4kWrite}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                        <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Margin="0,2,0,0">
+                                            <Run Text="{Binding RandomWriteIOPS, StringFormat={}{0:N0}, Mode=OneWay, FallbackValue='---'}"/><Run Text=" IOPS" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                         </TextBlock>
-                                        <TextBlock Text="{DynamicResource Storage.Iops}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
-                                                   HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
 
                             <!-- Progress -->
-                            <StackPanel Margin="0,16,0,0" Visibility="{Binding IsTesting, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <TextBlock Text="{DynamicResource Storage.Testing}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,12"/>
+                            <StackPanel Margin="0,10,0,0" Visibility="{Binding IsTesting, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Text="{DynamicResource Storage.Testing}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
                                 <ProgressBar Value="{Binding TestProgress}" Maximum="100" Height="6"
                                              Background="{DynamicResource Surface}" Foreground="{DynamicResource Accent}"/>
                             </StackPanel>
 
                             <!-- Disclaimer -->
-                            <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="0,12,0,0">
+                            <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8,6" Margin="0,10,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -362,7 +389,7 @@
                     </Border>
 
                     <!-- S.M.A.R.T. Data -->
-                    <Border Style="{DynamicResource Card}" Margin="0,0,0,12" Padding="20"
+                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10" Padding="14,10"
                             Visibility="{Binding HasSMARTData, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">

@@ -66,120 +66,115 @@
                     </Grid>
                 </Border>
 
-                <!-- Row 1: Hardware Info Cards - Grid 2 hàng x 3 cột -->
-                <Grid Grid.Row="1" Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+                <!-- Row 1: Hardware Summary Cards (compact 3+2 balanced layout, no wide stretched 2-col box) -->
+                <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                    <!-- Top row: System, CPU, RAM -->
+                    <UniformGrid Columns="3" Margin="0,0,0,8">
+                        <!-- System -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="0,0,4,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top">
+                                    <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Hardware.System}" Style="{DynamicResource KpiLabelText}"/>
+                                    <TextBlock Text="{Binding Report.System.Model, FallbackValue='---'}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding Report.System.Manufacturer, FallbackValue='---'}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                    <!-- Hàng 1: System, CPU, RAM -->
-                    <!-- System -->
-                    <Border Grid.Row="0" Grid.Column="0" Style="{DynamicResource CardCompact}" Margin="0,0,6,8">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Hardware.System}" Style="{DynamicResource CardLabel}"/>
-                                <TextBlock Text="{Binding Report.System.Model, FallbackValue='---'}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Report.System.Manufacturer, FallbackValue='---'}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                        <!-- CPU -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top">
+                                    <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="CPU" Style="{DynamicResource KpiLabelText}"/>
+                                    <TextBlock Text="{Binding Report.Cpu.Name, FallbackValue='---'}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Style="{DynamicResource SmallText}">
+                                        <Run Text="{Binding Report.Cpu.Cores, Mode=OneWay, FallbackValue='---'}"/><Run Text="C/"/><Run Text="{Binding Report.Cpu.Threads, Mode=OneWay, FallbackValue='---'}"/><Run Text="T • "/><Run Text="{Binding Report.Cpu.MaxClockSpeed, StringFormat=F0, Mode=OneWay, FallbackValue='---'}"/><Run Text=" MHz"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                    <!-- CPU -->
-                    <Border Grid.Row="0" Grid.Column="1" Style="{DynamicResource CardCompact}" Margin="6,0,6,8">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="CPU" Style="{DynamicResource CardLabel}"/>
-                                <TextBlock Text="{Binding Report.Cpu.Name, FallbackValue='---'}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}">
-                                    <Run Text="{Binding Report.Cpu.Cores, Mode=OneWay, FallbackValue='---'}"/><Run Text="C/"/><Run Text="{Binding Report.Cpu.Threads, Mode=OneWay, FallbackValue='---'}"/><Run Text="T • "/><Run Text="{Binding Report.Cpu.MaxClockSpeed, StringFormat=F0, Mode=OneWay, FallbackValue='---'}"/><Run Text=" MHz"/>
-                                </TextBlock>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                        <!-- RAM (TextWrapping="Wrap" on module details so part numbers never truncate) -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="4,0,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top">
+                                    <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="RAM" Style="{DynamicResource KpiLabelText}"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" Margin="0,1,0,0">
+                                        <Run Text="{Binding Report.Ram.TotalCapacity, Converter={StaticResource BytesToGBConverter}, Mode=OneWay, FallbackValue='---'}"/><Run Text=" GB" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding RamSpecificationSummary}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"
+                                               Visibility="{Binding RamSpecificationSummary, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                    <TextBlock Text="{Binding RamModuleSummary}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                               Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Visibility="{Binding RamModuleSummary, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </UniformGrid>
 
-                    <!-- RAM -->
-                    <Border Grid.Row="0" Grid.Column="2" Style="{DynamicResource CardCompact}" Margin="6,0,0,8">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="RAM" Style="{DynamicResource CardLabel}"/>
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}">
-                                    <Run Text="{Binding Report.Ram.TotalCapacity, Converter={StaticResource BytesToGBConverter}, Mode=OneWay, FallbackValue='---'}"/><Run Text=" GB"/>
-                                </TextBlock>
-                                <TextBlock Text="{Binding RamSpecificationSummary}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}"
-                                           Visibility="{Binding RamSpecificationSummary, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                <TextBlock Text="{Binding RamModuleSummary}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource SmallFontSize}"
-                                           Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RamModuleSummary}"
-                                           Visibility="{Binding RamModuleSummary, Converter={StaticResource StringToVisibilityConverter}}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                    <!-- Bottom row: GPU & Storage Summary (balanced 50/50) -->
+                    <UniformGrid Columns="2">
+                        <!-- GPU -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="0,0,4,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top">
+                                    <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="GPU" Style="{DynamicResource KpiLabelText}"/>
+                                    <TextBlock Text="{Binding GpuName, FallbackValue='---'}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding GpuDriver, FallbackValue='---'}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                    <!-- Hàng 2: GPU, Storage Summary (chiếm 2 cột) -->
-                    <!-- GPU -->
-                    <Border Grid.Row="1" Grid.Column="0" Style="{DynamicResource CardCompact}" Margin="0,0,6,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="GPU" Style="{DynamicResource CardLabel}"/>
-                                <TextBlock Text="{Binding GpuName, FallbackValue='---'}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding GpuDriver, FallbackValue='---'}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Storage Summary (chiếm 2 cột) -->
-                    <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{DynamicResource CardCompact}" Margin="6,0,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
-                                <TextBlock Text="&#xEDA2;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Hardware.StorageLabel}" Style="{DynamicResource CardLabel}"/>
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}">
-                                    <Run Text="{Binding TotalStorageGB, FallbackValue='--'}"/><Run Text=" GB"/> (<Run Text="{Binding StorageCount, FallbackValue='0'}"/> <Run Text="{DynamicResource Hardware.DriveUnit}"/>)
-                                </TextBlock>
-                                <TextBlock Text="{Binding StorageTypes, FallbackValue='---'}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </Grid>
+                        <!-- Storage Summary -->
+                        <Border Style="{DynamicResource KpiCard}" Margin="4,0,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top">
+                                    <TextBlock Text="&#xEDA2;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Hardware.StorageLabel}" Style="{DynamicResource KpiLabelText}"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" Margin="0,1,0,0">
+                                        <Run Text="{Binding TotalStorageGB, FallbackValue='--'}"/><Run Text=" GB" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                        <Run Text=" (" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/><Run Text="{Binding StorageCount, FallbackValue='0'}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/><Run Text=" " FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/><Run Text="{DynamicResource Hardware.DriveUnit}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/><Run Text=")" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding StorageTypes, FallbackValue='---'}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
 
                 <!-- Row 2: Storage List (chi tiết các ổ cứng) -->
                 <!-- Ổ TRONG -->
@@ -271,10 +266,10 @@
                                 </StackPanel>
                             </StackPanel>
 
-                            <Border Grid.Column="2" Background="{DynamicResource Accent}" CornerRadius="{StaticResource AppCornerRadius}" Padding="16,8" VerticalAlignment="Center">
+                            <Border Grid.Column="2" Background="{DynamicResource Accent}" CornerRadius="{StaticResource AppCornerRadius}" Padding="14,6" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding OverallAssessment.OverallScore}" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextOnAccent}"/>
-                                    <TextBlock Text="/100" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}" Opacity="0.8" VerticalAlignment="Bottom" Margin="2,0,0,4"/>
+                                    <TextBlock Text="{Binding OverallAssessment.OverallScore}" Style="{DynamicResource KpiHeroValue}" Foreground="{DynamicResource TextOnAccent}"/>
+                                    <TextBlock Text="/100" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}" Opacity="0.8" VerticalAlignment="Bottom" Margin="2,0,0,5"/>
                                 </StackPanel>
                             </Border>
                         </Grid>

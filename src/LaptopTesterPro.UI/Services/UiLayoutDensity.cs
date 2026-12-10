@@ -37,12 +37,15 @@ public static class UiLayoutDensity
 
         SetIfMissing(app, "PageRootMargin", new Thickness(0));
         SetIfMissing(app, "PageContentMargin", new Thickness(14, 11, 14, 7));
-        SetIfMissing(app, "CardPadding", new Thickness(14));
-        SetIfMissing(app, "CardCompactPadding", new Thickness(10));
+        SetIfMissing(app, "CardPadding", new Thickness(14, 10, 14, 10));
+        SetIfMissing(app, "CardCompactPadding", new Thickness(12, 8, 12, 8));
         SetIfMissing(app, "PageTitleFontSize", 22.0);
         SetIfMissing(app, "PageSubtitleFontSize", 14.0);
         SetIfMissing(app, "BodyFontSize", 14.0);
         SetIfMissing(app, "SmallFontSize", 13.0);
+        SetIfMissing(app, "KpiHeroFontSize", 32.0);
+        SetIfMissing(app, "KpiValueFontSize", 24.0);
+        SetIfMissing(app, "KpiLabelFontSize", 11.5);
         SetIfMissing(app, "IconFontSize", 17.0);
         SetIfMissing(app, "IconFontSizeLarge", 20.0);
         SetIfMissing(app, "FeatureIconFontSize", 28.0);
@@ -62,7 +65,7 @@ public static class UiLayoutDensity
         SetIfMissing(app, "SectionGap", new Thickness(0, 0, 0, 12));
         SetIfMissing(app, "TitleBarPadding", new Thickness(14, 8, 14, 8));
         SetIfMissing(app, "StatusBarPadding", new Thickness(12, 4, 12, 4));
-        SetIfMissing(app, "PageContentMaxWidth", 1920.0);
+        SetIfMissing(app, "PageContentMaxWidth", 1240.0);
         SetIfMissing(app, "HelpLegendExpandedDefault", false);
     }
 
@@ -152,6 +155,20 @@ public static class UiLayoutDensity
         return Math.Clamp(scale, 1.0, 1.12);
     }
 
+    /// <summary>
+    /// Computes proportional LayoutTransform scale factor so the workspace fits
+    /// small windows cleanly (down to 0.72x) and expands smoothly on standard/large screens (up to 1.20x).
+    /// </summary>
+    public static double ResolveAutoFitScale(double windowWidth, double windowHeight, bool autoFitEnabled)
+    {
+        if (!autoFitEnabled || double.IsNaN(windowWidth) || double.IsNaN(windowHeight)
+            || windowWidth <= 0 || windowHeight <= 0)
+            return 1.0;
+
+        var ratio = Math.Min(windowWidth / 1160.0, windowHeight / 640.0);
+        return Math.Round(Math.Clamp(ratio, 0.72, 1.20), 3);
+    }
+
     private static void ApplyLevel(
         DensityLevel level,
         double width,
@@ -165,7 +182,8 @@ public static class UiLayoutDensity
         Current = level;
         FontScale = fontScale;
 
-        double title, subtitle, body, small;
+        double title, subtitle, body, small, kpiHero, kpiValue;
+        const double kpiLabel = 11.5;
         double heroBase, featureBase, iconBoxBase, shellBrand, shellNav, shellIcon, shellLogo, shellControl, shellTabMinH;
         Thickness content, card, cardCompact, section, titleBar, statusBar, shellTabPad, shellBrandMargin;
         bool legendExpanded;
@@ -174,10 +192,11 @@ public static class UiLayoutDensity
         {
             case DensityLevel.Comfortable:
                 // Still modest — Comfortable used to force scroll on home
-                content = new Thickness(18, 14, 18, 10);
-                card = new Thickness(15);
-                cardCompact = new Thickness(11);
+                content = new Thickness(16, 12, 16, 8);
+                card = new Thickness(14, 10, 14, 10);
+                cardCompact = new Thickness(12, 8, 12, 8);
                 title = 26; subtitle = 16; body = 16; small = 14;
+                kpiHero = 34.0; kpiValue = 26.0;
                 heroBase = 38; featureBase = 28; iconBoxBase = 44;
                 shellBrand = 22; shellNav = 16; shellIcon = 19; shellLogo = 40; shellControl = 44; shellTabMinH = 44;
                 shellTabPad = new Thickness(18, 10, 18, 10);
@@ -190,9 +209,10 @@ public static class UiLayoutDensity
 
             case DensityLevel.Compact:
                 content = new Thickness(10, 10, 10, 6);
-                card = new Thickness(9);
-                cardCompact = new Thickness(7);
+                card = new Thickness(12, 8, 12, 8);
+                cardCompact = new Thickness(10, 6, 10, 6);
                 title = 20.5; subtitle = 14; body = 14; small = 12.5;
+                kpiHero = 28.0; kpiValue = 22.0;
                 heroBase = 32; featureBase = 24; iconBoxBase = 38;
                 shellBrand = 17.5; shellNav = 14; shellIcon = 16.5; shellLogo = 32; shellControl = 38; shellTabMinH = 36;
                 shellTabPad = new Thickness(11, 6, 11, 6);
@@ -205,9 +225,10 @@ public static class UiLayoutDensity
 
             case DensityLevel.Dense:
                 content = new Thickness(7, 7, 7, 4);
-                card = new Thickness(8);
-                cardCompact = new Thickness(6);
+                card = new Thickness(12, 8, 12, 8);
+                cardCompact = new Thickness(8, 6, 8, 6);
                 title = 20; subtitle = 14; body = 14; small = 12.5;
+                kpiHero = 26.0; kpiValue = 20.0;
                 heroBase = 28; featureBase = 22; iconBoxBase = 34;
                 shellBrand = 16; shellNav = 13; shellIcon = 15.5; shellLogo = 28; shellControl = 36; shellTabMinH = 34;
                 shellTabPad = new Thickness(9, 5, 9, 5);
@@ -220,9 +241,10 @@ public static class UiLayoutDensity
 
             default: // Normal — shop default (maximized 1080p / 2K)
                 content = new Thickness(14, 11, 14, 7);
-                card = new Thickness(11);
-                cardCompact = new Thickness(9);
+                card = new Thickness(14, 10, 14, 10);
+                cardCompact = new Thickness(12, 8, 12, 8);
                 title = 23; subtitle = 15; body = 15; small = 13.5;
+                kpiHero = 32.0; kpiValue = 24.0;
                 heroBase = 36; featureBase = 26; iconBoxBase = 42;
                 shellBrand = 20; shellNav = 15; shellIcon = 18; shellLogo = 36; shellControl = 42; shellTabMinH = 40;
                 shellTabPad = new Thickness(15, 8, 15, 8);
@@ -265,6 +287,9 @@ public static class UiLayoutDensity
         Set(app, "PageSubtitleFontSize", subtitle);
         Set(app, "BodyFontSize", body);
         Set(app, "SmallFontSize", small);
+        Set(app, "KpiHeroFontSize", kpiHero);
+        Set(app, "KpiValueFontSize", kpiValue);
+        Set(app, "KpiLabelFontSize", kpiLabel);
         Set(app, "IconFontSize", icon);
         Set(app, "IconFontSizeLarge", iconLg);
         Set(app, "FeatureIconFontSize", featureIcon);
@@ -284,7 +309,7 @@ public static class UiLayoutDensity
         Set(app, "SectionGap", section);
         Set(app, "TitleBarPadding", titleBar);
         Set(app, "StatusBarPadding", statusBar);
-        Set(app, "PageContentMaxWidth", 1920.0);
+        Set(app, "PageContentMaxWidth", 1240.0);
         Set(app, "HelpLegendExpandedDefault", legendExpanded);
 
         if (app.MainWindow != null)

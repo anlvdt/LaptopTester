@@ -6,8 +6,7 @@
 
     <StackPanel>
         <!-- Quick Test Mode Bar -->
-        <!-- Compact quick-test bar (single visual row with tip/title) -->
-        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="8" Padding="8,6" Margin="0,0,0,8"
+        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="8" Padding="8,4" Margin="0,0,0,4"
                 BorderBrush="{DynamicResource Accent}" BorderThickness="1"
                 Visibility="{Binding IsInQuickTestMode, ElementName=WorkflowNavBar, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid>
@@ -16,8 +15,8 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource Accent}" Width="26" Height="26" CornerRadius="13" Margin="0,0,8,0">
-                        <TextBlock Text="&#xE9F5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource Accent}" Width="22" Height="22" CornerRadius="11" Margin="0,0,8,0">
+                        <TextBlock Text="&#xE9F5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock AutomationProperties.Name="{DynamicResource QuickTest.QuickTest}" AutomationProperties.AutomationId="WorkflowNavTitle" VerticalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis">
                         <Run Text="{DynamicResource QuickTest.QuickTest}" FontWeight="SemiBold"/>
@@ -26,15 +25,15 @@
                     </TextBlock>
                 </StackPanel>
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button AutomationProperties.Name="{DynamicResource QuickTest.PassComplete}" AutomationProperties.AutomationId="WorkflowNavPassButton" Content="{DynamicResource QuickTest.PassComplete}" Click="OnQuickTestPassed" Style="{DynamicResource SuccessButton}" Padding="10,5" Margin="0,2,6,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
-                    <Button AutomationProperties.Name="{DynamicResource QuickTest.NotPass}" AutomationProperties.AutomationId="WorkflowNavFailButton" Content="{DynamicResource QuickTest.NotPass}" Click="OnQuickTestFailed" Style="{DynamicResource DangerButton}" Padding="10,5" Margin="0,2,6,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
-                    <Button AutomationProperties.Name="{DynamicResource Workflow.SkipQuickTest}" AutomationProperties.AutomationId="WorkflowNavSkipButton" Content="{DynamicResource QuickTest.Skip}" Click="OnQuickTestSkipped" Style="{DynamicResource SecondaryButton}" Padding="10,5" Margin="0,2,0,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
+                    <Button AutomationProperties.Name="{DynamicResource QuickTest.PassComplete}" AutomationProperties.AutomationId="WorkflowNavPassButton" Content="{DynamicResource QuickTest.PassComplete}" Click="OnQuickTestPassed" Style="{DynamicResource SuccessButton}" Padding="8,4" MinHeight="28" Margin="0,1,4,1" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
+                    <Button AutomationProperties.Name="{DynamicResource QuickTest.NotPass}" AutomationProperties.AutomationId="WorkflowNavFailButton" Content="{DynamicResource QuickTest.NotPass}" Click="OnQuickTestFailed" Style="{DynamicResource DangerButton}" Padding="8,4" MinHeight="28" Margin="0,1,4,1" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.SkipQuickTest}" AutomationProperties.AutomationId="WorkflowNavSkipButton" Content="{DynamicResource QuickTest.Skip}" Click="OnQuickTestSkipped" Style="{DynamicResource SecondaryButton}" Padding="8,4" MinHeight="28" Margin="0,1,0,1" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
                 </WrapPanel>
             </Grid>
         </Border>
 
         <!-- Compact workflow bar -->
-        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="8" Padding="8,5" Margin="0,0,0,6"
+        <Border Background="{DynamicResource AccentSubtle}" CornerRadius="8" Padding="8,4" Margin="0,0,0,4"
                 BorderBrush="{DynamicResource Accent}" BorderThickness="1"
                 Visibility="{Binding ShowWorkflowBar, ElementName=WorkflowNavBar, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid>
@@ -57,8 +56,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{DynamicResource Accent}" Width="24" Height="24" CornerRadius="12" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Background="{DynamicResource Accent}" Width="22" Height="22" CornerRadius="11" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
                         <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis">
@@ -72,54 +71,54 @@
                         </TextBlock>
 
                         <Border Grid.Column="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding StepCounterText, ElementName=WorkflowNavBar}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold"
+                                CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding StepCounterText, ElementName=WorkflowNavBar}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold"
                                        Foreground="{DynamicResource Accent}" AutomationProperties.AutomationId="WorkflowNavStepCounter"/>
                         </Border>
 
                         <Border Grid.Column="3" Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" BorderThickness="1"
-                                CornerRadius="6" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                                CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center"
                                 Visibility="{Binding IsAutoSynced, ElementName=WorkflowNavBar, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="{Binding AutoSyncedText, ElementName=WorkflowNavBar}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding AutoSyncedText, ElementName=WorkflowNavBar}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource InfoLight}" AutomationProperties.AutomationId="WorkflowNavAutoSyncedBadge"/>
                         </Border>
                     </Grid>
 
                     <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Click="OnPreviousTest" Style="{DynamicResource SecondaryButton}" Padding="6,4" MinHeight="30" ToolTip="{DynamicResource Workflow.PreviousTest}" Margin="0,2,4,2"
+                        <Button Click="OnPreviousTest" Style="{DynamicResource SecondaryButton}" Padding="6,3" MinHeight="28" ToolTip="{DynamicResource Workflow.PreviousTest}" Margin="0,1,3,1"
                                 IsEnabled="{Binding CanGoPrevious, ElementName=WorkflowNavBar}"
                                 AutomationProperties.Name="{DynamicResource Workflow.PreviousTest}"
                                 AutomationProperties.AutomationId="WorkflowNavPrevButton">
-                            <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource KpiLabelFontSize}" VerticalAlignment="Center"/>
                         </Button>
-                        <Button AutomationProperties.Name="{DynamicResource Workflow.BackToWorkflow}" AutomationProperties.AutomationId="WorkflowNavBackButton" Click="OnBackToWorkflow" Style="{DynamicResource SecondaryButton}" Padding="6,4" MinHeight="30" ToolTip="{DynamicResource Workflow.BackToWorkflow}" Margin="0,2,4,2">
-                            <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
+                        <Button AutomationProperties.Name="{DynamicResource Workflow.BackToWorkflow}" AutomationProperties.AutomationId="WorkflowNavBackButton" Click="OnBackToWorkflow" Style="{DynamicResource SecondaryButton}" Padding="6,3" MinHeight="28" ToolTip="{DynamicResource Workflow.BackToWorkflow}" Margin="0,1,3,1">
+                            <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource KpiLabelFontSize}" VerticalAlignment="Center"/>
                         </Button>
-                        <Button Click="OnNextTest" Style="{DynamicResource SecondaryButton}" Padding="6,4" MinHeight="30" ToolTip="{DynamicResource Workflow.NextTest}" Margin="0,2,6,2"
+                        <Button Click="OnNextTest" Style="{DynamicResource SecondaryButton}" Padding="6,3" MinHeight="28" ToolTip="{DynamicResource Workflow.NextTest}" Margin="0,1,4,1"
                                 IsEnabled="{Binding CanGoNext, ElementName=WorkflowNavBar}"
                                 AutomationProperties.Name="{DynamicResource Workflow.NextTest}"
                                 AutomationProperties.AutomationId="WorkflowNavNextButton">
-                            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource KpiLabelFontSize}" VerticalAlignment="Center"/>
                         </Button>
-                        <Button Content="{DynamicResource Workflow.Passed}" Click="OnMarkPassed" Style="{DynamicResource SuccessButton}" Padding="8,4" MinHeight="30" Margin="0,2,4,2" FontSize="{DynamicResource SmallFontSize}"
+                        <Button Content="{DynamicResource Workflow.Passed}" Click="OnMarkPassed" Style="{DynamicResource SuccessButton}" Padding="7,3" MinHeight="28" Margin="0,1,3,1" FontSize="{DynamicResource SmallFontSize}"
                                 AutomationProperties.Name="{DynamicResource Workflow.Passed}"
                                 AutomationProperties.AutomationId="WorkflowNavMarkPassedButton"/>
-                        <Button Content="{DynamicResource Workflow.Failed}" Click="OnMarkFailed" Style="{DynamicResource DangerButton}" Padding="8,4" MinHeight="30" Margin="0,2,4,2" FontSize="{DynamicResource SmallFontSize}"
+                        <Button Content="{DynamicResource Workflow.Failed}" Click="OnMarkFailed" Style="{DynamicResource DangerButton}" Padding="7,3" MinHeight="28" Margin="0,1,3,1" FontSize="{DynamicResource SmallFontSize}"
                                 AutomationProperties.Name="{DynamicResource Workflow.Failed}"
                                 AutomationProperties.AutomationId="WorkflowNavMarkFailedButton"/>
-                        <Button Content="{DynamicResource Workflow.Skip}" Click="OnSkip" Style="{DynamicResource SecondaryButton}" Padding="8,4" MinHeight="30" Margin="0,2,6,2" FontSize="{DynamicResource SmallFontSize}"
+                        <Button Content="{DynamicResource Workflow.Skip}" Click="OnSkip" Style="{DynamicResource SecondaryButton}" Padding="7,3" MinHeight="28" Margin="0,1,4,1" FontSize="{DynamicResource SmallFontSize}"
                                 AutomationProperties.Name="{DynamicResource Workflow.SkipCurrentStep}"
                                 AutomationProperties.AutomationId="WorkflowNavSkipStepButton"/>
                         <Button Content="{DynamicResource Workflow.ContinueNext}"
                                 Command="{Binding ContinueNextCommand, ElementName=WorkflowNavBar}"
-                                Style="{DynamicResource PrimaryButton}" Padding="10,4" MinHeight="30" Margin="0,2,0,2" FontSize="{DynamicResource SmallFontSize}"
+                                Style="{DynamicResource PrimaryButton}" Padding="9,3" MinHeight="28" Margin="0,1,0,1" FontSize="{DynamicResource SmallFontSize}"
                                 AutomationProperties.Name="{DynamicResource Workflow.ContinueNext}"
                                 AutomationProperties.AutomationId="WorkflowNavContinueNextButton"/>
                     </WrapPanel>
                 </Grid>
 
                 <!-- Compact progress bar -->
-                <ProgressBar Grid.Row="1" Value="{Binding WorkflowProgressPercent, ElementName=WorkflowNavBar}" Maximum="100" Height="4" Margin="0,5,0,0"
+                <ProgressBar Grid.Row="1" Value="{Binding WorkflowProgressPercent, ElementName=WorkflowNavBar}" Maximum="100" Height="3" Margin="0,4,0,0"
                              Background="{DynamicResource BorderBrush}" Foreground="{DynamicResource Accent}"
                              AutomationProperties.AutomationId="WorkflowNavProgressBar">
                     <ProgressBar.Style>

@@ -41,6 +41,15 @@ public class ActiveWorkflowViewModelTests
         sut.Steps.Should().ContainSingle();
 
         workflowMock.Raise(w => w.WorkflowCancelled += null, EventArgs.Empty);
+        if (System.Windows.Application.Current?.Dispatcher is { HasShutdownStarted: false, HasShutdownFinished: false } d &&
+            !d.CheckAccess())
+        {
+            try
+            {
+                d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background, System.TimeSpan.FromSeconds(5));
+            }
+            catch (System.TimeoutException) { }
+        }
         sut.HasActiveWorkflow.Should().BeFalse();
         sut.Steps.Should().BeEmpty();
 

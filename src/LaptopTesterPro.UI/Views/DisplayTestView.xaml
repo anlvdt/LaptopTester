@@ -32,158 +32,156 @@
 
         <!-- Scrollable Content -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="0,0,0,12">
-                <!-- Help Guide - Collapsible Expander -->
-                <Expander Margin="0,0,0,8" IsExpanded="False" Style="{DynamicResource HelpExpander}" Background="{DynamicResource InfoSubtle}">
-                    <Expander.Header>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <TextBlock Text="{DynamicResource Guide.Display.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" Text="{DynamicResource Guide.ClickArrow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        </Grid>
-                    </Expander.Header>
-                    <StackPanel Margin="0,4,0,0">
-                        <TextBlock Text="{DynamicResource Guide.Display.Resolution}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
-                        <TextBlock Text="{DynamicResource Guide.Display.Refresh}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
-                        <TextBlock Text="{DynamicResource Guide.Display.Deadpixel}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
-                        <TextBlock Text="{DynamicResource Guide.Display.Colortest}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
+            <StackPanel Margin="0,0,0,8">
+                <!-- 6-cell Compact KPI Bar -->
+                <Border Style="{DynamicResource KpiCard}" Padding="10,8" Margin="0,0,0,8">
+                    <UniformGrid>
+                        <UniformGrid.Style>
+                            <Style TargetType="UniformGrid">
+                                <Setter Property="Columns" Value="3"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                        <Setter Property="Columns" Value="6"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </UniformGrid.Style>
 
-                        <!-- Tip box -->
-                        <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="12" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Guide.Display.Tip}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold" LineHeight="22"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Expander>
+                        <!-- 1. Resolution -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,2">
+                            <TextBlock Text="{DynamicResource Display.Resolution}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Resolution}" ToolTip="{Binding Resolution}" Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
 
-                <!-- Display Info - 2 rows -->
-                <StackPanel Margin="0,0,0,10">
-                    <!-- Row 1: Main stats (responsive 3-col / 6-col wrapping via UniformGrid/Grid) -->
-                    <UniformGrid Columns="3" Margin="-4,0,-4,6">
-                        <Border Style="{DynamicResource CardCompact}" Margin="4">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Display.Resolution}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <TextBlock Text="{Binding Resolution}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <Border Background="{DynamicResource AccentSubtle}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" Margin="0,4,0,0">
-                                    <TextBlock Text="{Binding ResolutionLabel}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
-                                </Border>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Margin="4">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Display.RefreshRate}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <TextBlock Text="{Binding RefreshRate}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Margin="4">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Display.AspectRatio}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <TextBlock Text="{Binding AspectRatio}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Margin="4">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Display.ColorDepth}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <TextBlock FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,4,0,0">
-                                    <Run Text="{Binding BitsPerPixel, Mode=OneWay}"/><Run Text="-bit"/>
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <!-- Dead Pixel count -->
-                        <Border Style="{DynamicResource Card}" Margin="4">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Display.DeadPixels}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <TextBlock FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Error}" HorizontalAlignment="Center" Margin="0,4,0,0">
-                                    <Run Text="{Binding DeadPixelCount, Mode=OneWay}"/><Run Text=" "/><Run Text="{DynamicResource Display.Points}"/>
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <!-- Panel Type -->
-                        <Border Style="{DynamicResource Card}" Margin="4"
-                                Visibility="{Binding HasPanelInfo, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Display.PanelType}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <TextBlock Text="{Binding PanelType}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
+                        <!-- 2. Refresh Rate -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,2">
+                            <TextBlock Text="{DynamicResource Display.RefreshRate}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding RefreshRate}" Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+
+                        <!-- 3. Aspect Ratio -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,2">
+                            <TextBlock Text="{DynamicResource Display.AspectRatio}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding AspectRatio}" Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+
+                        <!-- 4. Color Depth -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,2">
+                            <TextBlock Text="{DynamicResource Display.ColorDepth}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Margin="0,2,0,0">
+                                <Run Text="{Binding BitsPerPixel, Mode=OneWay}"/><Run Text="-bit"/>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <!-- 5. Dead Pixels -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,2">
+                            <TextBlock Text="{DynamicResource Display.DeadPixels}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding DeadPixelCount, Mode=OneWay}" HorizontalAlignment="Center" Margin="0,2,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource KpiValueText}">
+                                        <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DeadPixelCount, Converter={StaticResource GreaterThanConverter}, ConverterParameter=0}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <!-- 6. Panel Type -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,2">
+                            <TextBlock Text="{DynamicResource Display.PanelTypeLabel}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock ToolTip="{Binding PanelType}" HorizontalAlignment="Center" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource KpiValueText}">
+                                        <Setter Property="Text" Value="{Binding PanelType}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentLight}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasPanelInfo}" Value="False">
+                                                <Setter Property="Text" Value="---"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
                     </UniformGrid>
+                </Border>
 
-                    <!-- Row 2: Display Name + Manufacturer -->
-                    <Border Style="{DynamicResource Card}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource AccentSubtle}" Width="36" Height="36" CornerRadius="8" Margin="0,0,12,0">
-                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}">
-                                    <Run Text="{Binding Resolution, Mode=OneWay}"/>
-                                    <Run Text=" @ "/>
-                                    <Run Text="{Binding RefreshRate, Mode=OneWay}"/>
-                                    <Run Text=" • "/>
-                                    <Run Text="{Binding BitsPerPixel, Mode=OneWay}"/>
-                                    <Run Text="{DynamicResource Display.DesktopPixelFormatSuffix}"/>
-                                    <Run Text="{Binding AspectRatio, Mode=OneWay}"/>
-                                </TextBlock>
-                                <!-- Panel manufacturer -->
-                                <TextBlock Text="{Binding PanelManufacturer}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0"
-                                           Visibility="{Binding HasPanelInfo, Converter={StaticResource BoolToVisibilityConverter}}"
-                                           TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding QualitySummary}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,3,0,0"
-                                           Visibility="{Binding HasQuality, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                <TextBlock Text="{Binding ProvenanceSummary}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource Warning}" Margin="0,3,0,0"
-                                           TextWrapping="Wrap"
-                                           Visibility="{Binding HasProvenance, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                            </StackPanel>
-                            <Border Grid.Column="2" Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="10,6">
-                                <TextBlock Text="{Binding ResolutionLabel}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Success}"/>
-                            </Border>
-                        </Grid>
-                    </Border>
-                </StackPanel>
+                <!-- Concise Monitor Card -->
+                <Border Style="{DynamicResource CardCompact}" Padding="12,8" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource AccentSubtle}" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <WrapPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding PanelManufacturer}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
+                                           Visibility="{Binding HasPanelInfo, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding QualitySummary}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0"
+                                       Visibility="{Binding HasQuality, Converter={StaticResource BoolToVisibilityConverter}}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding ProvenanceSummary}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding HasProvenance, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        </StackPanel>
+                        <Border Grid.Column="2" Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="10,4" VerticalAlignment="Center" Margin="8,0,0,0"
+                                Visibility="{Binding ResolutionLabel, Converter={StaticResource StringToVisibilityConverter}}">
+                            <TextBlock Text="{Binding ResolutionLabel}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Foreground="{DynamicResource Success}"/>
+                        </Border>
+                    </Grid>
+                </Border>
 
-
-
-                <!-- Main Content - 2 Columns -->
+                <!-- Main Content - Auto-reflow 2 Columns -> 1 Column (< 980px) -->
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                    <!-- LEFT: Test Buttons -->
-                    <Border Grid.Column="0" Style="{DynamicResource CardCompact}" Padding="14" Margin="0,0,6,0">
+                    <!-- LEFT: 3 Test CTAs -->
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource CardCompact}">
+                                <Setter Property="Padding" Value="12"/>
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="0"/>
+                                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                <Setter Property="Margin" Value="0,0,0,8"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                        <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                        <Setter Property="Margin" Value="0,0,8,0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Display.TestTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,10"/>
+                            <TextBlock Text="{DynamicResource Display.TestTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,8"/>
 
                             <!-- Test Màu Sắc -->
-                            <Border Background="{DynamicResource Surface}" Padding="12,10" CornerRadius="8" Margin="0,0,0,8">
+                            <Border Background="{DynamicResource Surface}" Padding="10,8" CornerRadius="8" Margin="0,0,0,6">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
                                         <TextBlock Text="{DynamicResource Display.ColorTest}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="{DynamicResource Display.ColorTestDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{DynamicResource Display.ColorTestDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="{DynamicResource Btn.Start}" Click="OnColorTestClick" Style="{DynamicResource PrimaryButton}" Padding="16,8" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"
                                             AutomationProperties.Name="{DynamicResource Display.ColorTest}"
@@ -192,15 +190,15 @@
                             </Border>
 
                             <!-- Test Điểm Chết -->
-                            <Border Background="{DynamicResource Surface}" Padding="12,10" CornerRadius="8" Margin="0,0,0,8">
+                            <Border Background="{DynamicResource Surface}" Padding="10,8" CornerRadius="8" Margin="0,0,0,6">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
                                         <TextBlock Text="{DynamicResource Display.DeadPixelTest}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="{DynamicResource Display.DeadPixelTestDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{DynamicResource Display.DeadPixelTestDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="{DynamicResource Btn.Start}" Click="OnDeadPixelTestClick" Style="{DynamicResource SecondaryButton}" Padding="16,8" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"
                                             AutomationProperties.Name="{DynamicResource Display.DeadPixelTest}"
@@ -209,15 +207,15 @@
                             </Border>
 
                             <!-- Test Gradient -->
-                            <Border Background="{DynamicResource Surface}" Padding="12,10" CornerRadius="8">
+                            <Border Background="{DynamicResource Surface}" Padding="10,8" CornerRadius="8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
                                         <TextBlock Text="{DynamicResource Display.GradientTest}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="{DynamicResource Display.GradientTestDesc}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{DynamicResource Display.GradientTestDesc}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="{DynamicResource Btn.Start}" Click="OnGradientTestClick" Style="{DynamicResource SecondaryButton}" Padding="16,8" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"
                                             AutomationProperties.Name="{DynamicResource Display.GradientTest}"
@@ -227,33 +225,49 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- RIGHT: Instructions & Colors -->
-                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                        <!-- Instructions -->
-                        <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+                    <!-- RIGHT: Color Preview & Concise Instructions -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Grid.Row" Value="1"/>
+                                <Setter Property="Grid.Column" Value="0"/>
+                                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                        <Setter Property="Grid.Row" Value="0"/>
+                                        <Setter Property="Grid.Column" Value="1"/>
+                                        <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                        <Setter Property="Width" Value="420"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+
+                        <!-- Color Preview -->
+                        <Border Style="{DynamicResource CardCompact}" Padding="12" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Text="{DynamicResource Display.Instructions}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
-                                <TextBlock Text="{DynamicResource Display.Instruction1}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                <TextBlock Text="{DynamicResource Display.Instruction2}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                <TextBlock Text="{DynamicResource Display.Instruction3}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                <TextBlock Text="{DynamicResource Display.Instruction4}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource Display.TestColors}" Style="{DynamicResource CardLabel}" Margin="0,0,0,6"/>
+                                <WrapPanel>
+                                    <Border Width="36" Height="36" Background="Red" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Red}"/>
+                                    <Border Width="36" Height="36" Background="Green" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Green}"/>
+                                    <Border Width="36" Height="36" Background="Blue" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Blue}"/>
+                                    <Border Width="36" Height="36" Background="White" CornerRadius="6" Margin="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ToolTip="{DynamicResource Display.Color.White}"/>
+                                    <Border Width="36" Height="36" Background="Black" CornerRadius="6" Margin="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ToolTip="{DynamicResource Display.Color.Black}"/>
+                                    <Border Width="36" Height="36" Background="Yellow" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Yellow}"/>
+                                    <Border Width="36" Height="36" Background="Cyan" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Cyan}"/>
+                                    <Border Width="36" Height="36" Background="Magenta" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Magenta}"/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
 
-                        <!-- Color Preview -->
-                        <Border Style="{DynamicResource Card}">
+                        <!-- Concise Instructions -->
+                        <Border Style="{DynamicResource CardCompact}" Padding="12">
                             <StackPanel>
-                                <TextBlock Text="{DynamicResource Display.TestColors}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
-                                <WrapPanel>
-                                    <Border Width="44" Height="44" Background="Red" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Red}"/>
-                                    <Border Width="44" Height="44" Background="Green" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Green}"/>
-                                    <Border Width="44" Height="44" Background="Blue" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Blue}"/>
-                                    <Border Width="44" Height="44" Background="White" CornerRadius="6" Margin="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ToolTip="{DynamicResource Display.Color.White}"/>
-                                    <Border Width="44" Height="44" Background="Black" CornerRadius="6" Margin="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ToolTip="{DynamicResource Display.Color.Black}"/>
-                                    <Border Width="44" Height="44" Background="Yellow" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Yellow}"/>
-                                    <Border Width="44" Height="44" Background="Cyan" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Cyan}"/>
-                                    <Border Width="44" Height="44" Background="Magenta" CornerRadius="6" Margin="4" ToolTip="{DynamicResource Display.Color.Magenta}"/>
-                                </WrapPanel>
+                                <TextBlock Text="{DynamicResource Display.Instructions}" Style="{DynamicResource CardLabel}" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource Display.Instruction1}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Display.Instruction2}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Display.Instruction3}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Display.Instruction4}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

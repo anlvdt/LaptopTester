@@ -198,23 +198,81 @@
             </Grid>
         </Border>
 
-        <!-- Main Content -->
-        <Grid Grid.Row="4">
+        <!-- Main Content (Scrollable + Auto-Reflow < 980px) -->
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="*" MinHeight="160"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Top: 3 columns for adapters — fill remaining height -->
-            <Grid Grid.Row="0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="140"/>
-                    <ColumnDefinition Width="*" MinWidth="140"/>
-                    <ColumnDefinition Width="*" MinWidth="140"/>
-                </Grid.ColumnDefinitions>
+            <!-- Key Connectivity KPI Strip -->
+            <UniformGrid Grid.Row="0" Margin="-4,0,-4,8">
+                <UniformGrid.Style>
+                    <Style TargetType="UniformGrid">
+                        <Setter Property="Columns" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Columns" Value="4"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </UniformGrid.Style>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Connectivity.WifiSignalLabel}" Style="{DynamicResource KpiLabelText}" ToolTip="{DynamicResource Connectivity.Signal.Tip}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
+                            <Run Text="{Binding WifiSignalStrength, Mode=OneWay}"/><Run Text="%"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding WifiSignalQuality}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Connectivity.Download}" Style="{DynamicResource KpiLabelText}" ToolTip="{DynamicResource Connectivity.Download.Tip}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
+                            <Run Text="{Binding DownloadSpeed, StringFormat=F1, Mode=OneWay}"/><Run Text=" Mbps" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Connectivity.Upload}" Style="{DynamicResource KpiLabelText}" ToolTip="{DynamicResource Connectivity.Upload.Tip}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
+                            <Run Text="{Binding UploadSpeed, StringFormat=F1, Mode=OneWay}"/><Run Text=" Mbps" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Connectivity.PingLabel}" Style="{DynamicResource KpiLabelText}" ToolTip="{DynamicResource Connectivity.Ping.Tip}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Warning}" Margin="0,2,0,0">
+                            <Run Text="{Binding Ping, Mode=OneWay}"/><Run Text=" ms" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Adapter Cards: 3 columns wide -> 1 column narrow (< 980px) -->
+            <UniformGrid Grid.Row="1" Margin="-4,0,-4,0">
+                <UniformGrid.Style>
+                    <Style TargetType="UniformGrid">
+                        <Setter Property="Columns" Value="1"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Columns" Value="3"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </UniformGrid.Style>
 
             <!-- Ethernet Section -->
-            <Border Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,5,0">
+            <Border Style="{DynamicResource Card}" Margin="4">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -223,7 +281,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- Header -->
-                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -260,7 +318,7 @@
 
                     <!-- Ethernet Info -->
                     <StackPanel Grid.Row="1">
-                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -281,7 +339,7 @@
                                 </TextBlock>
                             </Grid>
                         </Border>
-                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -304,62 +362,19 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Speed Test Results -->
-                    <Border Grid.Row="2" Background="{DynamicResource Surface}" CornerRadius="6" Padding="12" Margin="0,10,0,0"
+                    <!-- Speed Quality Badge -->
+                    <Border Grid.Row="2" Background="{DynamicResource Surface}" CornerRadius="6" Padding="10" Margin="0,8,0,0" VerticalAlignment="Top"
                             Visibility="{Binding HasSpeedTestResult, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Connectivity.SpeedTestResult}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <!-- Download -->
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Connectivity.Download}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,0,0,2"
-                                               ToolTip="{DynamicResource Connectivity.Download.Tip}"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                        <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Success}" VerticalAlignment="Center">
-                                            <Run Text="{Binding DownloadSpeed, StringFormat=F1, Mode=OneWay}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                    <TextBlock Text="Mbps" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                                <!-- Upload -->
-                                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Connectivity.Upload}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,0,0,2"
-                                               ToolTip="{DynamicResource Connectivity.Upload.Tip}"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                        <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center">
-                                            <Run Text="{Binding UploadSpeed, StringFormat=F1, Mode=OneWay}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                    <TextBlock Text="Mbps" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                                <!-- Ping -->
-                                <StackPanel Grid.Column="2" HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Connectivity.PingLabel}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,0,0,2"
-                                               ToolTip="{DynamicResource Connectivity.Ping.Tip}"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Warning}" HorizontalAlignment="Center">
-                                        <Run Text="{Binding Ping, Mode=OneWay}"/>
-                                    </TextBlock>
-                                    <TextBlock Text="ms" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <!-- Speed Quality -->
-                            <Border Background="{DynamicResource Background}" CornerRadius="4" Padding="8,4" Margin="0,10,0,0" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding SpeedQuality}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
-                            </Border>
+                            <TextBlock Text="{DynamicResource Connectivity.SpeedTestResult}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding SpeedQuality}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource Success}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </Grid>
             </Border>
 
             <!-- WiFi Section -->
-            <Border Grid.Column="1" Style="{DynamicResource Card}" Margin="5,0">
+            <Border Style="{DynamicResource Card}" Margin="4">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -368,7 +383,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- Header -->
-                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -384,17 +399,17 @@
 
                     <!-- WiFi Info -->
                     <StackPanel Grid.Row="1">
-                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{DynamicResource Connectivity.Network}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding ConnectedNetwork}" ToolTip="{Binding ConnectedNetwork}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource Success}" TextTrimming="CharacterEllipsis" MaxWidth="200" Margin="8,0,0,0"/>
+                                <TextBlock Grid.Column="1" Text="{Binding ConnectedNetwork}" ToolTip="{Binding ConnectedNetwork}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource Success}" TextTrimming="CharacterEllipsis" MaxWidth="180" Margin="8,0,0,0"/>
                             </Grid>
                         </Border>
-                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -410,24 +425,23 @@
                     </StackPanel>
 
                     <!-- Available Networks -->
-                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                    <Grid Grid.Row="2" Margin="0,4,0,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="{DynamicResource Connectivity.AvailableNetworks}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemsSource="{Binding AvailableNetworks}">
+                        <TextBlock Text="{DynamicResource Connectivity.AvailableNetworks}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
+                        <ItemsControl Grid.Row="1" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemsSource="{Binding AvailableNetworks}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{DynamicResource Surface}" Padding="8" Margin="0,0,0,3" CornerRadius="4">
+                                        <Border Background="{DynamicResource Surface}" Padding="8,6" Margin="0,0,0,3" CornerRadius="4">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Grid.Column="1" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}">
+                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}">
                                                     <Run Text="{Binding SignalStrength, Mode=OneWay}"/><Run Text="%"/>
                                                 </TextBlock>
                                             </Grid>
@@ -435,13 +449,12 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </ScrollViewer>
                     </Grid>
                 </Grid>
             </Border>
 
             <!-- Bluetooth Section -->
-            <Border Grid.Column="2" Style="{DynamicResource Card}" Margin="5,0,0,0">
+            <Border Style="{DynamicResource Card}" Margin="4">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -450,7 +463,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- Header -->
-                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -465,7 +478,7 @@
                     </Grid>
 
                     <!-- Bluetooth Info -->
-                    <Border Grid.Row="1" Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                    <Border Grid.Row="1" Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -477,31 +490,30 @@
                     </Border>
 
                     <!-- Devices -->
-                    <Grid Grid.Row="2">
+                    <Grid Grid.Row="2" Margin="0,4,0,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="{DynamicResource Connectivity.Devices}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
+                        <TextBlock Text="{DynamicResource Connectivity.Devices}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
+                        <StackPanel Grid.Row="1">
                                 <!-- Paired Devices -->
                                 <ItemsControl VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemsSource="{Binding PairedDevices}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource Surface}" Padding="8" Margin="0,0,0,3" CornerRadius="4">
+                                            <Border Background="{DynamicResource Surface}" Padding="8,6" Margin="0,0,0,3" CornerRadius="4">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding DeviceType}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding DeviceType}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                                     </StackPanel>
                                                     <Border Grid.Column="1" Background="{DynamicResource SuccessSubtle}" CornerRadius="3" Padding="4,2" VerticalAlignment="Center"
                                                            Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Success}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
                                                     </Border>
                                                 </Grid>
                                             </Border>
@@ -512,21 +524,20 @@
                                 <ItemsControl VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemsSource="{Binding NearbyDevices}" Margin="0,4,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource Surface}" Padding="8" Margin="0,0,0,3" CornerRadius="4" Opacity="0.7">
-                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                                            <Border Background="{DynamicResource Surface}" Padding="8,6" Margin="0,0,0,3" CornerRadius="4" Opacity="0.7">
+                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis"/>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
-                        </ScrollViewer>
                     </Grid>
                 </Grid>
             </Border>
-            </Grid>
+            </UniformGrid>
 
             <!-- Bottom: Test Result & Expert Advice -->
-            <Border Grid.Row="1" Style="{DynamicResource Card}" Margin="0,8,0,0" Padding="10"
+            <Border Grid.Row="2" Style="{DynamicResource Card}" Margin="0,8,0,0" Padding="10"
                     Visibility="{Binding HasTestResult, Converter={StaticResource BoolToVisibilityConverter}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -607,5 +618,6 @@
                 </Grid>
             </Border>
         </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>

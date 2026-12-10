@@ -99,7 +99,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="battery"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,4">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -108,58 +108,102 @@
                 <TextBlock Text="{DynamicResource Battery.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Battery.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button Content="{DynamicResource Battery.Check}" Command="{Binding RunBatteryTestCommand}"
+            <Grid Grid.Column="1" VerticalAlignment="Top">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource InfoSubtle}" BorderBrush="{DynamicResource Info}" BorderThickness="1"
+                        Width="26" Height="26" CornerRadius="13" Margin="0,0,10,0" VerticalAlignment="Center" Cursor="Help"
+                        ToolTipService.InitialShowDelay="100">
+                    <Border.ToolTip>
+                        <ToolTip MaxWidth="360">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Guide.Battery.Health}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Guide.Battery.Cycles}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Guide.Battery.Tip}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Warning}"/>
+                            </StackPanel>
+                        </ToolTip>
+                    </Border.ToolTip>
+                    <TextBlock Text="?" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Button Grid.Column="1" Content="{DynamicResource Battery.Check}" Command="{Binding RunBatteryTestCommand}"
                         Style="{DynamicResource TestPrimaryAction}"
                         AutomationProperties.Name="{DynamicResource Battery.Check}"/>
-            </StackPanel>
+            </Grid>
         </Grid>
 
-        <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="2" Margin="0,0,0,6" VerticalAlignment="Bottom"
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="2" Margin="0,0,0,2" VerticalAlignment="Bottom"
                      Visibility="{Binding IsTesting, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-        <!-- P3: initial load banner -->
-        <controls:TestStateBanner Grid.Row="2"
-                                  Kind="Loading"
-                                  Title="{DynamicResource TestState.LoadingTitle}"
-                                  Message="{DynamicResource TestState.LoadingBattery}"
-                                  Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"/>
+        <!-- P3: initial load banner + Hero KPI Strip -->
+        <StackPanel Grid.Row="2" Margin="0,0,0,10">
+            <controls:TestStateBanner Kind="Loading"
+                                      Title="{DynamicResource TestState.LoadingTitle}"
+                                      Message="{DynamicResource TestState.LoadingBattery}"
+                                      Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-        <!-- Help Guide - Collapsible Expander -->
-        <Expander Grid.Row="2" Margin="0,0,0,8" IsExpanded="False" Style="{DynamicResource HelpExpander}" Background="{DynamicResource InfoSubtle}"
-                  Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-            <Expander.Header>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="{DynamicResource Guide.Battery.Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center"/>
+            <!-- Hero KPI Strip (5 compact cards, 32px Bold metrics) -->
+            <UniformGrid Columns="5" Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                <!-- 1. Pin % -->
+                <Border Style="{DynamicResource KpiCard}" MinHeight="76" Margin="0,0,4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Battery.Level}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0">
+                            <Run Text="{Binding CurrentCharge, Mode=OneWay}"/><Run Text="%" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding ChargingStatus}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCharging}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{DynamicResource Guide.ClickArrow}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                </Grid>
-            </Expander.Header>
-            <StackPanel Margin="0,4,0,0">
-                <TextBlock Text="{DynamicResource Guide.Battery.Health}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
-                <TextBlock Text="{DynamicResource Guide.Battery.Cycles}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
-                <TextBlock Text="{DynamicResource Guide.Battery.Wear}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" LineHeight="22"/>
-
-                <!-- Tip box -->
-                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="6" Padding="12" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource Guide.Battery.Tip}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" FontWeight="SemiBold" LineHeight="22"/>
-                    </Grid>
                 </Border>
-            </StackPanel>
-        </Expander>
+
+                <!-- 2. Sức khỏe % -->
+                <Border Style="{DynamicResource KpiCard}" MinHeight="76" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Battery.Health}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Margin="0,2,0,0" Style="{StaticResource HealthForegroundStyle}">
+                            <Run Text="{Binding HealthPercent, Mode=OneWay}"/><Run Text="%" FontSize="{DynamicResource SmallFontSize}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Chu kỳ sạc -->
+                <Border Style="{DynamicResource KpiCard}" MinHeight="76" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Battery.Cycles}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding CycleCountDisplay}" Style="{DynamicResource KpiHeroValue}" Foreground="{DynamicResource InfoLight}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. Dung lượng -->
+                <Border Style="{DynamicResource KpiCard}" MinHeight="76" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Battery.Capacity}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0">
+                            <Run Text="{Binding CurrentCapacity, StringFormat=F0, Mode=OneWay}"/><Run Text=" Wh" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. Công suất -->
+                <Border Style="{DynamicResource KpiCard}" MinHeight="76" Margin="4,0,0,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Battery.Power}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding WattageDisplay}" Style="{DynamicResource KpiHeroValue}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+        </StackPanel>
 
         <!-- Main Content - Responsive 2 Columns (stacks cleanly on narrow widths) -->
         <Grid x:Name="BatteryMainGrid" Grid.Row="3">
@@ -189,7 +233,7 @@
                 </Border>
 
                 <!-- Battery Health Summary Card (wraps abnormal 0% / low-voltage warnings clearly) -->
-                <Border Padding="10" CornerRadius="8" Margin="0,0,0,8">
+                <Border Padding="12,10" CornerRadius="10" Margin="0,0,0,8">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -230,72 +274,6 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Top" Margin="0,2,10,0" Style="{StaticResource HealthIconStyle}"/>
                         <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource HealthForegroundStyle}"/>
-                    </Grid>
-                </Border>
-
-                <!-- Battery Status Card -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,8">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,14,0">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource HeroIconFontSize}" HorizontalAlignment="Center" Style="{StaticResource HealthIconStyle}"/>
-                            <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FeatureIconFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0">
-                                <Run Text="{Binding CurrentCharge, Mode=OneWay}"/><Run Text="%" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource TextMuted}"/>
-                            </TextBlock>
-                            <TextBlock Text="{Binding ChargingStatus}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsCharging}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource Success}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                        <Grid Grid.Column="1">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Row="0" Grid.Column="0" Padding="8" Margin="0,0,4,4" CornerRadius="6" Style="{StaticResource HealthBackgroundStyle}">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Battery.Health}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center" Style="{StaticResource HealthForegroundStyle}">
-                                        <Run Text="{Binding HealthPercent, Mode=OneWay}"/><Run Text="%"/>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Row="0" Grid.Column="1" Background="{DynamicResource InfoSubtle}" Padding="8" Margin="4,0,0,4" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Battery.Cycles}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="{Binding CycleCountDisplay}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource Surface}" Padding="8" Margin="0,4,4,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Battery.Capacity}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center">
-                                        <Run Text="{Binding CurrentCapacity, StringFormat=F0, Mode=OneWay}"/><Run Text=" Wh"/>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource Surface}" Padding="8" Margin="4,4,0,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Battery.Power}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="{Binding WattageDisplay}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
                     </Grid>
                 </Border>
 
@@ -343,17 +321,17 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <UniformGrid Columns="2" Margin="0,0,0,12">
-                            <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="12" Margin="0,0,4,0">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Battery.ActualRuntime}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="{Binding TestResultRuntime, FallbackValue='--'}" FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource Success}" HorizontalAlignment="Center"/>
+                        <UniformGrid Columns="2" Margin="0,0,0,10">
+                            <Border Style="{DynamicResource KpiCard}" Background="{DynamicResource SuccessSubtle}" Margin="0,0,4,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Battery.ActualRuntime}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding TestResultRuntime, FallbackValue='--'}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
-                            <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12" Margin="4,0,0,0">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Battery.AvgPower}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center">
+                            <Border Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="4,0,0,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Battery.AvgPower}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center">
                                         <Run Text="{Binding TestResultAvgWattage, StringFormat=F1, FallbackValue='--', Mode=OneWay}"/><Run Text="W"/>
                                     </TextBlock>
                                 </StackPanel>
@@ -484,8 +462,8 @@
             </StackPanel>
             </ScrollViewer>
 
-            <!-- RIGHT COLUMN: Stress Test (no redundant inner margin; stretches to viewport height so inner ScrollViewer never clips checklist) -->
-            <Border x:Name="BatteryRightPanel" Grid.Row="0" Grid.Column="1" Style="{DynamicResource Card}" Margin="6,0,0,0" VerticalAlignment="Stretch" BorderBrush="{DynamicResource Warning}" BorderThickness="1">
+            <!-- RIGHT COLUMN: Stress Test (compact, hugs content so no giant empty yellow void sits below Checklist) -->
+            <Border x:Name="BatteryRightPanel" Grid.Row="0" Grid.Column="1" Style="{DynamicResource Card}" Margin="6,0,0,0" VerticalAlignment="Top" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
                 <Grid Margin="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -625,14 +603,14 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,5" Margin="2,2" VerticalAlignment="Stretch">
+                                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="2,2" VerticalAlignment="Stretch">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
                                                     <CheckBox IsChecked="{Binding IsChecked}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,4,0" AutomationProperties.Name="{Binding Text}">
-                                                        <TextBlock Text="{Binding Text}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
+                                                        <TextBlock Text="{Binding Text}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
                                                     </CheckBox>
                                                     <Border Grid.Column="1" Background="{DynamicResource WarningSubtle}" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"
                                                             Visibility="{Binding CanAutomate, Converter={StaticResource InverseBoolToVisibilityConverter}}">
@@ -651,30 +629,30 @@
                             <StackPanel Visibility="{Binding IsStressTesting, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <!-- Stats Row: 4 columns -->
                                 <UniformGrid Columns="4" Margin="0,0,0,8">
-                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,6" Margin="0,0,3,0">
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8,6" Margin="0,0,3,0">
                                         <StackPanel>
-                                            <TextBlock Text="{DynamicResource Battery.Time}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock Text="{Binding StressTestElapsed}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
+                                            <TextBlock Text="{DynamicResource Battery.Time}" Style="{DynamicResource KpiLabelText}"/>
+                                            <TextBlock Text="{Binding StressTestElapsed}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,6" Margin="2,0">
+                                    <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8,6" Margin="2,0">
                                         <StackPanel>
-                                            <TextBlock Text="{DynamicResource Battery.Drained}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Warning}">
+                                            <TextBlock Text="{DynamicResource Battery.Drained}" Style="{DynamicResource KpiLabelText}"/>
+                                            <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Warning}">
                                                 <Run Text="{Binding StressTestDrainedPercent, Mode=OneWay}"/><Run Text="%" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
                                             </TextBlock>
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="4" Padding="8,6" Margin="2,0">
+                                    <Border Background="{DynamicResource SuccessSubtle}" CornerRadius="6" Padding="8,6" Margin="2,0">
                                         <StackPanel>
-                                            <TextBlock Text="{DynamicResource Battery.Estimated}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock Text="{Binding StressTestEstimatedRuntime}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource Success}"/>
+                                            <TextBlock Text="{DynamicResource Battery.Estimated}" Style="{DynamicResource KpiLabelText}"/>
+                                            <TextBlock Text="{Binding StressTestEstimatedRuntime}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="{DynamicResource InfoSubtle}" CornerRadius="4" Padding="8,6" Margin="3,0,0,0">
+                                    <Border Background="{DynamicResource InfoSubtle}" CornerRadius="6" Padding="8,6" Margin="3,0,0,0">
                                         <StackPanel>
-                                            <TextBlock Text="{DynamicResource Battery.Remaining}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock Text="{Binding StressTestEstimatedRemaining}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}"/>
+                                            <TextBlock Text="{DynamicResource Battery.Remaining}" Style="{DynamicResource KpiLabelText}"/>
+                                            <TextBlock Text="{Binding StressTestEstimatedRemaining}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource InfoLight}"/>
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>
