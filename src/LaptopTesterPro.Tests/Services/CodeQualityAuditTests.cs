@@ -50,6 +50,8 @@ public class CodeQualityAuditTests
         "BatteryStressHelper", "DiskSpdHelper", "SmartHealthHelper", "QrCodeHelper",
         "AiResponseParser", "BatteryDocumentGenerator", "SmartDataService",
         "SystemSettingsManager", "WorkloadSimulationService", "GpuBenchmarkService",
+        // Standalone pure scoring helper (IEvaluationService intentionally removed in P3-18)
+        "EvaluationService",
     };
 
     /// <summary>
