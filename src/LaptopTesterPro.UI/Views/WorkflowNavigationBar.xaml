@@ -28,7 +28,7 @@
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button AutomationProperties.Name="{DynamicResource QuickTest.PassComplete}" AutomationProperties.AutomationId="WorkflowNavPassButton" Content="{DynamicResource QuickTest.PassComplete}" Click="OnQuickTestPassed" Style="{DynamicResource SuccessButton}" Padding="10,5" Margin="0,2,6,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
                     <Button AutomationProperties.Name="{DynamicResource QuickTest.NotPass}" AutomationProperties.AutomationId="WorkflowNavFailButton" Content="{DynamicResource QuickTest.NotPass}" Click="OnQuickTestFailed" Style="{DynamicResource DangerButton}" Padding="10,5" Margin="0,2,6,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
-                    <Button AutomationProperties.Name="{DynamicResource QuickTest.Skip}" AutomationProperties.AutomationId="WorkflowNavSkipButton" Content="{DynamicResource QuickTest.Skip}" Click="OnQuickTestSkipped" Style="{DynamicResource SecondaryButton}" Padding="10,5" Margin="0,2,0,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
+                    <Button AutomationProperties.Name="{DynamicResource Workflow.SkipQuickTest}" AutomationProperties.AutomationId="WorkflowNavSkipButton" Content="{DynamicResource QuickTest.Skip}" Click="OnQuickTestSkipped" Style="{DynamicResource SecondaryButton}" Padding="10,5" Margin="0,2,0,2" FontSize="{DynamicResource SmallFontSize}" Cursor="Hand"/>
                 </WrapPanel>
             </Grid>
         </Border>
@@ -108,7 +108,7 @@
                                 AutomationProperties.Name="{DynamicResource Workflow.Failed}"
                                 AutomationProperties.AutomationId="WorkflowNavMarkFailedButton"/>
                         <Button Content="{DynamicResource Workflow.Skip}" Click="OnSkip" Style="{DynamicResource SecondaryButton}" Padding="8,4" MinHeight="30" Margin="0,2,6,2" FontSize="{DynamicResource SmallFontSize}"
-                                AutomationProperties.Name="{DynamicResource Workflow.Skip}"
+                                AutomationProperties.Name="{DynamicResource Workflow.SkipCurrentStep}"
                                 AutomationProperties.AutomationId="WorkflowNavSkipStepButton"/>
                         <Button Content="{DynamicResource Workflow.ContinueNext}"
                                 Command="{Binding ContinueNextCommand, ElementName=WorkflowNavBar}"

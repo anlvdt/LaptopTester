@@ -180,7 +180,7 @@
                 <StackPanel x:Name="DeviceMediaColumn" MinWidth="240" Margin="0,0,12,16">
                     <TextBlock Text="{DynamicResource DeviceHub.DisplayAudio}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
 
-                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Display" AutomationProperties.AutomationId="DeviceHubDisplayTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Display}">
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Display" AutomationProperties.AutomationId="DeviceHubDisplayTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Screen}">
                         <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -226,7 +226,7 @@
 
                     <TextBlock Text="{DynamicResource DeviceHub.Connectivity}" Style="{DynamicResource SectionHeader}" Margin="0,12,0,8"/>
 
-                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Connectivity" AutomationProperties.AutomationId="DeviceHubConnectivityTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.Connectivity}">
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,0,12" Tag="Connectivity" AutomationProperties.AutomationId="DeviceHubConnectivityTile" Click="OnHubTileClick" AutomationProperties.Name="{DynamicResource DeviceHub.WiFiBluetooth}">
                         <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>

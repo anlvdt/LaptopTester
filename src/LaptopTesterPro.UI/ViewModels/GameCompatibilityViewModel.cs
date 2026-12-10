@@ -95,6 +95,12 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
         _aiAdvisor = aiAdvisor;
         
         StatusMessage = L("gamecompat.clickEvaluate");
+        var allLabel = L("gameCompat.categoryAll");
+        if (!string.IsNullOrEmpty(allLabel) && allLabel != "gameCompat.categoryAll")
+        {
+            Categories[0] = allLabel;
+            _selectedCategory = allLabel;
+        }
         TotalGames = VietnamPopularGames.GetAll().Count;
         
         // Auto-load hardware info
@@ -377,7 +383,8 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
     {
         FilteredResults.Clear();
         
-        var filtered = SelectedCategory == "All" 
+        var allLabel = Categories.Count > 0 ? Categories[0] : "All";
+        var filtered = SelectedCategory == "All" || SelectedCategory == allLabel
             ? AllResults 
             : AllResults.Where(r => r.Category == SelectedCategory);
         
@@ -393,7 +400,10 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
         if (_gameService == null) return;
         CpuScore = _gameService.EstimateCpuScore(CpuName);
         GpuScore = _gameService.EstimateGpuScore(GpuName);
-        StatusMessage = $"CPU: {CpuScore:N0} pts | GPU: {GpuScore:N0} pts";
+        var fmt = L("gameCompat.scoreSummary");
+        StatusMessage = fmt != "gameCompat.scoreSummary"
+            ? string.Format(fmt, CpuScore, GpuScore)
+            : $"CPU: {CpuScore:N0} pts | GPU: {GpuScore:N0} pts";
     }
 
     partial void OnSelectedCategoryChanged(string value)

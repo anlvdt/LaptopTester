@@ -177,6 +177,8 @@
     <system:String x:Key="Workflow.Passed">Pass</system:String>
     <system:String x:Key="Workflow.Failed">Fail</system:String>
     <system:String x:Key="Workflow.Skip">Skip</system:String>
+    <system:String x:Key="Workflow.SkipQuickTest">Skip quick test</system:String>
+    <system:String x:Key="Workflow.SkipCurrentStep">Skip current step</system:String>
     
     <!-- Workflow Definitions -->
     <system:String x:Key="WF.BuyUsed.Name">Buy Used Laptop</system:String>
@@ -3238,5 +3240,15 @@
     <system:String x:Key="GuidedCheck.SkipPeripherals">Skip Peripherals → Verdict</system:String>
     <system:String x:Key="GuidedCheck.GoVerdict">See Final Verdict →</system:String>
     <system:String x:Key="GuidedCheck.StartAnother">Check Another Laptop</system:String>
+    <system:String x:Key="MainWindow.CloseCommandPalette">Close command palette</system:String>
+    <system:String x:Key="Benchmark.RunCpu">CPU — Test</system:String>
+    <system:String x:Key="Benchmark.RunGpu">GPU — Test</system:String>
+    <system:String x:Key="Benchmark.RunMemory">Memory — Test</system:String>
+    <system:String x:Key="Temperature.ReadOnceEmpty">Read sensors once</system:String>
+    <system:String x:Key="Speaker.MarkLeftOk">Left speaker — Mark OK</system:String>
+    <system:String x:Key="Speaker.MarkRightOk">Right speaker — Mark OK</system:String>
+    <system:String x:Key="Attribution.OpenGitHub">Open project GitHub repository</system:String>
+    <system:String x:Key="Attribution.OpenFacebook">Open author Facebook page</system:String>
+    <system:String x:Key="Dashboard.OpenWorkflowsCard">Open test workflows</system:String>
 
 </ResourceDictionary>

@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/anlvdt/LaptopTester/releases/latest">
-      <img src="https://img.shields.io/badge/release-v4.1.0-2563eb?style=flat-square" alt="Release v4.1.0" />
+      <img src="https://img.shields.io/badge/release-v5.0.0-2563eb?style=flat-square" alt="Release v5.0.0" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-GPL--3.0--only-16a34a?style=flat-square" alt="License: GPL-3.0-only" />
@@ -28,7 +28,7 @@
 
 1. **Download & Extract:** Grab the latest portable `.zip` from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) and extract the `.exe` anywhere (Desktop, Downloads, or a USB drive).
 2. **Run as Administrator *(Recommended)*:** Right-click the `.exe` &rarr; **Run as administrator** so Windows allows full battery wear, SSD health, and fake-spec cross-checks *(also works in standard user mode for everyday checks)*.
-3. **Start Testing:** Choose **Shop / Buyer Checkout** for a quick 1-click overall score, or **Quick Test** for a guided 10-step checkup—then export your report to PDF or HTML.
+3. **Start Testing:** Pick **Buy / Sell Used Laptop** on the **Intent-First Dashboard** for the all-new **Unified Guided Check** (auto scan + optional 6 peripheral checks + Traffic-Light Verdict), switch between **Simple (4-tab)** and **Pro (22-tool)** modes anytime on the top bar, and export a clean PDF or HTML report.
 
 ---
 
@@ -75,7 +75,7 @@ LaptopTester combines guided buyer checklists, interactive screen/keyboard/audio
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v4.1.0 Home Dashboard (Dark Theme)" width="900" />
+  <img src="docs/screenshots/dashboard-dark.png" alt="LaptopTester v5.0.0 Home Dashboard (Dark Theme)" width="900" />
 </p>
 
 | Light Theme &amp; System Overview | Guided Inspection Workflows (2&times;2 Grid) |
@@ -94,12 +94,12 @@ LaptopTester combines guided buyer checklists, interactive screen/keyboard/audio
 
 ## Download & Verification
 
-Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v4.1.0`):
+Download the latest portable builds from [GitHub Releases](https://github.com/anlvdt/LaptopTester/releases/latest) (`v5.0.0`):
 
 | Architecture | Package | Notes |
 | :--- | :--- | :--- |
-| **Windows 10/11 x64** | `LaptopTester-v4.1.0-win-x64.zip` | Standard Intel &amp; AMD laptops |
-| **Windows 10/11 ARM64** | `LaptopTester-v4.1.0-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
+| **Windows 10/11 x64** | `LaptopTester-v5.0.0-win-x64.zip` | Standard Intel &amp; AMD laptops |
+| **Windows 10/11 ARM64** | `LaptopTester-v5.0.0-win-arm64.zip` | Snapdragon X &amp; ARM64 laptops |
 | **Checksums** | `SHA256SUMS.txt` | SHA-256 hashes for all release archives &amp; binaries |
 | **Malware Scan** | `MALWARE_SCAN_REPORT.txt` | ClamAV scan output published with every release |
 
@@ -108,7 +108,7 @@ Download the latest portable builds from [GitHub Releases](https://github.com/an
 Before running the downloaded archive, verify its SHA-256 hash against `SHA256SUMS.txt` in PowerShell:
 
 ```powershell
-Get-FileHash .\LaptopTester-v4.1.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\LaptopTester-v5.0.0-win-x64.zip -Algorithm SHA256
 ```
 
 ### Windows SmartScreen & Built-in Auto-Updater
@@ -121,6 +121,7 @@ Get-FileHash .\LaptopTester-v4.1.0-win-x64.zip -Algorithm SHA256
 ## Key Features
 
 ### Easy Guided Checks, Workflow Sync &amp; Fake-Spec Protection
+- **Simple / Pro Mode &amp; Unified Guided Check (`v5.0.0`):** Defaults to a clean 4-tab **Simple** experience for everyday buyers on Windows (or full **Pro** 22-tool layout on WinPE), with 1-click shell toggle and a unified step-by-step **Guided Check** combining automatic diagnostics, optional peripheral tests, a Traffic-Light Verdict (`Green` / `Yellow` / `Red`), and 1-click report export.
 - **Shop &amp; Buyer Checkout:** One-click pre-sale and used-laptop inspection producing an easy `0–100` score, top risk alerts, auto-synced module results, quick peripheral/full-report shortcuts, and a clean customer report.
 - **Guided Workflows &amp; Smart Re-test:** Responsive 2&times;2 workflow launcher with live progress bar, auto-synced completion badges, a contextual **Continue Next Step** button, and a **Smart Re-test** mode in Quick Test that skips checks that have already passed.
 - **Anti-Fake Hardware Check:** Verifies whether the advertised CPU, RAM, disk size, and screen match the real underlying hardware—helping spot tampered listings right away.
@@ -153,7 +154,7 @@ Get-FileHash .\LaptopTester-v4.1.0-win-x64.zip -Algorithm SHA256
 - **Hardware &amp; Anti-Fake Telemetry:** Cross-checks WMI (via native COM `wbemprox.dll` interop with registry/Win32 fallbacks—no `wminet_utils.dll` / .NET Framework dependency), Windows Registry, raw **SMBIOS** firmware tables, **EDID** panel descriptors, and **CPUID** leaves, with device-aware rules for Surface and Ultrabook designs.
 - **Storage S.M.A.R.T. Engine:** Reads NVMe Log Page `0x02` (`IOCTL_STORAGE_QUERY_PROPERTY`), `MSFT_StorageReliabilityCounter`, and ATA WMI health/temperature attributes in user mode, alongside `MSFT_Partition` (`CIM_CHAR16`) disk mapping.
 - **WinPE &amp; Legacy Media Readiness:** Automatically engages `SoftwareOnly` WPF rendering, bundled Unicode symbol font fallback, portable `Data/` &amp; `Reports/` directories, `X:\` RAM-disk exclusion, PCI ID GPU naming fallback, **VFW (`avicap32.dll` / `msvfw32.dll`)** webcam fallback alongside **Windows Media Foundation**, and bundled **Lato** PDF fonts.
-- **Security &amp; Privacy Architecture:** `HardwareSensorPolicy.LegacyKernelSensorsEnabled =&gt; false` prevents loading risky kernel drivers (`WinRing0`) under VBS/HVCI or Smart App Control; optional AI keys are encrypted locally using **Windows DPAPI**; `MaskSensitiveData` redacts serial numbers and MAC addresses in shared exports; localization covers **2,878 XAML keys** and **3,051 C# keys** with CI parity checks.
+- **Security &amp; Privacy Architecture:** `HardwareSensorPolicy.LegacyKernelSensorsEnabled =&gt; false` prevents loading risky kernel drivers (`WinRing0`) under VBS/HVCI or Smart App Control; optional AI keys are encrypted locally using **Windows DPAPI**; `MaskSensitiveData` redacts serial numbers and MAC addresses in shared exports; localization covers **2,951 XAML keys** and **3,159 C# keys** with CI parity checks.
 
 </details>
 
@@ -232,19 +233,19 @@ LaptopTesterPro/
 │   ├── LaptopTesterPro.Core/    # Diagnostics, hardware sensors, benchmarks, AI advisor, exports
 │   ├── LaptopTesterPro.UI/      # .NET 8 WPF UI, Views, ViewModels, Themes, EN/VI Resources
 │   └── LaptopTesterPro.Tests/   # Unit, integration & UI automation test suites
-├── CHANGELOG.md             # Release history (through v4.1.0)
+├── CHANGELOG.md             # Release history (through v5.0.0)
 ├── CODE_OF_CONDUCT.md       # Contributor Covenant Code of Conduct
 ├── CODE_SIGNING_POLICY.md   # SignPath Foundation & artifact security policy
 ├── CONTRIBUTING.md          # Contribution workflow & verification guide
 ├── LICENSE                  # GNU General Public License v3.0 (GPL-3.0-only)
-└── VERSION                  # Current release version (4.1.0)
+└── VERSION                  # Current release version (5.0.0)
 ```
 
 ---
 
 ## Documentation & Community
 
-- [Changelog](CHANGELOG.md) — Version history and detailed `v4.1.0` improvements
+- [Changelog](CHANGELOG.md) — Version history and detailed `v5.0.0` improvements
 - [Contributing Guide](CONTRIBUTING.md) — Setup, coding guidelines, localization checks, and PR checklist
 - [Code Signing Policy](CODE_SIGNING_POLICY.md) — Release integrity, SignPath policy, privacy boundaries, and dependency licenses
 - [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards and reporting guidelines

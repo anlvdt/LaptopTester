@@ -225,7 +225,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             else if (power.IsCharging && !power.EffectivelyCharging &&
                      (power.BatteryPercent <= 5 || (voltage > 0 && voltage < 8.5)))
             {
-                CurrentWattageText = "0.0 W";
+                CurrentWattageText = $"{0.0:F1} W";
                 CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
                 StatusText = string.Format(
                     L("charger.batteryNotAcceptingCharge"),
@@ -234,7 +234,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             }
             else if (power.IsCharging && !power.EffectivelyCharging && power.BatteryPercent >= 80)
             {
-                CurrentWattageText = "0.0 W";
+                CurrentWattageText = $"{0.0:F1} W";
                 CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
                 StatusText = L("charger.batteryFullHint");
             }

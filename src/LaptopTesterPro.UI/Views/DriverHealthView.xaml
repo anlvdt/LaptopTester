@@ -108,7 +108,7 @@
 
         <!-- Status / Score row -->
         <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,16"
-                Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>

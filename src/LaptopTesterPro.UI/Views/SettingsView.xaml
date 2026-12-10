@@ -363,14 +363,14 @@
                                 <Button Click="OpenGitHub" Style="{DynamicResource SecondaryButton}"
                                         Padding="10,4" Margin="0,0,6,4" MinHeight="30"
                                         ToolTip="{x:Static core:OfficialSources.GitHubDisplay}"
-                                        AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
+                                        AutomationProperties.Name="{DynamicResource Attribution.OpenGitHub}"
                                         AutomationProperties.AutomationId="SettingsGitHubBadge">
                                     <TextBlock Text="{DynamicResource Attribution.GitHub}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
                                 </Button>
                                 <Button Click="OpenFacebook" Style="{DynamicResource SecondaryButton}"
                                         Padding="10,4" Margin="0,0,6,4" MinHeight="30"
                                         ToolTip="{x:Static core:OfficialSources.FacebookDisplay}"
-                                        AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                        AutomationProperties.Name="{DynamicResource Attribution.OpenFacebook}"
                                         AutomationProperties.AutomationId="SettingsFacebookBadge">
                                     <TextBlock Text="{DynamicResource Attribution.Facebook}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
                                 </Button>

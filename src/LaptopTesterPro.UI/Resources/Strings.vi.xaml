@@ -177,6 +177,8 @@
     <system:String x:Key="Workflow.Passed">Đạt</system:String>
     <system:String x:Key="Workflow.Failed">Lỗi</system:String>
     <system:String x:Key="Workflow.Skip">Bỏ Qua</system:String>
+    <system:String x:Key="Workflow.SkipQuickTest">Bỏ qua kiểm tra nhanh</system:String>
+    <system:String x:Key="Workflow.SkipCurrentStep">Bỏ qua bước hiện tại</system:String>
     
     <!-- Workflow Definitions -->
     <system:String x:Key="WF.BuyUsed.Name">Mua Máy Cũ</system:String>
@@ -1285,7 +1287,7 @@
     <system:String x:Key="BIOS.IntelAMT">• Intel AMT/vPro: Nên 'Disabled'</system:String>
     <system:String x:Key="BIOS.SecureBoot">• Secure Boot: 'Enabled' cho bảo mật</system:String>
     <system:String x:Key="BIOS.TPM">• TPM: 'Enabled' (Win 11 yêu cầu)</system:String>
-    <system:String x:Key="BIOS.ThinkPadSettings">💻 THINKPAD SETTINGS</system:String>
+    <system:String x:Key="BIOS.ThinkPadSettings">CÀI ĐẶT THINKPAD</system:String>
     <system:String x:Key="BIOS.BatteryThreshold">• Battery Threshold: 80% (tuổi thọ pin)</system:String>
     <system:String x:Key="BIOS.RapidCharge">• Rapid Charge: 'Enabled' (sạc nhanh)</system:String>
     <system:String x:Key="BIOS.AlwaysOnUSB">• Always On USB: Tùy nhu cầu</system:String>
@@ -3254,5 +3256,15 @@
     <system:String x:Key="GuidedCheck.SkipPeripherals">Bỏ qua ngoại vi → Kết luận</system:String>
     <system:String x:Key="GuidedCheck.GoVerdict">Xem kết luận cuối cùng →</system:String>
     <system:String x:Key="GuidedCheck.StartAnother">Kiểm tra máy khác</system:String>
+    <system:String x:Key="MainWindow.CloseCommandPalette">Đóng bảng lệnh</system:String>
+    <system:String x:Key="Benchmark.RunCpu">CPU — Kiểm Tra</system:String>
+    <system:String x:Key="Benchmark.RunGpu">GPU — Kiểm Tra</system:String>
+    <system:String x:Key="Benchmark.RunMemory">Bộ Nhớ — Kiểm Tra</system:String>
+    <system:String x:Key="Temperature.ReadOnceEmpty">Đọc cảm biến một lần</system:String>
+    <system:String x:Key="Speaker.MarkLeftOk">Loa trái — Đánh dấu OK</system:String>
+    <system:String x:Key="Speaker.MarkRightOk">Loa phải — Đánh dấu OK</system:String>
+    <system:String x:Key="Attribution.OpenGitHub">Mở kho mã nguồn GitHub</system:String>
+    <system:String x:Key="Attribution.OpenFacebook">Mở trang Facebook tác giả</system:String>
+    <system:String x:Key="Dashboard.OpenWorkflowsCard">Mở danh sách quy trình</system:String>
 
 </ResourceDictionary>

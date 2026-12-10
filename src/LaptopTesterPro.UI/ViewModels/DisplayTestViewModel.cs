@@ -259,7 +259,9 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                     {
                         HasPanelInfo = true;
                         PanelManufacturer = BuildPanelSummary(primary.Panel);
-                        PanelType = primary.Panel.PanelType;
+                        PanelType = string.Equals(primary.Panel.PanelType, "Unknown", StringComparison.OrdinalIgnoreCase)
+                            ? (_localization?.Get("display.unknownPanel") ?? "Unknown")
+                            : primary.Panel.PanelType;
                         PanelWarning = primary.PanelWarning ?? "";
                     }
                 }

@@ -75,14 +75,16 @@
                                            Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                             </StackPanel>
                         </Button>
-                        <Button Tag="{Binding IsWorkflowSelection, Mode=OneWay}" Command="{Binding NavigateToCommand}" CommandParameter="GuidedCheck"
+                        <Button Tag="{Binding IsWorkflowSelection, Mode=OneWay}" Command="{Binding NavigateToCommand}"
                                 ToolTip="{DynamicResource MainWindow.NavWorkflowTooltip}"
                                 AutomationProperties.AutomationId="MainNavWorkflow">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource TabNavLargeButton}">
+                                    <Setter Property="CommandParameter" Value="WorkflowSelection"/>
                                     <Setter Property="AutomationProperties.Name" Value="{DynamicResource Nav.Workflow}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
+                                            <Setter Property="CommandParameter" Value="GuidedCheck"/>
                                             <Setter Property="AutomationProperties.Name" Value="{DynamicResource Nav.GuidedCheck}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -246,12 +248,15 @@
                                 </Style>
                             </Border.Style>
                             <Path Data="M 8,5.2 A 2.8,2.8 0 1 0 8,10.8 A 2.8,2.8 0 1 0 8,5.2 Z M 8,1 V 3 M 8,13 V 15 M 1,8 H 3 M 13,8 H 15 M 3.05,3.05 L 4.46,4.46 M 11.54,11.54 L 12.95,12.95 M 12.95,3.05 L 11.54,4.46 M 4.46,11.54 L 3.05,12.95"
-                                  StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
                                 <Path.Style>
                                     <Style TargetType="Path">
                                         <Setter Property="Stroke" Value="{DynamicResource TextMuted}"/>
                                         <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Stroke" Value="{DynamicResource TextPrimary}"/>
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding IsSettings}" Value="True">
                                                 <Setter Property="Stroke" Value="{DynamicResource TextOnAccent}"/>
                                             </DataTrigger>
@@ -530,7 +535,7 @@
                         <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" Margin="8,0,0,0"
                                 Click="CommandPaletteClose_Click"
                                 ToolTip="{DynamicResource Btn.Close}"
-                                AutomationProperties.Name="{DynamicResource Btn.Close}"
+                                AutomationProperties.Name="{DynamicResource MainWindow.CloseCommandPalette}"
                                 AutomationProperties.AutomationId="CommandPaletteCloseButton">
                             <Path Data="M 1,1 L 10,10 M 10,1 L 1,10"
                                   Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
@@ -564,7 +569,7 @@
                                         <TextBlock Text="{Binding Title}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextPrimary}"/>
                                         <TextBlock Text="{Binding Subtitle}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
-                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0"
                                                    Visibility="{Binding Subtitle, Converter={StaticResource StringToVisibilityConverter}}"/>
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Text="{Binding Category}" FontSize="{DynamicResource SmallFontSize}"

@@ -1187,9 +1187,13 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         return "2.4GHz";
     }
 
-    private static string GetSignalQuality(int strength) => strength switch
+    private string GetSignalQuality(int strength) => strength switch
     {
-        > 80 => "Excellent", > 60 => "Good", > 40 => "Average", > 20 => "Weak", _ => "Very weak"
+        > 80 => _localization?.Get("connectivity.sig.excellent") ?? "Excellent",
+        > 60 => _localization?.Get("connectivity.sig.good") ?? "Good",
+        > 40 => _localization?.Get("connectivity.sig.average") ?? "Average",
+        > 20 => _localization?.Get("connectivity.sig.weak") ?? "Weak",
+        _ => _localization?.Get("connectivity.sig.veryWeak") ?? "Very weak"
     };
 
     private static string GetBluetoothVersionLabel(string version)

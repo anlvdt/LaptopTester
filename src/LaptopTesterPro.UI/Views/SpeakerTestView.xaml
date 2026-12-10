@@ -12,7 +12,6 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*" MinHeight="180"/>
         </Grid.RowDefinitions>
 
@@ -34,12 +33,8 @@
             </StackPanel>
         </Grid>
 
-        <controls:TestStateBanner Grid.Row="2" Kind="Empty" Margin="0,0,0,6"
-                                  Title="{DynamicResource TestState.SpeakerTipTitle}"
-                                  Message="{DynamicResource TestState.SpeakerTip}"/>
-
         <!-- Info Bar -->
-        <Border Grid.Row="3" Style="{DynamicResource Card}" Margin="0,0,0,8">
+        <Border Grid.Row="2" Style="{DynamicResource Card}" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -120,7 +115,7 @@
         </Border>
 
         <!-- Main Dashboard: fills remaining height -->
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="280"/>
                 <ColumnDefinition Width="*" MinWidth="200" MaxWidth="380"/>
@@ -166,7 +161,7 @@
                                 <Button AutomationProperties.Name="{DynamicResource Speaker.PlayLeft}" AutomationProperties.AutomationId="SpeakerLeftButton" Command="{Binding PlayLeftChannelCommand}" Style="{DynamicResource PrimaryButton}" MinHeight="38" Padding="12,6" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip="{DynamicResource Speaker.PlayLeft}">
                                     <TextBlock IsHitTestVisible="False" Text="{Binding LeftButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
                                 </Button>
-                                <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerLeftOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkLeftOkCommand}"
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.MarkLeftOk}" AutomationProperties.AutomationId="SpeakerLeftOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkLeftOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                         MinHeight="34" Padding="0,4" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>
@@ -186,20 +181,20 @@
 
                             <!-- Master/Both Control (More Compact) -->
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,6,0">
-                                <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="8" Margin="0,0,0,0" BorderBrush="{DynamicResource ControlDark}" BorderThickness="1">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource AppCornerRadius}" Padding="10,8" Margin="0,0,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource Speaker.PlayStereo}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,6" Foreground="{DynamicResource AccentLight}"/>
-                                        <Grid Height="36" Margin="0,0,0,6">
+                                        <TextBlock Text="{DynamicResource Speaker.PlayStereo}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="0,0,0,6" Foreground="{DynamicResource TextMuted}"/>
+                                        <Grid Height="38" Margin="0,0,0,8" IsHitTestVisible="False">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="36" Margin="0,0,4,0">
-                                                    <Border Background="{DynamicResource Success}" CornerRadius="2" VerticalAlignment="Bottom">
+                                                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Width="8" Height="38" Margin="0,0,6,0">
+                                                    <Border Background="{DynamicResource Success}" CornerRadius="3" VerticalAlignment="Bottom">
                                                         <Border.Height>
                                                             <Binding Path="LeftLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="36"/>
                                                         </Border.Height>
                                                     </Border>
                                                 </Border>
-                                                <Border Background="{DynamicResource InfoSubtle}" CornerRadius="2" Width="12" Height="36">
-                                                    <Border Background="{DynamicResource Success}" CornerRadius="2" VerticalAlignment="Bottom">
+                                                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Width="8" Height="38">
+                                                    <Border Background="{DynamicResource Success}" CornerRadius="3" VerticalAlignment="Bottom">
                                                         <Border.Height>
                                                             <Binding Path="RightLevel" Converter="{StaticResource PercentToHeightConverter}" ConverterParameter="36"/>
                                                         </Border.Height>
@@ -235,7 +230,7 @@
                                 <Button AutomationProperties.Name="{DynamicResource Speaker.PlayRight}" AutomationProperties.AutomationId="SpeakerRightButton" Command="{Binding PlayRightChannelCommand}" Style="{DynamicResource PrimaryButton}" MinHeight="38" Padding="12,6" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip="{DynamicResource Speaker.PlayRight}">
                                     <TextBlock IsHitTestVisible="False" Text="{Binding RightButtonIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center"/>
                                 </Button>
-                                <Button AutomationProperties.Name="{DynamicResource Speaker.MarkOK}" AutomationProperties.AutomationId="SpeakerRightOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkRightOkCommand}"
+                                <Button AutomationProperties.Name="{DynamicResource Speaker.MarkRightOk}" AutomationProperties.AutomationId="SpeakerRightOkButton" Content="{DynamicResource Speaker.MarkOK}" Command="{Binding MarkRightOkCommand}"
                                         BorderBrush="{DynamicResource ControlDark}" BorderThickness="1"
                                         MinHeight="34" Padding="0,4" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Cursor="Hand">
                                     <Button.Style>

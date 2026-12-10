@@ -82,6 +82,10 @@ public partial class PhysicalInspectionViewModel : ObservableObject
 
     private void InitializeInspectionItems()
     {
+        var passLabel = _localization?.Get("physical.markPass") ?? "Pass";
+        var warnLabel = _localization?.Get("physical.markWarn") ?? "Warning";
+        var failLabel = _localization?.Get("physical.markFail") ?? "Fail";
+
         // Case & Hinge
         CaseItems.Add(new InspectionItem("case", L("physical.case"), L("physical.case.desc")));
         CaseItems.Add(new InspectionItem("hinge", L("physical.hinge"), L("physical.hinge.desc")));
@@ -107,9 +111,9 @@ public partial class PhysicalInspectionViewModel : ObservableObject
         ScrewItems.Add(new InspectionItem("speaker", L("physical.speaker"), L("physical.speaker.desc")));
         ScrewItems.Add(new InspectionItem("led", L("physical.led"), L("physical.led.desc")));
 
-        foreach (var item in CaseItems) InspectionItems.Add(item);
-        foreach (var item in PortItems) InspectionItems.Add(item);
-        foreach (var item in ScrewItems) InspectionItems.Add(item);
+        foreach (var item in CaseItems) { item.UpdateActionNames(passLabel, warnLabel, failLabel); InspectionItems.Add(item); }
+        foreach (var item in PortItems) { item.UpdateActionNames(passLabel, warnLabel, failLabel); InspectionItems.Add(item); }
+        foreach (var item in ScrewItems) { item.UpdateActionNames(passLabel, warnLabel, failLabel); InspectionItems.Add(item); }
 
         TotalItems = InspectionItems.Count;
         UpdateStatus();
@@ -264,6 +268,15 @@ public partial class InspectionItem : ObservableObject
     [ObservableProperty]
     private InspectionStatus _status = InspectionStatus.NotChecked;
 
+    [ObservableProperty]
+    private string _passActionName = "";
+
+    [ObservableProperty]
+    private string _warnActionName = "";
+
+    [ObservableProperty]
+    private string _failActionName = "";
+
     public InspectionItem(string name, string description)
         : this(name, name, description)
     {
@@ -274,6 +287,14 @@ public partial class InspectionItem : ObservableObject
         Key = key;
         Name = name;
         Description = description;
+        UpdateActionNames("Pass", "Warning", "Fail");
+    }
+
+    public void UpdateActionNames(string passLabel, string warnLabel, string failLabel)
+    {
+        PassActionName = $"{Name} — {passLabel}";
+        WarnActionName = $"{Name} — {warnLabel}";
+        FailActionName = $"{Name} — {failLabel}";
     }
 
     public override string ToString() => $"{Name} — {Description}";

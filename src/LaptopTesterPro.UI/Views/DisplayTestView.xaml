@@ -16,7 +16,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="display"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,14">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -32,9 +32,9 @@
 
         <!-- Scrollable Content -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="0,0,0,24">
+            <StackPanel Margin="0,0,0,12">
                 <!-- Help Guide - Collapsible Expander -->
-                <Expander Margin="0,0,0,12" IsExpanded="False" Style="{DynamicResource HelpExpander}" Background="{DynamicResource InfoSubtle}">
+                <Expander Margin="0,0,0,8" IsExpanded="False" Style="{DynamicResource HelpExpander}" Background="{DynamicResource InfoSubtle}">
                     <Expander.Header>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -70,10 +70,10 @@
                 </Expander>
 
                 <!-- Display Info - 2 rows -->
-                <StackPanel Margin="0,0,0,14">
+                <StackPanel Margin="0,0,0,10">
                     <!-- Row 1: Main stats (responsive 3-col / 6-col wrapping via UniformGrid/Grid) -->
-                    <UniformGrid Columns="3" Margin="-4,0,-4,8">
-                        <Border Style="{DynamicResource Card}" Margin="4">
+                    <UniformGrid Columns="3" Margin="-4,0,-4,6">
+                        <Border Style="{DynamicResource CardCompact}" Margin="4">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Display.Resolution}" Style="{DynamicResource CardLabel}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
                                 <TextBlock Text="{Binding Resolution}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
@@ -170,12 +170,12 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- LEFT: Test Buttons -->
-                    <Border Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,6,0">
+                    <Border Grid.Column="0" Style="{DynamicResource CardCompact}" Padding="14" Margin="0,0,6,0">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Display.TestTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,14"/>
+                            <TextBlock Text="{DynamicResource Display.TestTools}" Style="{DynamicResource CardLabel}" Margin="0,0,0,10"/>
 
                             <!-- Test Màu Sắc -->
-                            <Border Background="{DynamicResource Surface}" Padding="14" CornerRadius="8" Margin="0,0,0,12">
+                            <Border Background="{DynamicResource Surface}" Padding="12,10" CornerRadius="8" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -192,7 +192,7 @@
                             </Border>
 
                             <!-- Test Điểm Chết -->
-                            <Border Background="{DynamicResource Surface}" Padding="14" CornerRadius="8" Margin="0,0,0,12">
+                            <Border Background="{DynamicResource Surface}" Padding="12,10" CornerRadius="8" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -209,7 +209,7 @@
                             </Border>
 
                             <!-- Test Gradient -->
-                            <Border Background="{DynamicResource Surface}" Padding="14" CornerRadius="8">
+                            <Border Background="{DynamicResource Surface}" Padding="12,10" CornerRadius="8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>

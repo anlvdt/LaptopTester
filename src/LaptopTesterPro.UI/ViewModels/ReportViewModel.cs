@@ -694,7 +694,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         else if (WarningTests > 0 || completionRate < VerdictBands.InsufficientCompletionPercent || criticalNotTested)
         {
             TrafficLightLevel = "Yellow";
-            TrafficLightTitle = L("report.verdictYellow");
+            TrafficLightTitle = WarningTests > 0 ? L("report.verdictYellow") : L("report.verdictPartial");
             TrafficLightDescription = string.Format(
                 L("report.verdictSummary"),
                 testedCount, PassedTests, WarningTests, FailedTests);

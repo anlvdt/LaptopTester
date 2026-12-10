@@ -84,7 +84,7 @@
                 <TextBlock Text="{DynamicResource HardwareHub.SystemInfo}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,12"/>
                 <UniformGrid x:Name="HubGrid1" Columns="3" Margin="0,0,0,24">
                     <!-- Hardware -->
-                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Hardware" AutomationProperties.AutomationId="HardwareHubHardwareTile" AutomationProperties.Name="{DynamicResource HardwareHub.Hardware}" Click="OnHubTileClick">
+                    <Button Style="{DynamicResource ClickableCardButton}" Margin="0,0,8,0" Tag="Hardware" AutomationProperties.AutomationId="HardwareHubHardwareTile" AutomationProperties.Name="{DynamicResource HardwareHub.HardwareInfo}" Click="OnHubTileClick">
                         <Grid IsHitTestVisible="False">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>

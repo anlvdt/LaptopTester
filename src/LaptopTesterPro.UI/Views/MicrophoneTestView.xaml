@@ -12,7 +12,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -41,11 +40,7 @@
             </StackPanel>
         </Grid>
 
-        <controls:TestStateBanner Grid.Row="2" Kind="Empty" Margin="0,0,0,12"
-                                  Title="{DynamicResource TestState.MicTipTitle}"
-                                  Message="{DynamicResource TestState.MicTip}"/>
-
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="280"/>
                 <ColumnDefinition Width="*" MinWidth="200" MaxWidth="360"/>
@@ -61,7 +56,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- Header with mic icon and name -->
-                    <StackPanel Grid.Row="0" HorizontalAlignment="Stretch" Margin="16,12,16,12">
+                    <StackPanel Grid.Row="0" HorizontalAlignment="Stretch" Margin="16,8,16,12">
                         <Border Background="{DynamicResource InfoSubtle}" CornerRadius="40" Width="64" Height="64" Margin="0,0,0,12" HorizontalAlignment="Center">
                             <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -80,7 +75,7 @@
                     </Border>
 
                     <!-- Recording info and level meter -->
-                    <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,24,0,20">
+                    <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,16,0,8">
                         <!-- Level Meter (compact) -->
                         <Border Background="{DynamicResource Surface}" Padding="16,12" Width="360" MaxWidth="360" HorizontalAlignment="Center" CornerRadius="8" Margin="0,0,0,12">
                             <StackPanel>
@@ -183,11 +178,11 @@
                 <!-- Instructions Panel -->
                 <Border Style="{DynamicResource Card}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Microphone.Instructions}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction1}" Style="{DynamicResource SmallText}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction2}" Style="{DynamicResource SmallText}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction3}" Style="{DynamicResource SmallText}" Margin="0,0,0,12"/>
-                        <TextBlock Text="{DynamicResource Microphone.Instruction4}" Style="{DynamicResource SmallText}"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instructions}" Style="{DynamicResource CardLabel}" Margin="0,0,0,10"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction1}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction2}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction3}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Microphone.Instruction4}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -380,9 +380,9 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Battery.Details}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
 
-                        <!-- Battery Origin Warning (Recell/Fake) — real Button for keyboard & screen reader accessibility -->
+                        <!-- Battery Origin Warning (Recell/Fake) — hidden when top abnormal alert already displays the warning -->
                         <Button Command="{Binding InspectBatteryOriginCommand}"
-                                Visibility="{Binding HasBatteryOriginWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                Visibility="{Binding ShowSecondaryOriginWarning, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Margin="0,0,0,12" Padding="10" HorizontalContentAlignment="Stretch"
                                 Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
                                 Cursor="Hand" FocusVisualStyle="{DynamicResource FocusVisual}"

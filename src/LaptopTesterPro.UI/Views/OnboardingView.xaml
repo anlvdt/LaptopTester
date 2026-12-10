@@ -272,7 +272,7 @@
                                     CommandParameter="{x:Static core:OfficialSources.GitHubUrl}"
                                     Style="{DynamicResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" MinHeight="32"
                                     ToolTip="{x:Static core:OfficialSources.GitHubDisplay}"
-                                    AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.OpenGitHub}"
                                     AutomationProperties.AutomationId="OnboardingGitHubButton">
                                 <TextBlock Text="{DynamicResource Attribution.GitHub}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
                             </Button>
@@ -280,7 +280,7 @@
                                     CommandParameter="{x:Static core:OfficialSources.FacebookUrl}"
                                     Style="{DynamicResource SecondaryButton}" Padding="10,5" MinHeight="32"
                                     ToolTip="{x:Static core:OfficialSources.FacebookDisplay}"
-                                    AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.OpenFacebook}"
                                     AutomationProperties.AutomationId="OnboardingFacebookButton">
                                 <TextBlock Text="{DynamicResource Attribution.Facebook}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
                             </Button>

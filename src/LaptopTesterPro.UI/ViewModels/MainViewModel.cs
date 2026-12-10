@@ -38,7 +38,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsDashboard => CurrentPage == NavigationPages.Dashboard;
     public bool IsWorkflowSelection => CurrentPage is NavigationPages.WorkflowSelection
-        or "ShopCheckout" or NavigationPages.QuickTest or "Physical" or "ActiveWorkflow";
+        or NavigationPages.GuidedCheck or "ShopCheckout" or NavigationPages.QuickTest or "Physical" or "ActiveWorkflow";
     public bool IsHardwareHub => CurrentPage is NavigationPages.HardwareHub
         or "Hardware" or "AntiFake" or "BIOS" or "Battery" or "Storage" or "Benchmark"
         or "Temperature" or "DriverHealth" or "StartupAudit" or "GameCompatibility"

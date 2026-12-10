@@ -103,7 +103,7 @@
                                 <TextBlock Text="CPU" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{Binding CpuName}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
-                            <Button AutomationProperties.Name="{DynamicResource Btn.Test}" AutomationProperties.AutomationId="BenchmarkRunCpuButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunCpuBenchmarkCommand}"
+                            <Button AutomationProperties.Name="{DynamicResource Benchmark.RunCpu}" AutomationProperties.AutomationId="BenchmarkRunCpuButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunCpuBenchmarkCommand}"
                                     Style="{DynamicResource SmallButton}" IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBoolConverter}}"/>
                         </Grid>
 
@@ -181,12 +181,12 @@
                                 <TextBlock Text="GPU" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{Binding GpuName}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
-                            <Button AutomationProperties.Name="{DynamicResource Btn.Test}" AutomationProperties.AutomationId="BenchmarkRunGpuButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunGpuBenchmarkCommand}"
+                            <Button AutomationProperties.Name="{DynamicResource Benchmark.RunGpu}" AutomationProperties.AutomationId="BenchmarkRunGpuButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunGpuBenchmarkCommand}"
                                     Style="{DynamicResource SmallButton}" IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBoolConverter}}"/>
                         </Grid>
 
                         <!-- Scores -->
-                        <Grid Grid.Row="1">
+                        <Grid Grid.Row="1" VerticalAlignment="Top">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
@@ -236,7 +236,7 @@
                                 <TextBlock Text="{DynamicResource Benchmark.Memory}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                 <TextBlock Text="{Binding MemoryInfo}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
-                            <Button AutomationProperties.Name="{DynamicResource Btn.Test}" AutomationProperties.AutomationId="BenchmarkRunMemoryButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunMemoryBenchmarkCommand}"
+                            <Button AutomationProperties.Name="{DynamicResource Benchmark.RunMemory}" AutomationProperties.AutomationId="BenchmarkRunMemoryButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunMemoryBenchmarkCommand}"
                                     Style="{DynamicResource SmallButton}" IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBoolConverter}}"/>
                         </Grid>
 

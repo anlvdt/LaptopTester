@@ -142,7 +142,7 @@
         <!-- Stats Summary - 5 columns with Pass Rate -->
         <UniformGrid x:Name="ReportStatsGrid" Columns="5" Margin="-4,0,-4,0">
             <!-- Pass Rate Indicator -->
-            <Border Background="{DynamicResource CardBackground}" CornerRadius="6" Padding="12,10" Margin="4">
+            <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="4">
                 <Grid>
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource Report.PassRate}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center"/>

@@ -95,11 +95,22 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     // Display property for cycle count (shows "N/A" when 0)
     public string CycleCountDisplay => CycleCount > 0 ? CycleCount.ToString() : "N/A";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCharging))]
+    [NotifyPropertyChangedFor(nameof(TimeLabel))]
+    [NotifyPropertyChangedFor(nameof(ShowSecondaryOriginWarning))]
+    private bool _isAbnormalBattery;
+
+    public bool ShowSecondaryOriginWarning => HasBatteryOriginWarning && !IsAbnormalBattery;
+
     // Property to check if charging (for warning banner and time label)
     // Check using localization keys to avoid hardcoded locale-specific strings
-    public bool IsCharging => ChargingStatus == (_localization?.Get("battery.charging") ?? "Charging")
-                           || ChargingStatus.Contains("Charging", StringComparison.OrdinalIgnoreCase)
-                           || ChargingStatus.Contains("sạc", StringComparison.OrdinalIgnoreCase);
+    public bool IsCharging => !IsAbnormalBattery
+                           && (ChargingStatus == (_localization?.Get("battery.charging") ?? "Charging")
+                               || (ChargingStatus.Contains("Charging", StringComparison.OrdinalIgnoreCase)
+                                   && !ChargingStatus.Contains("Not ", StringComparison.OrdinalIgnoreCase))
+                               || (ChargingStatus.Contains("sạc", StringComparison.OrdinalIgnoreCase)
+                                   && !ChargingStatus.Contains("Không", StringComparison.OrdinalIgnoreCase)));
 
     // Dynamic label for time - "Time to full" when charging, "Time remaining" when discharging
     public string TimeLabel => IsCharging ? 
@@ -138,7 +149,11 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
 
     public bool HasBatteryOriginWarning => !string.IsNullOrEmpty(BatteryOriginWarning);
     
-    partial void OnBatteryOriginWarningChanged(string? value) => OnPropertyChanged(nameof(HasBatteryOriginWarning));
+    partial void OnBatteryOriginWarningChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasBatteryOriginWarning));
+        OnPropertyChanged(nameof(ShowSecondaryOriginWarning));
+    }
 
     [ObservableProperty]
     private string _statusMessage = "";
@@ -405,7 +420,11 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         BatteryType = info.Chemistry;
         Manufacturer = info.Manufacturer;
 
-        var isAbnormal = info.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
+        var infoCharging = string.Equals(info.Status, _localization?.Get("battery.charging") ?? "Charging", StringComparison.OrdinalIgnoreCase)
+            || info.Status.Contains("Charging", StringComparison.OrdinalIgnoreCase)
+            || info.Status.Contains("sạc", StringComparison.OrdinalIgnoreCase);
+        var isAbnormal = info.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, infoCharging, Voltage);
+        IsAbnormalBattery = isAbnormal;
 
         if (!healthValid || !capacityValid || VmDetectionService.IsVirtualMachine && !capacityValid)
         {
@@ -420,6 +439,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             HealthPercent = 0;
             HealthStatusKey = "Poor";
             HealthStatus = L("battery.abnormalStatus");
+            ChargingStatus = L("battery.notCharging");
         }
         else
         {
@@ -474,7 +494,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var isAbnormal = BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
+            var isAbnormal = IsAbnormalBattery || BatteryTestService.IsAbnormalBatteryState(CurrentCharge, IsCharging, Voltage);
 
             // Generate Expert Assessment
             if (isAbnormal)

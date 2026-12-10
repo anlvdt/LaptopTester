@@ -50,12 +50,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Margin="0,0,0,4">
-                <!-- P3 state kit: empty tip until first key; success when coverage complete -->
-                <controls:TestStateBanner Kind="Empty"
-                                          Title="{DynamicResource TestState.KeyboardTipTitle}"
-                                          Message="{DynamicResource TestState.KeyboardTip}"
-                                          Margin="0,0,0,6"
-                                          Visibility="{Binding TestedKeys, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=inverse}"/>
+                <!-- P3 state kit: success banner when keyboard coverage is complete -->
                 <controls:TestStateBanner Kind="Success"
                                           Title="{DynamicResource TestState.KeyboardDoneTitle}"
                                           Message="{DynamicResource TestState.KeyboardDone}"

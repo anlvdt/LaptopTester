@@ -384,4 +384,97 @@ public class GuidedExperienceV50Tests
             TestResultsStore.Instance.ClearAll();
         }
     }
+
+    [Fact]
+    public void ReportViewModel_PartialPassWithoutWarnings_ShowsPartialTitleInsteadOfMinorWarnings()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var loc = new LocalizationService();
+            loc.SetLanguageWithoutNotify("vi");
+            var reportVm = new ReportViewModel(null, null, null, null, loc);
+
+            TestResultsStore.Instance.UpdateResult(TestNames.Hardware, TestStatus.Passed, "CPU i7 · 24 GB");
+            reportVm.HasResults.Should().BeTrue();
+            reportVm.IsTrafficYellow.Should().BeTrue();
+            reportVm.TrafficLightTitle.Should().Be(loc.Get("report.verdictPartial"));
+            reportVm.TrafficLightTitle.Should().NotBe(loc.Get("report.verdictYellow"));
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public async Task BatteryTestViewModel_AbnormalBattery_NotChargingAndHidesDuplicateOriginBanner()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var loc = new LocalizationService();
+            loc.SetLanguageWithoutNotify("vi");
+            var batMock = new Mock<IBatteryTestService>();
+            batMock.Setup(b => b.DetectInstalledApps())
+                .Returns(new InstalledAppsInfo(new List<string>(), new List<string>(), false, false));
+            batMock.Setup(b => b.GetBatteryInfoAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+                new BatteryDetailInfo(
+                    Chemistry: "Li-Ion",
+                    Manufacturer: "Hewlett-Packard",
+                    DesignCapacityMWh: 44574,
+                    FullChargeCapacityMWh: 44141,
+                    CurrentChargeMWh: 0,
+                    ChargePercent: 0,
+                    CycleCount: 13,
+                    HealthPercent: 99.0,
+                    VoltageV: 6.735,
+                    CurrentRateW: 0,
+                    Status: loc.Get("battery.charging"),
+                    EstimatedRuntime: null,
+                    BatteryOriginWarning: string.Format(loc.Get("battery.abnormalLowVoltage"), 6.735)));
+
+            using var vm = new BatteryTestViewModel(batMock.Object, new ExpertAdvisorService(loc), loc);
+            await vm.RunBatteryTestCommand.ExecuteAsync(null);
+
+            vm.IsAbnormalBattery.Should().BeTrue();
+            vm.IsCharging.Should().BeFalse();
+            vm.ChargingStatus.Should().Be(loc.Get("battery.notCharging"));
+            vm.HasBatteryOriginWarning.Should().BeTrue();
+            vm.ShowSecondaryOriginWarning.Should().BeFalse();
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public void PhysicalInspectionViewModel_AllItems_HaveUniqueActionNames()
+    {
+        var loc = new LocalizationService();
+        loc.SetLanguageWithoutNotify("vi");
+        var vm = new PhysicalInspectionViewModel(loc, null, () => true);
+
+        vm.InspectionItems.Should().HaveCountGreaterThanOrEqualTo(19);
+        vm.InspectionItems.Select(i => i.PassActionName).Should().OnlyHaveUniqueItems();
+        vm.InspectionItems.Select(i => i.WarnActionName).Should().OnlyHaveUniqueItems();
+        vm.InspectionItems.Select(i => i.FailActionName).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public void MainWindowXaml_WorkflowTab_RoutesToWorkflowSelectionInProAndGuidedCheckInSimple()
+    {
+        var repo = FindRepoRoot();
+        var mainDoc = XDocument.Load(Path.Combine(repo, "src", "LaptopTesterPro.UI", "Views", "MainWindow.xaml"));
+        var wfBtn = mainDoc.Descendants()
+            .First(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "MainNavWorkflow"));
+
+        wfBtn.Attribute("CommandParameter").Should().BeNull();
+        var setterValues = wfBtn.Descendants()
+            .Where(e => e.Name.LocalName == "Setter" && e.Attribute("Property")?.Value == "CommandParameter")
+            .Select(e => e.Attribute("Value")?.Value)
+            .ToList();
+        setterValues.Should().Contain("WorkflowSelection").And.Contain("GuidedCheck");
+    }
 }

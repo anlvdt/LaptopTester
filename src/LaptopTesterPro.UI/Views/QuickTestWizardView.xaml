@@ -191,8 +191,8 @@
                             AutomationProperties.AutomationId="QuickTestOpenDisplayButton"/>
 
                     <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmDisplayOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.DisplayOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.DisplayOk}" AutomationProperties.AutomationId="QuickTestDisplayOkButton"/>
-                        <Button Command="{Binding ConfirmDisplayBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestDisplayBadButton"/>
+                        <Button Command="{Binding ConfirmDisplayOkCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Success}" BorderThickness="1" Foreground="{DynamicResource Success}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.DisplayOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.DisplayOk}" AutomationProperties.AutomationId="QuickTestDisplayOkButton"/>
+                        <Button Command="{Binding ConfirmDisplayBadCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Error}" BorderThickness="1" Foreground="{DynamicResource Error}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestDisplayBadButton"/>
                         <Button Command="{Binding SkipDisplayTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}" AutomationProperties.AutomationId="QuickTestDisplaySkipButton"/>
                     </WrapPanel>
                 </StackPanel>
@@ -209,8 +209,8 @@
                             AutomationProperties.AutomationId="QuickTestOpenKeyboardButton"/>
 
                     <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmKeyboardOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.KeyboardOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.KeyboardOk}" AutomationProperties.AutomationId="QuickTestKeyboardOkButton"/>
-                        <Button Command="{Binding ConfirmKeyboardBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestKeyboardBadButton"/>
+                        <Button Command="{Binding ConfirmKeyboardOkCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Success}" BorderThickness="1" Foreground="{DynamicResource Success}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.KeyboardOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.KeyboardOk}" AutomationProperties.AutomationId="QuickTestKeyboardOkButton"/>
+                        <Button Command="{Binding ConfirmKeyboardBadCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Error}" BorderThickness="1" Foreground="{DynamicResource Error}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestKeyboardBadButton"/>
                         <Button Command="{Binding SkipKeyboardTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}" AutomationProperties.AutomationId="QuickTestKeyboardSkipButton"/>
                     </WrapPanel>
                 </StackPanel>
@@ -227,8 +227,8 @@
                             AutomationProperties.AutomationId="QuickTestOpenTouchpadButton"/>
 
                     <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmTouchpadOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.TouchpadOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.TouchpadOk}" AutomationProperties.AutomationId="QuickTestTouchpadOkButton"/>
-                        <Button Command="{Binding ConfirmTouchpadBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestTouchpadBadButton"/>
+                        <Button Command="{Binding ConfirmTouchpadOkCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Success}" BorderThickness="1" Foreground="{DynamicResource Success}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.TouchpadOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.TouchpadOk}" AutomationProperties.AutomationId="QuickTestTouchpadOkButton"/>
+                        <Button Command="{Binding ConfirmTouchpadBadCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Error}" BorderThickness="1" Foreground="{DynamicResource Error}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestTouchpadBadButton"/>
                         <Button Command="{Binding SkipTouchpadTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}" AutomationProperties.AutomationId="QuickTestTouchpadSkipButton"/>
                     </WrapPanel>
                 </StackPanel>
@@ -251,8 +251,8 @@
                     </Button>
 
                     <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmSpeakerOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SpeakerOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SpeakerOk}" AutomationProperties.AutomationId="QuickTestSpeakerOkButton"/>
-                        <Button Command="{Binding ConfirmSpeakerBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestSpeakerBadButton"/>
+                        <Button Command="{Binding ConfirmSpeakerOkCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Success}" BorderThickness="1" Foreground="{DynamicResource Success}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SpeakerOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SpeakerOk}" AutomationProperties.AutomationId="QuickTestSpeakerOkButton"/>
+                        <Button Command="{Binding ConfirmSpeakerBadCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Error}" BorderThickness="1" Foreground="{DynamicResource Error}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestSpeakerBadButton"/>
                         <Button Command="{Binding SkipSpeakerTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}" AutomationProperties.AutomationId="QuickTestSpeakerSkipButton"/>
                     </WrapPanel>
                 </StackPanel>
@@ -277,8 +277,8 @@
                     </Border>
 
                     <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmMicrophoneOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.MicrophoneOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.MicrophoneOk}" AutomationProperties.AutomationId="QuickTestMicOkButton"/>
-                        <Button Command="{Binding ConfirmMicrophoneBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestMicBadButton"/>
+                        <Button Command="{Binding ConfirmMicrophoneOkCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Success}" BorderThickness="1" Foreground="{DynamicResource Success}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.MicrophoneOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.MicrophoneOk}" AutomationProperties.AutomationId="QuickTestMicOkButton"/>
+                        <Button Command="{Binding ConfirmMicrophoneBadCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Error}" BorderThickness="1" Foreground="{DynamicResource Error}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestMicBadButton"/>
                         <Button Command="{Binding SkipMicrophoneTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}" AutomationProperties.AutomationId="QuickTestMicSkipButton"/>
                     </WrapPanel>
                 </StackPanel>
@@ -295,8 +295,8 @@
                             AutomationProperties.AutomationId="QuickTestOpenCameraButton"/>
 
                     <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                        <Button Command="{Binding ConfirmCameraOkCommand}" Style="{DynamicResource SuccessButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.CameraOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.CameraOk}" AutomationProperties.AutomationId="QuickTestCameraOkButton"/>
-                        <Button Command="{Binding ConfirmCameraBadCommand}" Style="{DynamicResource DangerButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestCameraBadButton"/>
+                        <Button Command="{Binding ConfirmCameraOkCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Success}" BorderThickness="1" Foreground="{DynamicResource Success}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.CameraOk}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.CameraOk}" AutomationProperties.AutomationId="QuickTestCameraOkButton"/>
+                        <Button Command="{Binding ConfirmCameraBadCommand}" Style="{DynamicResource SecondaryButton}" BorderBrush="{DynamicResource Error}" BorderThickness="1" Foreground="{DynamicResource Error}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.HasIssue}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.HasIssue}" AutomationProperties.AutomationId="QuickTestCameraBadButton"/>
                         <Button Command="{Binding SkipCameraTestCommand}" Style="{DynamicResource SecondaryButton}" MinHeight="44" Margin="8,6" Content="{DynamicResource QuickTest.SkipTest}" Cursor="Hand" AutomationProperties.Name="{DynamicResource QuickTest.SkipTest}" AutomationProperties.AutomationId="QuickTestCameraSkipButton"/>
                     </WrapPanel>
                 </StackPanel>
