@@ -891,14 +891,9 @@ try {
     [void](Save-WindowScreenshot -FileName "01-onboarding-step0.png")
     Record-VisitedView -ViewName "OnboardingView_Step0" -Snapshot $onboardSnap -ScreenshotFile "01-onboarding-step0.png" -ElapsedMs $sw.ElapsedMilliseconds
 
-    # Step forward to Persona screen, verify persona choices, go back, then Skip
+    # Onboarding is a single screen since the Fluent 2 redesign (0d4c341): "Start now"
+    # (OnboardingNextButton -> SkipCommand) goes straight to the dashboard.
     [void](Click-Target -NativeId "OnboardingNextButton")
-    $personaSnap = Wait-ForNode -NativeId "OnboardingShopPersonaButton" -TimeoutSec 10
-    [void](Save-WindowScreenshot -FileName "02-onboarding-persona.png")
-    Record-VisitedView -ViewName "OnboardingView_Step1_Persona" -Snapshot $personaSnap -ScreenshotFile "02-onboarding-persona.png"
-
-    [void](Click-Target -NativeId "OnboardingBackButton")
-    [void](Click-Target -NativeId "OnboardingSkipButton")
 
     $dashSnap = Wait-ForNode -NativeId "MainNavHome" -TimeoutSec 15
     # Allow 2.5s startup CheckForUpdatesAsync timer to settle, then check for WhatsNewDialog / UpdateDialog
