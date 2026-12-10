@@ -53,10 +53,10 @@ public partial class ReportService
 
         var verdictStyle = palette.IsBlackAndWhite
             ? $"background:{palette.Background};color:{palette.Text};border:2px solid {palette.BorderDark}"
-            : $"background:{verdictColor};color:#ffffff";
-        var passColor = palette.IsBlackAndWhite ? palette.Text : VerdictBands.ColorGood;
-        var warnColor = palette.IsBlackAndWhite ? palette.TextSecondary : "#F59E0B";
-        var failColor = palette.IsBlackAndWhite ? palette.Text : "#EF4444";
+            : $"background:{VerdictBands.ToReportTextColor(verdictColor)};color:#ffffff"; // white text needs ≥ 4.5:1 (P3-20)
+        var passColor = palette.IsBlackAndWhite ? palette.Text : VerdictBands.ReportColorGood;
+        var warnColor = palette.IsBlackAndWhite ? palette.TextSecondary : VerdictBands.ReportColorWarnAccent;
+        var failColor = palette.IsBlackAndWhite ? palette.Text : VerdictBands.ReportColorBad;
 
         var rows = new StringBuilder();
         foreach (var result in report.TestResults)

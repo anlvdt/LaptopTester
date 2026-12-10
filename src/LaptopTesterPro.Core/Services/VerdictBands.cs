@@ -19,6 +19,23 @@ public static class VerdictBands
     public const string ColorBad = "#DC5A5A";
     public const string ColorInsufficient = "#6B7280";
 
+    // Report-only text tokens (P3-20): the screen colors above are 3.0–3.7:1 on white, below
+    // WCAG AA (4.5:1) for 18px bold verdict text. These darker shades are all ≥ 4.9:1.
+    public const string ReportColorGood = "#15803D";
+    public const string ReportColorFair = "#A16207";
+    public const string ReportColorBad = "#B91C1C";
+    public const string ReportColorWarnAccent = "#B45309";
+
+    /// <summary>Map a screen verdict/status color to its AA-contrast report equivalent (others unchanged).</summary>
+    public static string ToReportTextColor(string? hex) => (hex ?? "").ToUpperInvariant() switch
+    {
+        "#16A34A" => ReportColorGood,
+        "#C9862A" => ReportColorFair,
+        "#DC5A5A" or "#EF4444" => ReportColorBad,
+        "#F59E0B" => ReportColorWarnAccent,
+        _ => hex ?? ""
+    };
+
     public static readonly HashSet<string> CriticalTestIds = new(StringComparer.OrdinalIgnoreCase)
     {
         "Hardware", "Storage", "Battery", "Keyboard", "AntiFake", "Anti-Fake"

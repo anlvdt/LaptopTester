@@ -363,7 +363,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var starService = _serviceProvider?.GetService<IGitHubStarService>() ?? new GitHubStarService(_settingsService);
             var res = await starService.StarRepositoryAsync();
             if (_disposed) return;
-            if (res.Success)
+            if (res.StarredDirectly) // opening the page is not a star (P3-15)
                 IsRepoStarred = true;
 
             StarStatusMessage = L(res.MessageKey, res.StarredDirectly
@@ -1044,6 +1044,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         else if (CurrentView is ShopCheckoutViewModel checkoutVm)
         {
             checkoutVm.Deactivate();
+        }
+        else if (CurrentView is AntiFakeViewModel antiFakeVm)
+        {
+            antiFakeVm.Deactivate();
+        }
+        else if (CurrentView is LicenseCheckViewModel licenseVm)
+        {
+            licenseVm.Deactivate();
         }
         else if (!isQuickTestSubNavigation && CurrentView is GuidedCheckViewModel guidedVm)
         {

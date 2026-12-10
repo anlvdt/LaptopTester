@@ -748,7 +748,17 @@ public class StorageTestService : IStorageTestService
         return IsNvmeByModelName(model.ToUpperInvariant());
     }
 
-    private static string DetectDriveType(string model, string mediaType, string interfaceType, 
+    internal static string DetectDriveType(string model, string mediaType, string interfaceType,
+        int msftMediaType = 0, uint spindleSpeed = 0, int busType = 0)
+    {
+        var detected = DetectDriveTypeCore(model, mediaType, interfaceType, msftMediaType, spindleSpeed, busType);
+        // P3-12: a confirmed SATA bus (BusType 11) can never be NVMe, whatever MediaType or the
+        // model-name heuristics ("HFS", "PM8", "NV"+digit…) say. Otherwise a SATA drive would be
+        // graded against NVMe speed thresholds.
+        return busType == 11 && detected == "NVMe SSD" ? "SATA SSD" : detected;
+    }
+
+    private static string DetectDriveTypeCore(string model, string mediaType, string interfaceType,
         int msftMediaType = 0, uint spindleSpeed = 0, int busType = 0)
     {
         var modelUpper = model.ToUpperInvariant();

@@ -262,7 +262,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                     {
                         HasPanelInfo = true;
                         PanelManufacturer = BuildPanelSummary(primary.Panel);
-                        Texts.Set(nameof(PanelType), () => ResolveDisplayPanelLabel(primary.Panel, L("display.unknownPanel")), v => PanelType = v);
+                        Texts.Set(nameof(PanelType), () => ResolveDisplayPanelLabel(primary.Panel, L("display.unknownPanel"), L("display.panelWithVendor")), v => PanelType = v);
                         PanelWarning = primary.PanelWarning ?? "";
                     }
                 }
@@ -283,7 +283,8 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    internal static string ResolveDisplayPanelLabel(PanelInfo? panel, string unknownFallback)
+    internal static string ResolveDisplayPanelLabel(PanelInfo? panel, string unknownFallback,
+        string vendorOnlyFormat = "Panel ({0})")
     {
         if (panel == null) return unknownFallback;
         if (!string.IsNullOrWhiteSpace(panel.PanelType) &&
@@ -291,7 +292,8 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
             return panel.PanelType.Trim();
 
         if (!string.IsNullOrWhiteSpace(panel.ManufacturerName))
-            return $"LCD ({ShortenPanelVendor(panel.ManufacturerName)})";
+            // Vendor known but panel technology unknown: don't guess "LCD" — it may be OLED (P3-16).
+            return string.Format(vendorOnlyFormat, ShortenPanelVendor(panel.ManufacturerName));
 
         return unknownFallback;
     }

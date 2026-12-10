@@ -18,7 +18,7 @@ public partial class ConnectivityView : UserControl
     {
         if (_autoTriggered) return;
         _autoTriggered = true;
-        if (DataContext is ConnectivityViewModel vm &&
+        if (DataContext is ConnectivityViewModel vm && !vm.HasScannedOnce &&
             !vm.HasWiFi && !vm.HasBluetooth && !vm.HasEthernet && !vm.IsScanning)
         {
             try { _ = vm.ScanAllCommand.ExecuteAsync(null); } catch { }

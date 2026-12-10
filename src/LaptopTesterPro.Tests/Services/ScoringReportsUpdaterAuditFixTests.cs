@@ -434,8 +434,8 @@ public class ScoringReportsUpdaterAuditFixTests
             var htmlPath = await svc.GenerateQuickReportHtmlAsync(session, Path.Combine(tempDir, "quick.html"));
             var html = await File.ReadAllTextAsync(htmlPath);
 
-            html.Should().Contain(VerdictBands.ColorBad);
-            html.Should().NotContain($"color: {VerdictBands.ColorGood};");
+            html.Should().Contain(VerdictBands.ReportColorBad); // AA-contrast report shade (P3-20)
+            html.Should().NotContain($"color: {VerdictBands.ReportColorGood};");
             html.Should().NotContain("evaluation.deduction.failed|");
             html.Should().Contain("Battery failed (-15 pts)");
         }

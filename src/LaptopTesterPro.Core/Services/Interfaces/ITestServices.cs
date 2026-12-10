@@ -431,7 +431,6 @@ public interface IExpertAdvisorService
     StorageAssessment AnalyzeStorage(string model, long capacityBytes, string type, double readSpeed, double writeSpeed, int healthPercent);
     GpuAssessment AnalyzeGpu(string gpuName, long vramBytes, string driverVersion);
     BatteryAssessment AnalyzeBattery(int designCapacityMWh, int fullChargeCapacityMWh, int cycleCount, string chemistry);
-    DisplayAssessment AnalyzeDisplay(int width, int height, int refreshRate, string panelType);
     TemperatureAssessment AnalyzeTemperature(double cpuTempC, double gpuTempC, bool isUnderLoad);
     OverallAssessment AnalyzeOverall(CpuAssessment? cpu, RamAssessment? ram, StorageAssessment? storage, GpuAssessment? gpu, BatteryAssessment? battery, DisplayAssessment? display);
 }

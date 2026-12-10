@@ -62,35 +62,56 @@ public partial class AntiFakeViewModel : ObservableObject
         _ = Texts; // subscribe to language changes from the start
     }
 
+    private CancellationTokenSource? _scanCts;
+
+    /// <summary>
+    /// Stop waiting for a running scan when the user leaves the page (P3-13). The services take no
+    /// token, so the WMI work finishes in the background, but its result is discarded.
+    /// </summary>
+    public void Deactivate()
+    {
+        try { Interlocked.Exchange(ref _scanCts, null)?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     [RelayCommand]
     private async Task ScanForSpoofingAsync()
     {
         if (IsScanning) return;
 
+        using var cts = new CancellationTokenSource();
+        Interlocked.Exchange(ref _scanCts, cts);
+        var ct = cts.Token;
         try
         {
             IsScanning = true;
             Texts.Set(nameof(StatusMessage), () => L("antifake.scanningHardware"), v => StatusMessage = v);
 
-            var hardwareReport = await _hardwareService.GetFullReportAsync();
+            var hardwareReport = await _hardwareService.GetFullReportAsync().WaitAsync(ct);
             
             Texts.Set(nameof(StatusMessage), () => L("antifake.analyzing"), v => StatusMessage = v);
-            var rawReport = await _antiFakeService.ScanForSpoofingAsync(hardwareReport);
+            var rawReport = await _antiFakeService.ScanForSpoofingAsync(hardwareReport).WaitAsync(ct);
             _rawReport = rawReport; // kept so indicators can be re-localized on language change
             Report = LocalizeReport(rawReport);
 
             Texts.Set(nameof(StatusMessage), () => Report.IsSuspicious 
                 ? "⚠️ " + L("antifake.suspiciousFound")
-                : "✅ " + L("antifake.noSpoofing"), v => StatusMessage = v);
+                : Report.IsVirtualMachine
+                    ? "ℹ️ " + L("antifake.vmNotPhysical")
+                    : "✅ " + L("antifake.noSpoofing"), v => StatusMessage = v);
             
-            // Update TestResultsStore
+            // Update TestResultsStore. A VM is "can't judge a physical purchase" (Warning), not fraud (P3-14).
             var status = Report.IsSuspicious 
                 ? (Report.OverallRisk >= SpoofingRisk.High ? TestStatus.Failed : TestStatus.Warning)
-                : TestStatus.Passed;
+                : Report.IsVirtualMachine ? TestStatus.Warning : TestStatus.Passed;
             var details = Report.IsSuspicious 
                 ? string.Format(L("antifake.riskLevel"), GetRiskText(Report.OverallRisk))
-                : L("antifake.noSpoofing");
+                : Report.IsVirtualMachine ? L("antifake.vmNotPhysical") : L("antifake.noSpoofing");
             TestResultsStore.Instance.UpdateResult(TestNames.AntiFake, status, details);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Left the page mid-scan: nothing to publish.
         }
         catch (Exception ex)
         {
@@ -98,6 +119,7 @@ public partial class AntiFakeViewModel : ObservableObject
         }
         finally
         {
+            Interlocked.CompareExchange(ref _scanCts, null, cts);
             IsScanning = false;
         }
     }
@@ -127,7 +149,10 @@ public partial class AntiFakeViewModel : ObservableObject
             localizedSoftware,
             localizedComparisons,
             raw.ScanTime
-        );
+        )
+        {
+            IsVirtualMachine = raw.IsVirtualMachine
+        };
     }
 
     private SourceComparison LocalizeComparison(SourceComparison c)

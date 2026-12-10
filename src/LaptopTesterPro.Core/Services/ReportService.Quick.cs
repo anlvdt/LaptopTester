@@ -123,7 +123,7 @@ public partial class ReportService
     private void GenerateQuickPdfDocument(QuickTestSession session, string outputPath, bool watermark = false, bool blackAndWhite = false)
     {
         var palette = ReportPalette.Get(blackAndWhite);
-        var verdictColor = ResolveQuickVerdictColor(session, palette);
+        var verdictColor = VerdictBands.ToReportTextColor(ResolveQuickVerdictColor(session, palette));
         var title = _localization.Get("report.quick.title");
 
         Document.Create(container =>
@@ -317,7 +317,8 @@ public partial class ReportService
     {
         var palette = ReportPalette.Get(blackAndWhite);
         var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
-        var verdictColor = ResolveQuickVerdictColor(session, palette);
+        // AA-contrast shade for verdict text on white (P3-20).
+        var verdictColor = VerdictBands.ToReportTextColor(ResolveQuickVerdictColor(session, palette));
         var verdictText = ResolveQuickVerdictText(session.Verdict);
         var results = session.Results ?? new List<QuickTestResultItem>();
         var testCount = results.Count > 0 ? results.Count : 9;

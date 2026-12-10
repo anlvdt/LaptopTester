@@ -476,6 +476,11 @@ public class ShopCheckoutService : IShopCheckoutService
                             : ""));
             if (bullets.Count >= maxBullets) return bullets;
         }
+        else if (antiFake?.IsVirtualMachine == true)
+        {
+            bullets.Add("Running in a virtual machine — results are not valid for judging a physical laptop");
+            if (bullets.Count >= maxBullets) return bullets;
+        }
 
         if (storage != null)
         {
