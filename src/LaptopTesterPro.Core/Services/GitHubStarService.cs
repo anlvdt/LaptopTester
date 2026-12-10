@@ -61,8 +61,8 @@ public sealed class GitHubStarService : IGitHubStarService
 
         try
         {
+            // Only opened the page: the user may not star it, so don't record a star (P3-15).
             _openBrowserUrl(OfficialSources.GitHubUrl);
-            MarkStarred();
             return new GitHubStarResult(true, StarredDirectly: false, OpenedBrowser: true, "star.openedGitHub");
         }
         catch (Exception ex)
@@ -92,11 +92,17 @@ public sealed class GitHubStarService : IGitHubStarService
     {
         try
         {
+            // Resolve gh from absolute PATH entries only: a bare "gh" lets CreateProcess pick up a
+            // planted gh.exe from the app or current directory (shared USB media) (P3-15).
+            var ghPath = ResolveOnPath(OperatingSystem.IsWindows() ? "gh.exe" : "gh");
+            if (ghPath == null)
+                return false;
+
             using var proc = new Process
             {
                 StartInfo = new ProcessStartInfo
                 {
-                    FileName = "gh",
+                    FileName = ghPath,
                     Arguments = $"api -X PUT {StarApiEndpoint}",
                     UseShellExecute = false,
                     CreateNoWindow = true,
@@ -127,6 +133,32 @@ public sealed class GitHubStarService : IGitHubStarService
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Find <paramref name="fileName"/> in the absolute directories of PATH, skipping relative
+    /// entries such as "." so the current or application directory is never searched implicitly.
+    /// </summary>
+    internal static string? ResolveOnPath(string fileName, string? pathVariable = null)
+    {
+        var path = pathVariable ?? Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var raw in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var dir = raw.Trim().Trim('"');
+            if (dir.Length == 0 || !Path.IsPathFullyQualified(dir))
+                continue;
+            try
+            {
+                var candidate = Path.Combine(dir, fileName);
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+            catch (ArgumentException)
+            {
+                // Malformed PATH entry — skip it.
+            }
+        }
+        return null;
     }
 
     private static void DefaultOpenBrowserUrl(string url)

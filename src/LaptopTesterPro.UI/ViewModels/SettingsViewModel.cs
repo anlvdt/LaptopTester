@@ -646,7 +646,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             svc ??= new GitHubStarService(_settingsService);
             var res = await svc.StarRepositoryAsync();
             if (_disposed) return;
-            if (res.Success)
+            if (res.StarredDirectly) // opening the page is not a star (P3-15)
                 HasStarredRepo = true;
             var msg = _localization.Get(res.MessageKey);
             StarStatusText = (!string.IsNullOrEmpty(msg) && msg != res.MessageKey)

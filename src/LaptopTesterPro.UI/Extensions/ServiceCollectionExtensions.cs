@@ -81,7 +81,6 @@ internal static class ServiceCollectionExtensions
     internal static IServiceCollection AddLicenseServices(this IServiceCollection services)
     {
         services.AddSingleton<ILicenseCheckService, LicenseCheckService>();
-        services.AddSingleton<IEvaluationService, EvaluationService>();
         return services;
     }
 

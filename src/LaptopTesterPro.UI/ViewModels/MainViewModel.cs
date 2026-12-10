@@ -363,7 +363,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var starService = _serviceProvider?.GetService<IGitHubStarService>() ?? new GitHubStarService(_settingsService);
             var res = await starService.StarRepositoryAsync();
             if (_disposed) return;
-            if (res.Success)
+            if (res.StarredDirectly) // opening the page is not a star (P3-15)
                 IsRepoStarred = true;
 
             StarStatusMessage = L(res.MessageKey, res.StarredDirectly
@@ -1045,6 +1045,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             checkoutVm.Deactivate();
         }
+        else if (CurrentView is AntiFakeViewModel antiFakeVm)
+        {
+            antiFakeVm.Deactivate();
+        }
+        else if (CurrentView is LicenseCheckViewModel licenseVm)
+        {
+            licenseVm.Deactivate();
+        }
         else if (!isQuickTestSubNavigation && CurrentView is GuidedCheckViewModel guidedVm)
         {
             guidedVm.Deactivate();
@@ -1102,7 +1110,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             "Touchpad" => _serviceProvider?.GetService<TouchpadTestViewModel>(),
             "USB" => _serviceProvider?.GetService<USBTestViewModel>(),
             "Storage" => _serviceProvider?.GetService<StorageTestViewModel>(),
-            "Battery" => _serviceProvider?.GetService<BatteryTestViewModel>(),
+            "Battery" => ActivateBattery(_serviceProvider?.GetService<BatteryTestViewModel>()),
             "ChargerTest" => ActivateCharger(_serviceProvider?.GetService<ChargerTestViewModel>()),
             "Benchmark" => _serviceProvider?.GetService<BenchmarkViewModel>(),
             "Report" => _serviceProvider?.GetService<ReportViewModel>(),
@@ -1140,6 +1148,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private static TemperatureViewModel? ActivateTemperature(TemperatureViewModel? vm)
+    {
+        vm?.Activate();
+        return vm;
+    }
+
+    private static BatteryTestViewModel? ActivateBattery(BatteryTestViewModel? vm)
     {
         vm?.Activate();
         return vm;

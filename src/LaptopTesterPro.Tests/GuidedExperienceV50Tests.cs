@@ -229,15 +229,29 @@ public class GuidedExperienceV50Tests
             reportVm.TotalTests.Should().Be(17);
             reportVm.HasResults.Should().BeFalse();
 
-            // Adding failed battery flips Traffic-Light to Red & exposes CanRetest -> Battery page
+            // Adding failed battery (replaceable part) flips Traffic-Light to Yellow, not Red (P1-01)
             TestResultsStore.Instance.UpdateResult(TestNames.Battery, TestStatus.Failed, "0% (6.7V — abnormal)");
             reportVm.HasResults.Should().BeTrue();
-            reportVm.IsTrafficRed.Should().BeTrue();
+            reportVm.IsTrafficYellow.Should().BeTrue();
+            reportVm.IsTrafficRed.Should().BeFalse();
+            reportVm.OverallStatusColor.Should().Be("Warning");
             reportVm.AttentionHighlights.Should().HaveCount(1);
 
             var batRow = reportVm.HardwareResults.Single(r => r.TestKey == TestNames.Battery);
             batRow.CanRetest.Should().BeTrue();
             batRow.TargetPage.Should().Be(NavigationPages.Battery);
+
+            // Adding failed deal-breaker (Storage) flips Traffic-Light to Red
+            TestResultsStore.Instance.UpdateResult(TestNames.Storage, TestStatus.Failed, "SMART failure");
+            reportVm.IsTrafficRed.Should().BeTrue();
+            reportVm.OverallStatusColor.Should().Be("Error");
+
+            // P2-10: SystemInfo.DisplayName & shopCheckout.detail.hardware never repeat vendor ("HP HP ...")
+            var hpSystem = new SystemInfo("HP", "HP EliteBook 820 G3", "SN", "N75", "Windows 11");
+            hpSystem.DisplayName.Should().Be("HP EliteBook 820 G3");
+            var hwDetail = string.Format(loc.Get("shopCheckout.detail.hardware"), hpSystem.DisplayName, "i7", 16.0, "HD 520");
+            hwDetail.Should().StartWith("HW: HP EliteBook 820 G3 ·");
+            hwDetail.Should().NotContain("HP HP");
         }
         finally
         {

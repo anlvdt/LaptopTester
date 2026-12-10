@@ -61,11 +61,23 @@ public partial class LicenseCheckViewModel : ObservableObject
         StatusMessage = L("license.checkPrompt");
     }
 
+    private CancellationTokenSource? _checkCts;
+
+    /// <summary>Stop waiting for slmgr when the user leaves the page; the late result is discarded (P3-13).</summary>
+    public void Deactivate()
+    {
+        try { Interlocked.Exchange(ref _checkCts, null)?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     [RelayCommand]
     private async Task CheckLicenseAsync()
     {
         if (IsChecking) return;
 
+        using var cts = new CancellationTokenSource();
+        Interlocked.Exchange(ref _checkCts, cts);
+        var ct = cts.Token;
         IsChecking = true;
         StatusMessage = L("license.checking");
         StatusIcon = "⏳";
@@ -82,7 +94,7 @@ public partial class LicenseCheckViewModel : ObservableObject
                 return;
             }
 
-            var info = await _licenseService.CheckWindowsLicenseAsync();
+            var info = await _licenseService.CheckWindowsLicenseAsync().WaitAsync(ct);
             
             Status = info.Status;
             LicenseType = info.LicenseType;
@@ -121,6 +133,11 @@ public partial class LicenseCheckViewModel : ObservableObject
                 : StatusMessage;
             TestResultsStore.Instance.UpdateResult(TestNames.License, storeStatus, summary, TestSource.Manual);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            StatusMessage = L("license.checkPrompt");
+            StatusIcon = "🔒";
+        }
         catch (Exception ex)
         {
             Status = L("license.checkError");
@@ -131,6 +148,7 @@ public partial class LicenseCheckViewModel : ObservableObject
         }
         finally
         {
+            Interlocked.CompareExchange(ref _checkCts, null, cts);
             IsChecking = false;
         }
     }

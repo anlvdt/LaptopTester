@@ -251,7 +251,7 @@ public class AntiFakeService : IAntiFakeService
                 Issue: "antifake.issue.virtualMachine",
                 ExpectedValue: "antifake.expected.physicalMachine",
                 ActualValue: vmInfo.VmType,
-                Risk: SpoofingRisk.High
+                Risk: SpoofingRisk.Low // informational: a VM is not hardware fraud (P3-14)
             ));
         }
 
@@ -289,16 +289,21 @@ public class AntiFakeService : IAntiFakeService
         foreach (var comparison in panelCheck.Comparisons)
             sourceComparisons.Add(comparison);
 
-        var overallRisk = CalculateOverallRisk(indicators, spoofingSoftware);
+        // The VM notice is shown with the indicators but never counts as spoofing evidence (P3-14).
+        var spoofingIndicators = indicators.Where(i => i.Component != "Environment").ToList();
+        var overallRisk = CalculateOverallRisk(spoofingIndicators, spoofingSoftware);
 
         return new AntiFakeReport(
-            IsSuspicious: indicators.Count > 0 || spoofingSoftware.Count > 0,
+            IsSuspicious: spoofingIndicators.Count > 0 || spoofingSoftware.Count > 0,
             OverallRisk: overallRisk,
             Indicators: indicators,
             DetectedSpoofingSoftware: spoofingSoftware,
             SourceComparisons: sourceComparisons,
             ScanTime: DateTime.Now
-        );
+        )
+        {
+            IsVirtualMachine = vmInfo.IsVM
+        };
     }
 
     private record RegistryData(string CpuName, string RamSize, string BiosVersion, string SystemModel, string SerialNumber);

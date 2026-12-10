@@ -74,7 +74,7 @@ public class ReportServiceTests
 
             html.Should().Contain("<html lang=\"en\">");
             html.Should().Contain(VerdictBands.ColorInsufficient);
-            html.Should().NotContain($"color: {VerdictBands.ColorBad};");
+            html.Should().NotContain($"color: {VerdictBands.ReportColorBad};");
             html.Should().Contain("EVALUATION SCORE");
         }
         finally

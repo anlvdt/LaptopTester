@@ -454,9 +454,10 @@ public class EvaluationServiceTests
         VerdictBands.EvaluateStorageHealthStatus(65, "Caution").Should().Be("Warning");
         VerdictBands.EvaluateStorageHealthStatus(95, "Good").Should().Be("Passed");
 
-        EvaluationService.ApplyCriticalFloorCap(85, hasFailedCritical: true).Should().BeLessThanOrEqualTo(39);
-        QuickTestScoreEngine.ApplyCriticalFloorCap(90, hasFailedCritical: true).Should().BeLessThanOrEqualTo(39);
-        EvaluationService.ApplyCriticalFloorCap(85, hasFailedCritical: false).Should().Be(85);
+        // Single source of truth: the EvaluationService/QuickTestScoreEngine wrappers were removed (P3-18).
+        VerdictBands.ApplyCriticalFloorCap(85, hasCriticalFailure: true).Should().BeLessThanOrEqualTo(39);
+        VerdictBands.ApplyCriticalFloorCap(90, hasCriticalFailure: true).Should().BeLessThanOrEqualTo(39);
+        VerdictBands.ApplyCriticalFloorCap(85, hasCriticalFailure: false).Should().Be(85);
     }
 
     #endregion

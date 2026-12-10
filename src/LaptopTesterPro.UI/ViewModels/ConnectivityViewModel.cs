@@ -266,6 +266,9 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>True after one full scan, so a fresh view on a radio-less PC (WinPE) doesn't re-scan (P3-13).</summary>
+    public bool HasScannedOnce { get; private set; }
+
     [RelayCommand]
     private async Task ScanAllAsync()
     {
@@ -294,6 +297,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
 
             // Detect card type after all loaded
             DetectCardType();
+            HasScannedOnce = true;
             StatusMessage = L("connectivity.scanComplete");
             await RunOnUiAsync(UpdateTestResults);
         }

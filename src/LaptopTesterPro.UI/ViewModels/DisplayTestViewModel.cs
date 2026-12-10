@@ -180,16 +180,16 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
             await RunOnUiAsync(() =>
             {
                 HasPanelInfo = false;
-                PanelManufacturer = "";
+                Texts.Set(nameof(PanelManufacturer), () => "", v => PanelManufacturer = v);
                 Texts.Set(nameof(PanelType), () => "", v => PanelType = v);
                 PanelWarning = "";
                 HasQuality = false;
-                QualitySummary = "";
+                Texts.Set(nameof(QualitySummary), () => "", v => QualitySummary = v);
                 HasProvenance = false;
-                ProvenanceSummary = "";
+                Texts.Set(nameof(ProvenanceSummary), () => "", v => ProvenanceSummary = v);
                 Texts.Set(nameof(DisplayName), () => L("display.loading"), v => DisplayName = v);
                 Texts.Set(nameof(Resolution), () => L("display.loading"), v => Resolution = v);
-                ResolutionLabel = "";
+                Texts.Set(nameof(ResolutionLabel), () => "", v => ResolutionLabel = v);
                 AspectRatio = "";
                 Texts.Set(nameof(RefreshRate), () => L("display.loading"), v => RefreshRate = v);
                 BitsPerPixel = 0;
@@ -233,7 +233,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                         primary,
                         sessionContext.IsVirtualMachine,
                         sessionContext.IsRemoteSession);
-                    ProvenanceSummary = BuildProvenanceSummary(provenance, sessionContext);
+                    Texts.Set(nameof(ProvenanceSummary), () => BuildProvenanceSummary(provenance, sessionContext), v => ProvenanceSummary = v);
                     HasProvenance = true;
 
                     var hasPanelIdentity = PanelProvenanceEvaluator.HasIdentity(primary.Panel);
@@ -241,28 +241,29 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                                                    !sessionContext.IsRemoteSession &&
                                                    hasPanelIdentity &&
                                                    provenance.Status == PanelProvenanceStatus.IdentityDetected;
-                    ResolutionLabel = sessionContext.IsVirtualMachine
+                    Texts.Set(nameof(ResolutionLabel), () => sessionContext.IsVirtualMachine
                         ? L("display.resolution.virtual")
                         : sessionContext.IsRemoteSession
                             ? L("display.resolution.remote")
                             : hasPanelIdentity
                                 ? GetResolutionLabel(primary.Panel!.NativeWidth > 0 ? primary.Panel.NativeWidth : primary.Width,
                                     primary.Panel.NativeHeight > 0 ? primary.Panel.NativeHeight : primary.Height)
-                                : L("display.resolution.outputMode");
+                                : L("display.resolution.outputMode"), v => ResolutionLabel = v);
 
                     if (canEvaluatePhysicalPanel)
                     {
                         var quality = DisplayQualityEvaluator.Evaluate(primary);
-                        QualitySummary = BuildQualitySummary(quality);
+                        Texts.Set(nameof(QualitySummary), () => BuildQualitySummary(quality), v => QualitySummary = v);
                         HasQuality = true;
                     }
 
                     // Panel info from EDID
                     if (primary.Panel != null && hasPanelIdentity && !sessionContext.IsVirtualMachine && !sessionContext.IsRemoteSession)
                     {
+                        var panel = primary.Panel;
                         HasPanelInfo = true;
-                        PanelManufacturer = BuildPanelSummary(primary.Panel);
-                        Texts.Set(nameof(PanelType), () => ResolveDisplayPanelLabel(primary.Panel, L("display.unknownPanel")), v => PanelType = v);
+                        Texts.Set(nameof(PanelManufacturer), () => BuildPanelSummary(panel), v => PanelManufacturer = v);
+                        Texts.Set(nameof(PanelType), () => ResolveDisplayPanelLabel(panel, L("display.unknownPanel"), L("display.panelWithVendor")), v => PanelType = v);
                         PanelWarning = primary.PanelWarning ?? "";
                     }
                 }
@@ -283,7 +284,8 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    internal static string ResolveDisplayPanelLabel(PanelInfo? panel, string unknownFallback)
+    internal static string ResolveDisplayPanelLabel(PanelInfo? panel, string unknownFallback,
+        string vendorOnlyFormat = "Panel ({0})")
     {
         if (panel == null) return unknownFallback;
         if (!string.IsNullOrWhiteSpace(panel.PanelType) &&
@@ -291,7 +293,8 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
             return panel.PanelType.Trim();
 
         if (!string.IsNullOrWhiteSpace(panel.ManufacturerName))
-            return $"LCD ({ShortenPanelVendor(panel.ManufacturerName)})";
+            // Vendor known but panel technology unknown: don't guess "LCD" — it may be OLED (P3-16).
+            return string.Format(vendorOnlyFormat, ShortenPanelVendor(panel.ManufacturerName));
 
         return unknownFallback;
     }

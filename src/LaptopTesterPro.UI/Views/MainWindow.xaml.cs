@@ -546,6 +546,13 @@ public partial class MainWindow : Window
                     mmi.ptMaxSize.Y = work.Bottom - work.Top;
                 }
             }
+            // handled = true skips WPF's own min/max handling, so enforce MinWidth/MinHeight here
+            // too (device pixels), or the window could be dragged below 640×360 (P3-21).
+            var dpi = VisualTreeHelper.GetDpi(this);
+            if (MinWidth > 0)
+                mmi.ptMinTrackSize.X = Math.Max(mmi.ptMinTrackSize.X, (int)Math.Ceiling(MinWidth * dpi.DpiScaleX));
+            if (MinHeight > 0)
+                mmi.ptMinTrackSize.Y = Math.Max(mmi.ptMinTrackSize.Y, (int)Math.Ceiling(MinHeight * dpi.DpiScaleY));
             Marshal.StructureToPtr(mmi, lParam, true);
             handled = true;
         }

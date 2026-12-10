@@ -479,12 +479,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         var manufacturer = report.System?.Manufacturer ?? "";
         var model = report.System?.Model ?? "";
         
-        // Avoid duplicating manufacturer in display (e.g., "HP HP ProBook 430 G8")
-        string systemModel;
-        if (!string.IsNullOrWhiteSpace(model) && model.StartsWith(manufacturer, StringComparison.OrdinalIgnoreCase))
-            systemModel = model;
-        else
-            systemModel = $"{manufacturer} {model}".Trim();
+        // Avoid duplicating manufacturer in display (e.g., "HP HP ProBook 430 G8" or "Hewlett-Packard HP ...")
+        var systemModel = DeviceName.Combine(manufacturer, model);
         
         if (string.IsNullOrWhiteSpace(systemModel)) systemModel = _localization.Get("dashboard.windowsPc");
         

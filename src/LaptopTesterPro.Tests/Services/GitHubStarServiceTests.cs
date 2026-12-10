@@ -51,7 +51,7 @@ public class GitHubStarServiceTests
         res.OpenedBrowser.Should().BeTrue();
         res.MessageKey.Should().Be("star.openedGitHub");
         openedUrl.Should().Be(OfficialSources.GitHubUrl);
-        settings.HasStarredRepo.Should().BeTrue();
+        settings.HasStarredRepo.Should().BeFalse("opening the page is not a confirmed star (P3-15)");
     }
 
     [Fact]
@@ -66,5 +66,24 @@ public class GitHubStarServiceTests
 
         res.Success.Should().BeFalse();
         res.MessageKey.Should().Be("star.failed");
+    }
+
+    [Fact]
+    public void ResolveOnPath_SkipsRelativeEntriesSoCurrentDirectoryIsNeverSearched()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ltp-gh-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "gh.exe"), "");
+            var sep = Path.PathSeparator;
+            GitHubStarService.ResolveOnPath("gh.exe", $".{sep}relative{sep}{dir}")
+                .Should().Be(Path.Combine(dir, "gh.exe"));
+            GitHubStarService.ResolveOnPath("gh.exe", $".{sep}relative").Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 }

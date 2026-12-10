@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace LaptopTesterPro.Core.Services;
 
-public class GpuBenchmarkService
+public partial class GpuBenchmarkService
 {
     public Task<DX12GpuBenchmarkResult> RunBenchmarkAsync(System.Threading.CancellationToken ct = default)
     {

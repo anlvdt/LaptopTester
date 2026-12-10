@@ -47,4 +47,14 @@ public class SettingsServiceDpapiTests
 
         twice.Should().Be(once);
     }
+
+    [Fact]
+    public void TryUnprotectToken_ForeignDpapiBlob_ReturnsEmptyNotCiphertext()
+    {
+        const string foreign = "dpapi:AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA";
+        SettingsService.TryUnprotectToken(foreign, out var plain).Should().BeFalse();
+        plain.Should().BeEmpty();
+        SettingsService.TryUnprotectToken("legacy-plain", out var legacy).Should().BeTrue();
+        legacy.Should().Be("legacy-plain");
+    }
 }

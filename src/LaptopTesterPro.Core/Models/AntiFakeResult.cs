@@ -82,4 +82,11 @@ public record AntiFakeReport(
     List<string> DetectedSpoofingSoftware,
     List<SourceComparison> SourceComparisons,
     DateTime ScanTime
-);
+)
+{
+    /// <summary>
+    /// Running inside a VM (P3-14): hardware readings are virtual, so the results are not valid
+    /// for judging a physical purchase. This is not evidence of spoofing and never raises the risk.
+    /// </summary>
+    public bool IsVirtualMachine { get; init; }
+}

@@ -282,10 +282,7 @@ public class SettingsService : ISettingsService, IDisposable
                     var json = File.ReadAllText(_settingsPath);
                     Settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
                     var rawToken = Settings.CloudflareApiToken;
-                    var unprotected = UnprotectToken(rawToken);
-                    if (!string.IsNullOrEmpty(rawToken)
-                        && rawToken.StartsWith(DpapiPrefix, StringComparison.Ordinal)
-                        && string.Equals(unprotected, rawToken, StringComparison.Ordinal))
+                    if (!TryUnprotectToken(rawToken, out var unprotected))
                     {
                         _preservedDpapiToken = rawToken;
                         HasUnreadableDpapiTokens = true;
@@ -437,6 +434,21 @@ public class SettingsService : ISettingsService, IDisposable
     /// If decryption fails (e.g. WinPE or another PC/user account), return the raw dpapi:... value
     /// untouched so callers never silently overwrite or wipe encrypted API keys.
     /// </summary>
+    /// <summary>
+    /// Decrypt a stored token. Returns false (and an empty <paramref name="plain"/>) when a
+    /// <c>dpapi:</c> blob can't be decrypted on this PC/user/WinPE, so ciphertext can never be
+    /// mistaken for an API key (P3-19).
+    /// </summary>
+    internal static bool TryUnprotectToken(string stored, out string plain)
+    {
+        var result = UnprotectToken(stored);
+        var unreadable = !string.IsNullOrEmpty(stored)
+                         && stored.StartsWith(DpapiPrefix, StringComparison.Ordinal)
+                         && string.Equals(result, stored, StringComparison.Ordinal);
+        plain = unreadable ? string.Empty : result;
+        return !unreadable;
+    }
+
     internal static string UnprotectToken(string stored)
     {
         if (string.IsNullOrEmpty(stored))

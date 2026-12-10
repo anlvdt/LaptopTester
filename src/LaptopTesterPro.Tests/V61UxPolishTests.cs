@@ -60,7 +60,9 @@ public class V61UxPolishTests
             PanelType: "Unknown");
 
         DisplayTestViewModel.ResolveDisplayPanelLabel(boePanel, "Chưa rõ")
-            .Should().Be("LCD (BOE)");
+            .Should().Be("Panel (BOE)"); // vendor known, technology unknown: no "LCD" guess (P3-16)
+        DisplayTestViewModel.ResolveDisplayPanelLabel(boePanel, "Chưa rõ", "Tấm nền ({0})")
+            .Should().Be("Tấm nền (BOE)");
 
         var ipsPanel = boePanel with { PanelType = "IPS" };
         DisplayTestViewModel.ResolveDisplayPanelLabel(ipsPanel, "Chưa rõ")
