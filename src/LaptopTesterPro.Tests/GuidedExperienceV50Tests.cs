@@ -1,3 +1,4 @@
+using LaptopTesterPro.Tests.Helpers;
 using System.Xml.Linq;
 using FluentAssertions;
 using LaptopTesterPro.Core.Models;
@@ -415,6 +416,8 @@ public class GuidedExperienceV50Tests
     [Fact]
     public async Task BatteryTestViewModel_AbnormalBattery_NotChargingAndHidesDuplicateOriginBanner()
     {
+        // Battery observed stuck at 0% on AC for the full confirmation window (P1-02).
+        using var zeroChargeScope = ZeroChargeTestScope.Confirmed();
         TestResultsStore.Instance.ClearAll();
         try
         {

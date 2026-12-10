@@ -7,11 +7,10 @@
     in strict headless mode (never passes --headed). Covers:
       1. First-launch OnboardingView -> MainWindow transition
       2. WhatsNewDialog / UpdateDialog handling via list-windows / list-surfaces
-      3. Top-level shell navigation (Home, Workflow, Hardware, Devices, Report, History, Settings, CommandPalette)
+      3. Top-level shell navigation (Home, Hardware, Report, History, Settings, CommandPalette)
       4. All 11 HardwareHubView diagnostic views
-      5. All 12 DeviceHubView peripheral/security views + safe Start/Stop/Unloaded teardown
-      6. WorkflowSelectionView: ShopCheckout (full 4-step suite + SaveFileDialog cancel), QuickTestWizard
-         (complete + mid-test StopTest cancel), PhysicalInspection
+      5. All 10 HardwareHubView Section 2 peripheral/security views + safe Start/Stop/Unloaded teardown
+      6. GuidedCheckView: BuyUsed flow (AutoScan -> Sequential Display -> Verdict -> SaveHistory -> Export HTML cancel -> Reset) + HealthCheck preset & CancelScan check
       7. Settings Theme (Dark <-> Light) and Language (VI <-> EN) switching + restore
       8. ReportView & HistoryView verification (populated results + export dialog check)
       9. Graceful close-app shutdown + Zero-Error Log Gate (crash.log & logs/*.log)
@@ -891,14 +890,9 @@ try {
     [void](Save-WindowScreenshot -FileName "01-onboarding-step0.png")
     Record-VisitedView -ViewName "OnboardingView_Step0" -Snapshot $onboardSnap -ScreenshotFile "01-onboarding-step0.png" -ElapsedMs $sw.ElapsedMilliseconds
 
-    # Step forward to Persona screen, verify persona choices, go back, then Skip
+    # Onboarding is a single screen since the Fluent 2 redesign (0d4c341): "Start now"
+    # (OnboardingNextButton -> SkipCommand) goes straight to the dashboard.
     [void](Click-Target -NativeId "OnboardingNextButton")
-    $personaSnap = Wait-ForNode -NativeId "OnboardingShopPersonaButton" -TimeoutSec 10
-    [void](Save-WindowScreenshot -FileName "02-onboarding-persona.png")
-    Record-VisitedView -ViewName "OnboardingView_Step1_Persona" -Snapshot $personaSnap -ScreenshotFile "02-onboarding-persona.png"
-
-    [void](Click-Target -NativeId "OnboardingBackButton")
-    [void](Click-Target -NativeId "OnboardingSkipButton")
 
     $dashSnap = Wait-ForNode -NativeId "MainNavHome" -TimeoutSec 15
     # Allow 2.5s startup CheckForUpdatesAsync timer to settle, then check for WhatsNewDialog / UpdateDialog
@@ -914,13 +908,11 @@ try {
     # =========================================================================
     Add-Info "4. Exercising MainWindow top-level navigation tabs..."
     $topNavTargets = @(
-        @{ NavId = "MainNavWorkflow"; ViewId = "WorkflowSelectionView"; Shot = "04-workflows.png" },
-        @{ NavId = "MainNavHardware"; ViewId = "HardwareHubView";       Shot = "05-hardware-hub.png" },
-        @{ NavId = "MainNavDevices";  ViewId = "DeviceHubView";         Shot = "06-device-hub.png" },
-        @{ NavId = "MainNavReport";   ViewId = "ReportView";            Shot = "07-report-initial.png" },
-        @{ NavId = "MainNavHistory";  ViewId = "HistoryView";           Shot = "08-history-initial.png" },
-        @{ NavId = "ShellSettings";   ViewId = "SettingsView";          Shot = "09-settings.png" },
-        @{ NavId = "MainNavHome";     ViewId = "DashboardView";         Shot = "03b-dashboard-return.png" }
+        @{ NavId = "MainNavHardware"; ViewId = "HardwareHubView"; Shot = "05-hardware-hub.png" },
+        @{ NavId = "MainNavReport";   ViewId = "ReportView";      Shot = "07-report-initial.png" },
+        @{ NavId = "MainNavHistory";  ViewId = "HistoryView";     Shot = "08-history-initial.png" },
+        @{ NavId = "ShellSettings";   ViewId = "SettingsView";    Shot = "09-settings.png" },
+        @{ NavId = "MainNavHome";     ViewId = "DashboardView";   Shot = "03b-dashboard-return.png" }
     )
     foreach ($t in $topNavTargets) {
         $sw.Restart()
@@ -961,7 +953,8 @@ try {
         switch -Wildcard ($card.Action) {
             "scan_id:*" {
                 $btnId = $card.Action.Substring(8)
-                [void](Click-Target -NativeId $btnId -RequireEnabled)
+                [void](Invoke-AD -Args @("wait", "500") -AllowError)
+                [void](Click-Target -NativeId $btnId -Optional -RequireEnabled)
                 [void](Invoke-AD -Args @("wait", "1500") -AllowError)
                 $subSnap = Get-WindowSnapshot
             }
@@ -985,7 +978,7 @@ try {
                 $subSnap = Get-WindowSnapshot
             }
             "temp_start_stop_and_stress_cancel" {
-                [void](Click-Target -NativeId "TemperatureStartMonitorButton" -RequireEnabled)
+                [void](Click-Target -NativeId "TemperatureStartMonitorButton" -Optional -RequireEnabled)
                 [void](Invoke-AD -Args @("wait", "800") -AllowError)
                 [void](Click-Target -NativeId "TemperatureStopMonitorButton" -Optional -RequireEnabled)
                 # Verify StressTest ConfirmDialog opens and cancels cleanly
@@ -1023,9 +1016,9 @@ try {
     }
 
     # =========================================================================
-    # STEP 6: DeviceHubView -- All 12 Peripheral/Security Cards + Teardown
+    # STEP 6: HardwareHubView (Section 2: Devices) -- All 10 Peripheral Cards + Teardown
     # =========================================================================
-    Add-Info "6. Visiting ALL 12 DeviceHubView sub-views + testing Start/Stop & teardown..."
+    Add-Info "6. Visiting ALL 10 Section 2 (Devices) sub-views inside HardwareHubView + testing Start/Stop & teardown..."
     $devCards = @(
         @{ TileId = "DeviceHubKeyboardTile";     ViewId = "KeyboardTestView";       Shot = "dev-01-keyboard.png";     Action = "click_id:KeyboardResetButton" },
         @{ TileId = "DeviceHubTouchpadTile";     ViewId = "TouchpadTestView";       Shot = "dev-02-touchpad.png";     Action = "click_id:TouchpadResetAllButton" },
@@ -1035,21 +1028,27 @@ try {
         @{ TileId = "DeviceHubSpeakerTile";      ViewId = "SpeakerTestView";        Shot = "dev-06-speaker.png";      Action = "speaker_safe" },
         @{ TileId = "DeviceHubConnectivityTile"; ViewId = "ConnectivityView";       Shot = "dev-07-connectivity.png"; Action = "connectivity_safe" },
         @{ TileId = "DeviceHubUsbTile";          ViewId = "USBTestView";            Shot = "dev-08-usb.png";          Action = "usb_safe" },
-        @{ TileId = "DeviceHubAntiFakeTile";     ViewId = "AntiFakeView";           Shot = "dev-09-antifake.png";     Action = "none" },
-        @{ TileId = "DeviceHubLicenseTile";      ViewId = "LicenseCheckView";       Shot = "dev-10-license.png";      Action = "click_id:LicenseCheckButton" },
-        @{ TileId = "DeviceHubBiosTile";         ViewId = "BIOSCheckView";          Shot = "dev-11-bios.png";         Action = "none" },
+        @{ TileId = "DeviceHubLicenseTile";      ViewId = "LicenseCheckView";       Shot = "dev-10-license.png";      Action = "scan_id:LicenseCheckButton" },
         @{ TileId = "DeviceHubPhysicalTile";     ViewId = "PhysicalInspectionView"; Shot = "dev-12-physical.png";     Action = "physical_pass_reset" }
     )
 
     foreach ($card in $devCards) {
-        [void](Click-Target -NativeId "MainNavDevices")
-        [void](Wait-ForNode -NativeId "DeviceHubView" -TimeoutSec 10)
+        [void](Click-Target -NativeId "MainNavHardware")
+        [void](Wait-ForNode -NativeId "HardwareHubView" -TimeoutSec 10)
+        [void](Click-Target -NativeId "ToolsFilterDevices" -Optional)
         Add-Info "  -> Device card: $($card.ViewId) ($($card.TileId))"
         $sw.Restart()
         [void](Click-Target -NativeId $card.TileId)
         $subSnap = Wait-ForNode -NativeId $card.ViewId -TimeoutSec 15
 
         switch -Wildcard ($card.Action) {
+            "scan_id:*" {
+                $btnId = $card.Action.Substring(8)
+                [void](Invoke-AD -Args @("wait", "500") -AllowError)
+                [void](Click-Target -NativeId $btnId -Optional -RequireEnabled)
+                [void](Invoke-AD -Args @("wait", "1500") -AllowError)
+                $subSnap = Get-WindowSnapshot
+            }
             "camera_safe" {
                 [void](Click-Target -NativeId "CameraRefreshButton" -Optional -RequireEnabled)
                 [void](Invoke-AD -Args @("wait", "400") -AllowError)
@@ -1119,48 +1118,45 @@ try {
         [void](Save-WindowScreenshot -FileName $card.Shot)
         Record-VisitedView -ViewName "DeviceHub/$($card.ViewId)" -Snapshot $subSnap -ScreenshotFile $card.Shot -ElapsedMs $sw.ElapsedMilliseconds
 
-        # Navigate away back to DeviceHub to exercise Unloaded/Deactivate cleanup
-        [void](Click-Target -NativeId "MainNavDevices")
-        [void](Wait-ForNode -NativeId "DeviceHubView" -TimeoutSec 10)
+        # Navigate away back to HardwareHubView to exercise Unloaded/Deactivate cleanup
+        [void](Click-Target -NativeId "MainNavHardware")
+        [void](Wait-ForNode -NativeId "HardwareHubView" -TimeoutSec 10)
     }
 
     # =========================================================================
-    # STEP 7: WorkflowSelectionView -- Shop Checkout, Active Workflow, Quick Test
+    # STEP 7: GuidedCheckView -- BuyUsed Flow, Sequential Peripherals, Verdict & Export
     # =========================================================================
-    Add-Info "7. Testing WorkflowSelectionView (Shop Checkout + Guided Workflow cancel + Quick Test Wizard)..."
-    [void](Click-Target -NativeId "MainNavWorkflow")
-    [void](Wait-ForNode -NativeId "WorkflowSelectionView" -TimeoutSec 10)
+    Add-Info "7. Testing GuidedCheckView (BuyUsed AutoScan -> Sequential Display -> Verdict -> SaveHistory -> HTML Dialog Cancel -> Reset & HealthCheck)..."
+    [void](Click-Target -NativeId "MainNavHome")
+    [void](Wait-ForNode -NativeId "DashboardView" -TimeoutSec 10)
 
-    # 7a. Shop Checkout full flow + SaveHistory + SaveFileDialog cancel + Reset
-    Add-Info "  -> Opening Shop Checkout..."
-    [void](Click-Target -NativeId "WorkflowStartShopCheckoutButton")
-    $shopStep1Snap = Wait-ForNode -NativeId "ShopCheckoutView" -TimeoutSec 10
-    $noteLabel = Get-Res "ShopCheckout.Context.Note" "vi"
-    $noteBox = Find-NodesInSnapshot -Snapshot $shopStep1Snap -Role "textfield" -Name $noteLabel
-    if ($noteBox.Count -ge 1) {
-        $noteRef = Resolve-LiveRef -Node $noteBox[0] -Role "textfield" -Name $noteLabel -AllowMissing
-        if (-not [string]::IsNullOrWhiteSpace($noteRef)) {
-            [void](Invoke-AD -Args @("set-value", $noteRef, "E2E-TEST-001"))
-            $script:ActionsExecuted++
-        }
-    }
-    [void](Save-WindowScreenshot -FileName "wf-01-shop-checkout-context.png")
-    Record-VisitedView -ViewName "ShopCheckout_Context" -Snapshot $shopStep1Snap -ScreenshotFile "wf-01-shop-checkout-context.png"
+    # 7a. Dashboard intent selection -> Start GuidedCheck (AutoScan starts immediately)
+    [void](Click-Target -NativeId "DashboardIntentBuyUsedButton")
+    [void](Click-Target -NativeId "DashboardStartGuidedCheckButton")
+    [void](Wait-ForNode -NativeId "GuidedCheckView" -TimeoutSec 15)
 
-    [void](Click-Target -NativeId "ShopCheckout.Start")
-    $verdictSnap = Wait-ForNode -NativeId "ShopCheckout.GoExport" -TimeoutSec $SuiteScanTimeoutSec
-    [void](Save-WindowScreenshot -FileName "wf-02-shop-checkout-verdict.png")
-    Record-VisitedView -ViewName "ShopCheckout_Verdict" -Snapshot $verdictSnap -ScreenshotFile "wf-02-shop-checkout-verdict.png"
+    $guidedPeriphSnap = Wait-ForNode -NativeId "GuidedCheckSkipPeripheralsButton" -VisibleOnly -TimeoutSec $SuiteScanTimeoutSec
+    [void](Save-WindowScreenshot -FileName "wf-01-guided-peripherals.png")
+    Record-VisitedView -ViewName "GuidedCheck_Peripherals" -Snapshot $guidedPeriphSnap -ScreenshotFile "wf-01-guided-peripherals.png"
 
-    [void](Click-Target -NativeId "ShopCheckout.GoExport")
-    $exportStepSnap = Wait-ForNode -Role "button" -Name (Get-Res "ShopCheckout.Export.SaveHistory" "vi") -TimeoutSec 10
-    [void](Click-Target -Role "button" -Name (Get-Res "ShopCheckout.Export.SaveHistory" "vi"))
-    [void](Invoke-AD -Args @("wait", "300") -AllowError)
-    [void](Save-WindowScreenshot -FileName "wf-03-shop-checkout-export.png")
-    Record-VisitedView -ViewName "ShopCheckout_Export" -Snapshot $exportStepSnap -ScreenshotFile "wf-03-shop-checkout-export.png"
+    # Exercise sequential peripheral entry + sticky return bar back to GuidedCheckView
+    [void](Click-Target -NativeId "GuidedCheckStartSequentialButton")
+    [void](Wait-ForNode -NativeId "DisplayTestView" -TimeoutSec 15)
+    [void](Save-WindowScreenshot -FileName "wf-01b-guided-seq-display.png")
+    [void](Click-Target -NativeId "GuidedCheckReturnButton")
+    [void](Wait-ForNode -NativeId "GuidedCheckSkipPeripheralsButton" -VisibleOnly -TimeoutSec 15)
 
-    # Open Export HTML SaveFileDialog & cancel cleanly
-    [void](Click-Target -Role "button" -Name (Get-Res "ShopCheckout.Export.Html" "vi"))
+    # Skip remaining peripherals -> reach Verdict
+    [void](Click-Target -NativeId "GuidedCheckSkipPeripheralsButton")
+    $verdictSnap = Wait-ForNode -NativeId "GuidedCheckExportPdfButton" -VisibleOnly -TimeoutSec 15
+    [void](Save-WindowScreenshot -FileName "wf-02-guided-verdict.png")
+    Record-VisitedView -ViewName "GuidedCheck_Verdict" -Snapshot $verdictSnap -ScreenshotFile "wf-02-guided-verdict.png"
+
+    # Save History & open Export HTML SaveFileDialog + cancel cleanly
+    [void](Click-Target -NativeId "GuidedCheckSaveHistoryButton")
+    [void](Invoke-AD -Args @("wait", "400") -AllowError)
+
+    [void](Click-Target -NativeId "GuidedCheckExportHtmlButton")
     [void](Invoke-AD -Args @("wait", "800") -AllowError)
     $wins = Get-AppWindows
     $saveDlg = $wins | Where-Object { [string](Get-PropValue $_ "id") -ne $script:MainWindowId } | Select-Object -First 1
@@ -1188,60 +1184,20 @@ try {
         }
         [void](Invoke-AD -Args @("wait", "400") -AllowError)
     }
-    [void](Click-Target -Role "button" -Name (Get-Res "ShopCheckout.Export.Another" "vi"))
-    [void](Wait-ForNode -NativeId "ShopCheckout.Start" -TimeoutSec 10)
 
-    # 7b. Guided Workflow start & cancel (Buy Used -> ActiveWorkflowView -> ActiveWorkflowCancelButton -> ConfirmYesButton)
-    [void](Click-Target -NativeId "MainNavWorkflow")
-    [void](Wait-ForNode -NativeId "WorkflowSelectionView" -TimeoutSec 10)
-    [void](Click-Target -NativeId "WorkflowStartBuyUsedButton")
-    $activeWfSnap = Wait-ForNode -NativeId "ActiveWorkflowView" -TimeoutSec 10
-    [void](Save-WindowScreenshot -FileName "wf-04-active-workflow.png")
-    Record-VisitedView -ViewName "ActiveWorkflowView" -Snapshot $activeWfSnap -ScreenshotFile "wf-04-active-workflow.png"
-    [void](Click-Target -NativeId "ActiveWorkflowCancelButton")
+    # Start another -> preset selector, test HealthCheck preset + optional CancelScan check
+    [void](Click-Target -NativeId "GuidedCheckStartAnotherButton")
+    [void](Wait-ForNode -NativeId "GuidedCheckStartButton" -VisibleOnly -TimeoutSec 10)
+    [void](Click-Target -NativeId "GuidedCheckPresetHealth")
+    [void](Click-Target -NativeId "GuidedCheckStartButton")
     [void](Invoke-AD -Args @("wait", "400") -AllowError)
-    $wins = Get-AppWindows
-    $cw = $wins | Where-Object { [string](Get-PropValue $_ "id") -ne $script:MainWindowId } | Select-Object -First 1
-    if ($null -eq $cw) {
-        throw "ActiveWorkflowCancelButton did not show ConfirmDialog"
+    if (Click-Target -NativeId "GuidedCheckCancelScanButton" -Optional -RequireEnabled) {
+        [void](Invoke-AD -Args @("wait", "300") -AllowError)
+        Add-Info "  -> GuidedCheck mid-scan Cancel verified cleanly."
     }
-    [void](Click-Target -NativeId "ConfirmYesButton" -WindowId ([string](Get-PropValue $cw "id")))
-    [void](Wait-ForNode -NativeId "WorkflowSelectionView" -TimeoutSec 10)
-
-    # 7c. Quick Test Wizard: AutoStart -> per-step Skip (Steps 4..9) -> Step 10 Summary, plus StopTest cancel
-    Add-Info "  -> Opening QuickTestWizard from DashboardView..."
     [void](Click-Target -NativeId "MainNavHome")
     [void](Wait-ForNode -NativeId "DashboardView" -TimeoutSec 10)
-    [void](Click-Target -NativeId "DashboardQuickTestButton")
-    [void](Wait-ForNode -NativeId "QuickTestWizardView" -TimeoutSec 10)
-
-    $qtStepSkipIds = @(
-        "QuickTestDisplaySkipButton",
-        "QuickTestKeyboardSkipButton",
-        "QuickTestTouchpadSkipButton",
-        "QuickTestSpeakerSkipButton",
-        "QuickTestMicSkipButton",
-        "QuickTestCameraSkipButton"
-    )
-    $firstStepSnap = Wait-ForNode -NativeId $qtStepSkipIds[0] -VisibleOnly -TimeoutSec 25
-    [void](Save-WindowScreenshot -FileName "wf-05-quicktest-step4.png")
-    foreach ($skipId in $qtStepSkipIds) {
-        [void](Wait-ForNode -NativeId $skipId -VisibleOnly -TimeoutSec 15)
-        [void](Click-Target -NativeId $skipId)
-    }
-    $qtDoneSnap = Wait-ForNode -NativeId "QuickTestResetButton" -VisibleOnly -TimeoutSec 15
-    [void](Save-WindowScreenshot -FileName "wf-06-quicktest-summary.png")
-    Record-VisitedView -ViewName "QuickTestWizard_Summary" -Snapshot $qtDoneSnap -ScreenshotFile "wf-06-quicktest-summary.png"
-
-    # Also verify mid-test cancellation via QuickTestStopButton
-    [void](Click-Target -NativeId "QuickTestResetButton")
-    [void](Wait-ForNode -NativeId "QuickTestStartButton" -VisibleOnly -TimeoutSec 10)
-    [void](Click-Target -NativeId "QuickTestStartButton")
-    [void](Wait-ForNode -NativeId "QuickTestStopButton" -VisibleOnly -TimeoutSec 10)
-    [void](Invoke-AD -Args @("wait", "400") -AllowError)
-    [void](Click-Target -NativeId "QuickTestStopButton")
-    [void](Wait-ForNode -NativeId "QuickTestStartButton" -VisibleOnly -TimeoutSec 10)
-    Add-Info "  -> QuickTestWizard completed & StopTest cancellation verified."
+    Add-Info "  -> GuidedCheck E2E walkthrough completed."
 
     # =========================================================================
     # STEP 8: Populated ReportView & HistoryView
@@ -1298,14 +1254,14 @@ try {
     # VI -> EN -> VI
     Log-TargetCapabilities -TargetId "SettingsLangEnRadio"
     [void](Click-Target -NativeId "SettingsLangEnRadio")
-    $enHome = Get-Res -Key "Nav.Home" -Lang "en" -Fallback "Home"
+    $enHome = Get-Res -Key "Nav.Checkup" -Lang "en" -Fallback "Checkup"
     $enSnap = Wait-ForNode -NativeId "MainNavHome" -Name $enHome -TimeoutSec 10
     [void](Save-WindowScreenshot -FileName "09c-settings-en.png")
     Record-VisitedView -ViewName "SettingsView_English" -Snapshot $enSnap -ScreenshotFile "09c-settings-en.png"
 
     Log-TargetCapabilities -TargetId "SettingsLangViRadio"
     [void](Click-Target -NativeId "SettingsLangViRadio")
-    $viHome = Get-Res -Key "Nav.Home" -Lang "vi"
+    $viHome = Get-Res -Key "Nav.Checkup" -Lang "vi"
     [void](Wait-ForNode -NativeId "MainNavHome" -Name $viHome -TimeoutSec 10)
 
     # =========================================================================

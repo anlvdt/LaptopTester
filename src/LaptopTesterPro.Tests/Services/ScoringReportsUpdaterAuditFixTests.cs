@@ -235,8 +235,8 @@ public class ScoringReportsUpdaterAuditFixTests
             new SystemInfo("Dell", "XPS", "SN123", "1.0", "Win11"),
             new List<TestResult>
             {
-                new("Battery", TestStatus.Failed, "10% health", null, null, null),
-                new("Storage", TestStatus.Passed, "OK", null, null, null),
+                new("Battery", TestStatus.Passed, "OK", null, null, null),
+                new("Storage", TestStatus.Failed, "SMART critical", null, null, null),
                 new("Display", TestStatus.Passed, "OK", null, null, null),
                 new("Keyboard", TestStatus.Passed, "OK", null, null, null),
                 new("WiFi", TestStatus.Passed, "OK", null, null, null),
@@ -252,6 +252,34 @@ public class ScoringReportsUpdaterAuditFixTests
 
         var checklist = new BuyerChecklistService().GenerateChecklist(report);
         checklist.Verdict.Should().Be("evaluation.verdictDoNotBuy");
+    }
+
+    [Fact]
+    public void BuyerChecklistService_FailedBatteryOnly_IsNotDoNotBuy()
+    {
+        var report = new FullTestReport(
+            DateTime.UtcNow,
+            new SystemInfo("HP", "EliteBook 820 G3", "SN123", "1.0", "Win10"),
+            new List<TestResult>
+            {
+                new("Battery", TestStatus.Failed, "0% · 6.7V", null, null, null),
+                new("Storage", TestStatus.Passed, "OK", null, null, null),
+                new("Display", TestStatus.Passed, "OK", null, null, null),
+                new("Keyboard", TestStatus.Passed, "OK", null, null, null),
+                new("WiFi", TestStatus.Passed, "OK", null, null, null),
+                new("Camera", TestStatus.Passed, "OK", null, null, null),
+                new("Touchpad", TestStatus.Passed, "OK", null, null, null),
+                new("Charger", TestStatus.Passed, "OK", null, null, null),
+                new("Stress", TestStatus.Passed, "OK", null, null, null)
+            },
+            TotalTests: 9,
+            PassedTests: 8,
+            FailedTests: 1,
+            WarningTests: 0);
+
+        var checklist = new BuyerChecklistService().GenerateChecklist(report);
+        checklist.Verdict.Should().NotBe("evaluation.verdictDoNotBuy");
+        checklist.Verdict.Should().NotBe("evaluation.verdictGood").And.NotBe("evaluation.verdictExcellent");
     }
 
     [Fact]
@@ -281,7 +309,8 @@ public class ScoringReportsUpdaterAuditFixTests
 
         quick.Results.Should().Contain(r => r.TestName == "Hardware" && r.MaxPoints == 15 && r.EarnedPoints == 15);
         quick.Results.Should().Contain(r => r.TestName == "Battery" && r.MaxPoints == 15 && r.EarnedPoints == 0);
-        quick.Verdict.Should().Be("evaluation.verdictDoNotBuy");
+        // Failed battery is a replaceable part: raw 85 points, verdict capped to the Fair band.
+        quick.Verdict.Should().Be("evaluation.verdictFair");
     }
 
     // ==================== 4. Report Exports & Privacy ====================
@@ -379,9 +408,9 @@ public class ScoringReportsUpdaterAuditFixTests
                 Verdict = "evaluation.verdictDoNotBuy",
                 Results =
                 [
-                    new QuickTestResultItem { TestName = "Battery", Status = "Failed", Details = "Dead", MaxPoints = 15, EarnedPoints = 0 },
+                    new QuickTestResultItem { TestName = "Battery", Status = "Passed", Details = "OK", MaxPoints = 15, EarnedPoints = 15 },
                     new QuickTestResultItem { TestName = "Hardware", Status = "Passed", Details = "OK", MaxPoints = 15, EarnedPoints = 15 },
-                    new QuickTestResultItem { TestName = "Storage", Status = "Passed", Details = "OK", MaxPoints = 15, EarnedPoints = 15 },
+                    new QuickTestResultItem { TestName = "Storage", Status = "Failed", Details = "SMART critical", MaxPoints = 15, EarnedPoints = 0 },
                     new QuickTestResultItem { TestName = "Display", Status = "Passed", Details = "OK", MaxPoints = 10, EarnedPoints = 10 },
                     new QuickTestResultItem { TestName = "Keyboard", Status = "Passed", Details = "OK", MaxPoints = 10, EarnedPoints = 10 },
                     new QuickTestResultItem { TestName = "Touchpad", Status = "Passed", Details = "OK", MaxPoints = 10, EarnedPoints = 10 },
@@ -393,11 +422,12 @@ public class ScoringReportsUpdaterAuditFixTests
                 [
                     new ScoreDeduction
                     {
-                        TestName = "Battery",
+                        // A deal-breaker (Storage) must still render red; a failed battery is Fair since P1-01.
+                        TestName = "Storage",
                         Status = "Failed",
                         MaxPoints = 15,
                         PointsDeducted = 15,
-                        Reason = "evaluation.deduction.failed|Battery|15"
+                        Reason = "evaluation.deduction.failed|Storage|15"
                     }
                 ]
             };
@@ -408,7 +438,7 @@ public class ScoringReportsUpdaterAuditFixTests
             html.Should().Contain(VerdictBands.ColorBad);
             html.Should().NotContain($"color: {VerdictBands.ColorGood};");
             html.Should().NotContain("evaluation.deduction.failed|");
-            html.Should().Contain("Battery failed (-15 pts)");
+            html.Should().Contain("Storage failed (-15 pts)");
         }
         finally
         {

@@ -628,7 +628,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         var hasFailedCritical = TestResults.Any(r =>
             r.Status == TestStatus.Failed && IsCriticalResult(r));
         var hasFailedNonBatteryCritical = TestResults.Any(r =>
-            r.Status == TestStatus.Failed && r.TestKey != TestNames.Battery && IsCriticalResult(r));
+            r.Status == TestStatus.Failed && !VerdictBands.IsFixableMajorTestName(r.TestKey) && IsCriticalResult(r));
         var criticalNotTested = TestResults
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(IsCriticalResult);

@@ -60,11 +60,14 @@ public static class TestSessionReportMapper
             var completionRate = total > 0 ? (double)testedCount / total * 100 : 0;
             var hasFailedCritical = results.Any(r =>
                 EvaluationService.NormalizeStatus(r.Status) == "Failed" &&
-                VerdictBands.IsCriticalTestName(r.TestName));
+                VerdictBands.IsDealBreakerTestName(r.TestName));
+            var hasFailedFixableMajor = results.Any(r =>
+                EvaluationService.NormalizeStatus(r.Status) == "Failed" &&
+                VerdictBands.IsFixableMajorTestName(r.TestName));
             var hasWarning = session.WarningTests > 0 ||
                 results.Any(r => EvaluationService.NormalizeStatus(r.Status) == "Warning");
 
-            verdict = VerdictBands.GetVerdictKey(score, hasFailedCritical, hasWarning, completionRate);
+            verdict = VerdictBands.GetVerdictKey(score, hasFailedCritical, hasWarning, completionRate, hasFailedFixableMajor);
         }
 
         return new QuickTestSession

@@ -1064,7 +1064,7 @@ public class HardwareService : IHardwareService
         var cycleTask = _wmiService.QueryAsync(
             "SELECT CycleCount FROM BatteryCycleCount", @"root\WMI");
         var statusTask = _wmiService.QueryAsync(
-            "SELECT Voltage, PowerOnline, Charging FROM BatteryStatus", @"root\WMI");
+            "SELECT Voltage, PowerOnline, Charging, ChargeRate FROM BatteryStatus", @"root\WMI");
         await Task.WhenAll(batteryTask, designTask, fullTask, cycleTask, statusTask);
 
         var battery = (await batteryTask)?.FirstOrDefault();
@@ -1125,8 +1125,12 @@ public class HardwareService : IHardwareService
         // designCapacity == 0 or fullCharge == 0 → unknown health (never invent 100%)
         double health = BatteryHealthMath.ComputePercent(designCapacity, fullCharge);
 
+        // Only real charge current counts: some firmware reports Charging=true on a pack that takes no current.
+        bool isAcceptingCharge = BatteryTestService.SanitizeWmiPowerW(statusObj?.GetValueOrDefault("ChargeRate")) > 0;
+        if (hasKnownCharge)
+            ZeroChargeConfirmation.Current.Observe(currentCharge, isOnAc, isAcceptingCharge);
         bool isAbnormal = (hasKnownCharge && BatteryTestService.IsAbnormalBatteryState(currentCharge, isOnAc, voltageV)) ||
-                          (voltageV > 0 && voltageV < 6.0);
+                          BatteryTestService.IsCriticallyLowVoltage(voltageV);
 
         return new BatteryInfo(
             DesignCapacity: designCapacity,
@@ -1139,7 +1143,8 @@ public class HardwareService : IHardwareService
         {
             VoltageV = voltageV,
             IsOnAcPower = isOnAc,
-            IsAbnormal = isAbnormal
+            IsAbnormal = isAbnormal,
+            IsZeroChargePending = hasKnownCharge && !isAbnormal && isOnAc && currentCharge == 0
         };
     }
 

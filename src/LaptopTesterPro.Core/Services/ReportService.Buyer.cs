@@ -147,9 +147,13 @@ public partial class ReportService
         if (testedCount == 0 || completionRate < VerdictBands.InsufficientCompletionPercent)
             return (isEnglish ? "Insufficient test data" : "Chưa có đủ dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
         var hasFailedCritical = report.TestResults.Any(r =>
-            r.Status == TestStatus.Failed && VerdictBands.IsCriticalTestName(r.TestName));
+            r.Status == TestStatus.Failed && VerdictBands.IsDealBreakerTestName(r.TestName));
         if (hasFailedCritical)
             return (isEnglish ? "Not recommended — critical test failed" : "Không nên mua — hạng mục tới hạn không đạt", VerdictBands.ColorBad);
+        var hasFailedFixableMajor = report.TestResults.Any(r =>
+            r.Status == TestStatus.Failed && VerdictBands.IsFixableMajorTestName(r.TestName));
+        if (hasFailedFixableMajor)
+            return (isEnglish ? "Consider carefully — battery needs replacement (replaceable part)" : "Cân nhắc — pin cần thay (linh kiện thay được)", VerdictBands.ColorFair);
         if (report.FailedTests > 0 || report.WarningTests > 0)
             return (isEnglish ? "Fair — minor warnings noted" : "Khá tốt — có lưu ý nhỏ", VerdictBands.ColorFair);
         return (isEnglish ? "Good — all tested items passed" : "Tốt — tất cả các mục đều đạt", VerdictBands.ColorGood);

@@ -45,13 +45,28 @@ public class ReportServiceBuyerTests
     public void BuyerVerdict_CriticalFailure_IsRed()
     {
         var report = BuildReport(3, 0, 0);
-        report.TestResults.Add(new TestResult("Battery", TestStatus.Failed, "bad", null, null, null));
+        report.TestResults.Add(new TestResult("Storage", TestStatus.Failed, "bad", null, null, null));
         var updated = report with
         {
             TotalTests = report.TotalTests + 1,
             FailedTests = 1
         };
         ReportService.BuyerVerdict(updated).Color.Should().Be(VerdictBands.ColorBad);
+    }
+
+    [Fact]
+    public void BuyerVerdict_FailedBattery_IsFairNotRed()
+    {
+        var report = BuildReport(3, 0, 0);
+        report.TestResults.Add(new TestResult("Battery", TestStatus.Failed, "0% · 6.7V", null, null, null));
+        var updated = report with
+        {
+            TotalTests = report.TotalTests + 1,
+            FailedTests = 1
+        };
+        var verdict = ReportService.BuyerVerdict(updated, isEnglish: true);
+        verdict.Color.Should().Be(VerdictBands.ColorFair);
+        verdict.Text.Should().Contain("battery");
     }
 
     [Fact]

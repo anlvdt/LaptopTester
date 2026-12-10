@@ -158,7 +158,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
             string manufacturer = "Unknown", chemistry = "Unknown";
             int designCapacity = 0, fullChargeCapacity = 0, currentCharge = 0, cycleCount = 0;
-            double voltage = 0, currentRate = 0;
+            double voltage = 0, currentRate = 0, chargeRateW = 0;
             TimeSpan? runtime = null;
 
             // Parallel projected WMI (was 5–6 sequential SELECT *)
@@ -243,6 +243,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             {
                 voltage = SanitizeWmiVoltageV(statusRow.GetValueOrDefault("Voltage"));
                 currentRate = SanitizeWmiPowerW(statusRow.GetValueOrDefault("DischargeRate"));
+                chargeRateW = SanitizeWmiPowerW(statusRow.GetValueOrDefault("ChargeRate"));
                 currentCharge = SanitizeWmiCapacityMWh(statusRow.GetValueOrDefault("RemainingCapacity"));
             }
 
@@ -289,8 +290,10 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
             // === ABNORMAL BATTERY STATE DETECTION (0% stuck on AC or critically low voltage < 6.0V) ===
             var chargeKnownEarly = BatteryHealthMath.IsKnownChargePercent(chargePercent);
+            if (chargeKnownEarly)
+                ZeroChargeConfirmation.Current.Observe(chargePercent, isCharging, isAcceptingCharge: chargeRateW > 0);
             var isAbnormal = (chargeKnownEarly && IsAbnormalBatteryState(chargePercent, isCharging, voltage)) ||
-                             (voltage > 0 && voltage < 6.0);
+                             IsCriticallyLowVoltage(voltage);
             if (voltage > 0 && voltage < 6.0)
             {
                 var lowVoltWarning = string.Format(_localization.Get("battery.abnormalLowVoltage"), voltage);
@@ -298,12 +301,19 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                     ? batteryOriginWarning + "\n" + lowVoltWarning
                     : lowVoltWarning;
             }
-            if (isCharging && chargeKnownEarly && chargePercent == 0)
+            if (isAbnormal && isCharging && chargeKnownEarly && chargePercent == 0)
             {
                 var stuckZeroWarning = _localization.Get("battery.abnormalStuckZero");
                 batteryOriginWarning = batteryOriginWarning != null
                     ? batteryOriginWarning + "\n" + stuckZeroWarning
                     : stuckZeroWarning;
+            }
+            else if (!isAbnormal && isCharging && chargeKnownEarly && chargePercent == 0)
+            {
+                var pendingWarning = string.Format(_localization.Get("battery.zeroChargePending"), ZeroChargeMinutesRemaining());
+                batteryOriginWarning = batteryOriginWarning != null
+                    ? batteryOriginWarning + "\n" + pendingWarning
+                    : pendingWarning;
             }
 
             if (isAbnormal)
@@ -327,12 +337,6 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
                 if (runtime == null && isCharging && chargeKnown && chargePercent < 100)
                 {
-                    double chargeRateW = 0;
-                    if (statusRow != null)
-                    {
-                        chargeRateW = SanitizeWmiPowerW(statusRow.GetValueOrDefault("ChargeRate"));
-                    }
-
                     if (chargeRateW > 0 && fullChargeCapacity > 0)
                     {
                         var remainingToChargeMWh = fullChargeCapacity * (100 - chargePercent) / 100.0;
@@ -744,8 +748,25 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
     /// stuck at 0% charge while plugged into AC power, or pack voltage below 6.0V
     /// (supports healthy 2-cell 7.4V/7.6V ultrabook batteries).
     /// </summary>
+    /// <summary>Below the 2S Li-ion cutoff (~3.0 V/cell): the pack is deeply discharged or dead.</summary>
+    public static bool IsCriticallyLowVoltage(double voltageV) => voltageV > 0 && voltageV < 6.0;
+
+    /// <summary>
+    /// Abnormal = critically low voltage, or stuck at 0% on AC for the full confirmation window
+    /// without charge current (see <see cref="ZeroChargeConfirmation"/>). A single 0%-on-AC
+    /// sample is "pending", not abnormal: healthy flat packs read 0% right after plug-in.
+    /// </summary>
     public static bool IsAbnormalBatteryState(int chargePercent, bool isOnAcPower, double voltageV) =>
-        (isOnAcPower && chargePercent == 0) || (voltageV > 0 && voltageV < 6.0);
+        IsCriticallyLowVoltage(voltageV) ||
+        (isOnAcPower && chargePercent == 0 && ZeroChargeConfirmation.Current.IsConfirmed);
+
+    /// <summary>0% on AC seen but not yet confirmed as stuck: re-check after the window.</summary>
+    public static bool IsZeroChargePending(int chargePercent, bool isOnAcPower, double voltageV) =>
+        isOnAcPower && chargePercent == 0 && !IsAbnormalBatteryState(chargePercent, isOnAcPower, voltageV);
+
+    /// <summary>Whole minutes (at least 1) until a pending 0%-on-AC reading can be confirmed.</summary>
+    public static int ZeroChargeMinutesRemaining() =>
+        Math.Max(1, (int)Math.Ceiling(ZeroChargeConfirmation.Current.Remaining.TotalMinutes));
 
     internal static int SanitizeWmiCapacityMWh(object? raw)
     {
