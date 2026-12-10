@@ -438,7 +438,8 @@ public class EvaluationServiceTests
     {
         var statuses = new Dictionary<string, string>
         {
-            ["Battery"] = " failed "
+            // A deal-breaker; a failed battery only caps the verdict at Fair since P1-01.
+            ["Storage"] = " failed "
         };
 
         VerdictBands.HasFailedCritical(statuses).Should().BeTrue();
