@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.0.3 (2026-12-10)
+
+- Proactively compact and reclaim Large Object Heap (LOH) memory after Memory Benchmark and RAM Stress tests to prevent transient 1GB+ RAM spikes on repeated runs
+- Ensure RAM Stress test always clears allocated chunks on completion, cancellation, or OOM
+- Dispose legacy QuickTestWizardViewModel cleanly when navigating away, returning home, or closing the app
+
 ## v5.0.2 (2026-12-10)
 
 - - Fix Light-mode icon contrast on Dashboard checkup intent cards

@@ -63,8 +63,8 @@ public class UpdateService
     private static readonly string LatestReleaseApiUrl = OfficialSources.LatestReleaseApiUrl;
 
     // Current app version MUST be initialized before CreateHttpClient() uses it.
-    public static readonly string CurrentVersion = "5.0.2";
-    public static readonly int CurrentVersionCode = 5000002;
+    public static readonly string CurrentVersion = "5.0.3";
+    public static readonly int CurrentVersionCode = 5000003;
 
     /// <summary>Hosts allowed for auto-update package downloads.</summary>
     private static readonly HashSet<string> AllowedDownloadHosts =
