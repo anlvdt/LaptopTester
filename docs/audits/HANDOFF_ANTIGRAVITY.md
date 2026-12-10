@@ -8,7 +8,7 @@
 | **Repo** | https://github.com/anlvdt/LaptopTester (`origin/main` = `1d9b05f`) |
 | **Yêu cầu của Lê Ẩn** | "bàn giao toàn bộ lại cho Antigravity gemini neon test tất cả thay đổi và release" |
 
-**Nói gọn:** 21 lỗi audit (2 P1, 9 P2, 10 P3) đã sửa trong 3 PR xếp chồng. 2 lỗi CI của PR đầu đã được sửa trong commit `b11d3a2` (mục 3); CI đang chạy lại. Việc của bạn: xác nhận CI xanh, chạy toàn bộ test trên Windows, kiểm tra tay, rồi merge và release `5.0.1`. **Hỏi Lê Ẩn trước khi merge và trước khi release.**
+**Nói gọn:** 21 lỗi audit (2 P1, 9 P2, 10 P3) đã sửa trong 3 PR xếp chồng. Unit test trên CI đã xanh. Còn lại job E2E đỏ vì script E2E chưa được cập nhật cho bản thiết kế lại giao diện đã có sẵn trên `main` (mục 3.4). Việc của bạn: **viết lại phần E2E đó** (bạn có Windows để chạy thử), chạy toàn bộ test trên Windows, kiểm tra tay, rồi merge và release `5.0.1`. **Hỏi Lê Ẩn trước khi merge và trước khi release.**
 
 ---
 
@@ -27,20 +27,22 @@
 
 ## 2. Tình trạng CI
 
-Lần chạy trên `8940dc9` (trước khi sửa) cho kết quả dưới đây. Cả hai lỗi đã sửa trong `b11d3a2`; **kiểm tra lại lần chạy mới trên #3** trước khi làm gì khác.
+Lần chạy mới nhất trên #3 (commit `b11d3a2`):
 
-| Job | Kết quả | Nguyên nhân |
+| Job | Kết quả | Ghi chú |
 |---|---|---|
-| `build` (Build WPF Application) | ❌ | 1915/1916 test qua. 1 test cũ còn coi Pin hỏng là lỗi nghiêm trọng → mục 3.1 |
-| `e2e-windows` (agent-desktop E2E) | ❌ | Script E2E đợi nút onboarding đã bị xóa từ trước trên `main` → mục 3.2 |
+| `build` (Build WPF Application, gồm toàn bộ unit test) | ✅ | Trước đó đỏ 1/1916 test → đã sửa, mục 3.1 |
 | `cross-platform-build`, `functions` | ✅ | |
+| `e2e-windows` (agent-desktop E2E) | ❌ | Qua onboarding (mục 3.2), giờ dừng ở bước 4: `Element not found (NativeId='MainNavWorkflow')` → **việc chính của bạn, mục 3.4** |
+
+- `main` không bật bảo vệ nhánh, nên E2E đỏ không chặn merge về mặt kỹ thuật. Nhưng hãy để E2E xanh trước khi release. Workflow release có chạy test UI Automation (`MainWindowAutomation`) nhưng không chạy bộ E2E này.
 
 - `build-wpf.yml` chỉ chạy cho PR vào `main`/`master` → #4 và #5 **chưa có check nào**, chỉ có khi đổi base sang `main`.
 - `e2e-agent-desktop.yml` chạy cho PR, push và chạy tay (`release_tag` để test bản ZIP đã phát hành).
 
-## 3. Hai lỗi CI (đã sửa trong `b11d3a2`)
+## 3. Lỗi CI: đã sửa (3.1, 3.2) và việc còn lại (3.4)
 
-Đã sửa trên nhánh của #3 và merge lên #4, #5. Phần dưới giải thích để bạn hiểu và xử lý nếu CI vẫn đỏ. Script E2E chưa được chạy thử (máy Claude không có Windows/pwsh); nếu E2E còn đỏ, xem log bước 3 trong `e2e-artifacts`.
+3.1 và 3.2 đã sửa trong `b11d3a2` trên nhánh của #3 và merge lên #4, #5. CI xác nhận 3.1 xanh và E2E đã qua bước onboarding.
 
 ### 3.1 Test `VerdictBands_HasFailedCritical_TrimsAndNormalizesStatus` (lỗi do P1-01, chỉ sửa test)
 
@@ -91,6 +93,40 @@ git push origin claude/laptoptester-audit-1d9b05f-cec04f claude/laptoptester-p2-
 ```
 
 Không rebase, không force-push (các PR đang mở và đã có review history).
+
+### 3.4 Viết lại E2E cho bản thiết kế lại (việc chính, chưa làm)
+
+**Bối cảnh.** Commit `0d4c341` (thiết kế lại Fluent 2, đã trên `main` qua merge `1d9b05f`) đổi điều hướng, nhưng `scripts/e2e-agent-desktop.ps1` (~1500 dòng) chưa được cập nhật. Lần chạy E2E xanh cuối cùng trên `main` là 2026-12-08, trước bản thiết kế lại. Đây không phải lỗi của 3 PR audit, nhưng phải sửa để CI xanh.
+
+**Điều hướng hiện tại của app:**
+
+- Thanh nav chỉ còn 4 tab: `MainNavHome`, `MainNavHardware`, `MainNavReport`, `MainNavHistory`, cộng `ShellSettings`, `ShellCommandPalette`, `ShellBackButton`.
+- `MainNavHardware` mở `HardwareHubView`. Trang này chứa **cả** các ô phần cứng (`HardwareHub*Tile`) **và** các ô thiết bị (`DeviceHubKeyboardTile`, `DeviceHubCameraTile`…, phần "Section 2" của `HardwareHubView.xaml`, DataContext là `DeviceHubViewModel`). Nút lọc: `ToolsFilterDevices`.
+- Dashboard: chọn mục đích (`DashboardIntentBuyUsedButton`, `DashboardIntentHealthButton`, `DashboardIntentFullButton`) rồi `DashboardStartGuidedCheckButton` → **GuidedCheck**. Ngoài ra có `DashboardViewAllToolsButton` (→ HardwareHub), `DashboardQuickReportButton`, các nút nhanh `DashboardQuick{Battery,Storage,Display,Keyboard,Audio,Driver}`.
+- GuidedCheck thay cho Shop Checkout, Workflow có hướng dẫn và Quick Test Wizard. Các trang `WorkflowSelection`, `ShopCheckout`, `QuickTest`, `ActiveWorkflow` vẫn còn trong code (`MainViewModel` vẫn điều hướng tới được; `WinPeSelfTestRunner` gọi `NavigateAsync(NavigationPages.WorkflowSelection)`), nhưng **không còn nút nào trên giao diện**, kể cả trong command palette.
+
+**5 ID script dùng mà app không còn** (đã đối chiếu toàn bộ 108 ID của script với các `AutomationId` trong `src/LaptopTesterPro.UI`):
+
+| ID | Dòng trong script | Cách sửa |
+|---|---|---|
+| `MainNavDevices` | ~914, ~1040, ~1118 | Bước 4: bỏ dòng này. Bước 6: thay bằng `MainNavHardware`, đợi `HardwareHubView` (hoặc `DeviceHubKeyboardTile`) thay cho `DeviceHubView` |
+| `DeviceHubAntiFakeTile`, `DeviceHubBiosTile` | ~1033, ~1035 | Bỏ 2 dòng (đã test qua `HardwareHubAntiFakeTile`/`HardwareHubBiosTile` ở bước 5); đổi chú thích "12 cards" thành 10 |
+| `MainNavWorkflow` | ~912, ~1126, ~1190 | Bước 4: bỏ dòng này. Bước 7: viết lại (xem dưới) |
+| `DashboardQuickTestButton` | ~1210 | Bước 7c: viết lại (xem dưới) |
+
+**Bước 7 (dòng ~1121–1235) phải viết lại.** Nó test Shop Checkout (7a), Workflow Buy Used + hủy (7b) và Quick Test Wizard (7c) qua các màn hình không còn lối vào. Đề xuất:
+
+1. Thay bằng luồng GuidedCheck: Home → chọn một mục đích → `DashboardStartGuidedCheckButton` → đợi view GuidedCheck → chạy đến verdict → xuất/lưu History (giữ phần mở rồi hủy SaveFileDialog nếu GuidedCheck có nút xuất HTML) → quay lại. Đọc `src/LaptopTesterPro.UI/Views/GuidedCheckView.xaml` để lấy AutomationId; nếu nút quan trọng thiếu AutomationId, thêm vào XAML (chỉ thêm ID, không đổi hành vi).
+2. Kiểm tra GuidedCheck có giữ được những gì 7a–7c từng phủ không: chạy chẩn đoán tự động, các bước ngoại vi có thể bỏ qua, verdict, xuất báo cáo, lưu History, hủy giữa chừng. Phần nào không còn trong sản phẩm thì bỏ khỏi E2E và ghi lại trong PR.
+3. Không thêm lại nút điều hướng cho các trang cũ chỉ để E2E chạy được. Đó là quyết định sản phẩm; hỏi Lê Ẩn nếu thấy cần.
+
+**Cách làm:**
+
+- Làm trên nhánh của #3 (`claude/laptoptester-audit-1d9b05f-cec04f`, đã có phần sửa onboarding), rồi merge lên #4, #5 như mục 3.3.
+- Build Release rồi chạy cục bộ: `./scripts/e2e-agent-desktop.ps1 -ExePath <exe> -AgentDesktopPath <agent-desktop.exe> -OutputDir e2e-artifacts`, giống bước "Run headless agent-desktop E2E suite" trong `.github/workflows/e2e-agent-desktop.yml`.
+- Script có thể còn lệch ở các bước sau bước 7 (8–12) mà chỉ lộ ra khi chạy tới. Chạy hết, sửa từng chỗ.
+- Khi lỗi, xem `e2e-artifacts/last-failed-snapshot.json` (cây accessibility lúc lỗi) và ảnh chụp.
+- Bước cuối (12, Zero-Error Log Gate) đòi log của app không có lỗi, nên mọi exception mà luồng mới gây ra đều làm đỏ.
 
 ## 4. Chạy test trên Windows
 
@@ -167,7 +203,7 @@ Thêm: Shop Checkout chỉ có pin bất thường (ví dụ WinPE) trước đ�
 
 ### 6.1 Merge
 
-1. CI #3 xanh → merge #3 vào `main` (merge commit, không squash, để #4/#5 không bị lệch lịch sử).
+1. CI #3 xanh, **kể cả E2E** → merge #3 vào `main` (merge commit, không squash, để #4/#5 không bị lệch lịch sử).
 2. #4: đổi base sang `main` (`gh pr edit 4 --repo anlvdt/LaptopTester --base main`), chờ CI xanh, merge.
 3. #5: làm tương tự.
 
@@ -229,6 +265,8 @@ Lưu ý:
 - Commit kết thúc bằng dòng attribution của agent bạn, nếu quy ước của bạn có.
 
 ## 9. Khi nào phải dừng và hỏi Lê Ẩn
+
+- Khi viết lại E2E mà thấy GuidedCheck thiếu một luồng quan trọng mà Shop Checkout/Workflow/Quick Test từng có (có thể là lỗi sản phẩm của bản thiết kế lại).
 
 - Trước khi merge bất kỳ PR nào.
 - Trước khi chạy workflow release (chốt số phiên bản và changelog).
