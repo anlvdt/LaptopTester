@@ -16,6 +16,11 @@ public partial class AntiFakeViewModel : ObservableObject
     private readonly ILocalizationService? _localization;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+    // Rebuilds code-built text when the language changes (P2-04).
+    private LocalizedTextTracker? _texts;
+    private LocalizedTextTracker Texts => _texts ??= new LocalizedTextTracker(_localization,
+        afterRelocalize: () => { if (_rawReport != null) Report = LocalizeReport(_rawReport); });
+    private AntiFakeReport? _rawReport;
 
     private string LOr(string key, string fallback)
     {
@@ -54,6 +59,7 @@ public partial class AntiFakeViewModel : ObservableObject
         _hardwareService = hardwareService;
         _antiFakeService = antiFakeService;
         _localization = localization;
+        _ = Texts; // subscribe to language changes from the start
     }
 
     [RelayCommand]
@@ -64,17 +70,18 @@ public partial class AntiFakeViewModel : ObservableObject
         try
         {
             IsScanning = true;
-            StatusMessage = L("antifake.scanningHardware");
+            Texts.Set(nameof(StatusMessage), () => L("antifake.scanningHardware"), v => StatusMessage = v);
 
             var hardwareReport = await _hardwareService.GetFullReportAsync();
             
-            StatusMessage = L("antifake.analyzing");
+            Texts.Set(nameof(StatusMessage), () => L("antifake.analyzing"), v => StatusMessage = v);
             var rawReport = await _antiFakeService.ScanForSpoofingAsync(hardwareReport);
+            _rawReport = rawReport; // kept so indicators can be re-localized on language change
             Report = LocalizeReport(rawReport);
 
-            StatusMessage = Report.IsSuspicious 
+            Texts.Set(nameof(StatusMessage), () => Report.IsSuspicious 
                 ? "⚠️ " + L("antifake.suspiciousFound")
-                : "✅ " + L("antifake.noSpoofing");
+                : "✅ " + L("antifake.noSpoofing"), v => StatusMessage = v);
             
             // Update TestResultsStore
             var status = Report.IsSuspicious 
@@ -87,7 +94,7 @@ public partial class AntiFakeViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"{L("common.error")}: {ex.Message}";
+            Texts.Set(nameof(StatusMessage), () => $"{L("common.error")}: {ex.Message}", v => StatusMessage = v);
         }
         finally
         {
@@ -151,6 +158,17 @@ public partial class AntiFakeViewModel : ObservableObject
     /// If string starts with "antifake.", it's treated as a localization key.
     /// </summary>
     private string ResolveKey(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return value;
+
+        // Several keyed issues joined with "; " (e.g. CPU cross-check) — resolve each one.
+        if (value.Contains("; ") && value.Contains('|'))
+            return string.Join("; ", value.Split("; ").Select(ResolveSingleKey));
+
+        return ResolveSingleKey(value);
+    }
+
+    private string ResolveSingleKey(string value)
     {
         if (string.IsNullOrEmpty(value)) return value;
 

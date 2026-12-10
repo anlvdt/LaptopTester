@@ -23,7 +23,8 @@ public class TestSessionReportMapperTests
 
         var quick = TestSessionReportMapper.ToQuickTestSession(session);
 
-        quick.Score.Should().Be(80);
+        // Shared rule (P2-11): Warning = half credit, so (8 + 0.5) / 10 tested = 85.
+        quick.Score.Should().Be(85);
         quick.Results.Should().HaveCount(1);
         quick.Results[0].TestName.Should().Be("CPU");
         quick.Verdict.Should().NotBeNullOrEmpty();

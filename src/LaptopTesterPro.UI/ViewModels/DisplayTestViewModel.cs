@@ -17,6 +17,9 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     private bool _disposed;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+    // Rebuilds code-built text when the language changes (P2-04).
+    private LocalizedTextTracker? _texts;
+    private LocalizedTextTracker Texts => _texts ??= new LocalizedTextTracker(_localization);
 
     private Task RunOnUiAsync(Action action)
     {
@@ -136,12 +139,12 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         _displaySessionProvider = displaySessionProvider ?? (() => VmDetectionService.CurrentDisplaySession);
 
         // Initialize with localized strings
-        Resolution = L("display.loading");
-        RefreshRate = L("display.loading");
-        Brightness = L("display.loading");
-        DisplayName = L("display.loading");
-        StatusMessage = L("display.selectTest");
-        CurrentColorName = L("display.colorRed");
+        Texts.Set(nameof(Resolution), () => L("display.loading"), v => Resolution = v);
+        Texts.Set(nameof(RefreshRate), () => L("display.loading"), v => RefreshRate = v);
+        Texts.Set(nameof(Brightness), () => L("display.loading"), v => Brightness = v);
+        Texts.Set(nameof(DisplayName), () => L("display.loading"), v => DisplayName = v);
+        Texts.Set(nameof(StatusMessage), () => L("display.selectTest"), v => StatusMessage = v);
+        Texts.Set(nameof(CurrentColorName), () => L("display.colorRed"), v => CurrentColorName = v);
 
         // Initialize color keys
         var midGray = new SolidColorBrush(Color.FromRgb(128, 128, 128));
@@ -170,7 +173,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         {
             if (_displayService == null)
             {
-                StatusMessage = string.Format(L("common.serviceUnavailable"), "Display");
+                Texts.Set(nameof(StatusMessage), () => string.Format(L("common.serviceUnavailable"), "Display"), v => StatusMessage = v);
                 return;
             }
 
@@ -178,19 +181,19 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
             {
                 HasPanelInfo = false;
                 PanelManufacturer = "";
-                PanelType = "";
+                Texts.Set(nameof(PanelType), () => "", v => PanelType = v);
                 PanelWarning = "";
                 HasQuality = false;
                 QualitySummary = "";
                 HasProvenance = false;
                 ProvenanceSummary = "";
-                DisplayName = L("display.loading");
-                Resolution = L("display.loading");
+                Texts.Set(nameof(DisplayName), () => L("display.loading"), v => DisplayName = v);
+                Texts.Set(nameof(Resolution), () => L("display.loading"), v => Resolution = v);
                 ResolutionLabel = "";
                 AspectRatio = "";
-                RefreshRate = L("display.loading");
+                Texts.Set(nameof(RefreshRate), () => L("display.loading"), v => RefreshRate = v);
                 BitsPerPixel = 0;
-                Brightness = L("display.loading");
+                Texts.Set(nameof(Brightness), () => L("display.loading"), v => Brightness = v);
             });
 
             var displays = await _displayService.GetAllDisplaysAsync();
@@ -219,12 +222,12 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                 if (primary != null && session.HasValue)
                 {
                     var sessionContext = session.Value;
-                    DisplayName = primary.Name;
-                    Resolution = $"{primary.Width} x {primary.Height}";
+                    Texts.Set(nameof(DisplayName), () => primary.Name, v => DisplayName = v);
+                    Texts.Set(nameof(Resolution), () => $"{primary.Width} x {primary.Height}", v => Resolution = v);
                     AspectRatio = GetAspectRatio(primary.Width, primary.Height);
-                    RefreshRate = $"{primary.RefreshRate} Hz";
+                    Texts.Set(nameof(RefreshRate), () => $"{primary.RefreshRate} Hz", v => RefreshRate = v);
                     BitsPerPixel = primary.BitsPerPixel;
-                    Brightness = "N/A";
+                    Texts.Set(nameof(Brightness), () => "N/A", v => Brightness = v);
 
                     var provenance = PanelProvenanceEvaluator.Evaluate(
                         primary,
@@ -259,7 +262,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                     {
                         HasPanelInfo = true;
                         PanelManufacturer = BuildPanelSummary(primary.Panel);
-                        PanelType = ResolveDisplayPanelLabel(primary.Panel, L("display.unknownPanel"));
+                        Texts.Set(nameof(PanelType), () => ResolveDisplayPanelLabel(primary.Panel, L("display.unknownPanel")), v => PanelType = v);
                         PanelWarning = primary.PanelWarning ?? "";
                     }
                 }
@@ -275,6 +278,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _texts?.Dispose();
         _disposed = true;
         GC.SuppressFinalize(this);
     }
@@ -389,7 +393,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         IsDeadPixelTest = false;
         CurrentColorIndex = 0;
         UpdateColor();
-        StatusMessage = L("display.colorTestInstructions");
+        Texts.Set(nameof(StatusMessage), () => L("display.colorTestInstructions"), v => StatusMessage = v);
     }
 
     [RelayCommand]
@@ -399,7 +403,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         IsDeadPixelTest = true;
         CurrentColorIndex = 0;
         UpdateColor();
-        StatusMessage = L("display.deadPixelInstructions");
+        Texts.Set(nameof(StatusMessage), () => L("display.deadPixelInstructions"), v => StatusMessage = v);
     }
 
     [RelayCommand]
@@ -408,7 +412,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         IsFullScreenTest = true;
         IsDeadPixelTest = false;
         // Would show gradient pattern
-        StatusMessage = L("display.gradientInstructions");
+        Texts.Set(nameof(StatusMessage), () => L("display.gradientInstructions"), v => StatusMessage = v);
     }
 
     [RelayCommand]
@@ -433,13 +437,13 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
 
         if (DeadPixelCount > 0)
         {
-            StatusMessage = "⚠ " + string.Format(L("display.deadPixelFound"), DeadPixelCount);
+            Texts.Set(nameof(StatusMessage), () => "⚠ " + string.Format(L("display.deadPixelFound"), DeadPixelCount), v => StatusMessage = v);
             TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Failed,
                 $"{DeadPixelCount} dead pixels");
         }
         else
         {
-            StatusMessage = L("display.testComplete");
+            Texts.Set(nameof(StatusMessage), () => L("display.testComplete"), v => StatusMessage = v);
             TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Passed,
                 L("display.noDeadPixels"));
         }
@@ -450,7 +454,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     {
         DeadPixelFound = true;
         DeadPixelCount++;
-        StatusMessage = string.Format(L("display.markedDeadPixel"), DeadPixelCount);
+        Texts.Set(nameof(StatusMessage), () => string.Format(L("display.markedDeadPixel"), DeadPixelCount), v => StatusMessage = v);
     }
 
     [RelayCommand]
@@ -458,7 +462,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     {
         DeadPixelFound = false;
         DeadPixelCount = 0;
-        StatusMessage = L("display.resetDeadPixels");
+        Texts.Set(nameof(StatusMessage), () => L("display.resetDeadPixels"), v => StatusMessage = v);
     }
 
     [RelayCommand]
@@ -517,7 +521,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         {
             Displays.Clear();
             await LoadDisplayInfoAsync();
-            StatusMessage = string.Format(L("display.refreshed"), Displays.Count);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("display.refreshed"), Displays.Count), v => StatusMessage = v);
         }
         finally
         {
@@ -528,7 +532,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     private void UpdateColor()
     {
         TestColor = _testColorKeys[CurrentColorIndex].Color;
-        CurrentColorName = L(_testColorKeys[CurrentColorIndex].Key);
+        Texts.Set(nameof(CurrentColorName), () => L(_testColorKeys[CurrentColorIndex].Key), v => CurrentColorName = v);
     }
 
     private static string GetResolutionLabel(int width, int height)

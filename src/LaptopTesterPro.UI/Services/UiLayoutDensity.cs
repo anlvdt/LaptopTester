@@ -73,13 +73,20 @@ public static class UiLayoutDensity
     /// Apply density from the main window client size (DIPs) and optional DPI scale
     /// (1.0 = 96 DPI, 1.25 = 120 DPI, 1.5 = 144 DPI, …).
     /// </summary>
-    public static void Apply(double width, double height, double dpiScale = 1.0)
+    public static void Apply(double width, double height, double dpiScale = 1.0) =>
+        Apply(width, height, dpiScale, fontScaleOverride: null);
+
+    /// <summary>Apply density for an Auto-Fit layout: sizes are the post-transform layout size (P2-07).</summary>
+    public static void Apply(EffectiveLayout layout, double dpiScale) =>
+        Apply(layout.LayoutWidth, layout.LayoutHeight, dpiScale, layout.FontScale);
+
+    private static void Apply(double width, double height, double dpiScale, double? fontScaleOverride)
     {
         if (width <= 0 || height <= 0) return;
         if (dpiScale <= 0) dpiScale = 1.0;
 
         var level = Resolve(width, height);
-        var fontScale = ResolveFontScale(width, height, dpiScale);
+        var fontScale = fontScaleOverride ?? ResolveFontScale(width, height, dpiScale);
 
         var app = Application.Current;
         if (app == null) return;
@@ -159,6 +166,30 @@ public static class UiLayoutDensity
     /// Computes proportional LayoutTransform scale factor so the workspace fits
     /// small windows cleanly (down to 0.72x) and expands smoothly on standard/large screens (up to 1.20x).
     /// </summary>
+    /// <summary>
+    /// What the workspace actually lays out at once Auto-Fit's LayoutTransform is applied (P2-07):
+    /// density and viewport mode come from the post-transform size, and the font bump is dropped
+    /// whenever the transform already scales, so the two never stack (4K@100 % was ≈1.34×).
+    /// </summary>
+    public readonly record struct EffectiveLayout(
+        double AutoScale, double LayoutWidth, double LayoutHeight, double FontScale, DensityLevel Density)
+    {
+        public bool IsScaled => Math.Abs(AutoScale - 1.0) > 0.01;
+        /// <summary>Total text enlargement relative to design size (transform × font scale).</summary>
+        public double CombinedTextScale => AutoScale * FontScale;
+    }
+
+    public static EffectiveLayout ResolveEffectiveLayout(double windowWidth, double windowHeight, double dpiScale, bool autoFitEnabled)
+    {
+        var autoScale = ResolveAutoFitScale(windowWidth, windowHeight, autoFitEnabled);
+        var layoutWidth = windowWidth / autoScale;
+        var layoutHeight = windowHeight / autoScale;
+        var fontScale = Math.Abs(autoScale - 1.0) > 0.01
+            ? 1.0
+            : ResolveFontScale(windowWidth, windowHeight, dpiScale);
+        return new EffectiveLayout(autoScale, layoutWidth, layoutHeight, fontScale, Resolve(layoutWidth, layoutHeight));
+    }
+
     public static double ResolveAutoFitScale(double windowWidth, double windowHeight, bool autoFitEnabled)
     {
         if (!autoFitEnabled || double.IsNaN(windowWidth) || double.IsNaN(windowHeight)

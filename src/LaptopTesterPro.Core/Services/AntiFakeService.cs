@@ -628,15 +628,15 @@ public class AntiFakeService : IAntiFakeService
             if (name.Contains("ULTRA 7") || name.Contains("I7") || name.Contains("CORE 7"))
             {
                 if (cpu.Cores < 2)
-                    issues.Add($"CPU claims i7/Ultra 7 but has only {cpu.Cores} cores (expected 2+)");
+                    issues.Add($"antifake.cpu.tooFewCores|i7/Ultra 7|{cpu.Cores}|2");
                 if (cpu.Threads < 4)
-                    issues.Add($"CPU claims i7/Ultra 7 but has only {cpu.Threads} threads (expected 4+)");
+                    issues.Add($"antifake.cpu.tooFewThreads|i7/Ultra 7|{cpu.Threads}|4");
             }
             // Intel Core Ultra 5 / i5: min 2 cores (mobile Arrandale/Ivy Bridge = 2C)
             else if (name.Contains("ULTRA 5") || name.Contains("I5") || name.Contains("CORE 5"))
             {
                 if (cpu.Cores < 2)
-                    issues.Add($"CPU claims i5/Ultra 5 but has only {cpu.Cores} cores (expected 2+)");
+                    issues.Add($"antifake.cpu.tooFewCores|i5/Ultra 5|{cpu.Cores}|2");
             }
         }
         // AMD CPU cross-validation (word-bounded RYZEN 9/7/5/3 so Radeon R7/R5 APUs don't match)
@@ -646,25 +646,25 @@ public class AntiFakeService : IAntiFakeService
             if (Regex.IsMatch(name, @"\bRYZEN\s+9\b"))
             {
                 if (cpu.Cores < 6)
-                    issues.Add($"CPU claims Ryzen 9 but has only {cpu.Cores} cores (expected 8+)");
+                    issues.Add($"antifake.cpu.tooFewCores|Ryzen 9|{cpu.Cores}|8");
             }
             // Ryzen 7: min 4 cores (Ryzen 7 3750H/3700U = 4C/8T)
             else if (Regex.IsMatch(name, @"\bRYZEN\s+7\b"))
             {
                 if (cpu.Cores < 4)
-                    issues.Add($"CPU claims Ryzen 7 but has only {cpu.Cores} cores (expected 4+)");
+                    issues.Add($"antifake.cpu.tooFewCores|Ryzen 7|{cpu.Cores}|4");
             }
             // Ryzen 5: min 2 cores (safety threshold — all Ryzen 5 have 4+)
             else if (Regex.IsMatch(name, @"\bRYZEN\s+5\b"))
             {
                 if (cpu.Cores < 2)
-                    issues.Add($"CPU claims Ryzen 5 but has only {cpu.Cores} cores (expected 4+)");
+                    issues.Add($"antifake.cpu.tooFewCores|Ryzen 5|{cpu.Cores}|4");
             }
             // Ryzen 3: min 2 cores (all Ryzen 3 have 2+ cores)
             else if (Regex.IsMatch(name, @"\bRYZEN\s+3\b"))
             {
                 if (cpu.Cores < 2)
-                    issues.Add($"CPU claims Ryzen 3 but has only {cpu.Cores} cores (expected 2+)");
+                    issues.Add($"antifake.cpu.tooFewCores|Ryzen 3|{cpu.Cores}|2");
             }
         }
         
@@ -676,7 +676,7 @@ public class AntiFakeService : IAntiFakeService
             Regex.IsMatch(name, @"\bRYZEN\s+[79]\b"))
         {
             if (cpu.MaxClockSpeed > 0 && cpu.MaxClockSpeed < 500)
-                issues.Add($"High-end CPU name but max clock is only {cpu.MaxClockSpeed}MHz (expected 500+)");
+                issues.Add($"antifake.cpu.lowClock|{cpu.MaxClockSpeed}");
         }
 
         if (issues.Count > 0)

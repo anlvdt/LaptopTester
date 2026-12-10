@@ -209,12 +209,11 @@ public class BuyerChecklistService : IBuyerChecklistService
 
         // 15. Overall system score — only counted when tests actually ran
         var testedOverallCount = report.PassedTests + report.FailedTests + report.WarningTests;
+        // Same score rule as every other verdict path: Warning = half credit (P2-11).
+        var overallScore = VerdictBands.ScoreFromCounts(report.PassedTests, report.WarningTests, report.FailedTests);
         bool? overallOk = testedOverallCount > 0
-            ? (double)report.PassedTests / testedOverallCount * 100 >= VerdictBands.FairMin
+            ? overallScore >= VerdictBands.FairMin
             : null;
-        var overallScore = testedOverallCount > 0
-            ? (double)report.PassedTests / testedOverallCount * 100
-            : 0;
         AddItem(items, "Điểm tổng hệ thống ≥ 60%",
             testedOverallCount > 0
                 ? $"{overallScore:F0}% ({report.PassedTests}/{testedOverallCount} passed)"

@@ -84,7 +84,11 @@ public record SystemInfo(
     string SerialNumber,
     string BiosVersion,
     string OsVersion
-);
+)
+{
+    /// <summary>Manufacturer + model without a repeated vendor prefix.</summary>
+    public string DisplayName => DeviceName.Combine(Manufacturer, Model);
+}
 
 public record HardwareReport(
     SystemInfo System,

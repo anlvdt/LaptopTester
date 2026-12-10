@@ -65,6 +65,13 @@ public interface IChargerTestService
     /// </summary>
     ChargerAssessment AssessAdapter(List<double> wattageReadings, int? batteryPercent) =>
         AssessAdapter(wattageReadings);
+
+    /// <summary>
+    /// Grade the measured charge power against the battery's own capacity (C-rate), because
+    /// WMI ChargeRate is power going into the pack, not the adapter's nameplate rating.
+    /// </summary>
+    ChargerAssessment AssessAdapter(List<double> wattageReadings, int? batteryPercent, double batteryCapacityWh) =>
+        AssessAdapter(wattageReadings, batteryPercent);
 }
 
 public class ChargerTestService : IChargerTestService
@@ -311,6 +318,49 @@ public class ChargerTestService : IChargerTestService
         return AssessAdapter(wattageReadings, cachedPercent);
     }
 
+    /// <summary>Charge power ≥ 0.4C: fast charging.</summary>
+    public const double FastChargeCRate = 0.4;
+    /// <summary>Below 0.15C on AC with the battery under 80 %, the adapter may be underpowered.</summary>
+    public const double SlowChargeCRate = 0.15;
+    /// <summary>Below 0.05C the pack is barely charging.</summary>
+    public const double TooLowChargeCRate = 0.05;
+
+    public ChargerAssessment AssessAdapter(List<double> wattageReadings, int? batteryPercent, double batteryCapacityWh)
+    {
+        if (batteryCapacityWh <= 0 || wattageReadings == null || wattageReadings.Count < 5)
+            return AssessAdapter(wattageReadings!, batteryPercent);
+
+        var avgWattage = wattageReadings.Average();
+        var maxWattage = wattageReadings.Max();
+        var cRate = maxWattage / batteryCapacityWh;
+        bool isTapering = batteryPercent is >= 80;
+
+        // P2-08: a genuine 45 W adapter on a 44 Wh ultrabook pack charges at ~0.5C and must pass.
+        (string key, string color) = cRate switch
+        {
+            >= FastChargeCRate => ("charger.chargeFast", "Success"),
+            >= SlowChargeCRate => ("charger.chargeNormal", "Success"),
+            _ when isTapering => ("charger.chargeNormal", "Success"),
+            >= TooLowChargeCRate => ("charger.chargeSlow", "Warning"),
+            _ => ("charger.chargeTooLow", "Error")
+        };
+
+        var isUnstable = IsUnstable(wattageReadings);
+        if (isUnstable && color != "Error")
+            color = "Warning";
+        return new ChargerAssessment(key, color, avgWattage, maxWattage, isUnstable);
+    }
+
+    private static bool IsUnstable(List<double> wattageReadings)
+    {
+        // Filter out near-zero readings from charge tapering (battery near 100%)
+        var significantReadings = wattageReadings.Where(w => w > 2.0).ToList();
+        if (significantReadings.Count <= 15) return false;
+        var sigAvg = significantReadings.Average();
+        // CV > 0.5 = genuinely unstable (not just normal BMS fluctuation)
+        return sigAvg > 0 && CalculateStdDev(significantReadings) > sigAvg * 0.5;
+    }
+
     public ChargerAssessment AssessAdapter(List<double> wattageReadings, int? batteryPercent)
     {
         if (wattageReadings == null || wattageReadings.Count < 5)
@@ -359,21 +409,10 @@ public class ChargerTestService : IChargerTestService
 
         // Check for inconsistent readings (sign of fake adapter)
         // Filter out near-zero readings from charge tapering (battery near 100%)
-        var isUnstable = false;
-        var significantReadings = wattageReadings.Where(w => w > 2.0).ToList();
-        if (significantReadings.Count > 15)
-        {
-            var sigAvg = significantReadings.Average();
-            var stdDev = CalculateStdDev(significantReadings);
-            // CV > 0.5 = genuinely unstable (not just normal BMS fluctuation)
-            if (sigAvg > 0 && stdDev > sigAvg * 0.5)
-            {
-                isUnstable = true;
-                // Never downgrade an existing Error to Warning
-                if (color != "Error")
-                    color = "Warning";
-            }
-        }
+        var isUnstable = IsUnstable(wattageReadings);
+        // Never downgrade an existing Error to Warning
+        if (isUnstable && color != "Error")
+            color = "Warning";
 
         return new ChargerAssessment(assessmentKey, color, avgWattage, maxWattage, isUnstable);
     }

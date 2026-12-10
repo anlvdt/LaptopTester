@@ -183,7 +183,7 @@ public partial class ReportService
                         cols.RelativeColumn();
                     });
 
-                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Device: " : "Máy: ").FontColor(palette.TextMuted); t.Span($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim() is var m && m.Length > 0 ? m : "N/A").Bold(); });
+                    table.Cell().Padding(4).Text(t => { t.Span(isEn ? "Device: " : "Máy: ").FontColor(palette.TextMuted); t.Span(DeviceName.Combine(session.Hardware.Manufacturer, session.Hardware.Model) is var m && m.Length > 0 ? m : "N/A").Bold(); });
                     table.Cell().Padding(4).Text(t => { t.Span("S/N: ").FontColor(palette.TextMuted); t.Span(session.Hardware.SerialNumber is var sn && !string.IsNullOrEmpty(sn) ? sn : "N/A"); });
                     table.Cell().Padding(4).Text(t => { t.Span("CPU: ").FontColor(palette.TextMuted); t.Span(session.Hardware.CPU ?? "N/A").Bold(); });
                     table.Cell().Padding(4).Text(t => { t.Span("RAM: ").FontColor(palette.TextMuted); t.Span(session.Hardware.RAM ?? "N/A").Bold(); });
@@ -489,7 +489,7 @@ body {{
     <div class=""hardware-info"">
         <h2>{EscapeHtml(_localization.Get("report.quick.hardware"))}</h2>
         <div class=""hardware-grid"">
-            <div class=""hardware-item""><span class=""label"">{(isEn ? "Device:" : "Máy:")}</span><span class=""value"">{EscapeHtml($"{session.Hardware.Manufacturer} {session.Hardware.Model}".Trim())}</span></div>
+            <div class=""hardware-item""><span class=""label"">{(isEn ? "Device:" : "Máy:")}</span><span class=""value"">{EscapeHtml(DeviceName.Combine(session.Hardware.Manufacturer, session.Hardware.Model))}</span></div>
             <div class=""hardware-item""><span class=""label"">S/N:</span><span class=""value"">{EscapeHtml(session.Hardware.SerialNumber is var sn && !string.IsNullOrEmpty(sn) ? sn : "N/A")}</span></div>
             <div class=""hardware-item""><span class=""label"">CPU:</span><span class=""value"">{EscapeHtml(session.Hardware.CPU ?? "N/A")}</span></div>
             <div class=""hardware-item""><span class=""label"">RAM:</span><span class=""value"">{EscapeHtml(session.Hardware.RAM ?? "N/A")}</span></div>

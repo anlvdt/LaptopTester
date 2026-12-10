@@ -763,7 +763,8 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                                       (session.Battery != null && session.Battery.HealthPercent >= 0 && session.Battery.HealthPercent < 50);
         bool hasCritical = isCriticalBand ||
                            session.AntiFake?.OverallRisk >= SpoofingRisk.High ||
-                           (session.OverallScore < 45 && !hasFixableBatteryIssue);
+                           // Same Red cutoff as Shop Checkout's "Critical" band (P2-11).
+                           session.OverallScore < VerdictBands.PoorMin;
 
         bool hasPeripheralFailure = PeripheralItems.Any(p => p.Status == TestStatus.Failed);
         bool hasPeripheralWarning = PeripheralItems.Any(p => p.Status == TestStatus.Warning);
@@ -781,8 +782,18 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         if (session.Storage != null && !VerdictBands.IsStorageUnavailableStatus(session.Storage.Status, session.Storage.HealthPercent) && session.Storage.HealthPercent < 80)
             advice.Add(string.Format(LOr("guidedCheck.advice.storageLow", "Drive {0} durability is down to {1}% — back up data and consider replacement."), session.Storage.DriveLetter, session.Storage.HealthPercent));
 
-        if (session.Drivers is { ProblemDeviceCount: > 0 })
-            advice.Add(string.Format(LOr("guidedCheck.advice.driverIssues", "{0} device(s) have driver warnings (e.g. Code 28) — usually fixed free via Windows Update, not a hardware failure."), session.Drivers.ProblemDeviceCount));
+        if (session.Drivers is { HardwareFaultCount: > 0 } hwDrivers)
+        {
+            var faulty = string.Join(", ", hwDrivers.ProblemDevices
+                .Where(d => d.IsPossibleHardwareFault)
+                .Take(3)
+                .Select(d => $"{d.Name} · Code {d.ConfigManagerErrorCode}"));
+            advice.Add(string.Format(LOr("guidedCheck.advice.driverHardware",
+                "{0} device(s) report a possible hardware fault ({1}) — test that part before buying; a driver reinstall may not fix it."),
+                hwDrivers.HardwareFaultCount, faulty));
+        }
+        if (session.Drivers is { SoftwareIssueCount: > 0 })
+            advice.Add(string.Format(LOr("guidedCheck.advice.driverIssues", "{0} device(s) have driver warnings (e.g. Code 28) — usually fixed free via Windows Update, not a hardware failure."), session.Drivers.SoftwareIssueCount));
 
         foreach (var p in PeripheralItems.Where(p => p.Status == TestStatus.Failed))
             advice.Add(string.Format(LOr("guidedCheck.advice.peripheralFailed", "{0} reported an issue — inspect hardware physically or ask for a repair."), p.Title));
@@ -1201,6 +1212,20 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     {
         _isDeactivated = true;
         CancelSafe(_cts);
+    }
+
+    /// <summary>
+    /// Re-attach a kept instance when the user navigates back (P2-03): resume reacting to
+    /// language and store changes, re-localize text built while away, and pull fresh results.
+    /// </summary>
+    public void Activate()
+    {
+        if (_disposed) return;
+        var wasDeactivated = _isDeactivated;
+        _isDeactivated = false;
+        if (wasDeactivated)
+            OnLanguageChanged();
+        RefreshFromStore();
     }
 
     public void Dispose()

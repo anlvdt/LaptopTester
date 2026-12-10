@@ -100,8 +100,12 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _reportService = reportService;
         _settingsService = settingsService;
         _historyService.HistoryChanged += OnHistoryChanged;
+        // Filter chips are built with localized labels; rebuild them on language change (P2-04).
+        _texts = new LocalizedTextTracker(localization, afterRelocalize: ApplyFilters);
         LoadHistory();
     }
+
+    private readonly LocalizedTextTracker _texts;
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
@@ -547,6 +551,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _historyService.HistoryChanged -= OnHistoryChanged;
+        _texts.Dispose();
         GC.SuppressFinalize(this);
     }
 }

@@ -50,7 +50,15 @@ public static class TestSessionReportMapper
         else
         {
             var total = session.TotalTests > 0 ? session.TotalTests : results.Count;
-            score = total > 0 ? Math.Clamp((int)Math.Round(100.0 * session.PassedTests / total), 0, 100) : 0;
+            int passedCount = session.PassedTests, warningCount = session.WarningTests, failedCount = session.FailedTests;
+            if (passedCount + warningCount + failedCount == 0 && results.Count > 0)
+            {
+                passedCount = results.Count(r => EvaluationService.NormalizeStatus(r.Status) == "Passed");
+                warningCount = results.Count(r => EvaluationService.NormalizeStatus(r.Status) == "Warning");
+                failedCount = results.Count(r => EvaluationService.NormalizeStatus(r.Status) == "Failed");
+            }
+            // Same rule as the live screens: Warning = half credit, Skipped excluded (P2-11).
+            score = VerdictBands.ScoreFromCounts(passedCount, warningCount, failedCount);
 
             var testedCount = session.PassedTests + session.FailedTests + session.WarningTests;
             if (testedCount == 0 && results.Count > 0)
