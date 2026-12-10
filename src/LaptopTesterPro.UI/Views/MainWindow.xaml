@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
         Title="{Binding AppDisplayName}" Height="720" Width="1200"
         MinHeight="360" MinWidth="640" WindowStartupLocation="CenterScreen"
-        WindowState="Maximized"
+        WindowState="Normal"
         Background="{DynamicResource AppBackground}" WindowStyle="None" AllowsTransparency="False"
         ResizeMode="CanResize"
         Icon="pack://application:,,,/Assets/app-icon.ico"
@@ -24,13 +24,12 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Title Bar + Navigation -->
-        <Border Grid.Row="0" Background="{DynamicResource TitleBar}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
+        <!-- Slim Title Bar (40px) -->
+        <Border Grid.Row="0" Height="40" Background="{DynamicResource TitleBar}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
                 MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-            <Grid Margin="{DynamicResource TitleBarPadding}">
+            <Grid Margin="10,0,6,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
@@ -42,7 +41,7 @@
                 <Button Grid.Column="0" Command="{Binding GoBackCommand}"
                         WindowChrome.IsHitTestVisibleInChrome="True"
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"
-                        Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" Margin="0,0,6,0"
+                        Style="{DynamicResource DarkIconButton}" Width="32" Height="32" MinWidth="32" MinHeight="32" Margin="0,0,8,0"
                         ToolTip="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.Name="{DynamicResource MainWindow.BackTooltip}"
                         AutomationProperties.AutomationId="ShellBackButton">
@@ -52,387 +51,489 @@
                           VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
                 </Button>
 
-                <!-- Logo (vector) + brand name with version -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="{DynamicResource ShellBrandMargin}"
-                            Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                    <controls:AppLogoMark Width="{DynamicResource ShellLogoSize}" Height="{DynamicResource ShellLogoSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding AppDisplayName}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="{DynamicResource ShellBrandFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                <!-- Logo + App Name -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:AppLogoMark Width="24" Height="24" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding AppDisplayName}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                ToolTip="{Binding AppDisplayName}"/>
                 </StackPanel>
 
-                <!-- Navigation Tabs (labels hide when IsCompactNav) -->
-                <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                              WindowChrome.IsHitTestVisibleInChrome="True"
-                              PanningMode="HorizontalOnly" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="3" HorizontalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                        <Button x:Name="TabDashboard" Tag="{Binding IsDashboard, Mode=OneWay}" Style="{DynamicResource TabNavLargeButton}" Command="{Binding NavigateToCommand}" CommandParameter="Dashboard"
-                                ToolTip="{DynamicResource MainWindow.NavDashboardTooltip}"
-                                AutomationProperties.Name="{DynamicResource Nav.Home}" AutomationProperties.AutomationId="MainNavHome">
-                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                                <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{DynamicResource Nav.Home}" VerticalAlignment="Center"
-                                           Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="{Binding IsWorkflowSelection, Mode=OneWay}" Command="{Binding NavigateToCommand}"
-                                ToolTip="{DynamicResource MainWindow.NavWorkflowTooltip}"
-                                AutomationProperties.AutomationId="MainNavWorkflow">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource TabNavLargeButton}">
-                                    <Setter Property="CommandParameter" Value="WorkflowSelection"/>
-                                    <Setter Property="AutomationProperties.Name" Value="{DynamicResource Nav.Workflow}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                            <Setter Property="CommandParameter" Value="GuidedCheck"/>
-                                            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Nav.GuidedCheck}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                                <TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock VerticalAlignment="Center"
-                                           Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                <!-- Window Controls + Clear Global Search Bar -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Click="OpenCommandPaletteButton_Click"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand" FocusVisualStyle="{DynamicResource FocusVisual}"
+                            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Height="30" Padding="10,0" Margin="0,0,10,0" VerticalAlignment="Center"
+                            HorizontalContentAlignment="Stretch"
+                            ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}"
+                            AutomationProperties.Name="{DynamicResource MainWindow.SearchPlaceholder}"
+                            AutomationProperties.AutomationId="ShellCommandPalette">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="MinWidth" Value="250"/>
+                                <Setter Property="MaxWidth" Value="360"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsNarrowViewport}" Value="True">
+                                        <Setter Property="MinWidth" Value="34"/>
+                                        <Setter Property="Width" Value="34"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="SearchPill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="SearchPill" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+                                        <Setter TargetName="SearchPill" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Grid IsHitTestVisible="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Data="M 5.5,1 A 4.5,4.5 0 1 0 5.5,10 A 4.5,4.5 0 1 0 5.5,1 Z M 8.8,8.8 L 12.5,12.5"
+                                  Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="13" Height="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{DynamicResource MainWindow.SearchPlaceholder}" FontSize="{DynamicResource SmallFontSize}"
+                                       Foreground="{DynamicResource TextMuted}" Margin="8,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                            <Border Grid.Column="2" Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                    CornerRadius="4" Padding="5,1" VerticalAlignment="Center"
+                                    Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                <TextBlock Text="Ctrl+K" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="MinimizeBtn" Click="MinimizeButton_Click" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Style="{DynamicResource DarkIconButton}" Width="34" Height="32" MinWidth="34" MinHeight="32" ToolTip="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.AutomationId="ShellMinimize">
+                        <Path Data="M 1,7 H 13" Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="13" Height="13" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                    </Button>
+                    <Button x:Name="MaximizeBtn" Click="MaximizeButton_Click" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Style="{DynamicResource DarkIconButton}" Width="34" Height="32" MinWidth="34" MinHeight="32" ToolTip="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.AutomationId="ShellMaximize">
+                        <Grid Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock x:Name="MaximizeGlyph"
+                                       Text="&#xE922;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="{DynamicResource KpiLabelFontSize}"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="RestoreGlyph"
+                                       Text="&#xE923;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="{DynamicResource KpiLabelFontSize}"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="Collapsed"/>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="CloseBtn" Click="CloseButton_Click" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Style="{DynamicResource TitleBarCloseButton}" Width="34" Height="32" MinWidth="34" MinHeight="32" ToolTip="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.AutomationId="ShellClose">
+                        <Path Data="M 1,1 L 11,11 M 11,1 L 1,11"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="12" Height="12" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Body: Left Sidebar + Main Content Area (Auto-Fit proportional LayoutTransform) -->
+        <Grid x:Name="WorkspaceBodyHost" Grid.Row="1">
+            <Grid.LayoutTransform>
+                <ScaleTransform x:Name="WorkspaceScaleTransform" ScaleX="1" ScaleY="1"/>
+            </Grid.LayoutTransform>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Sidebar (220px expanded, 64px Icon Rail when IsCompactNav) -->
+            <Border Grid.Column="0" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0"
+                    AutomationProperties.AutomationId="ShellSidebar">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Width" Value="220"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                <Setter Property="Width" Value="64"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid Margin="8,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Primary Navigation (4 Crisp Single-Line Items) -->
+                    <StackPanel Grid.Row="0">
+                        <Button x:Name="TabDashboard"
+                                Tag="{Binding IsCheckupNav, Mode=OneWay}"
+                                Style="{DynamicResource SidebarNavButton}"
+                                Command="{Binding NavigateToCommand}" CommandParameter="Dashboard"
+                                Padding="10,8" MinHeight="40"
+                                ToolTip="{DynamicResource MainWindow.NavCheckupTooltip}"
+                                AutomationProperties.Name="{DynamicResource Nav.Checkup}"
+                                AutomationProperties.AutomationId="MainNavHome">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Width="24" TextAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="Text" Value="{DynamicResource Nav.Workflow}"/>
+                                            <Setter Property="Margin" Value="0,0,10,0"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                                    <Setter Property="Text" Value="{DynamicResource Nav.GuidedCheck}"/>
+                                                <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                                    <Setter Property="Margin" Value="0"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="{Binding IsHardwareHub, Mode=OneWay}" Command="{Binding NavigateToCommand}" CommandParameter="HardwareHub"
-                                ToolTip="{DynamicResource MainWindow.NavHardwareTooltip}"
-                                AutomationProperties.Name="{DynamicResource Nav.Hardware}" AutomationProperties.AutomationId="MainNavHardware">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource TabNavLargeButton}">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                                <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{DynamicResource Nav.Hardware}" VerticalAlignment="Center"
+                                <TextBlock Text="{DynamicResource Nav.Checkup}" VerticalAlignment="Center"
                                            Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                             </StackPanel>
                         </Button>
-                        <Button Tag="{Binding IsDeviceHub, Mode=OneWay}" Command="{Binding NavigateToCommand}" CommandParameter="DeviceHub"
-                                ToolTip="{DynamicResource MainWindow.NavDevicesTooltip}"
-                                AutomationProperties.Name="{DynamicResource Nav.Devices}" AutomationProperties.AutomationId="MainNavDevices">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource TabNavLargeButton}">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                                <TextBlock Text="&#xE772;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{DynamicResource Nav.Devices}" VerticalAlignment="Center"
+
+                        <Button Tag="{Binding IsToolsNav, Mode=OneWay}"
+                                Style="{DynamicResource SidebarNavButton}"
+                                Command="{Binding NavigateToCommand}" CommandParameter="HardwareHub"
+                                Padding="10,8" MinHeight="40" HorizontalContentAlignment="Stretch"
+                                ToolTip="{DynamicResource MainWindow.NavToolsTooltip}"
+                                AutomationProperties.Name="{DynamicResource Nav.Tools}"
+                                AutomationProperties.AutomationId="MainNavHardware">
+                            <Grid IsHitTestVisible="False">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Width="24" TextAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Margin" Value="0,0,10,0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                                    <Setter Property="Margin" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="1" Text="{DynamicResource Nav.Tools}" VerticalAlignment="Center"
                                            Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                            </StackPanel>
+                                <Border Grid.Column="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        CornerRadius="8" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                    <TextBlock Text="22" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
                         </Button>
-                        <Button Tag="{Binding IsReport, Mode=OneWay}" Style="{DynamicResource TabNavLargeButton}" Command="{Binding NavigateToCommand}" CommandParameter="Report"
+
+                        <Button Tag="{Binding IsReport, Mode=OneWay}"
+                                Style="{DynamicResource SidebarNavButton}"
+                                Command="{Binding NavigateToCommand}" CommandParameter="Report"
+                                Padding="10,8" MinHeight="40"
                                 ToolTip="{DynamicResource MainWindow.NavReportTooltip}"
-                                AutomationProperties.Name="{DynamicResource Nav.Report}" AutomationProperties.AutomationId="MainNavReport">
-                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                                <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                AutomationProperties.Name="{DynamicResource Nav.Report}"
+                                AutomationProperties.AutomationId="MainNavReport">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Width="24" TextAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Margin" Value="0,0,10,0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                                    <Setter Property="Margin" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <TextBlock Text="{DynamicResource Nav.Report}" VerticalAlignment="Center"
                                            Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                             </StackPanel>
                         </Button>
-                        <Button Tag="{Binding IsHistory, Mode=OneWay}" Style="{DynamicResource TabNavLargeButton}" Command="{Binding NavigateToCommand}" CommandParameter="History"
+
+                        <Button Tag="{Binding IsHistory, Mode=OneWay}"
+                                Style="{DynamicResource SidebarNavButton}"
+                                Command="{Binding NavigateToCommand}" CommandParameter="History"
+                                Padding="10,8" MinHeight="40"
                                 ToolTip="{DynamicResource MainWindow.NavHistoryTooltip}"
-                                AutomationProperties.Name="{DynamicResource Nav.History}" AutomationProperties.AutomationId="MainNavHistory">
-                            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                                <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                AutomationProperties.Name="{DynamicResource Nav.History}"
+                                AutomationProperties.AutomationId="MainNavHistory">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Width="24" TextAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Margin" Value="0,0,10,0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                                    <Setter Property="Margin" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <TextBlock Text="{DynamicResource Nav.History}" VerticalAlignment="Center"
                                            Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                             </StackPanel>
                         </Button>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
+                    </StackPanel>
 
-                <!-- Window Controls -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Command="{Binding ToggleUiModeCommand}" WindowChrome.IsHitTestVisibleInChrome="True"
-                            Cursor="Hand" FocusVisualStyle="{DynamicResource FocusVisual}"
-                            MinHeight="30" Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center"
-                            ToolTip="{Binding UiModeToggleTooltip}"
-                            AutomationProperties.Name="{Binding UiModeToggleText}"
-                            AutomationProperties.AutomationId="ShellUiModeToggle">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border x:Name="ModePillBorder" CornerRadius="14" Padding="{TemplateBinding Padding}" BorderThickness="1">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource Surface}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
-                        <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="0,0,5,0">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="&#xE90F;"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                                <Setter Property="Text" Value="&#xE77B;"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TextBlock FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{DynamicResource Shell.ModePro}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSimpleMode}" Value="True">
-                                                <Setter Property="Text" Value="{DynamicResource Shell.ModeSimple}"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{Binding OpenCommandPaletteCommand}" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36"
-                            WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}" Margin="0,0,2,0"
-                            AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}" AutomationProperties.AutomationId="ShellCommandPalette">
-                        <Path Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1 Z M 10.5,10.5 L 15,15"
-                              Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
-                    </Button>
-                    <Button Click="SettingsButton_Click" Tag="{Binding IsSettings, Mode=OneWay}" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{DynamicResource MainWindow.SettingsTooltip}" Margin="0,0,4,0" AutomationProperties.Name="{DynamicResource MainWindow.SettingsTooltip}" AutomationProperties.AutomationId="ShellSettings">
-                        <Border CornerRadius="4" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" IsHitTestVisible="False">
+                    <!-- Pinned Sidebar Footer: Sleek Single-Line Community Counter + Quick Settings Strip + GitHub Star + Settings + Attribution -->
+                    <StackPanel Grid.Row="1">
+                        <!-- Real Community Usage Counter (Expanded 220px sidebar, crisp single line) -->
+                        <Border Margin="2,0,2,6" Padding="9,6" CornerRadius="7"
+                                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                ToolTip="{Binding CommunitySidebarTooltip}"
+                                AutomationProperties.Name="{Binding CommunitySidebarText}"
+                                AutomationProperties.AutomationId="SidebarCommunityCounter">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Visibility" Value="Visible"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsSettings}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+                                        <DataTrigger Binding="{Binding HasCommunityMetrics}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <Path Data="M 8,5.2 A 2.8,2.8 0 1 0 8,10.8 A 2.8,2.8 0 1 0 8,5.2 Z M 8,1 V 3 M 8,13 V 15 M 1,8 H 3 M 13,8 H 15 M 3.05,3.05 L 4.46,4.46 M 11.54,11.54 L 12.95,12.95 M 12.95,3.05 L 11.54,4.46 M 4.46,11.54 L 3.05,12.95"
-                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-                                <Path.Style>
-                                    <Style TargetType="Path">
-                                        <Setter Property="Stroke" Value="{DynamicResource TextMuted}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Stroke" Value="{DynamicResource TextPrimary}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsSettings}" Value="True">
-                                                <Setter Property="Stroke" Value="{DynamicResource TextOnAccent}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Path.Style>
-                            </Path>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding CommunitySidebarText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
                         </Border>
-                    </Button>
-                    <Button x:Name="MinimizeBtn" Click="MinimizeButton_Click" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MinimizeTooltip}" AutomationProperties.AutomationId="ShellMinimize">
-                        <Path Data="M 1,7 H 13" Stroke="{DynamicResource TextMuted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              Width="14" Height="14" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
-                    </Button>
-                    <Button x:Name="MaximizeBtn" Click="MaximizeButton_Click" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Style="{DynamicResource DarkIconButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.MaximizeTooltip}" AutomationProperties.AutomationId="ShellMaximize">
-                        <Grid Width="19" Height="19" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-                            <!-- Vector shapes keep Maximize and Restore visibly different at every DPI. -->
-                            <Border x:Name="MaximizeGlyph"
-                                    Width="13" Height="13"
-                                    BorderBrush="{DynamicResource TextMuted}"
-                                    BorderThickness="1.7"
-                                    CornerRadius="0.5"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"/>
-                            <Grid x:Name="RestoreGlyph" Visibility="Collapsed">
-                                <Border Width="11" Height="11"
-                                        BorderBrush="{DynamicResource TextMuted}"
-                                        BorderThickness="1.6"
-                                        CornerRadius="0.5"
-                                        HorizontalAlignment="Left"
-                                        VerticalAlignment="Bottom"/>
-                                <Border Width="11" Height="11"
-                                        Background="{DynamicResource TitleBar}"
-                                        BorderBrush="{DynamicResource TextMuted}"
-                                        BorderThickness="1.6"
-                                        CornerRadius="0.5"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Top"/>
-                            </Grid>
-                        </Grid>
-                    </Button>
-                    <Button x:Name="CloseBtn" Click="CloseButton_Click" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Style="{DynamicResource TitleBarCloseButton}" Width="{DynamicResource ShellControlSize}" Height="{DynamicResource ShellControlSize}" MinWidth="36" MinHeight="36" ToolTip="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.Name="{DynamicResource MainWindow.CloseTooltip}" AutomationProperties.AutomationId="ShellClose">
-                        <Path Data="M 1,1 L 12,12 M 12,1 L 1,12"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              Width="13" Height="13" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
 
-        <!-- Content Area — margin adapts via UiLayoutDensity (PageContentMargin) -->
-        <Border Grid.Row="1" Background="{DynamicResource AppBackground}">
-            <Grid Margin="{DynamicResource PageContentMargin}"
-                  MaxWidth="{DynamicResource PageContentMaxWidth}"
-                  HorizontalAlignment="Stretch">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0">
-                <!-- Short EN/VI usage tip — dismissible (persist ShowPageUsageHints) -->
-                <Border Style="{DynamicResource PageUsageBanner}"
-                        Padding="8,3" Margin="0,0,0,4" MinHeight="26"
-                        Visibility="{Binding HasPageUsageHint, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Path Data="M 8,1 A 7,7 0 1 0 8,15 A 7,7 0 1 0 8,1 Z M 8,7 V 11.5 M 8,4.5 V 4.8"
-                              Stroke="{DynamicResource InfoLight}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False"/>
-                        <TextBlock Grid.Column="1" Text="{Binding PageUsageHint}"
-                                   Style="{DynamicResource PageUsageText}"
-                                   ToolTip="{Binding PageUsageHint}"/>
-                        <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="32" Height="32" MinWidth="32" MinHeight="32"
-                                Margin="6,0,0,0" VerticalAlignment="Center"
-                                Command="{Binding DismissPageUsageHintCommand}"
-                                ToolTip="{DynamicResource PageUsage.Dismiss}"
-                                AutomationProperties.Name="{DynamicResource PageUsage.Dismiss}"
-                                AutomationProperties.AutomationId="PageUsageDismissButton">
-                            <Path Data="M 1,1 L 10,10 M 10,1 L 1,10"
-                                  Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <!-- Compact Rail Community Badge (64px sidebar) -->
+                        <Border Width="44" Margin="0,0,0,6" Padding="4,4" CornerRadius="6" HorizontalAlignment="Center"
+                                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                ToolTip="{Binding CommunitySidebarTooltip}"
+                                AutomationProperties.Name="{Binding CommunitySidebarText}"
+                                AutomationProperties.AutomationId="SidebarRailCommunityCounter">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding HasCommunityMetrics}" Value="True"/>
+                                                <Condition Binding="{Binding IsCompactNav}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource KpiLabelFontSize}"
+                                           Foreground="{DynamicResource Success}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding CommunityRailText}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="4,2,4,6"/>
+
+                        <!-- Expanded Quick Controls (220px sidebar) -->
+                        <StackPanel Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}" Margin="2,0,2,6">
+                            <UniformGrid Columns="3" Margin="0,0,0,6">
+                                <!-- Theme Quick Toggle -->
+                                <Button Command="{Binding ToggleThemeCommand}"
+                                        ToolTip="{Binding ThemeQuickTooltip}"
+                                        AutomationProperties.Name="{Binding ThemeQuickTooltip}"
+                                        AutomationProperties.AutomationId="SidebarThemeButton"
+                                        Margin="0,0,3,0" Padding="4,6" MinHeight="32" Cursor="Hand"
+                                        Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        FocusVisualStyle="{DynamicResource FocusVisual}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+                                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                        <TextBlock Text="{Binding ThemeQuickIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <TextBlock Text="{Binding ThemeQuickLabel}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Language Quick Toggle -->
+                                <Button Command="{Binding ToggleLanguageCommand}"
+                                        ToolTip="{Binding LangQuickTooltip}"
+                                        AutomationProperties.Name="{Binding LangQuickTooltip}"
+                                        AutomationProperties.AutomationId="SidebarLangButton"
+                                        Margin="1.5,0" Padding="4,6" MinHeight="32" Cursor="Hand"
+                                        Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        FocusVisualStyle="{DynamicResource FocusVisual}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+                                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                        <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource InfoLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <TextBlock Text="{Binding CurrentLanguageCode}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Auto-Fit Quick Toggle -->
+                                <Button Command="{Binding ToggleAutoFitCommand}"
+                                        ToolTip="{Binding AutoFitTooltip}"
+                                        AutomationProperties.Name="{Binding AutoFitTooltip}"
+                                        AutomationProperties.AutomationId="SidebarAutoFitButton"
+                                        Margin="3,0,0,0" Padding="4,6" MinHeight="32" Cursor="Hand"
+                                        FocusVisualStyle="{DynamicResource FocusVisual}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Pill" CornerRadius="6" Padding="4,6" BorderThickness="1">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAutoFitEnabled}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                        <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <TextBlock Text="{Binding AutoFitLabel}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+
+                            <!-- 1-Click GitHub Star CTA -->
+                            <Button Command="{Binding StarOnGitHubCommand}"
+                                    ToolTip="{Binding StarQuickTooltip}"
+                                    AutomationProperties.Name="{Binding StarQuickLabel}"
+                                    AutomationProperties.AutomationId="SidebarStarButton"
+                                    Padding="8,6" MinHeight="32" Cursor="Hand"
+                                    HorizontalContentAlignment="Center"
+                                    FocusVisualStyle="{DynamicResource FocusVisual}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="StarBorder" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsRepoStarred}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="StarBorder" Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                                <Setter TargetName="StarBorder" Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                    <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding StarQuickLabel}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <TextBlock Text="{Binding StarStatusMessage}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource Success}"
+                                       TextWrapping="Wrap" Margin="2,4,2,0"
+                                       Visibility="{Binding StarStatusMessage, Converter={StaticResource StringToVisibilityConverter}}"/>
+                        </StackPanel>
+
+                        <!-- Compact Rail Quick Controls (64px sidebar) -->
+                        <StackPanel Visibility="{Binding IsCompactNav, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,4">
+                            <Button Command="{Binding ToggleThemeCommand}" Style="{DynamicResource DarkIconButton}" Width="40" Height="32" MinWidth="40" MinHeight="32" HorizontalAlignment="Center" Margin="0,0,0,3"
+                                    ToolTip="{Binding ThemeQuickTooltip}" AutomationProperties.Name="{Binding ThemeQuickTooltip}" AutomationProperties.AutomationId="SidebarRailThemeButton">
+                                <TextBlock Text="{Binding ThemeQuickIcon}" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" IsHitTestVisible="False"/>
+                            </Button>
+                            <Button Command="{Binding ToggleLanguageCommand}" Style="{DynamicResource DarkIconButton}" Width="40" Height="32" MinWidth="40" MinHeight="32" HorizontalAlignment="Center" Margin="0,0,0,3"
+                                    ToolTip="{Binding LangQuickTooltip}" AutomationProperties.Name="{Binding LangQuickTooltip}" AutomationProperties.AutomationId="SidebarRailLangButton">
+                                <TextBlock Text="{Binding CurrentLanguageCode}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold" Foreground="{DynamicResource InfoLight}" IsHitTestVisible="False"/>
+                            </Button>
+                            <Button Command="{Binding ToggleAutoFitCommand}" Style="{DynamicResource DarkIconButton}" Width="40" Height="32" MinWidth="40" MinHeight="32" HorizontalAlignment="Center" Margin="0,0,0,3"
+                                    ToolTip="{Binding AutoFitTooltip}" AutomationProperties.Name="{Binding AutoFitTooltip}" AutomationProperties.AutomationId="SidebarRailAutoFitButton">
+                                <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource AccentLight}" IsHitTestVisible="False"/>
+                            </Button>
+                            <Button Command="{Binding StarOnGitHubCommand}" Style="{DynamicResource DarkIconButton}" Width="40" Height="32" MinWidth="40" MinHeight="32" HorizontalAlignment="Center"
+                                    ToolTip="{Binding StarQuickTooltip}" AutomationProperties.Name="{Binding StarQuickLabel}" AutomationProperties.AutomationId="SidebarRailStarButton">
+                                <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Warning}" IsHitTestVisible="False"/>
+                            </Button>
+                        </StackPanel>
+
+                        <Button Click="SettingsButton_Click"
+                                Tag="{Binding IsSettings, Mode=OneWay}"
+                                Style="{DynamicResource SidebarNavButton}"
+                                ToolTip="{DynamicResource MainWindow.SettingsTooltip}"
+                                AutomationProperties.Name="{DynamicResource Nav.Settings}"
+                                AutomationProperties.AutomationId="ShellSettings">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSize}" Width="24" TextAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Margin" Value="0,0,10,0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCompactNav}" Value="True">
+                                                    <Setter Property="Margin" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{DynamicResource Nav.Settings}" VerticalAlignment="Center"
+                                           Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                            </StackPanel>
                         </Button>
-                    </Grid>
-                </Border>
-                <!-- Zero dead-end return banner when testing peripherals from Guided Check -->
-                <Border Background="{DynamicResource AccentSubtle}" BorderBrush="{DynamicResource Accent}" BorderThickness="1"
-                        CornerRadius="8" Padding="10,6" Margin="0,0,0,6"
-                        AutomationProperties.AutomationId="GuidedCheckReturnBar"
-                        Visibility="{Binding IsReturningToGuidedCheck, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{DynamicResource GuidedCheck.ReturnBanner}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        <Button Grid.Column="1" Content="{DynamicResource GuidedCheck.ReturnButton}"
-                                Command="{Binding ReturnToGuidedCheckCommand}"
-                                Style="{DynamicResource PrimaryButton}" Padding="14,6" MinHeight="34" Margin="10,0,0,0"
-                                AutomationProperties.Name="{DynamicResource GuidedCheck.ReturnButton}"
-                                AutomationProperties.AutomationId="GuidedCheckReturnButton"/>
-                    </Grid>
-                </Border>
-                </StackPanel>
-            <ContentControl Grid.Row="1" x:Name="MainContentHost" Content="{Binding CurrentView}"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch">
-                <ContentControl.Resources>
-                    <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><views:DashboardView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:HardwareViewModel}"><views:HardwareView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:AntiFakeViewModel}"><views:AntiFakeView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:BenchmarkViewModel}"><views:BenchmarkView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:ReportViewModel}"><views:ReportView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:LicenseCheckViewModel}"><views:LicenseCheckView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:PhysicalInspectionViewModel}"><views:PhysicalInspectionView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:BIOSCheckViewModel}"><views:BIOSCheckView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:KeyboardTestViewModel}"><views:KeyboardTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:TouchpadTestViewModel}"><views:TouchpadTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:CameraTestViewModel}"><views:CameraTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:MicrophoneTestViewModel}"><views:MicrophoneTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:SpeakerTestViewModel}"><views:SpeakerTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:DisplayTestViewModel}"><views:DisplayTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:USBTestViewModel}"><views:USBTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:BatteryTestViewModel}"><views:BatteryTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:ChargerTestViewModel}"><views:ChargerTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:TemperatureViewModel}"><views:TemperatureView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:StorageTestViewModel}"><views:StorageTestView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:ConnectivityViewModel}"><views:ConnectivityView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:WorkflowSelectionViewModel}"><views:WorkflowSelectionView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:HardwareHubViewModel}"><views:HardwareHubView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:DeviceHubViewModel}"><views:DeviceHubView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:ActiveWorkflowViewModel}"><views:ActiveWorkflowView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:GameCompatibilityViewModel}"><views:GameCompatibilityView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:DriverHealthViewModel}"><views:DriverHealthView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:StartupAuditViewModel}"><views:StartupAuditView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><views:HistoryView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:CompareViewModel}"><views:CompareView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:OnboardingViewModel}"><views:OnboardingView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:GuidedCheckViewModel}"><views:GuidedCheckView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:QuickTestWizardViewModel}"><views:QuickTestWizardView/></DataTemplate>
-                    <DataTemplate DataType="{x:Type vm:ShopCheckoutViewModel}"><views:ShopCheckoutView/></DataTemplate>
-                </ContentControl.Resources>
-            </ContentControl>
-            </Grid>
-        </Border>
-
-        <!-- Status bar (UX-05): orientation + shortcut discovery -->
-        <Border Grid.Row="2" Background="{DynamicResource TitleBar}" BorderBrush="{DynamicResource BorderSubtle}"
-                BorderThickness="0,1,0,0" Padding="{DynamicResource StatusBarPadding}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="80"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource MainWindow.StatusPage}" Style="{DynamicResource StatusBarText}" Margin="0,0,6,0"/>
-                    <TextBlock Text="·" Style="{DynamicResource StatusBarText}" Margin="0,0,6,0"/>
-                    <TextBlock Text="{Binding BreadcrumbText}" Style="{DynamicResource StatusBarText}"
-                               FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"
-                               TextTrimming="CharacterEllipsis" MaxWidth="420"
-                               AutomationProperties.AutomationId="ShellBreadcrumb"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                            Visibility="{Binding IsNarrowViewport, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                    <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,3" Margin="0,0,8,0"
-                            AutomationProperties.Name="{DynamicResource Attribution.ByAuthor}"
-                            AutomationProperties.AutomationId="StatusAttributionChip">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Attribution.ByAuthor}" Style="{DynamicResource StatusBarText}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="·" Style="{DynamicResource StatusBarText}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.6"/>
-                            <Button Click="StatusGitHub_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="2,0" Margin="0,0,6,0"
+                        <StackPanel Orientation="Horizontal" Margin="10,8,4,2"
+                                    Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="{DynamicResource Attribution.ByAuthor}"
+                                    AutomationProperties.AutomationId="StatusAttributionChip">
+                            <TextBlock Text="{DynamicResource Attribution.ByAuthor}" Style="{DynamicResource StatusBarText}" FontSize="{DynamicResource KpiLabelFontSize}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBlock Text="·" Style="{DynamicResource StatusBarText}" FontSize="{DynamicResource KpiLabelFontSize}" VerticalAlignment="Center" Margin="0,0,5,0" Opacity="0.6"/>
+                            <Button Click="StatusGitHub_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="1,0" Margin="0,0,5,0"
                                     ToolTip="{DynamicResource Attribution.GitHub}"
                                     AutomationProperties.Name="{DynamicResource Attribution.GitHub}"
                                     AutomationProperties.AutomationId="StatusGitHubLink"
@@ -442,10 +543,11 @@
                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </ControlTemplate>
                                 </Button.Template>
-                                <TextBlock Text="{DynamicResource Attribution.GitHub}" Style="{DynamicResource StatusBarText}"
+                                <TextBlock Text="{DynamicResource Attribution.GitHub}" Style="{DynamicResource StatusBarText}" FontSize="{DynamicResource KpiLabelFontSize}"
                                            Foreground="{DynamicResource AccentLight}" TextDecorations="Underline" IsHitTestVisible="False"/>
                             </Button>
-                            <Button Click="StatusFacebook_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="2,0"
+                            <TextBlock Text="·" Style="{DynamicResource StatusBarText}" FontSize="{DynamicResource KpiLabelFontSize}" VerticalAlignment="Center" Margin="0,0,5,0" Opacity="0.6"/>
+                            <Button Click="StatusFacebook_Click" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="1,0"
                                     ToolTip="{DynamicResource Attribution.Facebook}"
                                     AutomationProperties.Name="{DynamicResource Attribution.Facebook}"
                                     AutomationProperties.AutomationId="StatusFacebookLink"
@@ -455,33 +557,122 @@
                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </ControlTemplate>
                                 </Button.Template>
-                                <TextBlock Text="{DynamicResource Attribution.Facebook}" Style="{DynamicResource StatusBarText}"
+                                <TextBlock Text="{DynamicResource Attribution.Facebook}" Style="{DynamicResource StatusBarText}" FontSize="{DynamicResource KpiLabelFontSize}"
                                            Foreground="{DynamicResource AccentLight}" TextDecorations="Underline" IsHitTestVisible="False"/>
                             </Button>
                         </StackPanel>
-                    </Border>
-                    <Button Background="{DynamicResource Surface}" Padding="8,3" Margin="0"
-                            Command="{Binding OpenCommandPaletteCommand}"
-                            ToolTip="{DynamicResource MainWindow.CommandPaletteTooltip}"
-                            AutomationProperties.Name="{DynamicResource MainWindow.CommandPaletteHint}"
-                            AutomationProperties.AutomationId="StatusCommandPaletteButton"
-                            Cursor="Hand" BorderThickness="0" FocusVisualStyle="{DynamicResource FocusVisual}">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
-                        <TextBlock Style="{DynamicResource StatusBarText}"
-                                   Text="{DynamicResource MainWindow.CommandPaletteHint}" IsHitTestVisible="False"/>
-                    </Button>
-                </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Content Area + Sticky Guided Peripheral Bottom Bar -->
+            <Grid Grid.Column="1" Background="{DynamicResource AppBackground}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Padding="{DynamicResource PageContentMargin}">
+                    <ContentControl x:Name="MainContentHost" Content="{Binding CurrentView}"
+                                    MaxWidth="{DynamicResource PageContentMaxWidth}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><views:DashboardView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:HardwareViewModel}"><views:HardwareView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:AntiFakeViewModel}"><views:AntiFakeView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:BenchmarkViewModel}"><views:BenchmarkView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ReportViewModel}"><views:ReportView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:LicenseCheckViewModel}"><views:LicenseCheckView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:PhysicalInspectionViewModel}"><views:PhysicalInspectionView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:BIOSCheckViewModel}"><views:BIOSCheckView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:KeyboardTestViewModel}"><views:KeyboardTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:TouchpadTestViewModel}"><views:TouchpadTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:CameraTestViewModel}"><views:CameraTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:MicrophoneTestViewModel}"><views:MicrophoneTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SpeakerTestViewModel}"><views:SpeakerTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:DisplayTestViewModel}"><views:DisplayTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:USBTestViewModel}"><views:USBTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:BatteryTestViewModel}"><views:BatteryTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ChargerTestViewModel}"><views:ChargerTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:TemperatureViewModel}"><views:TemperatureView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:StorageTestViewModel}"><views:StorageTestView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ConnectivityViewModel}"><views:ConnectivityView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:WorkflowSelectionViewModel}"><views:WorkflowSelectionView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:HardwareHubViewModel}"><views:HardwareHubView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:DeviceHubViewModel}"><views:DeviceHubView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ActiveWorkflowViewModel}"><views:ActiveWorkflowView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:GameCompatibilityViewModel}"><views:GameCompatibilityView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:DriverHealthViewModel}"><views:DriverHealthView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:StartupAuditViewModel}"><views:StartupAuditView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><views:HistoryView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:CompareViewModel}"><views:CompareView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:OnboardingViewModel}"><views:OnboardingView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:GuidedCheckViewModel}"><views:GuidedCheckView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:QuickTestWizardViewModel}"><views:QuickTestWizardView/></DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ShopCheckoutViewModel}"><views:ShopCheckoutView/></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                </Border>
+
+                <!-- Sticky Guided Peripheral Bottom Bar (visible during Guided Check peripheral testing) -->
+                <Border Grid.Row="1" Style="{DynamicResource StickyActionBar}"
+                        AutomationProperties.AutomationId="GuidedCheckReturnBar"
+                        Visibility="{Binding IsReturningToGuidedCheck, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid MaxWidth="{DynamicResource PageContentMaxWidth}" HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0"
+                                Content="{DynamicResource GuidedCheck.BackToList}"
+                                Command="{Binding ReturnToGuidedCheckCommand}"
+                                Style="{DynamicResource SecondaryButton}"
+                                Padding="12,6" MinHeight="38" VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource GuidedCheck.BackToList}"
+                                AutomationProperties.AutomationId="GuidedCheckReturnButton"/>
+
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding GuidedPeripheralStepLabel}"
+                                       FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding GuidedPeripheralHint}"
+                                       FontSize="{DynamicResource SmallFontSize}"
+                                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"
+                                       Visibility="{Binding GuidedPeripheralHint, Converter={StaticResource StringToVisibilityConverter}}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{DynamicResource GuidedCheck.SkipAndNext}"
+                                    Command="{Binding GuidedPeripheralSkipAndNextCommand}"
+                                    Style="{DynamicResource SecondaryButton}"
+                                    Padding="12,6" MinHeight="38" Margin="0,0,8,0"
+                                    AutomationProperties.Name="{DynamicResource GuidedCheck.SkipAndNext}"
+                                    AutomationProperties.AutomationId="GuidedPeripheralSkipButton"/>
+                            <Button Content="{DynamicResource GuidedCheck.FailAndNext}"
+                                    Command="{Binding GuidedPeripheralFailAndNextCommand}"
+                                    Style="{DynamicResource DangerButton}"
+                                    Padding="14,6" MinHeight="38" Margin="0,0,8,0"
+                                    AutomationProperties.Name="{DynamicResource GuidedCheck.FailAndNext}"
+                                    AutomationProperties.AutomationId="GuidedPeripheralFailButton"/>
+                            <Button Content="{DynamicResource GuidedCheck.PassAndNext}"
+                                    Command="{Binding GuidedPeripheralPassAndNextCommand}"
+                                    Style="{DynamicResource PrimaryButton}"
+                                    Padding="16,6" MinHeight="38"
+                                    AutomationProperties.Name="{DynamicResource GuidedCheck.PassAndNext}"
+                                    AutomationProperties.AutomationId="GuidedPeripheralPassButton"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </Grid>
-        </Border>
+        </Grid>
 
         <!-- Command palette overlay (Ctrl+K) -->
-        <Grid Grid.RowSpan="3" Panel.ZIndex="100"
+        <Grid Grid.RowSpan="2" Panel.ZIndex="100"
               KeyboardNavigation.TabNavigation="Cycle"
               KeyboardNavigation.DirectionalNavigation="Contained"
               FocusManager.IsFocusScope="True"
@@ -507,31 +698,11 @@
                               Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False"/>
                         <TextBox x:Name="CommandPaletteSearchBox" Grid.Column="1"
                                  Text="{Binding CommandPaletteQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="{DynamicResource MainWindow.CommandPaletteSearchHint}"
                                  Style="{DynamicResource CommandPaletteSearchBox}"
                                  AutomationProperties.Name="{DynamicResource MainWindow.CommandPalette}"
                                  AutomationProperties.AutomationId="CommandPaletteSearchBox"
                                  PreviewKeyDown="CommandPaletteSearch_PreviewKeyDown"/>
-                        <TextBlock Grid.Column="1"
-                                   Text="{DynamicResource MainWindow.CommandPaletteSearchHint}"
-                                   Foreground="{DynamicResource TextMuted}"
-                                   FontSize="{DynamicResource BodyFontSize}"
-                                   Margin="13,0,12,0"
-                                   VerticalAlignment="Center"
-                                   IsHitTestVisible="False">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding CommandPaletteQuery}" Value="">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding CommandPaletteQuery}" Value="{x:Null}">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
                         <Button Grid.Column="2" Style="{DynamicResource DarkIconButton}" Width="44" Height="44" Margin="8,0,0,0"
                                 Click="CommandPaletteClose_Click"
                                 ToolTip="{DynamicResource Btn.Close}"

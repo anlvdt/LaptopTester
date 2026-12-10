@@ -262,6 +262,8 @@ public class ShopCheckoutService : IShopCheckoutService
 
         bool hasCritical = HasCriticalFailure(hardware, antiFake, battery, storage);
         var overall = VerdictBands.ApplyCriticalFloorCap(rawOverall, hasCritical);
+        if (!hasCritical && HasFixableMajorWarning(battery, drivers))
+            overall = Math.Min(overall, 74);
         var band = GetVerdictBand(overall, antiFake, battery, storage, hardware);
         var bullets = BuildRiskBullets(drivers, startup, antiFake, battery, maxBullets: 5, storage: storage, isWinPe: isWinPe);
 
@@ -373,15 +375,20 @@ public class ShopCheckoutService : IShopCheckoutService
         if (IsHardwareCriticallyMissing(hardware))
             return true;
 
-        if (battery != null && (battery.IsAbnormal || (battery.HealthPercent >= 0 && battery.HealthPercent < 50)))
-            return true;
-
+        // Replaceable battery wear/fault is a fixable Yellow warning rather than an automatic Red deal-breaker.
         if (storage != null &&
             !VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent) &&
-            (storage.HealthPercent < 50 || VerdictBands.IsStorageCriticalStatus(storage.Status)))
+            (storage.HealthPercent < 40 || VerdictBands.IsStorageCriticalStatus(storage.Status)))
             return true;
 
         return false;
+    }
+
+    internal static bool HasFixableMajorWarning(BatteryInfo? battery, DriverHealthReport? drivers)
+    {
+        // Only cap score <= 74 when replaceable battery is faulty/heavily degraded;
+        // driver warnings are already weighted proportionally without an artificial 74 ceiling.
+        return battery != null && (battery.IsAbnormal || (battery.HealthPercent >= 0 && battery.HealthPercent < 50));
     }
 
     internal static int? ScoreAntiFake(AntiFakeReport? report)
@@ -478,7 +485,7 @@ public class ShopCheckoutService : IShopCheckoutService
             if (battery.IsAbnormal)
             {
                 var voltPart = battery.VoltageV > 0 ? $", {battery.VoltageV:F1}V" : "";
-                bullets.Add($"Battery: abnormal state ({battery.CurrentCharge}%{voltPart} — not charging)");
+                bullets.Add($"Battery: faulty cell — won't charge ({battery.CurrentCharge}%{voltPart}; replaceable)");
             }
             else if (battery.HealthPercent >= 0 && battery.HealthPercent < 70)
                 bullets.Add($"Battery: {battery.HealthPercent:F0}% health, {battery.CycleCount} cycles");

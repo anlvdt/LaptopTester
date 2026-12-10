@@ -176,7 +176,7 @@ public class GuidedExperienceV50Tests
     }
 
     [Fact]
-    public void GuidedCheckViewModel_AbnormalBattery_TriggersRedVerdictAndPlainAdvice()
+    public void GuidedCheckViewModel_AbnormalBattery_TriggersCalibratedYellowVerdictAndPlainAdvice()
     {
         TestResultsStore.Instance.ClearAll();
         try
@@ -189,21 +189,22 @@ public class GuidedExperienceV50Tests
                 IsOnAcPower = true,
                 IsAbnormal = true
             };
-            var badSession = healthy with
+            var badBattSession = healthy with
             {
                 Battery = abnormalBatt,
-                OverallScore = 45,
-                VerdictBand = "Critical",
-                VerdictBrushKey = "Error",
-                RiskBullets = new[] { "Battery: abnormal state (0%, 6.7V — not charging)" }
+                OverallScore = 74,
+                VerdictBand = "Fair",
+                VerdictBrushKey = "WarningLight",
+                RiskBullets = new[] { "Battery: faulty cell — won't charge (0%, 6.7V; replaceable)" }
             };
 
             using var vm = new GuidedCheckViewModel(new Mock<IShopCheckoutService>().Object, localization: loc);
-            vm.ApplySession(badSession);
+            vm.ApplySession(badBattSession);
             vm.SkipPeripheralsCommand.Execute(null);
 
             vm.CurrentStep.Should().Be(4);
-            vm.VerdictLevel.Should().Be("Red");
+            vm.VerdictLevel.Should().Be("Yellow");
+            vm.IsYellowVerdict.Should().BeTrue();
             vm.DetailBattery.Should().NotContain("99%");
             vm.PlainAdviceItems.Should().Contain(a => a.Contains("0%", StringComparison.OrdinalIgnoreCase));
             TestResultsStore.Instance.GetResult(TestNames.Battery)!.Status.Should().Be(TestStatus.Failed);
@@ -277,10 +278,14 @@ public class GuidedExperienceV50Tests
 
         mainIds.Should().Contain(new[]
         {
-            "ShellUiModeToggle",
+            "ShellSidebar",
             "GuidedCheckReturnBar",
-            "GuidedCheckReturnButton"
+            "GuidedCheckReturnButton",
+            "GuidedPeripheralSkipButton",
+            "GuidedPeripheralFailButton",
+            "GuidedPeripheralPassButton"
         });
+        mainIds.Should().NotContain("ShellUiModeToggle");
     }
 
     [Fact]
@@ -463,18 +468,16 @@ public class GuidedExperienceV50Tests
     }
 
     [Fact]
-    public void MainWindowXaml_WorkflowTab_RoutesToWorkflowSelectionInProAndGuidedCheckInSimple()
+    public void MainWindowXaml_LeftSidebar_RoutesCheckupAndUnifiedTools()
     {
         var repo = FindRepoRoot();
         var mainDoc = XDocument.Load(Path.Combine(repo, "src", "LaptopTesterPro.UI", "Views", "MainWindow.xaml"));
-        var wfBtn = mainDoc.Descendants()
-            .First(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "MainNavWorkflow"));
+        var homeBtn = mainDoc.Descendants()
+            .First(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "MainNavHome"));
+        var toolsBtn = mainDoc.Descendants()
+            .First(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "MainNavHardware"));
 
-        wfBtn.Attribute("CommandParameter").Should().BeNull();
-        var setterValues = wfBtn.Descendants()
-            .Where(e => e.Name.LocalName == "Setter" && e.Attribute("Property")?.Value == "CommandParameter")
-            .Select(e => e.Attribute("Value")?.Value)
-            .ToList();
-        setterValues.Should().Contain("WorkflowSelection").And.Contain("GuidedCheck");
+        ((string?)homeBtn.Attribute("CommandParameter")).Should().Be("Dashboard");
+        ((string?)toolsBtn.Attribute("CommandParameter")).Should().Be("HardwareHub");
     }
 }

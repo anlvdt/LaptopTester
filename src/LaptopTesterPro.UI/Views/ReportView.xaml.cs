@@ -29,7 +29,7 @@ public partial class ReportView : UserControl
             : width;
         if (availableWidth <= 0) return;
 
-        ReportStatsGrid.Columns = availableWidth >= 1080 ? 5 : availableWidth >= 620 ? 3 : 2;
+        ReportStatsGrid.Columns = availableWidth >= 960 ? 5 : availableWidth >= 600 ? 3 : 2;
         ApplyHeaderLayout(availableWidth);
 
         if (availableWidth >= 760)
@@ -43,7 +43,7 @@ public partial class ReportView : UserControl
             Place(ReportActionsCard, row: 1, column: 0, columnSpan: 2);
             HardwareResultsCard.Margin = new Thickness(0, 0, 6, 0);
             DeviceResultsCard.Margin = new Thickness(6, 0, 0, 0);
-            ReportActionsCard.Margin = new Thickness(0, 12, 0, 0);
+            ReportActionsCard.Margin = new Thickness(0, 10, 0, 0);
             HardwareResultsCard.VerticalAlignment = VerticalAlignment.Top;
             DeviceResultsCard.VerticalAlignment = VerticalAlignment.Top;
             ApplyActionLayout(availableWidth);
@@ -57,8 +57,8 @@ public partial class ReportView : UserControl
         Place(HardwareResultsCard, row: 0, column: 0);
         Place(DeviceResultsCard, row: 1, column: 0);
         Place(ReportActionsCard, row: 2, column: 0);
-        HardwareResultsCard.Margin = new Thickness(0, 0, 0, 12);
-        DeviceResultsCard.Margin = new Thickness(0, 0, 0, 12);
+        HardwareResultsCard.Margin = new Thickness(0, 0, 0, 10);
+        DeviceResultsCard.Margin = new Thickness(0, 0, 0, 10);
         ReportActionsCard.Margin = new Thickness(0);
         HardwareResultsCard.VerticalAlignment = VerticalAlignment.Top;
         DeviceResultsCard.VerticalAlignment = VerticalAlignment.Top;
@@ -67,42 +67,22 @@ public partial class ReportView : UserControl
 
     private void ApplyActionLayout(double availableWidth)
     {
-        if (availableWidth >= 1180)
+        if (availableWidth >= 760)
         {
-            ReportExportColumn.Width = new GridLength(1.4, GridUnitType.Star);
-            ReportOptionsColumn.Width = new GridLength(1.15, GridUnitType.Star);
-            ReportRatingColumn.Width = new GridLength(0.65, GridUnitType.Star);
-            Place(ReportExportGroup, row: 1, column: 0);
-            Place(ReportOptionsGroup, row: 1, column: 1);
-            Place(OverallRatingCard, row: 1, column: 2);
-            ReportExportGroup.Margin = new Thickness(0, 0, 16, 0);
-            ReportOptionsGroup.Margin = new Thickness(0, 0, 16, 0);
+            ReportOptionsColumn.Width = new GridLength(1.6, GridUnitType.Star);
+            ReportRatingColumn.Width = new GridLength(0.8, GridUnitType.Star);
+            Place(ReportOptionsGroup, row: 0, column: 0);
+            Place(OverallRatingCard, row: 0, column: 1);
+            ReportOptionsGroup.Margin = new Thickness(0, 0, 14, 0);
             OverallRatingCard.Margin = new Thickness(0);
             return;
         }
 
-        if (availableWidth >= 760)
-        {
-            ReportExportColumn.Width = new GridLength(1, GridUnitType.Star);
-            ReportOptionsColumn.Width = new GridLength(1, GridUnitType.Star);
-            ReportRatingColumn.Width = new GridLength(0);
-            Place(ReportExportGroup, row: 1, column: 0);
-            Place(ReportOptionsGroup, row: 1, column: 1);
-            Place(OverallRatingCard, row: 2, column: 0, columnSpan: 2);
-            ReportExportGroup.Margin = new Thickness(0, 0, 12, 0);
-            ReportOptionsGroup.Margin = new Thickness(0);
-            OverallRatingCard.Margin = new Thickness(0, 12, 0, 0);
-            return;
-        }
-
-        ReportExportColumn.Width = new GridLength(1, GridUnitType.Star);
-        ReportOptionsColumn.Width = new GridLength(0);
+        ReportOptionsColumn.Width = new GridLength(1, GridUnitType.Star);
         ReportRatingColumn.Width = new GridLength(0);
-        Place(ReportExportGroup, row: 1, column: 0);
-        Place(ReportOptionsGroup, row: 2, column: 0);
-        Place(OverallRatingCard, row: 3, column: 0);
-        ReportExportGroup.Margin = new Thickness(0, 0, 0, 12);
-        ReportOptionsGroup.Margin = new Thickness(0, 0, 0, 12);
+        Place(ReportOptionsGroup, row: 0, column: 0);
+        Place(OverallRatingCard, row: 1, column: 0);
+        ReportOptionsGroup.Margin = new Thickness(0, 0, 0, 10);
         OverallRatingCard.Margin = new Thickness(0);
     }
 
@@ -114,19 +94,19 @@ public partial class ReportView : UserControl
             Place(ReportSourceFilter, row: 0, column: 1);
             Place(ReportMachineBadge, row: 0, column: 2);
             ReportHeaderTitle.Margin = new Thickness(0);
-            ReportSourceFilter.Margin = new Thickness(0, 0, 12, 0);
+            ReportSourceFilter.Margin = new Thickness(0, 0, 10, 0);
             ReportMachineBadge.Margin = new Thickness(0);
             return;
         }
 
         Place(ReportHeaderTitle, row: 0, column: 0, columnSpan: 3);
-        ReportHeaderTitle.Margin = new Thickness(0, 0, 0, 12);
+        ReportHeaderTitle.Margin = new Thickness(0, 0, 0, 10);
         Place(ReportSourceFilter, row: 1, column: 0);
 
-        if (availableWidth >= 620)
+        if (availableWidth >= 600)
         {
             Place(ReportMachineBadge, row: 1, column: 1, columnSpan: 2);
-            ReportSourceFilter.Margin = new Thickness(0, 0, 12, 0);
+            ReportSourceFilter.Margin = new Thickness(0, 0, 10, 0);
             ReportMachineBadge.Margin = new Thickness(0);
         }
         else

@@ -239,7 +239,7 @@ public class MainWindowAutomationTests : IDisposable
     {
         AllProductionViews_CanLoadCompiledXaml();
         MainWindow_IsExposedToUIAutomation_WithProductTitle();
-        foreach (var id in new[] { "MainNavHome", "MainNavWorkflow", "MainNavHardware", "MainNavDevices", "MainNavReport", "MainNavHistory" })
+        foreach (var id in new[] { "MainNavHome", "MainNavHardware", "MainNavReport", "MainNavHistory" })
             NavigationItem_ExposesLocalizedAutomationName(id);
         foreach (var id in new[] { "ShellSettings", "ShellMinimize", "ShellMaximize", "ShellClose", "ShellCommandPalette" })
             ShellButton_ExposesAutomationName(id);
@@ -348,6 +348,13 @@ public class MainWindowAutomationTests : IDisposable
         allButtons.Count.Should().BeGreaterOrEqualTo(6,
             "the window chrome should expose at least 6 reachable buttons " +
             "(nav Home + Settings/Minimize/Maximize/Close/Command palette)");
+
+        var visibleButtonNames = allButtons.Cast<AutomationElement>()
+            .Where(b => !b.Current.IsOffscreen && !string.IsNullOrWhiteSpace(b.Current.Name))
+            .Select(b => b.Current.Name)
+            .ToList();
+        visibleButtonNames.Should().OnlyHaveUniqueItems(
+            "visible UIA buttons in MainWindow and Dashboard must have distinct accessible names");
     }
 
     /// <summary>

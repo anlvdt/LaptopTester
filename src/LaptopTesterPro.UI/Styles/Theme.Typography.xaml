@@ -9,16 +9,20 @@
     <!-- Layout density keys (overridden at runtime by UiLayoutDensity) -->
     <Thickness x:Key="PageRootMargin">0</Thickness>
     <Thickness x:Key="PageContentMargin">14,11,14,7</Thickness>
-    <Thickness x:Key="CardPadding">16</Thickness>
-    <Thickness x:Key="CardCompactPadding">12</Thickness>
+    <Thickness x:Key="CardPadding">14,10</Thickness>
+    <Thickness x:Key="CardCompactPadding">12,8</Thickness>
     <Thickness x:Key="SectionGap">0,0,0,12</Thickness>
     <Thickness x:Key="TitleBarPadding">16,10</Thickness>
     <Thickness x:Key="StatusBarPadding">14,5</Thickness>
+    <sys:Double x:Key="PageContentMaxWidth">1240</sys:Double>
     <!-- Fit-first defaults (UiLayoutDensity overwrites at runtime) -->
     <sys:Double x:Key="PageTitleFontSize">22</sys:Double>
     <sys:Double x:Key="PageSubtitleFontSize">14</sys:Double>
     <sys:Double x:Key="BodyFontSize">14</sys:Double>
     <sys:Double x:Key="SmallFontSize">13</sys:Double>
+    <sys:Double x:Key="KpiHeroFontSize">32</sys:Double>
+    <sys:Double x:Key="KpiValueFontSize">24</sys:Double>
+    <sys:Double x:Key="KpiLabelFontSize">11.5</sys:Double>
     <sys:Double x:Key="IconFontSize">17</sys:Double>
     <sys:Double x:Key="IconFontSizeLarge">20</sys:Double>
     <sys:Double x:Key="FeatureIconFontSize">28</sys:Double>

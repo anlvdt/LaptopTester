@@ -62,12 +62,16 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     public bool IsBusy => IsLoading || IsTesting;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadSpeedVerdictLevel))]
+    [NotifyPropertyChangedFor(nameof(WriteSpeedVerdictLevel))]
     private StorageDriveDisplay? _selectedDrive;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadSpeedVerdictLevel))]
     private double _readSpeed;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WriteSpeedVerdictLevel))]
     private double _writeSpeed;
 
     [ObservableProperty]
@@ -127,6 +131,8 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     private int _uncorrectableSectors;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadSpeedVerdictLevel))]
+    [NotifyPropertyChangedFor(nameof(WriteSpeedVerdictLevel))]
     private string _interfaceType = "---";
 
     [ObservableProperty]
@@ -139,10 +145,64 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     private bool _hasSMARTData;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadSpeedVerdictLevel))]
+    [NotifyPropertyChangedFor(nameof(WriteSpeedVerdictLevel))]
     private bool _isNVMe;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadSpeedVerdictLevel))]
+    [NotifyPropertyChangedFor(nameof(WriteSpeedVerdictLevel))]
     private bool _isHDD;
+
+    public string ReadSpeedVerdictLevel =>
+        EvaluateSpeedVerdictLevel(ReadSpeed, isRead: true, InterfaceType, IsNVMe, IsHDD, SelectedDrive?.Type);
+
+    public string WriteSpeedVerdictLevel =>
+        EvaluateSpeedVerdictLevel(WriteSpeed, isRead: false, InterfaceType, IsNVMe, IsHDD, SelectedDrive?.Type);
+
+    /// <summary>
+    /// Interface-aware storage throughput classification ("None" | "Slow" | "Good" | "Fast")
+    /// so healthy ~380–550 MB/s SATA SSDs are rated Good instead of mislabeled Slow against NVMe thresholds.
+    /// </summary>
+    internal static string EvaluateSpeedVerdictLevel(
+        double speedMbPerSec,
+        bool isRead,
+        string? interfaceType,
+        bool isNvme,
+        bool isHdd,
+        string? driveType = null)
+    {
+        if (speedMbPerSec <= 0)
+            return "None";
+
+        var iface = $"{interfaceType} {driveType}";
+        bool treatAsNvme = isNvme ||
+                           iface.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ||
+                           iface.Contains("PCIe", StringComparison.OrdinalIgnoreCase);
+        bool treatAsHdd = !treatAsNvme &&
+                          (isHdd ||
+                           iface.Contains("HDD", StringComparison.OrdinalIgnoreCase) ||
+                           iface.Contains("USB", StringComparison.OrdinalIgnoreCase));
+
+        if (treatAsNvme)
+        {
+            return isRead
+                ? (speedMbPerSec >= 1500 ? "Fast" : speedMbPerSec >= 600 ? "Good" : "Slow")
+                : (speedMbPerSec >= 1000 ? "Fast" : speedMbPerSec >= 400 ? "Good" : "Slow");
+        }
+
+        if (treatAsHdd)
+        {
+            return isRead
+                ? (speedMbPerSec >= 120 ? "Fast" : speedMbPerSec >= 70 ? "Good" : "Slow")
+                : (speedMbPerSec >= 100 ? "Fast" : speedMbPerSec >= 50 ? "Good" : "Slow");
+        }
+
+        // SATA / non-NVMe SSD (typical real-world seq read 280-550 MB/s, write 220-520 MB/s)
+        return isRead
+            ? (speedMbPerSec >= 450 ? "Fast" : speedMbPerSec >= 280 ? "Good" : "Slow")
+            : (speedMbPerSec >= 380 ? "Fast" : speedMbPerSec >= 220 ? "Good" : "Slow");
+    }
     
     // Visibility flags for SMART data fields that may not be available
     public bool HasPowerOnHours => PowerOnHours != "---" && PowerOnHours != "N/A";

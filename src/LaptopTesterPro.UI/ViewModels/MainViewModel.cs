@@ -22,8 +22,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDashboard))]
     [NotifyPropertyChangedFor(nameof(IsWorkflowSelection))]
+    [NotifyPropertyChangedFor(nameof(IsCheckupNav))]
     [NotifyPropertyChangedFor(nameof(IsHardwareHub))]
     [NotifyPropertyChangedFor(nameof(IsDeviceHub))]
+    [NotifyPropertyChangedFor(nameof(IsToolsNav))]
     [NotifyPropertyChangedFor(nameof(IsReport))]
     [NotifyPropertyChangedFor(nameof(IsHistory))]
     [NotifyPropertyChangedFor(nameof(IsSettings))]
@@ -39,6 +41,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public bool IsDashboard => CurrentPage == NavigationPages.Dashboard;
     public bool IsWorkflowSelection => CurrentPage is NavigationPages.WorkflowSelection
         or NavigationPages.GuidedCheck or "ShopCheckout" or NavigationPages.QuickTest or "Physical" or "ActiveWorkflow";
+    public bool IsCheckupNav => IsDashboard || IsWorkflowSelection || IsReturningToGuidedCheck;
     public bool IsHardwareHub => CurrentPage is NavigationPages.HardwareHub
         or "Hardware" or "AntiFake" or "BIOS" or "Battery" or "Storage" or "Benchmark"
         or "Temperature" or "DriverHealth" or "StartupAudit" or "GameCompatibility"
@@ -46,6 +49,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public bool IsDeviceHub => CurrentPage is NavigationPages.DeviceHub
         or "Keyboard" or "Touchpad" or "Camera" or "Microphone" or "Speaker"
         or "Display" or "USB" or "Connectivity" or "License";
+    public bool IsToolsNav => !IsReturningToGuidedCheck && (IsHardwareHub || IsDeviceHub || CurrentPage == "Physical");
     public bool IsReport => CurrentPage == NavigationPages.Report;
     public bool IsHistory => CurrentPage is NavigationPages.History or "Compare";
     public bool IsSettings => CurrentPage == NavigationPages.Settings;
@@ -140,13 +144,80 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ? L("nav.guidedCheck", "Kiểm tra nhanh")
         : L("nav.workflow", "Quy trình");
 
-    /// <summary>True when inspecting a peripheral from GuidedCheck Step 3, showing quick return bar.</summary>
+    /// <summary>True when inspecting a peripheral from GuidedCheck Step 3, showing sticky action bar.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCheckupNav))]
+    [NotifyPropertyChangedFor(nameof(IsToolsNav))]
+    [NotifyPropertyChangedFor(nameof(GuidedPeripheralStepLabel))]
+    [NotifyPropertyChangedFor(nameof(GuidedPeripheralHint))]
     private bool _isReturningToGuidedCheck;
+
+    // ─── Sidebar Quick Settings (Theme, Language, Auto-Fit, 1-Click GitHub Star) ──
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThemeQuickLabel))]
+    [NotifyPropertyChangedFor(nameof(ThemeQuickTooltip))]
+    [NotifyPropertyChangedFor(nameof(ThemeQuickIcon))]
+    private bool _isDarkTheme = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LangQuickTooltip))]
+    private string _currentLanguageCode = "VI";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoFitTooltip))]
+    [NotifyPropertyChangedFor(nameof(AutoFitLabel))]
+    private bool _isAutoFitEnabled = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoFitTooltip))]
+    [NotifyPropertyChangedFor(nameof(AutoFitLabel))]
+    private double _currentAutoFitScale = 1.0;
+
+    [ObservableProperty] private bool _hasCommunityMetrics;
+    [ObservableProperty] private string _communitySidebarText = "";
+    [ObservableProperty] private string _communityRailText = "";
+    [ObservableProperty] private string _communitySidebarTooltip = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StarQuickLabel))]
+    [NotifyPropertyChangedFor(nameof(StarQuickTooltip))]
+    private bool _isRepoStarred;
+
+    [ObservableProperty]
+    private string _starStatusMessage = "";
+
+    public string ThemeQuickLabel => IsDarkTheme ? L("sidebar.themeDark", "Tối") : L("sidebar.themeLight", "Sáng");
+    public string ThemeQuickIcon => IsDarkTheme ? "\uE708" : "\uE706";
+    public string ThemeQuickTooltip => IsDarkTheme
+        ? L("sidebar.switchToLight", "Chuyển nhanh sang giao diện Sáng")
+        : L("sidebar.switchToDark", "Chuyển nhanh sang giao diện Tối");
+    public string LangQuickTooltip => L("sidebar.switchLanguage", "Đổi ngôn ngữ Tiếng Việt / English");
+    public string AutoFitLabel => IsAutoFitEnabled && CurrentAutoFitScale > 0
+        ? $"{Math.Round(CurrentAutoFitScale * 100):0}%"
+        : "100%";
+    public string AutoFitTooltip => IsAutoFitEnabled
+        ? string.Format(
+            L("sidebar.autoFitOnPct", "Tự động vừa cửa sổ: BẬT ({0}%) — bấm để về 100%"),
+            Math.Round(Math.Max(0.5, CurrentAutoFitScale) * 100))
+        : L("sidebar.autoFitOffPct", "Tỷ lệ gốc: 100% (Tắt tự động vừa) — bấm để co giãn vừa cửa sổ");
+    public string StarQuickLabel => IsRepoStarred
+        ? L("sidebar.starred", "Đã tặng sao ★")
+        : L("sidebar.starGitHub", "Tặng sao GitHub");
+    public string StarQuickTooltip => L("sidebar.starTooltip", "Ủng hộ LaptopTester bằng 1 ngôi sao trên GitHub");
+
+    public string GuidedPeripheralStepLabel => _activeGuidedCheck?.ActivePeripheralLabel ?? "";
+    public string GuidedPeripheralHint => _activeGuidedCheck?.ActivePeripheralHint ?? "";
+
+    private void NotifyGuidedPeripheralBarChanged()
+    {
+        OnPropertyChanged(nameof(GuidedPeripheralStepLabel));
+        OnPropertyChanged(nameof(GuidedPeripheralHint));
+    }
 
     private readonly IServiceProvider? _serviceProvider;
     private readonly ILocalizationService? _localization;
     private readonly IQuickTestNavigationService? _quickTestNav;
+    private readonly ISettingsService? _settingsService;
     private readonly Stack<string> _navigationHistory = new();
     
     // Save QuickTestWizardViewModel when in quick test mode
@@ -176,14 +247,148 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         
         var settings = _serviceProvider?.GetService<ISettingsService>();
+        _settingsService = settings;
+        if (_settingsService != null)
+            _settingsService.SettingsChanged += OnSettingsChanged;
         var winPe = _serviceProvider?.GetService<IWinPeEnvironment>() ?? WinPeEnvironment.Current;
         _isSimpleMode = AppSettings.ResolveIsSimpleMode(settings?.Settings.UiMode, winPe.IsWinPe);
+        SyncQuickSettingsState();
 
         CurrentPage = NavigationPages.Dashboard;
         CurrentView = _serviceProvider?.GetService<DashboardViewModel>();
         CanGoBack = false;
         RebuildCommandCatalog();
         FilterCommands();
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(() => { if (!_disposed) SyncQuickSettingsState(); });
+        else
+            SyncQuickSettingsState();
+    }
+
+    public void SetAutoFitScale(double scale)
+    {
+        if (_disposed || double.IsNaN(scale) || scale <= 0) return;
+        if (Math.Abs(CurrentAutoFitScale - scale) > 0.001)
+            CurrentAutoFitScale = scale;
+    }
+
+    private void SyncQuickSettingsState()
+    {
+        var s = _settingsService?.Settings;
+        if (s != null)
+        {
+            var theme = s.Theme ?? ThemeManager.Dark;
+            IsDarkTheme = !string.Equals(theme, ThemeManager.Light, StringComparison.OrdinalIgnoreCase);
+            IsAutoFitEnabled = s.AutoFitWindow;
+            IsRepoStarred = s.HasStarredRepo;
+            CurrentLanguageCode = string.Equals(s.Language, "en", StringComparison.OrdinalIgnoreCase) ? "EN" : "VI";
+
+            if (s.CachedCommunityTests > 0 || s.CachedCommunityMachines > 0)
+            {
+                var tests = s.CachedCommunityTests.ToString("N0");
+                var machines = s.CachedCommunityMachines.ToString("N0");
+                HasCommunityMetrics = true;
+                CommunitySidebarText = string.Format(
+                    L("sidebar.communityFormat", "{0} lượt · {1} máy"), tests, machines);
+                CommunityRailText = tests;
+                CommunitySidebarTooltip = string.Format(
+                    L("sidebar.communityTooltipFormat", "Thống kê thực từ cộng đồng LaptopTester: {0} lượt kiểm tra trên {1} máy"),
+                    tests, machines);
+            }
+            else
+            {
+                HasCommunityMetrics = false;
+                CommunitySidebarText = "";
+                CommunityRailText = "";
+                CommunitySidebarTooltip = "";
+            }
+        }
+        else if (_localization != null)
+        {
+            CurrentLanguageCode = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase) ? "EN" : "VI";
+            HasCommunityMetrics = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        if (_disposed) return;
+        var next = IsDarkTheme ? ThemeManager.Light : ThemeManager.Dark;
+        if (_settingsService != null)
+        {
+            _settingsService.Settings.Theme = next;
+            _settingsService.Save();
+        }
+        ThemeManager.Apply(next);
+        IsDarkTheme = next == ThemeManager.Dark;
+    }
+
+    [RelayCommand]
+    private void ToggleLanguage()
+    {
+        if (_disposed || _localization == null) return;
+        var isEn = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        var next = isEn ? "vi" : "en";
+        if (_settingsService != null)
+        {
+            _settingsService.Settings.Language = next;
+            _settingsService.Save();
+        }
+        _localization.SetLanguage(next);
+        CurrentLanguageCode = next == "en" ? "EN" : "VI";
+    }
+
+    [RelayCommand]
+    private void ToggleAutoFit()
+    {
+        if (_disposed || _settingsService == null) return;
+        _settingsService.Settings.AutoFitWindow = !_settingsService.Settings.AutoFitWindow;
+        _settingsService.Save();
+        IsAutoFitEnabled = _settingsService.Settings.AutoFitWindow;
+    }
+
+    [RelayCommand]
+    private async Task StarOnGitHubAsync()
+    {
+        if (_disposed) return;
+        try
+        {
+            var starService = _serviceProvider?.GetService<IGitHubStarService>() ?? new GitHubStarService(_settingsService);
+            var res = await starService.StarRepositoryAsync();
+            if (_disposed) return;
+            if (res.Success)
+                IsRepoStarred = true;
+
+            StarStatusMessage = L(res.MessageKey, res.StarredDirectly
+                ? "Starred on GitHub!"
+                : res.OpenedBrowser
+                    ? "Opened GitHub!"
+                    : "Could not open GitHub.");
+
+            _ = ClearStarToastAfterDelayAsync();
+        }
+        catch
+        {
+            StarStatusMessage = L("star.failed", "Could not open GitHub.");
+        }
+    }
+
+    private async Task ClearStarToastAfterDelayAsync()
+    {
+        try
+        {
+            await Task.Delay(4000);
+            if (!_disposed)
+                StarStatusMessage = "";
+        }
+        catch { }
     }
 
     [RelayCommand]
@@ -234,6 +439,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 vm.SelectPreset(p);
         }
         CurrentView = vm;
+        NotifyGuidedPeripheralBarChanged();
         RememberRecentPage(NavigationPages.GuidedCheck);
     }
 
@@ -243,10 +449,47 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _activeGuidedCheck = owner;
         CleanupCurrentView(isQuickTestSubNavigation: true);
         IsReturningToGuidedCheck = true;
-        _navigationHistory.Push(NavigationPages.GuidedCheck);
+        if (_navigationHistory.Count == 0 || _navigationHistory.Peek() != NavigationPages.GuidedCheck)
+            _navigationHistory.Push(NavigationPages.GuidedCheck);
         CanGoBack = _navigationHistory.Count > 0;
         CurrentPage = targetPage;
         CurrentView = GetViewModelForPage(targetPage);
+        NotifyGuidedPeripheralBarChanged();
+    }
+
+    [RelayCommand]
+    private void GuidedPeripheralPassAndNext() =>
+        CompleteGuidedPeripheralAndAdvance(GuidedPeripheralStatus.Passed);
+
+    [RelayCommand]
+    private void GuidedPeripheralFailAndNext() =>
+        CompleteGuidedPeripheralAndAdvance(GuidedPeripheralStatus.Failed);
+
+    [RelayCommand]
+    private void GuidedPeripheralSkipAndNext() =>
+        CompleteGuidedPeripheralAndAdvance(GuidedPeripheralStatus.Skipped);
+
+    private void CompleteGuidedPeripheralAndAdvance(GuidedPeripheralStatus status)
+    {
+        if (_disposed) return;
+        if (_activeGuidedCheck == null)
+        {
+            ReturnToGuidedCheck();
+            return;
+        }
+
+        var nextPage = _activeGuidedCheck.CompleteActivePeripheralAndAdvance(status);
+        if (string.IsNullOrWhiteSpace(nextPage))
+        {
+            ReturnToGuidedCheck();
+            return;
+        }
+
+        CleanupCurrentView(isQuickTestSubNavigation: true);
+        IsReturningToGuidedCheck = true;
+        CurrentPage = nextPage;
+        CurrentView = GetViewModelForPage(nextPage);
+        NotifyGuidedPeripheralBarChanged();
     }
 
     [RelayCommand]
@@ -263,6 +506,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             vm.RefreshFromStore();
         }
         CurrentView = vm;
+        NotifyGuidedPeripheralBarChanged();
     }
 
     private void OnNavigateToTestRequested(object? sender, QuickTestNavigationEventArgs e)
@@ -307,9 +551,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         void Apply()
         {
             if (_disposed || _localization == null) return;
-            TabHome = _localization.Get("nav.home");
+            TabHome = L("nav.checkup", _localization.Get("nav.home"));
             TabWorkflow = _localization.Get("nav.workflow");
-            TabHardware = _localization.Get("nav.hardware");
+            TabHardware = L("nav.tools", _localization.Get("nav.hardware"));
             TabDevices = _localization.Get("nav.devices");
             TabReport = _localization.Get("nav.report");
             TabHistory = _localization.Get("nav.history");
@@ -320,6 +564,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(BreadcrumbText));
             OnPropertyChanged(nameof(PageUsageHint));
             OnPropertyChanged(nameof(HasPageUsageHint));
+            OnPropertyChanged(nameof(ThemeQuickLabel));
+            OnPropertyChanged(nameof(ThemeQuickTooltip));
+            OnPropertyChanged(nameof(LangQuickTooltip));
+            OnPropertyChanged(nameof(AutoFitLabel));
+            OnPropertyChanged(nameof(AutoFitTooltip));
+            OnPropertyChanged(nameof(StarQuickLabel));
+            OnPropertyChanged(nameof(StarQuickTooltip));
+            SyncQuickSettingsState();
+            NotifyGuidedPeripheralBarChanged();
             RebuildCommandCatalog();
             FilterCommands();
         }
@@ -397,11 +650,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (_localization == null) return page;
         var key = page switch
         {
-            NavigationPages.Dashboard => "nav.home",
+            NavigationPages.Dashboard => "nav.checkup",
             NavigationPages.GuidedCheck => "nav.guidedCheck",
             NavigationPages.WorkflowSelection => "nav.workflow",
-            NavigationPages.HardwareHub => "nav.hardware",
-            NavigationPages.DeviceHub => "nav.devices",
+            NavigationPages.HardwareHub => "nav.tools",
+            NavigationPages.DeviceHub => "nav.tools",
             NavigationPages.Report => "nav.report",
             NavigationPages.History => "nav.history",
             NavigationPages.Settings => "nav.settings",
@@ -447,11 +700,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             "Hardware" or "AntiFake" or "BIOS" or "Battery" or "Storage" or "Benchmark"
                 or "Temperature" or "DriverHealth" or "StartupAudit" or "GameCompatibility"
                 or "CpuThrottle" or "ChargerTest"
+                or "Keyboard" or "Touchpad" or "Camera" or "Microphone" or "Speaker"
+                or "Display" or "USB" or "Connectivity" or "License" or "Physical"
                 => ResolvePageTitle(NavigationPages.HardwareHub),
-            "Keyboard" or "Touchpad" or "Camera" or "Microphone" or "Speaker"
-                or "Display" or "USB" or "Connectivity" or "License"
-                => ResolvePageTitle(NavigationPages.DeviceHub),
-            "ShopCheckout" or "QuickTest" or "Physical" or "ActiveWorkflow"
+            "ShopCheckout" or "QuickTest" or "ActiveWorkflow"
                 => ResolvePageTitle(NavigationPages.WorkflowSelection),
             "Compare"
                 => ResolvePageTitle(NavigationPages.History),
@@ -474,32 +726,34 @@ public partial class MainViewModel : ObservableObject, IDisposable
         string Cat(string key, string fb) => L(key, fb);
         _allCommands = new List<CommandPaletteItem>
         {
-            Item("Dashboard", Cat("nav.home", "Home"), Cat("cmd.cat.nav", "Navigation"), "home dashboard tổng quan", "\uE80F"),
+            Item("Dashboard", Cat("nav.checkup", "Checkup"), Cat("cmd.cat.nav", "Navigation"), "home dashboard tổng quan kiểm tra máy", "\uE80F"),
             Item("GuidedCheck", Cat("nav.guidedCheck", "Guided Check"), Cat("cmd.cat.jobs", "Jobs"), "guided check mua bán sức khỏe kiểm tra nhanh", "\uE9D5", Cat("guidedCheck.subtitle", "All-in-one guided check")),
-            Item("WorkflowSelection", Cat("nav.workflow", "Workflow"), Cat("cmd.cat.nav", "Navigation"), "workflow quy trình", "\uE9D5"),
-            Item("HardwareHub", Cat("nav.hardware", "Hardware"), Cat("cmd.cat.nav", "Navigation"), "hardware phần cứng hub", "\uE950"),
-            Item("DeviceHub", Cat("nav.devices", "Devices"), Cat("cmd.cat.nav", "Navigation"), "devices thiết bị", "\uE772"),
+            Item("HardwareHub", Cat("nav.tools", "All Tools"), Cat("cmd.cat.nav", "Navigation"), "tools công cụ lẻ hardware phần cứng devices thiết bị", "\uE950"),
             Item("Report", Cat("nav.report", "Report"), Cat("cmd.cat.nav", "Navigation"), "report báo cáo export pdf", "\uE9F9"),
             Item("History", Cat("nav.history", "History"), Cat("cmd.cat.nav", "Navigation"), "history lịch sử", "\uE81C"),
             Item("Settings", Cat("nav.settings", "Settings"), Cat("cmd.cat.nav", "Navigation"), "settings cài đặt", "\uE713"),
-            Item("ShopCheckout", Cat("nav.shopCheckout", "Shop Checkout"), Cat("cmd.cat.jobs", "Jobs"), "checkout shop máy bán mua", "\uE7BF", Cat("dashboard.recommendCheckoutDesc", "4-step suite")),
-            Item("QuickTest", Cat("nav.quickTest", "Quick Test"), Cat("cmd.cat.jobs", "Jobs"), "quick test kiểm tra nhanh", "\uE768"),
             Item("Hardware", Cat("page.hardware", "Hardware scan"), Cat("cmd.cat.hardware", "Hardware"), "scan wmi cpu ram gpu", "\uE950"),
             Item("AntiFake", Cat("page.antiFake", "Anti-Fake"), Cat("cmd.cat.hardware", "Hardware"), "fake antifake giả mạo", "\uE83D"),
             Item("Battery", Cat("page.battery", "Battery"), Cat("cmd.cat.hardware", "Hardware"), "pin battery health", "\uE83F"),
-            Item("Storage", Cat("page.storage", "Storage"), Cat("cmd.cat.hardware", "Hardware"), "ssd hdd smart storage", "\uEDA2"),
-            Item("Benchmark", Cat("page.benchmark", "Benchmark"), Cat("cmd.cat.hardware", "Hardware"), "benchmark cpu score", "\uE9D9"),
+            Item("ChargerTest", Cat("page.charger", "Charger"), Cat("cmd.cat.hardware", "Hardware"), "sạc nguồn adapter charger", "\uEBB1"),
+            Item("Storage", Cat("page.storage", "Storage"), Cat("cmd.cat.hardware", "Hardware"), "ssd hdd ổ cứng storage", "\uEDA2"),
+            Item("Benchmark", Cat("page.benchmark", "Benchmark"), Cat("cmd.cat.hardware", "Hardware"), "benchmark cpu gpu ram score", "\uE9D9"),
             Item("Temperature", Cat("page.temperature", "Temperature"), Cat("cmd.cat.hardware", "Hardware"), "nhiệt nhiệt độ thermal", "\uE9CA"),
-            Item("DriverHealth", Cat("page.driverHealth", "Driver Health"), Cat("cmd.cat.hardware", "Hardware"), "driver pnp", "\uE7F4"),
+            Item("CpuThrottle", Cat("page.cpuThrottle", "CPU Throttle"), Cat("cmd.cat.hardware", "Hardware"), "cpu throttle giảm xung quá nhiệt", "\uE9D9"),
+            Item("DriverHealth", Cat("page.driverHealth", "Driver Health"), Cat("cmd.cat.hardware", "Hardware"), "driver trình điều khiển", "\uE7F4"),
             Item("StartupAudit", Cat("page.startupAudit", "Startup Audit"), Cat("cmd.cat.hardware", "Hardware"), "startup khởi động", "\uE7B5"),
             Item("BIOS", Cat("page.bios", "BIOS"), Cat("cmd.cat.hardware", "Hardware"), "bios uefi", "\uE964"),
+            Item("GameCompatibility", Cat("page.gameCompat", "Game Compatibility"), Cat("cmd.cat.hardware", "Hardware"), "game chơi game", "\uE7FC"),
+            Item("Display", Cat("page.display", "Display"), Cat("cmd.cat.devices", "Devices"), "màn hình display điểm chết", "\uE7F4"),
             Item("Keyboard", Cat("page.keyboard", "Keyboard"), Cat("cmd.cat.devices", "Devices"), "bàn phím keyboard", "\uE765"),
-            Item("Touchpad", Cat("page.touchpad", "Touchpad"), Cat("cmd.cat.devices", "Devices"), "touchpad", "\uEFA5"),
+            Item("Touchpad", Cat("page.touchpad", "Touchpad"), Cat("cmd.cat.devices", "Devices"), "touchpad bàn di chuột", "\uEFA5"),
+            Item("Speaker", Cat("page.speaker", "Speaker"), Cat("cmd.cat.devices", "Devices"), "loa speaker audio âm thanh", "\uE767"),
+            Item("Microphone", Cat("page.microphone", "Microphone"), Cat("cmd.cat.devices", "Devices"), "mic micro thu âm", "\uE720"),
             Item("Camera", Cat("page.camera", "Camera"), Cat("cmd.cat.devices", "Devices"), "camera webcam", "\uE722"),
-            Item("Microphone", Cat("page.microphone", "Microphone"), Cat("cmd.cat.devices", "Devices"), "mic micro", "\uE720"),
-            Item("Speaker", Cat("page.speaker", "Speaker"), Cat("cmd.cat.devices", "Devices"), "loa speaker audio", "\uE767"),
-            Item("Display", Cat("page.display", "Display"), Cat("cmd.cat.devices", "Devices"), "màn hình display", "\uE7F4"),
-            Item("USB", Cat("page.usb", "USB"), Cat("cmd.cat.devices", "Devices"), "usb", "\uE88E"),
+            Item("USB", Cat("page.usb", "USB"), Cat("cmd.cat.devices", "Devices"), "usb cổng", "\uE88E"),
+            Item("Connectivity", Cat("page.connectivity", "Connectivity"), Cat("cmd.cat.devices", "Devices"), "wifi bluetooth mạng kết nối", "\uE703"),
+            Item("License", Cat("nav.windowsLicense", "Windows License"), Cat("cmd.cat.devices", "Devices"), "bản quyền windows license", "\uE8D7"),
+            Item("Physical", Cat("page.physical", "Physical Inspection"), Cat("cmd.cat.devices", "Devices"), "ngoại hình vỏ bản lề", "\uE773"),
         };
     }
 
@@ -642,6 +896,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         CurrentPage = page;
         
         CurrentView = GetViewModelForPage(page);
+        NotifyGuidedPeripheralBarChanged();
         RememberRecentPage(page);
         
         // If navigating to QuickTest / GuidedCheck, save reference
@@ -699,6 +954,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 guided.RefreshFromStore();
             }
             CanGoBack = _navigationHistory.Count > 0;
+            NotifyGuidedPeripheralBarChanged();
         }
     }
 
@@ -718,6 +974,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         CurrentPage = NavigationPages.Dashboard;
         CurrentView = _serviceProvider?.GetService<DashboardViewModel>();
         CanGoBack = false;
+        NotifyGuidedPeripheralBarChanged();
     }
 
     /// <summary>
@@ -888,6 +1145,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (_settingsService != null)
+            _settingsService.SettingsChanged -= OnSettingsChanged;
         if (_localization != null)
             _localization.LanguageChanged -= UpdateTabLabels;
         if (_quickTestNav != null)

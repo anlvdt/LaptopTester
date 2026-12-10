@@ -656,8 +656,8 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         Temperature = _lastTemperature;
         IsOverheating = result.MaxTempC > 85 && result.MaxTempC <= 120;
 
-        // Prefer service rating (DX12 scale) when present; else map by score bands
-        GpuRating = !string.IsNullOrWhiteSpace(result.Rating) ? result.Rating : GetGpuRating(GpuScore);
+        // Prefer service rating (DX12 scale) localized when present; else map by score bands
+        GpuRating = !string.IsNullOrWhiteSpace(result.Rating) ? LocalizeRating(result.Rating) : GetGpuRating(GpuScore);
         StatusMessage = string.IsNullOrWhiteSpace(result.Disclaimer)
             ? $"GPU: {GpuScore:N0} pts"
             : $"GPU: {GpuScore:N0} pts · {result.Disclaimer}";
@@ -788,14 +788,14 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
             if (comparison.CpuReference != null)
             {
                 refInfo.AppendLine($"CPU: {comparison.CpuReference.Name}");
-                refInfo.AppendLine(string.Format(L("benchmark.segmentLabel"), comparison.CpuReference.Tier));
+                refInfo.AppendLine(string.Format(L("benchmark.segmentLabel"), LocalizeTier(comparison.CpuReference.Tier)));
                 refInfo.AppendLine(string.Format(L("benchmark.tdpLabel"), comparison.CpuReference.TdpW));
                 refInfo.AppendLine(string.Format(L("benchmark.sourceLabel"), comparison.CpuReference.Source));
             }
             if (comparison.GpuReference != null)
             {
                 refInfo.AppendLine($"GPU: {comparison.GpuReference.Name}");
-                refInfo.AppendLine(string.Format(L("benchmark.segmentLabel"), comparison.GpuReference.Tier));
+                refInfo.AppendLine(string.Format(L("benchmark.segmentLabel"), LocalizeTier(comparison.GpuReference.Tier)));
                 if (comparison.GpuReference.VramGB > 0)
                     refInfo.AppendLine(string.Format(L("benchmark.vramLabel"), comparison.GpuReference.VramGB));
                 else
@@ -974,6 +974,34 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         if (score >= 10000) return L("benchmark.tier.midrange");
         if (score >= 6000) return L("benchmark.tier.budget");
         return L("benchmark.tier.entry");
+    }
+
+    private string LocalizeRating(string rating) => rating.Trim() switch
+    {
+        "Excellent" => L("benchmark.rating.excellent"),
+        "Good" => L("benchmark.rating.good"),
+        "Average" => L("benchmark.rating.average"),
+        "Poor" => L("benchmark.rating.basic"),
+        _ => rating
+    };
+
+    private string LocalizeTier(string? tier)
+    {
+        if (string.IsNullOrWhiteSpace(tier)) return L("benchmark.tier.entry");
+        return tier.Trim() switch
+        {
+            "Integrated Entry" => $"{L("benchmark.tier.integrated")} ({L("benchmark.tier.entry")})",
+            "Integrated Mid" => $"{L("benchmark.tier.integrated")} ({L("benchmark.tier.midrange")})",
+            "Integrated High" => $"{L("benchmark.tier.integrated")} ({L("benchmark.tier.highend")})",
+            "Integrated Flagship" => $"{L("benchmark.tier.integrated")} ({L("benchmark.tier.flagship")})",
+            "Mobile Ultrabook" => "Ultrabook",
+            "Mobile Flagship" or "Desktop Flagship" => L("benchmark.tier.flagship"),
+            "Mobile High-End" or "Desktop High-End" => L("benchmark.tier.highend"),
+            "Mobile Mid-High" or "Desktop Mid-High" or "Mobile Mid-Range" or "Desktop Mid-Range" => L("benchmark.tier.midrange"),
+            "Mobile Budget" => L("benchmark.tier.budget"),
+            "Mobile Entry" or "Desktop Entry" => L("benchmark.tier.entry"),
+            _ => tier
+        };
     }
 
     private string GetGpuRating(int score)

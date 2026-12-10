@@ -21,29 +21,68 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="camera"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
+            <StackPanel Margin="0,0,10,0">
                 <TextBlock AutomationProperties.Name="{DynamicResource Camera.Title}" AutomationProperties.AutomationId="CameraTitle" Text="{DynamicResource Camera.Title}" Style="{DynamicResource PageTitle}"/>
                 <TextBlock Text="{DynamicResource Camera.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button AutomationProperties.Name="{Binding CameraButtonText}" AutomationProperties.AutomationId="CameraToggleButton" Content="{Binding CameraButtonText}" Command="{Binding ToggleCameraCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"/>
-                <Button AutomationProperties.Name="{DynamicResource Camera.Capture}" AutomationProperties.AutomationId="CameraCaptureButton" Content="{DynamicResource Camera.Capture}" Command="{Binding CaptureImageCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0" IsEnabled="{Binding IsCameraActive}"/>
-                <Button AutomationProperties.Name="{DynamicResource Camera.CheckObstruction}" AutomationProperties.AutomationId="CameraObstructionButton" Content="{DynamicResource Camera.CheckObstruction}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource SecondaryButton}"/>
-            </StackPanel>
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button AutomationProperties.Name="{Binding CameraButtonText}" AutomationProperties.AutomationId="CameraToggleButton" Content="{Binding CameraButtonText}" Command="{Binding ToggleCameraCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,4"/>
+                <Button AutomationProperties.Name="{DynamicResource Camera.Capture}" AutomationProperties.AutomationId="CameraCaptureButton" Content="{DynamicResource Camera.Capture}" Command="{Binding CaptureImageCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,4" IsEnabled="{Binding IsCameraActive}"/>
+                <Button AutomationProperties.Name="{DynamicResource Camera.CheckObstruction}" AutomationProperties.AutomationId="CameraObstructionButton" Content="{DynamicResource Camera.CheckObstruction}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,4"/>
+            </WrapPanel>
         </Grid>
 
-        <controls:TestStateBanner Grid.Row="2" Kind="Empty" Margin="0,0,0,12"
-                                  Title="{DynamicResource TestState.CameraTipTitle}"
-                                  Message="{DynamicResource TestState.CameraTip}"/>
+        <!-- Key Camera KPI Strip -->
+        <UniformGrid Grid.Row="2" Margin="-4,0,-4,8">
+            <UniformGrid.Style>
+                <Style TargetType="UniformGrid">
+                    <Setter Property="Columns" Value="2"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                            <Setter Property="Columns" Value="4"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </UniformGrid.Style>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Camera.ResolutionLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding CameraResolution}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding ResolutionLabel}" Style="{DynamicResource SmallText}" Visibility="{Binding ResolutionLabel, Converter={StaticResource StringToVisibilityConverter}}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Camera.FpsLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding CameraFps}" Style="{DynamicResource KpiValueText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Camera.ConnectionLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding CameraInterface}" Style="{DynamicResource KpiValueText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Camera.StatusLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding ObstructionStatus}" ToolTip="{Binding ObstructionStatus}" Style="{DynamicResource KpiValueText}" FontSize="{DynamicResource BodyFontSize}" Foreground="{Binding ObstructionStatusColor, Converter={StaticResource ResourceKeyToBrush}}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
 
         <!-- Obstruction Warning -->
-        <Border Grid.Row="3" Background="{DynamicResource ErrorSubtle}" Padding="14" Margin="0,0,0,14" CornerRadius="10"
-               Visibility="{Binding ObstructionDetected, Converter={StaticResource BoolToVisibilityConverter}}">
+        <Border Grid.Row="3" Background="{DynamicResource ErrorSubtle}" Padding="12" Margin="0,0,0,10" CornerRadius="10"
+                Visibility="{Binding ObstructionDetected, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -53,25 +92,45 @@
                 <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource Error}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Camera.ObstructionWarning}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource ErrorOnSubtle}"/>
-                    <TextBlock Text="{DynamicResource Camera.ObstructionDesc}" Foreground="{DynamicResource ErrorOnSubtle}" FontSize="{DynamicResource BodyFontSize}" Margin="0,2,0,0" Opacity="0.95"/>
+                    <TextBlock Text="{DynamicResource Camera.ObstructionDesc}" Foreground="{DynamicResource ErrorOnSubtle}" FontSize="{DynamicResource SmallFontSize}" Margin="0,2,0,0" Opacity="0.95" TextWrapping="Wrap"/>
                 </StackPanel>
-                <Button Grid.Column="2" Content="{DynamicResource Camera.Recheck}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource DangerButton}" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="{DynamicResource Camera.Recheck}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource DangerButton}" VerticalAlignment="Center"
+                        AutomationProperties.Name="{DynamicResource Camera.Recheck}"/>
             </Grid>
         </Border>
 
+        <!-- Main Content - Auto-Reflow 2 Columns -> 1 Column (< 980px) -->
         <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="280"/>
-                <ColumnDefinition Width="*" MinWidth="200" MaxWidth="360"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="220"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-            <!-- Camera Preview fills remaining space -->
-            <Border Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,14,0" Padding="0" MinHeight="180">
+            <!-- Camera Preview -->
+            <Border Padding="0" MinHeight="220">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                        <Setter Property="Margin" Value="0,0,0,10"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="0,0,12,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <!-- Placeholder when camera is off -->
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                               Visibility="{Binding IsCameraActive, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                        <Border Background="{DynamicResource Surface}" CornerRadius="50" Width="70" Height="70" Margin="0,0,0,14">
+                                Visibility="{Binding IsCameraActive, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="50" Width="64" Height="64" Margin="0,0,0,10">
                             <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="{DynamicResource Camera.Preview}" Style="{DynamicResource CardTitle}" HorizontalAlignment="Center"/>
@@ -81,79 +140,62 @@
                     <!-- Real camera preview -->
                     <Image x:Name="CameraPreviewImage" Source="{Binding PreviewImage}" Stretch="Uniform"
                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                          Visibility="{Binding IsCameraActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                           Visibility="{Binding IsCameraActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                     <!-- Captured image overlay -->
-                    <Border Background="{DynamicResource CardBackground}" Opacity="0.95" Padding="10" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="12" CornerRadius="8"
-                           Visibility="{Binding HasCapturedImage, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Background="{DynamicResource CardBackground}" Opacity="0.95" Padding="8" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="10" CornerRadius="8"
+                            Visibility="{Binding HasCapturedImage, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Camera.CapturedImage}" Style="{DynamicResource SmallText}" Margin="0,0,0,12"/>
+                            <TextBlock Text="{DynamicResource Camera.CapturedImage}" Style="{DynamicResource SmallText}" Margin="0,0,0,6"/>
                             <Image Source="{Binding CapturedImage}" Width="100" Height="75" Stretch="Uniform"/>
                         </StackPanel>
                     </Border>
 
                     <!-- Status overlay -->
-                    <Border Background="{DynamicResource OverlayDark}" Padding="10,5" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12" CornerRadius="6"
-                           Visibility="{Binding IsCameraActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Background="{DynamicResource OverlayDark}" Padding="10,5" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10" CornerRadius="6"
+                            Visibility="{Binding IsCameraActive, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Error}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="{DynamicResource Camera.Live}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource ErrorOnSubtle}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding CameraResolution}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Camera.Live}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Foreground="{DynamicResource ErrorOnSubtle}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding CameraResolution}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </Grid>
             </Border>
 
             <!-- Controls Panel -->
-            <StackPanel Grid.Column="1">
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Grid.Row" Value="1"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Width" Value="330"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+
                 <!-- Camera Info -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,14">
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Camera.Info}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
-
+                        <TextBlock Text="{DynamicResource Camera.Info}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
                         <TextBlock Text="{DynamicResource Camera.Name}" Style="{DynamicResource SmallText}"/>
-                        <TextBlock Text="{Binding CameraName}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold" Margin="0,2,0,8" TextTrimming="CharacterEllipsis"/>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="{DynamicResource Camera.CameraResolution}" Style="{DynamicResource SmallText}"/>
-                                <TextBlock Text="{Binding CameraResolution}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold" Margin="0,2,0,0"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" Background="{DynamicResource AccentSubtle}" CornerRadius="4" Padding="8,4" VerticalAlignment="Center"
-                                   Visibility="{Binding ResolutionLabel, Converter={StaticResource StringToVisibilityConverter}}">
-                                <TextBlock Text="{Binding ResolutionLabel}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/>
-                            </Border>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="{DynamicResource Camera.FPS}" Style="{DynamicResource SmallText}"/>
-                                <TextBlock Text="{Binding CameraFps}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold" Margin="0,2,0,0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="{DynamicResource Camera.Connection}" Style="{DynamicResource SmallText}"/>
-                                <TextBlock Text="{Binding CameraInterface}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <TextBlock Text="{DynamicResource Camera.Status}" Style="{DynamicResource SmallText}"/>
-                        <TextBlock Text="{Binding ObstructionStatus}" Foreground="{Binding ObstructionStatusColor, Converter={StaticResource ResourceKeyToBrush}}" FontWeight="SemiBold" Margin="0,2,0,0" FontSize="{DynamicResource BodyFontSize}"/>
+                        <TextBlock Text="{Binding CameraName}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold" Margin="0,2,0,4" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Style="{DynamicResource SmallText}"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Camera Selection -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,14"
-                       Visibility="{Binding HasMultipleCameras, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,10"
+                        Visibility="{Binding HasMultipleCameras, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Camera.SelectCamera}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
+                        <TextBlock Text="{DynamicResource Camera.SelectCamera}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,8"/>
                         <ComboBox ItemsSource="{Binding AvailableCameras}" SelectedItem="{Binding SelectedCamera}" DisplayMemberPath="DeviceName" HorizontalAlignment="Stretch"
                                   AutomationProperties.Name="{DynamicResource Camera.SelectCamera}"
                                   AutomationProperties.AutomationId="CameraSelectComboBox"/>
@@ -161,10 +203,10 @@
                 </Border>
 
                 <!-- Test Result -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,14"
-                       Visibility="{Binding ShowTestResult, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,10"
+                        Visibility="{Binding ShowTestResult, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Camera.TestResult}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
+                        <TextBlock Text="{DynamicResource Camera.TestResult}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,8"/>
 
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -207,7 +249,18 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Camera.Brightness}" Style="{DynamicResource SmallText}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Brightness, StringFormat={}{0:P0}}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CardDescription}">
+                                        <Setter Property="Text" Value="{Binding Brightness, StringFormat={}{0:P0}}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Brightness, Converter={StaticResource GreaterThanConverter}, ConverterParameter=1}" Value="True">
+                                                <Setter Property="Text" Value="{Binding Brightness, StringFormat={}{0:F0} / 255}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </Grid>
 
                         <Grid Margin="0,6,0,0">
@@ -224,14 +277,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Status Message -->
-                <Border Background="{DynamicResource Surface}" Padding="12" CornerRadius="8">
-                    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Style="{DynamicResource SmallText}"/>
-                </Border>
-
-                <Button AutomationProperties.Name="{DynamicResource Btn.Refresh}" AutomationProperties.AutomationId="CameraRefreshButton" Content="{DynamicResource Btn.Refresh}" Command="{Binding RefreshCamerasCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch" Margin="0,14,0,0"/>
-
-
+                <Button AutomationProperties.Name="{DynamicResource Btn.Refresh}" AutomationProperties.AutomationId="CameraRefreshButton" Content="{DynamicResource Btn.Refresh}" Command="{Binding RefreshCamerasCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Stretch"/>
             </StackPanel>
         </Grid>
     </Grid>

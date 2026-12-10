@@ -17,7 +17,7 @@
         <views:WorkflowNavigationBar Grid.Row="0" TestId="temperature"/>
 
         <!-- Header -->
-        <Grid Grid.Row="1" Margin="0,0,0,28">
+        <Grid Grid.Row="1" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -50,10 +50,10 @@
         </Grid>
 
         <!-- Status -->
-        <Border Grid.Row="2" Style="{DynamicResource Card}" Margin="0,0,0,14">
+        <Border Grid.Row="2" Style="{DynamicResource Card}" Padding="12,8" Margin="0,0,0,10">
             <StackPanel>
                 <!-- VM Warning -->
-                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                <Border Background="{DynamicResource WarningSubtle}" CornerRadius="8" Padding="10" Margin="0,0,0,8" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
                         Visibility="{Binding IsVirtualMachine, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -65,146 +65,78 @@
                     </Grid>
                 </Border>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{DynamicResource Temperature.Status}" Style="{DynamicResource CardDescription}"/>
-                    <TextBlock Text="{Binding MonitoringStatus}" Style="{DynamicResource CardTitle}" Margin="6,0,0,0"/>
+                    <TextBlock Text="{DynamicResource Temperature.Status}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding MonitoringStatus}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-            <!-- Row 1: Stats Cards (3 columns) -->
-            <Grid Margin="0,0,0,14">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- CPU Usage - Ring Gauge -->
-                <Border Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,7,0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Ring Gauge -->
-                        <Grid Width="80" Height="80" Margin="0,0,14,0">
-                            <!-- Background circle -->
-                            <Ellipse Width="74" Height="74" StrokeThickness="6"
-                                     Stroke="{DynamicResource Surface}" Fill="Transparent"/>
-                            <!-- Arc fill -->
-                            <Path StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Data="{Binding CpuUsage, Converter={StaticResource PercentToArcConverter}, ConverterParameter=34;40}">
-                                <Path.Stroke>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="{DynamicResource InfoColor}" Offset="0"/>
-                                        <GradientStop Color="{DynamicResource InfoLightColor}" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Path.Stroke>
-                            </Path>
-                            <!-- Center text -->
-                            <TextBlock Text="{Binding CpuUsage, StringFormat={}{0:F0}%}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" FontSize="{DynamicResource IconFontSizeLarge}"/>
-                        </Grid>
-
-                        <!-- Info -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Temperature.CpuUsage}" Style="{DynamicResource CardLabel}" Margin="0,0,0,6"/>
-                            <TextBlock Text="{Binding CpuName}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource TextSecondary}"/>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- RAM Usage - Ring Gauge -->
-                <Border Grid.Column="1" Style="{DynamicResource Card}" Margin="7,0,7,0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Ring Gauge -->
-                        <Grid Width="80" Height="80" Margin="0,0,14,0">
-                            <!-- Background circle -->
-                            <Ellipse Width="74" Height="74" StrokeThickness="6"
-                                     Stroke="{DynamicResource Surface}" Fill="Transparent"/>
-                            <!-- Arc fill -->
-                            <Path StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Data="{Binding RamUsage, Converter={StaticResource PercentToArcConverter}, ConverterParameter=34;40}">
-                                <Path.Stroke>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="{DynamicResource IconPurpleBg}" Offset="0"/>
-                                        <GradientStop Color="{DynamicResource AccentDarkColor}" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Path.Stroke>
-                            </Path>
-                            <!-- Center text -->
-                            <TextBlock Text="{Binding RamUsage, StringFormat={}{0:F0}%}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" FontSize="{DynamicResource IconFontSizeLarge}"/>
-                        </Grid>
-
-                        <!-- Info -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Temperature.RamUsage}" Style="{DynamicResource CardLabel}" Margin="0,0,0,6"/>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}">
-                                <Run Text="{Binding RamUsed, StringFormat={}{0:F1}, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding RamTotal, StringFormat={}{0:F1}, Mode=OneWay}"/><Run Text=" GB"/>
-                            </TextBlock>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- Max Temps -->
-                <Border Grid.Column="2" Style="{DynamicResource Card}" Margin="7,0,0,0">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Temperature.Stats}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition/><RowDefinition/><RowDefinition/>
-                            </Grid.RowDefinitions>
-
-                            <TextBlock Grid.Row="0" Text="{DynamicResource Temperature.MaxCPU}" Style="{DynamicResource SmallText}"/>
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding MaxCpuTempDisplay}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasValidMaxCpuTemp}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-
-                            <TextBlock Grid.Row="1" Text="{DynamicResource Temperature.MaxGPU}" Style="{DynamicResource SmallText}" Margin="0,4,0,0"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MaxGpuTempDisplay}" FontWeight="Bold" Margin="0,4,0,0" FontSize="{DynamicResource BodyFontSize}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasValidMaxGpuTemp}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-
-                            <TextBlock Grid.Row="2" Text="{DynamicResource Temperature.Duration}" Style="{DynamicResource SmallText}" Margin="0,4,0,0"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MonitoringDuration}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" FontSize="{DynamicResource BodyFontSize}"/>
-                        </Grid>
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="{DynamicResource PageContentMaxWidth}" HorizontalAlignment="Stretch">
+            <!-- Row 1: Compact KpiCards (4 columns, 32px Bold CPU/GPU temps & CPU/RAM %) -->
+            <UniformGrid Columns="4" Margin="0,0,0,10">
+                <!-- Max CPU Temp -->
+                <Border Style="{DynamicResource KpiCard}" Margin="0,0,4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Temperature.MaxCPU}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding MaxCpuTempDisplay}" FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Margin="0,2,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasValidMaxCpuTemp}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis">
+                            <Run Text="CPU: "/><Run Text="{Binding CpuUsage, StringFormat={}{0:F0}%, Mode=OneWay}"/>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
-            </Grid>
+
+                <!-- Max GPU Temp -->
+                <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Temperature.MaxGPU}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding MaxGpuTempDisplay}" FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Margin="0,2,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasValidMaxGpuTemp}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding MonitoringDuration}" Style="{DynamicResource KpiLabelText}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- CPU Usage -->
+                <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Temperature.CpuUsage}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding CpuUsage, StringFormat={}{0:F0}%}" Style="{DynamicResource KpiHeroValue}" Foreground="{DynamicResource InfoLight}" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding CpuName}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding CpuName}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- RAM Usage -->
+                <Border Style="{DynamicResource KpiCard}" Margin="4,0,0,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Temperature.RamUsage}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding RamUsage, StringFormat={}{0:F0}%}" Style="{DynamicResource KpiHeroValue}" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0"/>
+                        <TextBlock Style="{DynamicResource KpiLabelText}">
+                            <Run Text="{Binding RamUsed, StringFormat={}{0:F1}, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding RamTotal, StringFormat={}{0:F1}, Mode=OneWay}"/><Run Text=" GB"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
 
             <!-- Row 2: Temperature Readings -->
             <Border Style="{DynamicResource Card}" Margin="0,0,0,14">
@@ -237,7 +169,7 @@
                     <ItemsControl ItemsSource="{Binding Readings}" Visibility="{Binding Readings.Count, Converter={StaticResource CountToVisibilityConverter}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Padding="16" Margin="0,0,0,10" CornerRadius="10">
+                                <Border Padding="12,10" Margin="0,0,0,8" CornerRadius="10">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -337,8 +269,8 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </Grid>
-                                            <!-- Temperature Bar - rounded corners on both track and indicator -->
-                                            <Border Height="10" Background="{DynamicResource CardBackground}" CornerRadius="5" ClipToBounds="True">
+                                            <!-- Temperature Bar - proportional capped width -->
+                                            <Border Height="10" MaxWidth="520" HorizontalAlignment="Stretch" Background="{DynamicResource CardBackground}" CornerRadius="5" ClipToBounds="True">
                                                 <ProgressBar Value="{Binding Value}" Maximum="100" Height="10"
                                                              Background="Transparent" BorderThickness="0">
                                                     <ProgressBar.Template>
@@ -398,8 +330,8 @@
                                         </StackPanel>
 
                                         <!-- Temperature Badge -->
-                                        <Border Grid.Column="2" CornerRadius="10" Padding="14,8" Margin="16,0,0,0" VerticalAlignment="Center"
-                                                MinWidth="70">
+                                        <Border Grid.Column="2" CornerRadius="10" Padding="14,6" Margin="16,0,0,0" VerticalAlignment="Center"
+                                                MinWidth="84">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="{DynamicResource SuccessSubtle}"/>
@@ -425,7 +357,7 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBlock FontWeight="Bold" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}">
+                                            <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI, Arial" FontWeight="Bold" HorizontalAlignment="Center" FontSize="{DynamicResource KpiValueFontSize}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Foreground" Value="{DynamicResource Success}"/>

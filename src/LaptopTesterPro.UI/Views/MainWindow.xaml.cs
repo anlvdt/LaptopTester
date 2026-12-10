@@ -29,6 +29,8 @@ public partial class MainWindow : Window
             _mainVm = App.Services.GetRequiredService<MainViewModel>();
             DataContext = _mainVm;
             _settingsService = App.Services.GetService<ISettingsService>();
+            if (_settingsService != null)
+                _settingsService.SettingsChanged += SettingsService_SettingsChanged;
             _quickTestNavigation = App.Services.GetService<IQuickTestNavigationService>();
             _localization = App.Services.GetService<ILocalizationService>();
             Title = $"LaptopTester v{Services.UpdateService.CurrentVersion}";
@@ -46,6 +48,11 @@ public partial class MainWindow : Window
                 ApplyResponsiveLayout(ActualWidth, ActualHeight);
                 UpdateMaximizeGlyph();
                 UpdateMaximizeChrome();
+            };
+            Closed += (_, _) =>
+            {
+                if (_settingsService != null)
+                    _settingsService.SettingsChanged -= SettingsService_SettingsChanged;
             };
 
             // Fade content on every navigation (UX-04) — Loaded-only animation never re-fired
@@ -119,6 +126,12 @@ public partial class MainWindow : Window
         MainContentHost.BeginAnimation(UIElement.OpacityProperty, anim);
     }
 
+    private void SettingsService_SettingsChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+            Dispatcher.BeginInvoke(() => ApplyResponsiveLayout(ActualWidth, ActualHeight));
+    }
+
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         ApplyResponsiveLayout(e.NewSize.Width, e.NewSize.Height);
@@ -127,10 +140,22 @@ public partial class MainWindow : Window
 
     private void ApplyResponsiveLayout(double width, double height)
     {
+        var autoFit = _settingsService?.Settings.AutoFitWindow ?? true;
+        var autoScale = UiLayoutDensity.ResolveAutoFitScale(width, height, autoFit);
+        if (WorkspaceScaleTransform != null)
+        {
+            WorkspaceScaleTransform.ScaleX = autoScale;
+            WorkspaceScaleTransform.ScaleY = autoScale;
+        }
+        _mainVm?.SetAutoFitScale(autoScale);
+
+        if (MainContentHost != null)
+            MainContentHost.MaxWidth = autoFit ? double.PositiveInfinity : 1140.0;
+
         // Use icon-only navigation first, then remove the brand block on very
         // narrow effective viewports such as 720p at 150–175% Windows scaling.
         _mainVm?.SetViewportMode(
-            compact: width > 0 && width < 1060,
+            compact: width > 0 && width < 1050,
             narrow: width > 0 && (width < 900 || height < 520));
 
         // Spacing / type scale for 720p shops and high-res / low-DPI-scaling monitors
@@ -149,7 +174,7 @@ public partial class MainWindow : Window
         UiLayoutDensity.Apply(width, height, dpiScale);
     }
 
-    /// <summary>Ensure default Height/Width never exceed the working area (taskbar-safe).</summary>
+    /// <summary>Fit default Normal window to min(1360, 88% WorkArea) x min(840, 88% WorkArea), centered.</summary>
     private void ClampToWorkArea()
     {
         try
@@ -157,13 +182,15 @@ public partial class MainWindow : Window
             var work = SystemParameters.WorkArea;
             if (work.Width <= 0 || work.Height <= 0) return;
 
-            // Leave a little margin when not maximized so borders stay on-screen
+            var targetW = Math.Max(MinWidth, Math.Min(1360.0, work.Width * 0.88));
+            var targetH = Math.Max(MinHeight, Math.Min(840.0, work.Height * 0.88));
             var maxW = Math.Max(MinWidth, work.Width - 16);
             var maxH = Math.Max(MinHeight, work.Height - 16);
-            if (Width > maxW) Width = maxW;
-            if (Height > maxH) Height = maxH;
-            if (Left + Width > work.Right) Left = Math.Max(work.Left, work.Right - Width);
-            if (Top + Height > work.Bottom) Top = Math.Max(work.Top, work.Bottom - Height);
+
+            Width = Math.Min(targetW, maxW);
+            Height = Math.Min(targetH, maxH);
+            Left = work.Left + Math.Max(0, (work.Width - Width) / 2.0);
+            Top = work.Top + Math.Max(0, (work.Height - Height) / 2.0);
         }
         catch
         {
@@ -213,7 +240,7 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.F2:
-                mainVm.NavigateToCommand.Execute("WorkflowSelection");
+                mainVm.NavigateToCommand.Execute("GuidedCheck");
                 e.Handled = true;
                 break;
             case Key.F3:
@@ -221,7 +248,7 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.F4:
-                mainVm.NavigateToCommand.Execute("DeviceHub");
+                mainVm.NavigateToCommand.Execute("HardwareHub");
                 e.Handled = true;
                 break;
             case Key.F5:
@@ -264,6 +291,12 @@ public partial class MainWindow : Window
     {
         _mainVm?.CloseCommandPaletteCommand.Execute(null);
         e.Handled = true;
+    }
+
+    private void OpenCommandPaletteButton_Click(object sender, RoutedEventArgs e)
+    {
+        _mainVm?.OpenCommandPaletteCommand.Execute(null);
+        FocusCommandPaletteSearch();
     }
 
     private void CommandPaletteSearch_PreviewKeyDown(object sender, KeyEventArgs e)

@@ -23,51 +23,53 @@
                        Margin="0,4,0,0"/>
         </StackPanel>
 
-        <!-- Hardware Info -->
-        <Border Grid.Row="1" Style="{DynamicResource Card}" Margin="0,0,0,8">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <!-- Hardware Info (4 compact KPI tiles + Evaluate CTA, wraps cleanly on narrow windows) -->
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                    <TextBlock Text="CPU" Style="{DynamicResource CardLabel}"/>
-                    <TextBlock Text="{Binding CpuName}" ToolTip="{Binding CpuName}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}">
-                        <Run Text="{DynamicResource Game.Score}"/><Run Text=" "/><Run Text="{Binding CpuScore, StringFormat=N0}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
-                    </TextBlock>
-                </StackPanel>
+            <UniformGrid Columns="4" Margin="0,0,8,0">
+                <Border Style="{DynamicResource KpiCard}" Margin="0,0,4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="CPU" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding CpuScore, StringFormat=N0}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}"/>
+                        <TextBlock Text="{Binding CpuName}" ToolTip="{Binding CpuName}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
 
-                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                    <TextBlock Text="GPU" Style="{DynamicResource CardLabel}"/>
-                    <TextBlock Text="{Binding GpuName}" ToolTip="{Binding GpuName}" Style="{DynamicResource CardTitle}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}">
-                        <Run Text="{DynamicResource Game.Score}"/><Run Text=" "/><Run Text="{Binding GpuScore, StringFormat=N0}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}"/>
-                    </TextBlock>
-                </StackPanel>
+                <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="GPU" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding GpuScore, StringFormat=N0}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Warning}"/>
+                        <TextBlock Text="{Binding GpuName}" ToolTip="{Binding GpuName}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
 
-                <StackPanel Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource Game.RAM}" Style="{DynamicResource CardLabel}"/>
-                    <TextBlock Style="{DynamicResource CardTitle}">
-                        <Run Text="{Binding RamGB}"/><Run Text=" GB"/>
-                    </TextBlock>
-                </StackPanel>
+                <Border Style="{DynamicResource KpiCard}" Margin="4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Game.RAM}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Style="{DynamicResource KpiValueText}">
+                            <Run Text="{Binding RamGB}"/><Run Text=" GB" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
 
-                <StackPanel Grid.Column="3" Margin="0,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource Game.Storage}" Style="{DynamicResource CardLabel}"/>
-                    <TextBlock Style="{DynamicResource CardTitle}">
-                        <Run Text="{Binding StorageGB}"/><Run Text=" GB"/>
-                    </TextBlock>
-                </StackPanel>
+                <Border Style="{DynamicResource KpiCard}" Margin="4,0,0,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Game.Storage}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Style="{DynamicResource KpiValueText}">
+                            <Run Text="{Binding StorageGB}"/><Run Text=" GB" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
 
-                <Button AutomationProperties.Name="{DynamicResource Game.Evaluate}" AutomationProperties.AutomationId="GameEvaluateButton" Grid.Column="4" Content="{DynamicResource Game.Evaluate}" Command="{Binding EvaluateGamesCommand}"
-                        Style="{DynamicResource PrimaryButton}" VerticalAlignment="Center" Padding="18,8"/>
-            </Grid>
-        </Border>
+            <Button AutomationProperties.Name="{DynamicResource Game.Evaluate}" AutomationProperties.AutomationId="GameEvaluateButton"
+                    Grid.Column="1" Content="{DynamicResource Game.Evaluate}" Command="{Binding EvaluateGamesCommand}"
+                    Style="{DynamicResource PrimaryButton}" VerticalAlignment="Center" Padding="18,10"/>
+        </Grid>
 
         <!-- Summary & Filter -->
         <Grid Grid.Row="2" Margin="0,0,0,8">
@@ -84,7 +86,7 @@
             </Border>
 
             <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" Style="{DynamicResource SmallText}"
-                       VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource TextMuted}"/>
+                       VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
 
             <ComboBox Grid.Column="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
                       Width="150" VerticalAlignment="Center"
@@ -138,23 +140,9 @@
                                                        FontSize="{DynamicResource BodyFontSize}"
                                                        Foreground="{DynamicResource TextPrimary}"
                                                        TextWrapping="Wrap"/>
-                                            <Grid Margin="0,2,0,0">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding Category}"
-                                                           FontSize="{DynamicResource BodyFontSize}"
-                                                           Foreground="{DynamicResource TextMuted}"/>
-                                                <TextBlock Grid.Column="1" Text=" • "
-                                                           FontSize="{DynamicResource BodyFontSize}"
-                                                           Foreground="{DynamicResource TextMuted}"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding Notes}"
-                                                           FontSize="{DynamicResource BodyFontSize}"
-                                                           Foreground="{DynamicResource TextMuted}"
-                                                           TextWrapping="Wrap"/>
-                                            </Grid>
+                                            <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap">
+                                                <Run Text="{Binding Category, Mode=OneWay}"/><Run Text=" • "/><Run Text="{Binding Notes, Mode=OneWay}"/>
+                                            </TextBlock>
                                         </StackPanel>
 
                                         <!-- Component Status -->

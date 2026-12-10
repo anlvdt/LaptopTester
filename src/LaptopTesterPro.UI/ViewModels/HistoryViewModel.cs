@@ -36,6 +36,15 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isCompareMode;
 
+    /// <summary>Empty-state CTA: jump to unified Guided Check wizard.</summary>
+    [RelayCommand]
+    private void StartGuidedCheck()
+    {
+        var mainWindow = Application.Current?.MainWindow;
+        if (mainWindow?.DataContext is MainViewModel mainVm)
+            mainVm.NavigateToCommand.Execute(NavigationPages.GuidedCheck);
+    }
+
     /// <summary>Empty-state CTA: jump to Shop Checkout wizard (UX-03).</summary>
     [RelayCommand]
     private void StartShopCheckout()

@@ -92,23 +92,12 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="{DynamicResource Settings.UiMode}" Style="{DynamicResource CardTitle}"/>
-                                <TextBlock Text="{DynamicResource Settings.UiModeDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource Settings.AutoFitWindow}" Style="{DynamicResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Settings.AutoFitWindowDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Content="{DynamicResource Settings.UiModeSimple}"
-                                        Tag="{Binding IsSimpleMode, Mode=OneWay}"
-                                        Command="{Binding SetUiModeCommand}" CommandParameter="Simple"
-                                        Style="{DynamicResource TabNavButton}" Margin="0,0,4,0"
-                                        AutomationProperties.Name="{DynamicResource Settings.UiModeSimple}"
-                                        AutomationProperties.AutomationId="SettingsModeSimpleRadio"/>
-                                <Button Content="{DynamicResource Settings.UiModePro}"
-                                        Tag="{Binding IsProMode, Mode=OneWay}"
-                                        Command="{Binding SetUiModeCommand}" CommandParameter="Pro"
-                                        Style="{DynamicResource TabNavButton}"
-                                        AutomationProperties.Name="{DynamicResource Settings.UiModePro}"
-                                        AutomationProperties.AutomationId="SettingsModeProRadio"/>
-                            </StackPanel>
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding AutoFitWindow}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{DynamicResource Settings.AutoFitWindow}"
+                                          AutomationProperties.AutomationId="SettingsAutoFitToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <Grid>
@@ -147,7 +136,7 @@
                             <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F6" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutSettings}"/></TextBlock>
                             <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F3" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutHardware}"/></TextBlock>
                             <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F7" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutHistory}"/></TextBlock>
-                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="F4" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.ShortcutDevices}"/></TextBlock>
+                            <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="Ctrl+K" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource MainWindow.SearchButton}"/></TextBlock>
                             <TextBlock Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextSecondary}"><Run Text="Esc" FontWeight="Bold" Foreground="{DynamicResource AccentLight}"/> <Run Text="{DynamicResource Settings.Back}"/></TextBlock>
                         </UniformGrid>
                     </StackPanel>
@@ -360,6 +349,15 @@
                                 <Run Text="{DynamicResource Settings.By}" Foreground="{DynamicResource TextMuted}"/><Run Text=" "/><Run Text="{x:Static core:OfficialSources.AuthorName}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                             </TextBlock>
                             <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Command="{Binding StarOnGitHubCommand}" Style="{DynamicResource PrimaryButton}"
+                                        Padding="10,4" Margin="0,0,6,4" MinHeight="30"
+                                        AutomationProperties.Name="{Binding StarButtonText}"
+                                        AutomationProperties.AutomationId="SettingsStarGitHubButton">
+                                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                                        <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding StarButtonText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                                 <Button Click="OpenGitHub" Style="{DynamicResource SecondaryButton}"
                                         Padding="10,4" Margin="0,0,6,4" MinHeight="30"
                                         ToolTip="{x:Static core:OfficialSources.GitHubDisplay}"
@@ -382,6 +380,9 @@
                                     <TextBlock Text="{DynamicResource Attribution.Releases}" FontSize="{DynamicResource SmallFontSize}" IsHitTestVisible="False"/>
                                 </Button>
                             </WrapPanel>
+                            <TextBlock Text="{Binding StarStatusText}" Style="{DynamicResource SmallText}"
+                                       Foreground="{DynamicResource Success}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding StarStatusText, Converter={StaticResource StringToVisibilityConverter}}"/>
                             <TextBlock Text="{DynamicResource Settings.OpenSourceLicense}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondary}" Style="{DynamicResource SmallText}" Margin="0,6,0,0" LineHeight="16"/>
                             <Button Content="{DynamicResource Settings.CheckForUpdate}"
@@ -435,6 +436,16 @@
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding LastTestDisplay}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                         </Grid>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"
+                                Visibility="{Binding HasCommunityStats, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <Grid Margin="0,0,0,8" Visibility="{Binding HasCommunityStats, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{DynamicResource Settings.CommunityStats}" Style="{DynamicResource CardTitle}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding CommunityStatsDisplay}" Style="{DynamicResource SmallText}" FontWeight="SemiBold" Foreground="{DynamicResource Success}" VerticalAlignment="Center"/>
+                        </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
@@ -448,20 +459,6 @@
                             <ToggleButton Grid.Column="1" IsChecked="{Binding MaskSensitiveData}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
                                           AutomationProperties.Name="{DynamicResource Settings.MaskSensitiveData}"
                                           AutomationProperties.AutomationId="SettingsMaskSensitiveToggle"/>
-                        </Grid>
-                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="{DynamicResource Settings.ShowPageUsageHints}" Style="{DynamicResource CardTitle}"/>
-                                <TextBlock Text="{DynamicResource Settings.ShowPageUsageHintsDesc}" Style="{DynamicResource SmallText}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <ToggleButton Grid.Column="1" IsChecked="{Binding ShowPageUsageHints}" Style="{DynamicResource ToggleSwitch}" VerticalAlignment="Center"
-                                          AutomationProperties.Name="{DynamicResource Settings.ShowPageUsageHints}"
-                                          AutomationProperties.AutomationId="SettingsPageHintsToggle"/>
                         </Grid>
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
                         <Grid Margin="0,0,0,8">

@@ -402,10 +402,12 @@ public class ShopCheckoutServiceTests
     }
 
     [Fact]
-    public void CriticalBatteryAndHardware_EnforceCriticalVerdictAndNumericCeiling()
+    public void CriticalHardware_EnforceCriticalVerdictAndNumericCeiling_WhileBatteryIsWarning()
     {
         var badBattery = new BatteryInfo(50000, 20000, 50, 800, 40.0, "Weak");
-        ShopCheckoutService.GetVerdictBand(90, battery: badBattery).Should().Be("Critical");
+        ShopCheckoutService.HasCriticalFailure(MakeHardware(), null, badBattery, null).Should().BeFalse();
+        ShopCheckoutService.HasFixableMajorWarning(badBattery, null).Should().BeTrue();
+        ShopCheckoutService.GetVerdictBand(74, battery: badBattery).Should().Be("Fair");
         VerdictBands.ApplyCriticalFloorCap(90, hasCriticalFailure: true).Should().BeLessThanOrEqualTo(39);
 
         var brokenHw = MakeHardware() with { Ram = new RamInfo(0, 0, "Unknown", 0) };

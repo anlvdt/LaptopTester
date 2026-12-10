@@ -81,6 +81,19 @@ public class AppSettings
     /// Can be disabled anytime in Settings.
     /// </summary>
     public bool EnableAnonymousUsageMetrics { get; set; } = true;
+
+    /// <summary>
+    /// When true, proportionally scales window content so controls fit cleanly across screen/window sizes.
+    /// </summary>
+    public bool AutoFitWindow { get; set; } = true;
+
+    /// <summary>Records whether the user triggered the 1-click GitHub star action.</summary>
+    public bool HasStarredRepo { get; set; } = false;
+
+    /// <summary>Cached aggregate community test counts from Firebase metrics endpoint.</summary>
+    public long CachedCommunityUsers { get; set; } = 0;
+    public long CachedCommunityMachines { get; set; } = 0;
+    public long CachedCommunityTests { get; set; } = 0;
     
     public AppSettings CreateDiskCopy(string protectedToken)
     {

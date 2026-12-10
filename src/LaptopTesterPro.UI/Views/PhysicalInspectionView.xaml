@@ -137,60 +137,128 @@
             </StackPanel>
         </Grid>
 
-        <!-- Status Bar -->
-        <Border Grid.Row="2" Style="{DynamicResource Card}" Margin="0,0,0,12">
-            <StackPanel>
-                <TextBlock Text="{Binding OverallStatus}" Style="{DynamicResource CardTitle}" Foreground="{Binding StatusColor, Converter={StaticResource ResourceKeyToBrush}}"/>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBlock Text="{DynamicResource Physical.Passed}" Style="{DynamicResource SmallText}"/>
-                    <TextBlock Text="{Binding PassedCount}" Foreground="{DynamicResource Success}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}"/>
-                    <TextBlock Text=" / " Style="{DynamicResource SmallText}"/>
-                    <TextBlock Text="{Binding TotalItems}" Style="{DynamicResource SmallText}"/>
-                    <TextBlock Text="{DynamicResource Physical.Failed}" Style="{DynamicResource SmallText}" Margin="14,0,0,0"/>
-                    <TextBlock Text="{Binding FailedCount}" Foreground="{DynamicResource Error}" FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}"/>
-                </StackPanel>
-            </StackPanel>
-        </Border>
+        <!-- Key Physical Inspection KPI Strip -->
+        <UniformGrid Grid.Row="2" Margin="-4,0,-4,8">
+            <UniformGrid.Style>
+                <Style TargetType="UniformGrid">
+                    <Setter Property="Columns" Value="3"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=720}" Value="False">
+                            <Setter Property="Columns" Value="1"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </UniformGrid.Style>
 
-        <!-- Main Content - 2 Columns -->
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Physical.PassedLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
+                        <Run Text="{Binding PassedCount, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding TotalItems, Mode=OneWay}"/>
+                    </TextBlock>
+                    <TextBlock Text="{Binding OverallStatus}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{Binding StatusColor, Converter={StaticResource ResourceKeyToBrush}}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Physical.FailedLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding FailedCount, Mode=OneWay}" Margin="0,2,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource KpiValueText}">
+                                <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FailedCount, Converter={StaticResource GreaterThanConverter}, ConverterParameter=0}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource KpiCard}" Margin="4">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Physical.TotalLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding TotalItems, Mode=OneWay}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Main Content - Auto-Reflow 2 Columns -> 1 Column (< 980px) -->
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
                 <!-- LEFT COLUMN -->
-                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Grid.Row" Value="0"/>
+                            <Setter Property="Grid.Column" Value="0"/>
+                            <Setter Property="Grid.ColumnSpan" Value="2"/>
+                            <Setter Property="Margin" Value="0"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                    <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                    <Setter Property="Margin" Value="0,0,6,0"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
                     <!-- Case & Hinge Section -->
-                    <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Physical.CaseHinge}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,12"/>
+                            <TextBlock Text="{DynamicResource Physical.CaseHinge}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,10"/>
                             <ItemsControl ItemsSource="{Binding CaseItems}" ItemTemplate="{StaticResource InspectionItemTemplate}"/>
                         </StackPanel>
                     </Border>
 
                     <!-- Ports Section -->
-                    <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Physical.Ports}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,12"/>
+                            <TextBlock Text="{DynamicResource Physical.Ports}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,10"/>
                             <ItemsControl ItemsSource="{Binding PortItems}" ItemTemplate="{StaticResource InspectionItemTemplate}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
                 <!-- RIGHT COLUMN -->
-                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Grid.Row" Value="1"/>
+                            <Setter Property="Grid.Column" Value="0"/>
+                            <Setter Property="Grid.ColumnSpan" Value="2"/>
+                            <Setter Property="Margin" Value="0"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                    <Setter Property="Grid.Row" Value="0"/>
+                                    <Setter Property="Grid.Column" Value="1"/>
+                                    <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                    <Setter Property="Margin" Value="6,0,0,0"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
                     <!-- Screws & Warranty Section -->
-                    <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+                    <Border Style="{DynamicResource Card}" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Physical.ScrewsWarranty}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,12"/>
+                            <TextBlock Text="{DynamicResource Physical.ScrewsWarranty}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,10"/>
                             <ItemsControl ItemsSource="{Binding ScrewItems}" ItemTemplate="{StaticResource InspectionItemTemplate}"/>
                         </StackPanel>
                     </Border>
 
                     <!-- ThinkPad Special Warning -->
-                    <Border Background="{DynamicResource InfoSubtle}" Padding="12" Margin="0,0,0,12" CornerRadius="8" BorderBrush="{DynamicResource AccentLight}" BorderThickness="1"
+                    <Border Background="{DynamicResource InfoSubtle}" Padding="12" Margin="0,0,0,10" CornerRadius="8" BorderBrush="{DynamicResource AccentLight}" BorderThickness="1"
                             Visibility="{Binding IsThinkPad, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource Physical.ThinkPadTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" Margin="0,0,0,8"/>
@@ -203,10 +271,10 @@
                     </Border>
 
                     <!-- Notes -->
-                    <Border Background="{DynamicResource Surface}" Padding="12" CornerRadius="8" Margin="0,0,0,12">
+                    <Border Background="{DynamicResource Surface}" Padding="12" CornerRadius="8" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Physical.Note}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,12"/>
-                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" LineHeight="16" Text="{DynamicResource Physical.NoteDesc}"/>
+                            <TextBlock Text="{DynamicResource Physical.Note}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Text="{DynamicResource Physical.NoteDesc}"/>
                         </StackPanel>
                     </Border>
 
@@ -218,7 +286,7 @@
                                 <TextBlock Text="{DynamicResource Physical.Suggestion}" Style="{DynamicResource CardLabel}" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}"/>
                             </StackPanel>
 
-                            <TextBlock Text="{Binding Recommendation}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"
+                            <TextBlock Text="{Binding Recommendation}" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,10"
                                        Visibility="{Binding Recommendation, Converter={StaticResource NullToVisibilityConverter}}"/>
 
                             <ItemsControl ItemsSource="{Binding Warnings}">

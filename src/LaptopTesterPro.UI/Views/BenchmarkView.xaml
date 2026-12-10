@@ -68,11 +68,12 @@
                     </Grid>
                 </Border>
 
-                <!-- Benchmarks in 2x2 Grid -->
+                <!-- Benchmarks Grid (compact symmetric CPU + GPU cards, Memory card, Comparison bar) -->
                 <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" MinHeight="180"/>
-                    <RowDefinition Height="Auto" MinHeight="140"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -80,16 +81,15 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- CPU Benchmark -->
-                <Border Grid.Row="0" Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,5,5">
+                <Border Grid.Row="0" Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,5,8" VerticalAlignment="Top">
                     <Grid Margin="{DynamicResource PageRootMargin}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- Header -->
-                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -99,9 +99,9 @@
                                 <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
                                            Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
                                 <TextBlock Text="CPU" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                <TextBlock Text="{Binding CpuName}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding CpuName}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding CpuName}"/>
                             </StackPanel>
                             <Button AutomationProperties.Name="{DynamicResource Benchmark.RunCpu}" AutomationProperties.AutomationId="BenchmarkRunCpuButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunCpuBenchmarkCommand}"
                                     Style="{DynamicResource SmallButton}" IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBoolConverter}}"/>
@@ -113,61 +113,38 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Background="{DynamicResource Surface}" Padding="10" Margin="0,0,4,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Single}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
+                            <Border Grid.Column="0" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="0,0,4,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Single}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiHeroValue}" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
                                         <Run Text="{Binding SingleCoreScore, Mode=OneWay, StringFormat={}{0:N0}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding SingleCoreRating}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
+                                    <TextBlock Text="{Binding SingleCoreRating}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Background="{DynamicResource Surface}" Padding="10" Margin="4,0,0,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Multi}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
+                            <Border Grid.Column="1" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="4,0,0,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Multi}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiHeroValue}" HorizontalAlignment="Center" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
                                         <Run Text="{Binding MultiCoreScore, Mode=OneWay, StringFormat={}{0:N0}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding MultiCoreRating}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
+                                    <TextBlock Text="{Binding MultiCoreRating}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
-
-                        <!-- Mini Comparison -->
-                        <Border Grid.Row="2" Background="{DynamicResource Surface}" CornerRadius="6" Padding="8" Margin="0,8,0,0">
-                            <ItemsControl ItemsSource="{Binding CpuComparisons}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,2">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" MinWidth="108"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto" MinWidth="46"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
-                                            <ProgressBar Grid.Column="1" Value="{Binding BarWidth}" Maximum="200" Height="6" Margin="4,0" VerticalAlignment="Center"
-                                                         Background="{DynamicResource AppBackground}" Foreground="{Binding Color}"
-                                                         Style="{DynamicResource KiroProgressBar}"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="{DynamicResource SmallFontSize}"
-                                                       HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="{Binding FontWeight}" Foreground="{Binding TextColor}" Margin="6,0,0,0"/>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Border>
                     </Grid>
                 </Border>
 
                 <!-- GPU Benchmark -->
-                <Border Grid.Row="0" Grid.Column="1" Style="{DynamicResource Card}" Margin="5,0,0,5">
+                <Border Grid.Row="0" Grid.Column="1" Style="{DynamicResource Card}" Margin="5,0,0,8" VerticalAlignment="Top">
                     <Grid Margin="{DynamicResource PageRootMargin}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- Header -->
-                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -177,36 +154,56 @@
                                 <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
                                            Foreground="{DynamicResource Warning}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
                                 <TextBlock Text="GPU" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                <TextBlock Text="{Binding GpuName}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding GpuName}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GpuName}"/>
                             </StackPanel>
                             <Button AutomationProperties.Name="{DynamicResource Benchmark.RunGpu}" AutomationProperties.AutomationId="BenchmarkRunGpuButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunGpuBenchmarkCommand}"
                                     Style="{DynamicResource SmallButton}" IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBoolConverter}}"/>
                         </Grid>
 
                         <!-- Scores -->
-                        <Grid Grid.Row="1" VerticalAlignment="Top">
+                        <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Background="{DynamicResource Surface}" Padding="10" Margin="0,0,4,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Score}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource Warning}" Margin="0,2,0,0">
+                            <Border Grid.Column="0" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="0,0,4,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Score}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiHeroValue}" HorizontalAlignment="Center" Foreground="{DynamicResource Warning}" Margin="0,2,0,0">
                                         <Run Text="{Binding GpuScore, Mode=OneWay, StringFormat={}{0:N0}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding GpuRating}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
+                                    <TextBlock FontFamily="Segoe UI Variable Text, Segoe UI, Arial" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{Binding GpuRating}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding GpuRating}" Value="Excellent">
+                                                        <Setter Property="Text" Value="{DynamicResource Benchmark.Rating.Excellent}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding GpuRating}" Value="Good">
+                                                        <Setter Property="Text" Value="{DynamicResource Benchmark.Rating.Good}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding GpuRating}" Value="Average">
+                                                        <Setter Property="Text" Value="{DynamicResource Benchmark.Rating.Average}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding GpuRating}" Value="Poor">
+                                                        <Setter Property="Text" Value="{DynamicResource Benchmark.Rating.Basic}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Background="{DynamicResource Surface}" Padding="10" Margin="4,0,0,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Vram}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0">
+                            <Border Grid.Column="1" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="4,0,0,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Vram}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0">
                                         <Run Text="{Binding GpuVram, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding GpuType}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
+                                    <TextBlock Text="{Binding GpuType}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -214,15 +211,15 @@
                 </Border>
 
                 <!-- Memory Benchmark -->
-                <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Style="{DynamicResource Card}" Margin="0,5,0,0">
+                <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Style="{DynamicResource Card}" Margin="0,0,0,8">
                     <Grid Margin="{DynamicResource PageRootMargin}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- Header -->
-                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -232,9 +229,9 @@
                                 <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
                                            Foreground="{DynamicResource Success}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
                                 <TextBlock Text="{DynamicResource Benchmark.Memory}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                <TextBlock Text="{Binding MemoryInfo}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource BodyFontSize}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding MemoryInfo}" Style="{DynamicResource SmallText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding MemoryInfo}"/>
                             </StackPanel>
                             <Button AutomationProperties.Name="{DynamicResource Benchmark.RunMemory}" AutomationProperties.AutomationId="BenchmarkRunMemoryButton" Grid.Column="2" Content="{DynamicResource Btn.Test}" Command="{Binding RunMemoryBenchmarkCommand}"
                                     Style="{DynamicResource SmallButton}" IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBoolConverter}}"/>
@@ -249,47 +246,73 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0" Background="{DynamicResource Surface}" Padding="8" Margin="0,0,4,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Read}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
+                            <Border Grid.Column="0" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="0,0,4,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Read}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
                                         <Run Text="{Binding MemoryReadSpeed, StringFormat={}{0:N0}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="MB/s" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
+                                    <TextBlock Text="MB/s" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="1" Background="{DynamicResource Surface}" Padding="8" Margin="4,0,4,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Write}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
+                            <Border Grid.Column="1" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="4,0,4,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Write}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLight}" Margin="0,2,0,0">
                                         <Run Text="{Binding MemoryWriteSpeed, StringFormat={}{0:N0}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="MB/s" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
+                                    <TextBlock Text="MB/s" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="2" Background="{DynamicResource Surface}" Padding="8" Margin="4,0,4,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Copy}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource Warning}" Margin="0,2,0,0">
+                            <Border Grid.Column="2" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="4,0,4,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Copy}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Foreground="{DynamicResource Warning}" Margin="0,2,0,0">
                                         <Run Text="{Binding MemoryCopySpeed, StringFormat={}{0:N0}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="MB/s" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
+                                    <TextBlock Text="MB/s" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="3" Background="{DynamicResource Surface}" Padding="8" Margin="4,0,0,0" CornerRadius="6">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Benchmark.Latency}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
-                                    <TextBlock FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0">
+                            <Border Grid.Column="3" Style="{DynamicResource KpiCard}" Background="{DynamicResource Surface}" Margin="4,0,0,0">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Benchmark.Latency}" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Style="{DynamicResource KpiValueText}" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0">
                                         <Run Text="{Binding MemoryLatency, StringFormat={}{0:F1}, FallbackValue='---'}"/>
                                     </TextBlock>
-                                    <TextBlock Text="ns" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" FontSize="{DynamicResource SmallFontSize}"/>
+                                    <TextBlock Text="ns" Style="{DynamicResource KpiLabelText}" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
                     </Grid>
+                </Border>
+
+                <!-- CPU Reference Comparison Bar (compact, below Memory so CPU & GPU stay symmetric) -->
+                <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Style="{DynamicResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Benchmark.ReferenceComparison}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
+                        <ItemsControl ItemsSource="{Binding CpuComparisons}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" MinWidth="120"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="50"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                        <ProgressBar Grid.Column="1" Value="{Binding BarWidth}" Maximum="200" Height="6" Margin="4,0" VerticalAlignment="Center"
+                                                     Background="{DynamicResource Surface}" Foreground="{Binding Color}"
+                                                     Style="{DynamicResource KiroProgressBar}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="{DynamicResource SmallFontSize}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="{Binding FontWeight}" Foreground="{Binding TextColor}" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </Border>
                 </Grid>
 
@@ -354,15 +377,15 @@
             <!-- Right Panel - Progress, Stats & Expert Advice -->
             <StackPanel Grid.Column="1">
                 <!-- Progress -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,8">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Benchmark.Progress}" Style="{DynamicResource CardLabel}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Benchmark.Progress}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
                         <ProgressBar Value="{Binding TestProgress, FallbackValue=0}" Maximum="100" Height="6"
                                      Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}" Margin="0,0,0,6"/>
                         <TextBlock Text="{Binding StatusMessage}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource SmallFontSize}"
                                    TextWrapping="Wrap" TextAlignment="Center"/>
 
-                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="8" Margin="0,8,0,0"
+                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6" Margin="0,6,0,0"
                                 Visibility="{Binding IsTesting, Converter={StaticResource BoolToVisibilityConverter}}">
                             <TextBlock Text="{Binding CurrentPhase}" FontWeight="SemiBold" FontSize="{DynamicResource SmallFontSize}"
                                        Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center"/>
@@ -371,11 +394,11 @@
                 </Border>
 
                 <!-- Real-time Stats -->
-                <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+                <Border Style="{DynamicResource Card}" Margin="0,0,0,8">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Benchmark.RealTimeStats}" Style="{DynamicResource CardLabel}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Benchmark.RealTimeStats}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
 
-                        <Grid Margin="0,0,0,6">
+                        <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -398,7 +421,7 @@
                             </TextBlock>
                         </Grid>
 
-                        <Grid Margin="0,0,0,6">
+                        <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -409,7 +432,7 @@
                             </TextBlock>
                         </Grid>
 
-                        <Grid Margin="0,0,0,6">
+                        <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -437,10 +460,10 @@
                 <Border Style="{DynamicResource Card}"
                         Visibility="{Binding ShowExpertAdvice, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Benchmark.ExpertAdvice}" Style="{DynamicResource CardLabel}" Margin="0,0,0,12"/>
+                        <TextBlock Text="{DynamicResource Benchmark.ExpertAdvice}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,8"/>
 
                         <!-- Overall Rating -->
-                        <Border Background="{Binding OverallRatingBackground}" Padding="10" CornerRadius="6" Margin="0,0,0,8"
+                        <Border Background="{Binding OverallRatingBackground}" Padding="10,8" CornerRadius="6" Margin="0,0,0,8"
                                 Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibilityConverter}}">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="{Binding OverallRating}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold"
@@ -453,8 +476,8 @@
                         </Border>
 
                         <!-- Use Cases -->
-                        <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8">
-                            <TextBlock Text="{DynamicResource Benchmark.SuitableFor}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,6">
+                            <TextBlock Text="{DynamicResource Benchmark.SuitableFor}" Style="{DynamicResource SmallText}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Margin="0,0,0,4"/>
                             <ItemsControl ItemsSource="{Binding SuitableUseCases}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -472,7 +495,7 @@
                         </StackPanel>
 
                         <!-- Warnings -->
-                        <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,0,0,8"
+                        <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,0,0,6"
                                       Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibilityConverter}}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -492,20 +515,24 @@
                         <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="8"
                                 Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibilityConverter}}">
                             <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SmallFontSize}"
-                                               Foreground="{DynamicResource TextMuted}" Margin="0,0,4,0"/>
-                                    <TextBlock Text="{DynamicResource Benchmark.ReferenceComparison}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextMuted}"/>
-                                </StackPanel>
+                                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Benchmark.ReferenceComparison}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                </Grid>
                                 <TextBlock Text="{Binding ReferenceInfo}" FontSize="{DynamicResource SmallFontSize}"
-                                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="16"/>
+                                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="18"/>
                             </StackPanel>
                         </Border>
 
                         <!-- Placeholder when no result -->
                         <TextBlock Text="{DynamicResource Benchmark.RunToSeeAdvice}" Style="{DynamicResource SmallText}"
-                                   HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="{DynamicResource SmallFontSize}"
+                                   HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="{DynamicResource SmallFontSize}" TextWrapping="Wrap" TextAlignment="Center"
                                    Visibility="{Binding HasResult, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                     </StackPanel>
                 </Border>

@@ -603,10 +603,11 @@ public class SmarterTrackingV41Tests
             };
 
             ShopCheckoutService.ScoreBatteryPercent(abnormalInfo).Should().Be(0);
-            ShopCheckoutService.HasCriticalFailure(null, null, abnormalInfo, null).Should().BeTrue();
-            ShopCheckoutService.GetVerdictBand(85, null, abnormalInfo, null, null).Should().Be("Critical");
+            ShopCheckoutService.HasCriticalFailure(null, null, abnormalInfo, null).Should().BeFalse();
+            ShopCheckoutService.HasFixableMajorWarning(abnormalInfo, null).Should().BeTrue();
+            ShopCheckoutService.GetVerdictBand(74, null, abnormalInfo, null, null).Should().Be("Fair");
             var bullets = ShopCheckoutService.BuildRiskBullets(null, null, null, abnormalInfo);
-            bullets.Should().Contain(b => b.Contains("Battery: abnormal state", StringComparison.OrdinalIgnoreCase));
+            bullets.Should().Contain(b => b.Contains("Battery:", StringComparison.OrdinalIgnoreCase) && b.Contains("won't charge", StringComparison.OrdinalIgnoreCase));
 
             var checkoutVm = new ShopCheckoutViewModel(
                 new Mock<IShopCheckoutService>().Object,

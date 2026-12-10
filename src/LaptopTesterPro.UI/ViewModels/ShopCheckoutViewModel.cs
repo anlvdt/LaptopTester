@@ -1263,7 +1263,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
             if (session.Battery.IsAbnormal)
             {
                 var volt = session.Battery.VoltageV > 0 ? $", {session.Battery.VoltageV:F1}V" : "";
-                Add("Battery", TestStatus.Failed, $"Abnormal ({session.Battery.CurrentCharge}%{volt} — not charging)");
+                Add("Battery", TestStatus.Failed, $"Faulty battery ({session.Battery.CurrentCharge}%{volt} — won't charge)");
             }
             else if (session.Battery.HealthPercent < 0)
             {

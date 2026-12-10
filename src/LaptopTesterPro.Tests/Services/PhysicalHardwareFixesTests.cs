@@ -431,8 +431,8 @@ public class PhysicalHardwareFixesTests
         var vm = new MainViewModel(spMock.Object);
         vm.CurrentPage = "License";
 
-        var deviceHubTitle = loc.Get("nav.devices");
-        vm.BreadcrumbText.Should().StartWith(deviceHubTitle);
+        var toolsHubTitle = loc.Get("nav.tools");
+        vm.BreadcrumbText.Should().StartWith(toolsHubTitle);
         vm.BreadcrumbText.Should().Contain("›");
     }
 

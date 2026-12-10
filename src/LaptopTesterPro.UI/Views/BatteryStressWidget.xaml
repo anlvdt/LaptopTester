@@ -10,8 +10,8 @@
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
              AutomationProperties.AutomationId="BatteryStressWidget">
 
-    <Border Background="{DynamicResource CardBackground}" CornerRadius="6"
-            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="4">
+    <Border Background="{DynamicResource CardBackground}" CornerRadius="10"
+            BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Margin="4">
         <Border.Effect>
             <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.4" Color="#000000"/>
         </Border.Effect>
@@ -94,7 +94,7 @@
                 <StackPanel HorizontalAlignment="Center">
                     <TextBlock Text="&#xEA93;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
                                Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,2"/>
-                    <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold"
+                    <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold"
                                Foreground="{DynamicResource Info}"
                                FontFamily="Segoe UI Variable Display, Segoe UI">
                         <Run Text="{Binding CurrentCharge, Mode=OneWay}"/><Run Text=" %" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
@@ -106,8 +106,8 @@
                 <StackPanel Grid.Column="2" HorizontalAlignment="Center">
                     <TextBlock Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}"
                                Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,2"/>
-                    <TextBlock Text="{Binding StressTestElapsed}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="Bold"
-                               Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"
+                    <TextBlock Text="{Binding StressTestElapsed}" FontSize="{DynamicResource KpiValueFontSize}" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                FontFamily="Segoe UI Variable Display, Segoe UI"/>
                 </StackPanel>
             </Grid>

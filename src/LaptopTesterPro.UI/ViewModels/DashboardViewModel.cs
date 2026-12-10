@@ -132,6 +132,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _communityUsersText = "—";
     [ObservableProperty] private string _communityMachinesText = "—";
     [ObservableProperty] private string _communityTestsText = "—";
+    [ObservableProperty] private bool _hasCommunityMetrics;
+    [ObservableProperty] private string _communityBadgeText = "";
+    private long _communityMachinesCount;
+    private long _communityTestsCount;
 
     // Localized labels
     [ObservableProperty] private string _loadingText = "";
@@ -148,6 +152,40 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty] private int _attentionCount;
     [ObservableProperty] private bool _hasTestSummary;
     [ObservableProperty] private string _testSummaryText = "";
+
+    // Quick-access tile live status badges ("Normal" | "Passed" | "Attention")
+    [ObservableProperty] private string _batteryQuickStatus = "";
+    [ObservableProperty] private string _batteryQuickState = "Normal";
+    [ObservableProperty] private string _displayQuickStatus = "";
+    [ObservableProperty] private string _displayQuickState = "Normal";
+    [ObservableProperty] private string _keyboardQuickStatus = "";
+    [ObservableProperty] private string _keyboardQuickState = "Normal";
+    [ObservableProperty] private string _storageQuickStatus = "";
+    [ObservableProperty] private string _storageQuickState = "Normal";
+    [ObservableProperty] private string _audioQuickStatus = "";
+    [ObservableProperty] private string _audioQuickState = "Normal";
+    [ObservableProperty] private string _driverQuickStatus = "";
+    [ObservableProperty] private string _driverQuickState = "Normal";
+
+    // Checkup mode selector (default: BuyUsed)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBuyUsedSelected))]
+    [NotifyPropertyChangedFor(nameof(IsQuickCheckSelected))]
+    [NotifyPropertyChangedFor(nameof(IsFullCheckSelected))]
+    private GuidedCheckPreset _selectedPreset = GuidedCheckPreset.BuyUsed;
+
+    public bool IsBuyUsedSelected => SelectedPreset == GuidedCheckPreset.BuyUsed;
+    public bool IsQuickCheckSelected => SelectedPreset == GuidedCheckPreset.HealthCheck;
+    public bool IsFullCheckSelected => SelectedPreset == GuidedCheckPreset.FullInspection;
+
+    // Instant abnormal hardware badges on top Spec Strip ("Normal" | "Warning" | "Error")
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBatteryWarning))]
+    [NotifyPropertyChangedFor(nameof(IsBatteryError))]
+    private string _batteryAlertLevel = "Normal";
+
+    public bool IsBatteryWarning => string.Equals(BatteryAlertLevel, "Warning", StringComparison.Ordinal);
+    public bool IsBatteryError => string.Equals(BatteryAlertLevel, "Error", StringComparison.Ordinal);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsProMode))]
@@ -177,10 +215,39 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         TestResultsStore.Instance.ResultsCleared += OnTestResultsCleared;
         
         UpdateLabels();
-        
+        LoadCachedCommunityMetrics();
+
         TaskHelpers.SafeFireAndForget(LoadDataAsync(), "Dashboard.LoadDataAsync");
         if (!_winPe.IsWinPe)
             TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
+    }
+
+    private void LoadCachedCommunityMetrics()
+    {
+        var s = _settingsService?.Settings;
+        if (s == null || (s.CachedCommunityTests <= 0 && s.CachedCommunityMachines <= 0))
+            return;
+
+        _communityTestsCount = s.CachedCommunityTests;
+        _communityMachinesCount = s.CachedCommunityMachines;
+        CommunityUsersText = s.CachedCommunityUsers > 0 ? s.CachedCommunityUsers.ToString("N0") : "—";
+        CommunityMachinesText = s.CachedCommunityMachines.ToString("N0");
+        CommunityTestsText = s.CachedCommunityTests.ToString("N0");
+        HasCommunityMetrics = true;
+        RefreshCommunityBadgeText();
+    }
+
+    private void RefreshCommunityBadgeText()
+    {
+        if (!HasCommunityMetrics)
+        {
+            CommunityBadgeText = "";
+            return;
+        }
+        var fmt = _localization.Get("dashboard.communityTrustBadge");
+        if (string.IsNullOrEmpty(fmt) || fmt == "dashboard.communityTrustBadge")
+            fmt = "Community: {0} tests on {1} laptops";
+        CommunityBadgeText = string.Format(fmt, _communityTestsCount.ToString("N0"), _communityMachinesCount.ToString("N0"));
     }
 
     private void OnLanguageChanged() => RunOnUi(UpdateLabels);
@@ -226,12 +293,27 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
                 ?.GetAllSessions().Select(session => session.Id).ToArray() ?? Array.Empty<string>());
             var metrics = await _usageMetrics.SyncAsync("free", sessionIds);
             if (metrics == null || _disposed) return;
-            RunOnUi(() =>
+            if (metrics.TotalTests > 0 || metrics.TotalMachinesTested > 0)
             {
-                CommunityUsersText = metrics.TotalUsers.ToString("N0");
-                CommunityMachinesText = metrics.TotalMachinesTested.ToString("N0");
-                CommunityTestsText = metrics.TotalTests.ToString("N0");
-            });
+                if (_settingsService != null)
+                {
+                    _settingsService.Settings.CachedCommunityUsers = metrics.TotalUsers;
+                    _settingsService.Settings.CachedCommunityMachines = metrics.TotalMachinesTested;
+                    _settingsService.Settings.CachedCommunityTests = metrics.TotalTests;
+                    _settingsService.Save();
+                }
+
+                RunOnUi(() =>
+                {
+                    _communityTestsCount = metrics.TotalTests;
+                    _communityMachinesCount = metrics.TotalMachinesTested;
+                    CommunityUsersText = metrics.TotalUsers.ToString("N0");
+                    CommunityMachinesText = metrics.TotalMachinesTested.ToString("N0");
+                    CommunityTestsText = metrics.TotalTests.ToString("N0");
+                    HasCommunityMetrics = true;
+                    RefreshCommunityBadgeText();
+                });
+            }
         }
         catch (Exception ex) { Log.Debug(ex, "[DashboardViewModel] Community usage metrics unavailable"); }
     }
@@ -249,6 +331,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         WinPeTooltipText = _localization.Get("Common.WinPeTooltip");
         RefreshScanStatusText();
         RefreshTestSummary();
+        RefreshCommunityBadgeText();
     }
 
     private void RefreshTestSummary()
@@ -262,6 +345,33 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         TestSummaryText = TestedCount > 0
             ? string.Format(_localization.Get("dashboard.liveSummaryFormat"), TestedCount, PassedCount, AttentionCount)
             : _localization.Get("dashboard.liveSummaryEmpty");
+
+        (BatteryQuickStatus, BatteryQuickState) = ResolveQuickTileStatus(results, TestNames.Battery);
+        (DisplayQuickStatus, DisplayQuickState) = ResolveQuickTileStatus(results, TestNames.Display);
+        (KeyboardQuickStatus, KeyboardQuickState) = ResolveQuickTileStatus(results, TestNames.Keyboard);
+        (StorageQuickStatus, StorageQuickState) = ResolveQuickTileStatus(results, TestNames.Storage);
+        (AudioQuickStatus, AudioQuickState) = ResolveQuickTileStatus(results, TestNames.Speaker);
+        (DriverQuickStatus, DriverQuickState) = ResolveQuickTileStatus(results, TestNames.DriverHealth);
+    }
+
+    private (string Label, string State) ResolveQuickTileStatus(
+        IReadOnlyDictionary<string, TestResultEntry> results,
+        string testKey)
+    {
+        if (results.TryGetValue(testKey, out var entry))
+        {
+            if (entry.Status == TestStatus.Passed)
+                return (L("dashboard.quickStatusPassed", "Đạt"), "Passed");
+            if (entry.Status is TestStatus.Warning or TestStatus.Failed)
+                return (L("dashboard.quickStatusAttention", "Cần xem"), "Attention");
+        }
+        return (L("dashboard.quickStatusUntested", "Chưa test"), "Normal");
+    }
+
+    private string L(string key, string fallback)
+    {
+        var value = _localization.Get(key);
+        return string.IsNullOrEmpty(value) || value == key ? fallback : value;
     }
 
     private void RefreshScanStatusText()
@@ -420,7 +530,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         }
         
         // Battery - reuse HardwareReport battery health + lightweight Win32 power status (no duplicate WMI)
-        string batteryInfo = FormatBatterySummaryFromReport(report.Battery);
+        var (batteryInfo, batteryAlert) = FormatBatterySummaryWithAlert(report.Battery);
 
         // OS Info - prefer friendly Windows edition/product name over raw "Windows NT ..." string
         var rawOs = report.System?.OsVersion?.Replace("Microsoft ", "").Trim() ?? "";
@@ -446,6 +556,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             StorageInfo = storageInfo;
             DisplayInfo = displayInfo;
             BatteryInfo = batteryInfo;
+            BatteryAlertLevel = batteryAlert;
             OsInfo = osInfo;
             HasHardwareScan = true;
             IsLoading = false;
@@ -466,6 +577,11 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             
             // Battery WMI/Win32 query — use shared method
             string batteryInfo = QueryBatteryInfo();
+            var batteryFaultText = _localization.Get("dashboard.batteryFault");
+            var batteryAlert = !string.IsNullOrEmpty(batteryFaultText) &&
+                               batteryInfo.Contains(batteryFaultText, StringComparison.OrdinalIgnoreCase)
+                ? "Error"
+                : "Normal";
             
             // Update UI on dispatcher thread
             RunOnUi(() =>
@@ -477,6 +593,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
                 StorageInfo = _localization.Get("hardware.notScanned");
                 DisplayInfo = displayInfo;
                 BatteryInfo = batteryInfo;
+                BatteryAlertLevel = batteryAlert;
                 IsLoading = false;
                 HasHardwareScan = false;
                 RefreshScanStatusText();
@@ -505,30 +622,46 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void SelectBuyUsedPreset() => SelectedPreset = GuidedCheckPreset.BuyUsed;
+
+    [RelayCommand]
+    private void SelectQuickCheckPreset() => SelectedPreset = GuidedCheckPreset.HealthCheck;
+
+    [RelayCommand]
+    private void SelectFullCheckPreset() => SelectedPreset = GuidedCheckPreset.FullInspection;
+
+    [RelayCommand]
     private void NavigateToGuidedCheck()
     {
-        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
-            mainVm.OpenGuidedCheck();
-        else
-            NavigateTo(NavigationPages.GuidedCheck);
+        OpenGuidedCheckAndStart(SelectedPreset);
     }
 
     [RelayCommand]
     private void StartGuidedBuyUsed()
     {
-        if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
-            mainVm.OpenGuidedCheck(GuidedCheckPreset.BuyUsed);
-        else
-            NavigateTo(NavigationPages.GuidedCheck);
+        SelectedPreset = GuidedCheckPreset.BuyUsed;
+        OpenGuidedCheckAndStart(GuidedCheckPreset.BuyUsed);
     }
 
     [RelayCommand]
     private void StartGuidedHealthCheck()
     {
+        SelectedPreset = GuidedCheckPreset.HealthCheck;
+        OpenGuidedCheckAndStart(GuidedCheckPreset.HealthCheck);
+    }
+
+    private void OpenGuidedCheckAndStart(GuidedCheckPreset preset)
+    {
         if (System.Windows.Application.Current?.MainWindow?.DataContext is MainViewModel mainVm)
-            mainVm.OpenGuidedCheck(GuidedCheckPreset.HealthCheck);
+        {
+            mainVm.OpenGuidedCheck(preset);
+            if (mainVm.CurrentView is GuidedCheckViewModel guidedVm && !guidedVm.IsRunning)
+                guidedVm.StartAutoScanCommand.Execute(null);
+        }
         else
+        {
             NavigateTo(NavigationPages.GuidedCheck);
+        }
     }
 
     [RelayCommand]
@@ -571,6 +704,24 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void NavigateToDriverHealth() => NavigateTo(PageDriverHealth);
+
+    [RelayCommand]
+    private void NavigateToDisplay() => NavigateTo(NavigationPages.Display);
+
+    [RelayCommand]
+    private void NavigateToKeyboard() => NavigateTo(NavigationPages.Keyboard);
+
+    [RelayCommand]
+    private void NavigateToStorage() => NavigateTo(NavigationPages.Storage);
+
+    [RelayCommand]
+    private void NavigateToSpeaker() => NavigateTo(NavigationPages.Speaker);
+
+    [RelayCommand]
+    private void NavigateToAllTools() => NavigateTo(NavigationPages.HardwareHub);
+
+    [RelayCommand]
+    private void NavigateToHistory() => NavigateTo(NavigationPages.History);
 
     [RelayCommand]
     private void NavigateToStartupAudit() => NavigateTo(PageStartupAudit);
@@ -647,13 +798,21 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         return "";
     }
 
-    internal string FormatBatterySummaryFromReport(LaptopTesterPro.Core.Models.BatteryInfo? battery)
+    internal string FormatBatterySummaryFromReport(LaptopTesterPro.Core.Models.BatteryInfo? battery) =>
+        FormatBatterySummaryWithAlert(battery).Summary;
+
+    private (string Summary, string AlertLevel) FormatBatterySummaryWithAlert(LaptopTesterPro.Core.Models.BatteryInfo? battery)
     {
         if (battery == null)
         {
             if (GetSystemPowerStatus(out var powerStatus) && (powerStatus.BatteryFlag & 128) != 0)
-                return NoBatteryText;
-            return QueryBatteryInfo();
+                return (NoBatteryText, "Normal");
+            var fallback = QueryBatteryInfo();
+            var fault = _localization.Get("dashboard.batteryFault");
+            var alert = !string.IsNullOrEmpty(fault) && fallback.Contains(fault, StringComparison.OrdinalIgnoreCase)
+                ? "Error"
+                : "Normal";
+            return (fallback, alert);
         }
 
         var charge = battery.CurrentCharge;
@@ -671,15 +830,16 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
         if (battery.IsAbnormal || BatteryTestService.IsAbnormalBatteryState(charge, isOnAc, battery.VoltageV))
         {
-            return $"{charge}% ({_localization.Get("dashboard.batteryFault")})";
+            return ($"{charge}% ({_localization.Get("dashboard.batteryFault")})", "Error");
         }
 
         if (battery.HealthPercent > 0)
         {
             var wearPercent = 100 - battery.HealthPercent;
-            return $"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%";
+            var alert = battery.HealthPercent < 50 ? "Error" : battery.HealthPercent < 80 ? "Warning" : "Normal";
+            return ($"{charge}% ({statusText}) · {WearText}: {wearPercent:F0}%", alert);
         }
-        return $"{charge}% ({statusText})";
+        return ($"{charge}% ({statusText})", "Normal");
     }
 
     /// <summary>

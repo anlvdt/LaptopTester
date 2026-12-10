@@ -10,7 +10,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -32,18 +31,33 @@
                     AutomationProperties.AutomationId="TouchpadResetAllButton"/>
         </Grid>
 
-        <controls:TestStateBanner Grid.Row="2" Kind="Empty" Margin="0,0,0,8"
-                                  Title="{DynamicResource TestState.TouchpadTipTitle}"
-                                  Message="{DynamicResource TestState.TouchpadTip}"/>
-
-        <Grid Grid.Row="3">
+        <!-- Main Content - Auto-reflow 2 Columns -> 1 Column (< 980px) -->
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="280"/>
-                <ColumnDefinition Width="*" MinWidth="240" MaxWidth="360"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-            <!-- Drawing Canvas Area — fills viewport height cleanly and never scrolls away -->
-            <Border Grid.Column="0" Style="{DynamicResource Card}" Margin="0,0,10,0" Padding="0" MinHeight="180">
+            <!-- Drawing Canvas Area — fills viewport height cleanly -->
+            <Border Padding="0" MinHeight="220">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                        <Setter Property="Margin" Value="0,0,0,8"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="0,0,10,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid Margin="{DynamicResource PageRootMargin}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -78,19 +92,19 @@
                         <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Width="9" Height="9" Fill="{DynamicResource Error}" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Touchpad.LeftClick}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="LeftClickCount" Text="0" FontWeight="Bold" Foreground="{DynamicResource Error}" FontSize="{DynamicResource SmallFontSize}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="LeftClickCount" Text="0" FontWeight="Bold" Foreground="{DynamicResource Error}" FontSize="{DynamicResource BodyFontSize}" Margin="4,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Width="9" Height="9" Fill="{DynamicResource Accent}" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Touchpad.RightClick}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="RightClickCount" Text="0" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" FontSize="{DynamicResource SmallFontSize}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="RightClickCount" Text="0" FontWeight="Bold" Foreground="{DynamicResource AccentLight}" FontSize="{DynamicResource BodyFontSize}" Margin="4,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Width="9" Height="9" Fill="{DynamicResource Success}" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Touchpad.Scroll}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="ScrollCount" Text="0" FontWeight="Bold" Foreground="{DynamicResource Success}" FontSize="{DynamicResource SmallFontSize}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ScrollCount" Text="0" FontWeight="Bold" Foreground="{DynamicResource Success}" FontSize="{DynamicResource BodyFontSize}" Margin="4,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <Button Grid.Column="3" Content="{DynamicResource Touchpad.ClearDraw}" Click="OnClearCanvas" Style="{DynamicResource SecondaryButton}" VerticalAlignment="Center" Padding="14,6" MinHeight="36" FontSize="{DynamicResource SmallFontSize}"
@@ -100,144 +114,163 @@
                 </Grid>
             </Border>
 
-            <!-- Info Panel — compact spacing so gesture checklist stays visible without forced scroll -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
-            <StackPanel>
-                <Border Style="{DynamicResource CardCompact}" Padding="10,8" Margin="0,0,0,6">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Touchpad.Info}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,4"/>
-                        <Grid Margin="0,0,0,2">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.Type}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <TextBlock x:Name="TouchpadType" Grid.Column="2" Text="{Binding TouchpadInfo}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.Driver}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <TextBlock Grid.Column="2" Text="{Binding TouchpadDriver}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.Manufacturer}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <TextBlock Grid.Column="2" Text="{Binding TouchpadManufacturer}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.MultiTouch}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <TextBlock x:Name="MultiTouchInfo" Grid.Column="2" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Right">
-                                <Run Text="{Binding MaxTouchPoints}"/><Run Text=" "/><Run Text="{DynamicResource Touchpad.Points}"/>
-                            </TextBlock>
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.TouchStatus}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <TextBlock x:Name="TouchpadStatus" Grid.Column="2" FontWeight="SemiBold" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Right">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{DynamicResource Touchpad.NotDetected}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPresent}" Value="True">
-                                                <Setter Property="Text" Value="{DynamicResource Touchpad.Active}"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource Success}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                    </StackPanel>
-                </Border>
+            <!-- Info & Gesture Panel -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Setter Property="Grid.Row" Value="1"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Width" Value="440"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
+                <StackPanel>
+                    <!-- Compact Touchpad Info -->
+                    <Border Style="{DynamicResource CardCompact}" Padding="10,8" Margin="0,0,0,6">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.Info}" Style="{DynamicResource KpiLabelText}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TouchpadStatus" Grid.Column="1" FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" TextAlignment="Right">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{DynamicResource Touchpad.NotDetected}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPresent}" Value="True">
+                                                    <Setter Property="Text" Value="{DynamicResource Touchpad.Active}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
 
-                <!-- Precision Settings -->
-                <Border Style="{DynamicResource CardCompact}" Padding="10,8" Margin="0,0,0,6"
-                        Visibility="{Binding PrecisionSettings.Count, Converter={StaticResource CountToVisibilityConverter}}">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Touchpad.PrecisionSettings}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,4"/>
-                        <ItemsControl ItemsSource="{Binding PrecisionSettings}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,0,0,1">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" Margin="6,0,0,0"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-                <Border Style="{DynamicResource CardCompact}" Padding="10,8" Margin="0,0,0,6">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Touchpad.TestGuide}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,3"/>
-                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" LineHeight="16" FontSize="{DynamicResource SmallFontSize}">
-                            <Run Text=" "/><Run Text="{DynamicResource Touchpad.Guide1}"/><LineBreak/>
-                            <Run Text=" "/><Run Text="{DynamicResource Touchpad.Guide2}"/><LineBreak/>
-                            <Run Text=" "/><Run Text="{DynamicResource Touchpad.Guide3}"/><LineBreak/>
-                            <Run Text=" "/><Run Text="{DynamicResource Touchpad.Guide4}"/>
-                        </TextBlock>
-                    </StackPanel>
-                </Border>
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="0,0,6,4">
+                                    <TextBlock Text="{DynamicResource Touchpad.Type}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource KpiLabelFontSize}"/>
+                                    <TextBlock x:Name="TouchpadType" Text="{Binding TouchpadInfo}" ToolTip="{Binding TouchpadInfo}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <StackPanel Margin="6,0,0,4">
+                                    <TextBlock Text="{DynamicResource Touchpad.MultiTouch}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource KpiLabelFontSize}"/>
+                                    <TextBlock x:Name="MultiTouchInfo" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource SmallFontSize}">
+                                        <Run Text="{Binding MaxTouchPoints}"/><Run Text=" "/><Run Text="{DynamicResource Touchpad.Points}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Text="{DynamicResource Touchpad.Manufacturer}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource KpiLabelFontSize}"/>
+                                    <TextBlock Text="{Binding TouchpadManufacturer}" ToolTip="{Binding TouchpadManufacturer}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <StackPanel Margin="6,0,0,0">
+                                    <TextBlock Text="{DynamicResource Touchpad.Driver}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource KpiLabelFontSize}"/>
+                                    <TextBlock Text="{Binding TouchpadDriver}" ToolTip="{Binding TouchpadDriver}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
 
-                <Border Style="{DynamicResource CardCompact}" Padding="10,8">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Touchpad.GestureTest}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,4"/>
+                    <!-- Precision Settings — crisp 2-column grid -->
+                    <Border Style="{DynamicResource CardCompact}" Padding="10,8" Margin="0,0,0,6"
+                            Visibility="{Binding PrecisionSettings.Count, Converter={StaticResource CountToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Touchpad.PrecisionSettings}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,4"/>
+                            <ItemsControl ItemsSource="{Binding PrecisionSettings}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,3" Margin="0,0,4,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource KpiLabelFontSize}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource KpiLabelFontSize}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
 
-                        <Grid Margin="0,0,0,2">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.TwoFingerScroll}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <Border x:Name="GestureScroll" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="3" Padding="6,2">
-                                <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                            </Border>
-                        </Grid>
+                    <!-- Gesture Checklist — fits 100% cleanly without clipping -->
+                    <Border Style="{DynamicResource CardCompact}" Padding="10,8">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Touchpad.GestureTest}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
 
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.LeftClick}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <Border x:Name="GestureLeftClick" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="3" Padding="6,2">
-                                <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                            </Border>
-                        </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.TwoFingerScroll}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
+                                <Border x:Name="GestureScroll" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,2">
+                                    <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
 
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.RightClick}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <Border x:Name="GestureRightClick" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="3" Padding="6,2">
-                                <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                            </Border>
-                        </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.LeftClick}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
+                                <Border x:Name="GestureLeftClick" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,2">
+                                    <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
 
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.GestureDragDrop}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <Border x:Name="GestureDragDrop" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="3" Padding="6,2">
-                                <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                            </Border>
-                        </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.RightClick}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
+                                <Border x:Name="GestureRightClick" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,2">
+                                    <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
 
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.GesturePinchZoom}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
-                            <Border x:Name="GesturePinchZoom" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="3" Padding="6,2">
-                                <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                            </Border>
-                        </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.GestureDragDrop}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
+                                <Border x:Name="GestureDragDrop" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,2">
+                                    <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
 
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Touchpad.GestureThreeFingerSwipe}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
-                            <Button Grid.Column="1" Content="{DynamicResource Touchpad.TestedOk}" Click="OnConfirmThreeFingerSwipe"
-                                    Style="{DynamicResource SecondaryButton}" Padding="8,2" MinHeight="26" FontSize="{DynamicResource SmallFontSize}" Margin="4,0,6,0"
-                                    ToolTip="{DynamicResource Touchpad.GestureThreeFingerSwipeDesc}"
-                                    AutomationProperties.Name="{DynamicResource Touchpad.GestureThreeFingerSwipe}"
-                                    AutomationProperties.AutomationId="TouchpadConfirmThreeFingerButton"/>
-                            <Border x:Name="GestureThreeFingerSwipe" Grid.Column="2" Background="{DynamicResource Surface}" CornerRadius="3" Padding="6,2" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
-                            </Border>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.GesturePinchZoom}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}"/>
+                                <Border x:Name="GesturePinchZoom" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,2">
+                                    <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Touchpad.GestureThreeFingerSwipe}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                <Button Grid.Column="1" Content="{DynamicResource Touchpad.ConfirmThreeFinger}" Click="OnConfirmThreeFingerSwipe"
+                                        Style="{DynamicResource SecondaryButton}" Padding="10,2" MinHeight="26" FontSize="{DynamicResource KpiLabelFontSize}"
+                                        Visibility="{Binding ThreeFingerSwipeOk, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                        ToolTip="{DynamicResource Touchpad.GestureThreeFingerSwipeDesc}"
+                                        AutomationProperties.Name="{DynamicResource Touchpad.GestureThreeFingerSwipe}"
+                                        AutomationProperties.AutomationId="TouchpadConfirmThreeFingerButton"/>
+                                <Border x:Name="GestureThreeFingerSwipe" Grid.Column="1" Background="{DynamicResource Surface}" CornerRadius="4" Padding="8,2" VerticalAlignment="Center"
+                                        Visibility="{Binding ThreeFingerSwipeOk, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Text="{DynamicResource Touchpad.NotTested}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </ScrollViewer>
         </Grid>
     </Grid>

@@ -70,9 +70,11 @@ public class ResponsiveViewportTests
         shell.Should().Contain("MinHeight=\"360\"");
         shell.Should().Contain("MinWidth=\"640\"");
         shell.Should().Contain("PageContentMaxWidth");
-        shell.Should().Contain("PanningMode=\"HorizontalOnly\"");
+        shell.Should().Contain("ShellSidebar");
+        shell.Should().Contain("IsCompactNav");
         shell.Should().Contain("TextOptions.TextFormattingMode=\"Display\"");
         shell.Should().Contain("TextOptions.TextRenderingMode=\"ClearType\"");
+        shellCode.Should().Contain("width > 0 && width < 1050");
         shellCode.Should().Contain("width < 900 || height < 520");
         shellCode.Should().Contain("DpiChanged +=");
     }
@@ -233,8 +235,9 @@ public class ResponsiveViewportTests
             .Where(element => element.Name.LocalName == "TextBlock")
             .ToArray();
 
-        var notes = textBlocks.Single(element =>
-            string.Equals((string?)element.Attribute("Text"), "{Binding Notes}", StringComparison.Ordinal));
+        var notes = textBlocks.Single(element => element.Descendants()
+            .Any(child => child.Name.LocalName == "Run" &&
+                          ((string?)child.Attribute("Text"))?.Contains("{Binding Notes", StringComparison.Ordinal) == true));
         notes.Attribute("TextWrapping")?.Value.Should().Be("Wrap");
         notes.Attribute("TextTrimming").Should().BeNull();
         notes.Attribute("MaxWidth").Should().BeNull();

@@ -12,11 +12,11 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Grid Grid.Row="0" Margin="0,0,0,16">
+        <Grid Grid.Row="0" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -31,105 +31,108 @@
                     AutomationProperties.AutomationId="LicenseCheckButton"/>
         </Grid>
 
-        <!-- Info Notice + purchase links -->
-        <Border Grid.Row="1" Background="{DynamicResource InfoSubtle}" CornerRadius="8" Padding="14" Margin="0,0,0,16" BorderBrush="{DynamicResource AccentLight}" BorderThickness="1">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Top" Margin="0,2,12,0"/>
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="{DynamicResource License.NoticeTitle}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLight}" FontSize="{DynamicResource BodyFontSize}" Margin="0,0,0,8"/>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}" LineHeight="20" Text="{DynamicResource License.NoticeDesc}"/>
-                    <TextBlock Text="{DynamicResource License.PersonalEditionHint}"
-                               TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,10,0,0"/>
-                    <TextBlock Text="{DynamicResource License.BusinessNotice}"
-                               TextWrapping="Wrap" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}" LineHeight="18" Margin="0,6,0,0" FontWeight="SemiBold"/>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- Status Card -->
-        <Border Grid.Row="2" Style="{DynamicResource Card}" Margin="0,0,0,16">
+        <!-- Status Hero Card -->
+        <Border Grid.Row="1" Style="{DynamicResource KpiCard}" Padding="18,14" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Style="{DynamicResource IconBox}">
-                    <TextBlock Text="&#xE8D7;" Style="{DynamicResource BrandIconGlyph}"/>
+                <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentSubtle}" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Status}" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{Binding StatusColor, Converter={StaticResource ResourceKeyToBrush}}"/>
-                    <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}" Margin="0,2,0,0"/>
+                    <TextBlock Text="{DynamicResource License.StatusLabel}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,2"/>
+                    <TextBlock Text="{Binding Status}" FontSize="{DynamicResource KpiHeroFontSize}" FontWeight="Bold" Foreground="{Binding StatusColor, Converter={StaticResource ResourceKeyToBrush}}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    <TextBlock Text="{DynamicResource License.PlainSummary}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Border Grid.Row="3" Style="{DynamicResource EmptyStatePanel}"
+        <!-- Compact Empty Prompt (when not yet checked) -->
+        <Border Grid.Row="2" Style="{DynamicResource Card}" Padding="20,16"
                 Visibility="{Binding HasResult, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-            <StackPanel>
-                <TextBlock Text="&#xE8D7;" Style="{DynamicResource EmptyStateIcon}"/>
-                <TextBlock Text="{DynamicResource License.EmptyTitle}" Style="{DynamicResource EmptyStateTitle}"/>
-                <TextBlock Text="{DynamicResource License.EmptyDesc}" Style="{DynamicResource EmptyStateDescription}"/>
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FeatureIconFontSize}" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                <TextBlock Text="{DynamicResource License.EmptyTitle}" Style="{DynamicResource CardTitle}" HorizontalAlignment="Center" TextAlignment="Center"/>
+                <TextBlock Text="{DynamicResource License.EmptyDesc}" Style="{DynamicResource SmallText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
 
-        <!-- Details Card -->
-        <Border Grid.Row="3" Style="{DynamicResource Card}"
-                Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibilityConverter}}">
-            <StackPanel>
-                <TextBlock Text="{DynamicResource License.DetailsTitle}" Style="{DynamicResource SectionHeader}"/>
+        <!-- Compact 4-Cell KPI Detail Grid + Concise Meaning -->
+        <StackPanel Grid.Row="2" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibilityConverter}}">
+            <UniformGrid Margin="-4,0,-4,8">
+                <UniformGrid.Style>
+                    <Style TargetType="UniformGrid">
+                        <Setter Property="Columns" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                <Setter Property="Columns" Value="4"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </UniformGrid.Style>
 
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="150"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{DynamicResource License.Edition}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Edition}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                </Grid>
-
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="150"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{DynamicResource License.Type}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding LicenseType}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                </Grid>
-
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="150"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{DynamicResource License.Expiration}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding ExpirationDate}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                </Grid>
-
-                <Grid Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="150"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{DynamicResource License.ProductKey}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource BodyFontSize}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding ProductKey}" FontWeight="SemiBold" FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource BodyFontSize}"/>
-                </Grid>
-
-                <Border Background="{DynamicResource Surface}" Padding="14" CornerRadius="6">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource License.Explanation}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource License.OEMDesc}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource License.RetailDesc}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"/>
-                        <TextBlock Text="{DynamicResource License.VolumeDesc}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"/>
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource License.EditionLabel}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding Edition}" ToolTip="{Binding Edition}" Style="{DynamicResource KpiValueText}" FontSize="{DynamicResource BodyFontSize}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
-            </StackPanel>
-        </Border>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource License.TypeLabel}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding LicenseType}" ToolTip="{Binding LicenseType}" Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource AccentLight}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource License.ExpirationLabel}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding ExpirationDate}" ToolTip="{Binding ExpirationDate}" Style="{DynamicResource KpiValueText}" FontSize="{DynamicResource BodyFontSize}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{DynamicResource KpiCard}" Margin="4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource License.ProductKeyLabel}" Style="{DynamicResource KpiLabelText}"/>
+                        <TextBlock Text="{Binding ProductKey}" ToolTip="{Binding ProductKey}" FontFamily="Cascadia Code, Consolas, monospace" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Concise License Type Meaning -->
+            <Border Style="{DynamicResource CardCompact}" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource License.Explanation}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
+                    <UniformGrid>
+                        <UniformGrid.Style>
+                            <Style TargetType="UniformGrid">
+                                <Setter Property="Columns" Value="1"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource GreaterThanConverter}, ConverterParameter=900}" Value="True">
+                                        <Setter Property="Columns" Value="3"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </UniformGrid.Style>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="0,0,6,4">
+                            <TextBlock Text="{DynamicResource License.OEMDesc}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
+                        </Border>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="0,0,6,4">
+                            <TextBlock Text="{DynamicResource License.RetailDesc}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
+                        </Border>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="10,8" Margin="0,0,0,4">
+                            <TextBlock Text="{DynamicResource License.VolumeDesc}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
     </Grid>
     </ScrollViewer>
 </UserControl>
