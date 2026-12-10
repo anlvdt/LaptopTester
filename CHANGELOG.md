@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.1 (2026-12-10)
+
+- **Battery verdict consistency**: A failed battery is now treated as a replaceable part and caps the verdict at Fair (Yellow) across GuidedCheck, Report, History cards, Buyer Checklist, and exports, instead of Do
+
 ## v5.0.0 (2026-12-09)
 
 - **Simple & Pro Mode (`ShellUiModeToggle`)**: Added `AppSettings.UiMode` (`Auto`: Simple 4-tab mode on standard Windows, full 22-tool Pro mode automatically on WinPE) with a 1-click mode toggle pill on the top shell bar, `Settings` toggle, and persona sync in `Onboarding`.
