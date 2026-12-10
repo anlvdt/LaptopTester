@@ -284,7 +284,8 @@ public class ExpertAdvisorServiceTests
     [InlineData("NVMe SSD", 3500, 2000, 512, StorageTier.HighEnd)]      // NVMe > 3000
     [InlineData("NVMe SSD", 2000, 1000, 256, StorageTier.Standard)]     // NVMe < 3000
     [InlineData("SSD", 500, 400, 256, StorageTier.Standard)]            // SATA SSD > 400
-    [InlineData("SSD", 300, 200, 128, StorageTier.Basic)]               // SATA SSD < 400
+    [InlineData("SSD", 250, 200, 128, StorageTier.Basic)]               // SATA SSD below the gauge's Good floor (280)
+    [InlineData("SSD", 380, 300, 256, StorageTier.Standard)]            // SanDisk SD6SN1M: Good in the gauge → Standard (P2-06)
     [InlineData("HDD", 100, 80, 500, StorageTier.Legacy)]               // HDD
     public void AnalyzeStorage_ShouldClassifyCorrectTier(string type, double readSpeed, double writeSpeed, long capacityGB, StorageTier expectedTier)
     {

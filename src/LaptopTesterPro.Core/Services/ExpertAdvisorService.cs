@@ -655,21 +655,29 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
         };
     }
 
-    private StorageType DetermineStorageType(string type, double readSpeed)
+    private static StorageType DetermineStorageType(string type, double readSpeed)
     {
-        var t = type.ToLower();
-        if (t.Contains("nvme") || readSpeed > 1500) return StorageType.NVMe;
-        if (t.Contains("ssd") || t.Contains("solid") || readSpeed > 400) return StorageType.SATA_SSD;
+        // The reported drive type wins; speed is only a last resort when the type names no class (P2-06).
+        var t = (type ?? "").ToLowerInvariant();
+        if (t.Contains("nvme") || t.Contains("pcie")) return StorageType.NVMe;
+        if (t.Contains("ssd") || t.Contains("solid")) return StorageType.SATA_SSD;
+        if (t.Contains("hdd") || t.Contains("hard") || t.Contains("rotational")) return StorageType.HDD;
+        if (readSpeed > 1500) return StorageType.NVMe;
+        if (readSpeed > 400) return StorageType.SATA_SSD;
         return StorageType.HDD;
     }
 
-    private StorageTier DetermineStorageTier(StorageType type, double readSpeed, double writeSpeed, double capacityGB)
+    private static StorageTier DetermineStorageTier(StorageType type, double readSpeed, double writeSpeed, double capacityGB)
     {
+        if (type == StorageType.HDD) return StorageTier.Legacy;
         if (type == StorageType.NVMe && readSpeed > 5000 && capacityGB >= 1000) return StorageTier.Premium;
         if (type == StorageType.NVMe && readSpeed > 3000) return StorageTier.HighEnd;
-        if (type == StorageType.NVMe || (type == StorageType.SATA_SSD && readSpeed > 400)) return StorageTier.Standard;
-        if (type == StorageType.SATA_SSD) return StorageTier.Basic;
-        return StorageTier.Legacy;
+
+        // Same thresholds as the Storage gauge: Fast/Good → Standard, Slow → Basic.
+        var level = StorageSpeedGrading.EvaluateSpeedVerdictLevel(
+            readSpeed, isRead: true, interfaceType: null,
+            isNvme: type == StorageType.NVMe, isHdd: false);
+        return level == "Slow" ? StorageTier.Basic : StorageTier.Standard;
     }
 
     private List<string> GetStorageUseCases(StorageTier tier, StorageType type)
@@ -735,21 +743,21 @@ public partial class ExpertAdvisorService : IExpertAdvisorService
             {
                 case StorageType.NVMe:
                     if (readSpeed < 500)
-                        warnings.Add($"⚠️ NVMe read speed {readSpeed:F0} MB/s is abnormally low — check for thermal throttling, SATA mode in BIOS, or faulty drive");
+                        warnings.Add(string.Format(_l.Get("advisor.storage.warn.nvmeReadAbnormal"), readSpeed.ToString("F0")));
                     else if (readSpeed < 1500)
-                        warnings.Add($"ℹ️ NVMe read speed {readSpeed:F0} MB/s is below typical — possible Gen3 drive or background load");
+                        warnings.Add(string.Format(_l.Get("advisor.storage.warn.nvmeReadBelow"), readSpeed.ToString("F0")));
                     if (writeSpeed > 0 && writeSpeed < 300)
-                        warnings.Add($"⚠️ NVMe write speed {writeSpeed:F0} MB/s is very low — SLC cache may be exhausted or drive near full");
+                        warnings.Add(string.Format(_l.Get("advisor.storage.warn.nvmeWriteLow"), writeSpeed.ToString("F0")));
                     break;
                 case StorageType.SATA_SSD:
                     if (readSpeed < 100)
-                        warnings.Add($"⚠️ SATA SSD read speed {readSpeed:F0} MB/s is abnormally low — may be faulty or using wrong interface mode");
-                    else if (readSpeed < 300)
-                        warnings.Add($"ℹ️ SATA SSD read speed {readSpeed:F0} MB/s is below average — check AHCI mode in BIOS");
+                        warnings.Add(string.Format(_l.Get("advisor.storage.warn.sataReadAbnormal"), readSpeed.ToString("F0")));
+                    else if (readSpeed < 280) // same "Good" floor as the Storage gauge
+                        warnings.Add(string.Format(_l.Get("advisor.storage.warn.sataReadBelow"), readSpeed.ToString("F0")));
                     break;
                 case StorageType.HDD:
                     if (readSpeed > 250)
-                        warnings.Add($"ℹ️ HDD read speed {readSpeed:F0} MB/s is unusually high — verify drive type is correctly identified");
+                        warnings.Add(string.Format(_l.Get("advisor.storage.warn.hddReadHigh"), readSpeed.ToString("F0")));
                     break;
             }
         }

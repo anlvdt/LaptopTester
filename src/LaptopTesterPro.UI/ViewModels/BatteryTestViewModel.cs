@@ -27,6 +27,9 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     private const double STRESS_TEST_TYPICAL_POWER_W = 17.5;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+    // Rebuilds code-built text when the language changes (P2-04).
+    private LocalizedTextTracker? _texts;
+    private LocalizedTextTracker Texts => _texts ??= new LocalizedTextTracker(_localization);
 
     private static void CancelSafe(CancellationTokenSource? cts)
     {
@@ -311,12 +314,12 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         _settingsService = settingsService;
         
         // Initialize with localized strings
-        ChargingStatus = L("battery.loading");
-        HealthStatus = L("battery.loading");
-        EstimatedTime = L("battery.calculating");
-        BatteryType = L("battery.loading");
+        Texts.Set(nameof(ChargingStatus), () => L("battery.loading"), v => ChargingStatus = v);
+        Texts.Set(nameof(HealthStatus), () => L("battery.loading"), v => HealthStatus = v);
+        Texts.Set(nameof(EstimatedTime), () => L("battery.calculating"), v => EstimatedTime = v);
+        Texts.Set(nameof(BatteryType), () => L("battery.loading"), v => BatteryType = v);
         Manufacturer = L("battery.loading");
-        StatusMessage = L("battery.startPrompt");
+        Texts.Set(nameof(StatusMessage), () => L("battery.startPrompt"), v => StatusMessage = v);
         StressTestEstimatedRuntime = "";
         StressTestEstimatedRemaining = "";
         
@@ -357,8 +360,8 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         {
             HasBrowser = false;
             HasOffice = false;
-            DetectedBrowsers = L("error.batteryService");
-            DetectedOfficeApps = L("error.batteryService");
+            Texts.Set(nameof(DetectedBrowsers), () => L("error.batteryService"), v => DetectedBrowsers = v);
+            Texts.Set(nameof(DetectedOfficeApps), () => L("error.batteryService"), v => DetectedOfficeApps = v);
             EnableBrowserTest = false;
             EnableOfficeTest = false;
             EnableYouTubeTest = false;
@@ -368,8 +371,8 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         var apps = _batteryService.DetectInstalledApps();
         HasBrowser = apps.HasBrowser;
         HasOffice = apps.HasOffice;
-        DetectedBrowsers = apps.Browsers.Count > 0 ? string.Join(", ", apps.Browsers) : L("battery.notFound");
-        DetectedOfficeApps = apps.OfficeApps.Count > 0 ? string.Join(", ", apps.OfficeApps) : L("battery.notFound");
+        Texts.Set(nameof(DetectedBrowsers), () => apps.Browsers.Count > 0 ? string.Join(", ", apps.Browsers) : L("battery.notFound"), v => DetectedBrowsers = v);
+        Texts.Set(nameof(DetectedOfficeApps), () => apps.OfficeApps.Count > 0 ? string.Join(", ", apps.OfficeApps) : L("battery.notFound"), v => DetectedOfficeApps = v);
         
         // Auto-enable if apps are available
         EnableBrowserTest = apps.HasBrowser;
@@ -385,7 +388,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         {
             if (_batteryService == null)
             {
-                StatusMessage = L("error.batteryService");
+                Texts.Set(nameof(StatusMessage), () => L("error.batteryService"), v => StatusMessage = v);
                 IsLoading = false;
                 return;
             }
@@ -395,7 +398,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"{L("common.error")}: {ex.Message}";
+            Texts.Set(nameof(StatusMessage), () => $"{L("common.error")}: {ex.Message}", v => StatusMessage = v);
         }
         finally
         {
@@ -413,13 +416,13 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         var capacityValid = info.DesignCapacityMWh > 0 && info.FullChargeCapacityMWh > 0;
 
         CurrentCharge = chargeValid ? rawCharge : 0;
-        ChargingStatus = info.Status;
+        Texts.Set(nameof(ChargingStatus), () => info.Status, v => ChargingStatus = v);
         DesignCapacity = info.DesignCapacityMWh / 1000.0;
         CurrentCapacity = info.FullChargeCapacityMWh / 1000.0;
 
         Voltage = info.VoltageV;
         Wattage = info.CurrentRateW;
-        BatteryType = info.Chemistry;
+        Texts.Set(nameof(BatteryType), () => info.Chemistry, v => BatteryType = v);
         Manufacturer = info.Manufacturer;
 
         var infoCharging = string.Equals(info.Status, _localization?.Get("battery.charging") ?? "Charging", StringComparison.OrdinalIgnoreCase)
@@ -433,31 +436,31 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         {
             HealthPercent = 0;
             HealthStatusKey = "Unavailable";
-            HealthStatus = L("battery.healthUnavailable");
+            Texts.Set(nameof(HealthStatus), () => L("battery.healthUnavailable"), v => HealthStatus = v);
             if (!capacityValid)
-                ChargingStatus = L("quickTest.battery.noBattery");
+                Texts.Set(nameof(ChargingStatus), () => L("quickTest.battery.noBattery"), v => ChargingStatus = v);
         }
         else if (isAbnormal)
         {
             HealthPercent = 0;
             HealthStatusKey = "Poor";
-            HealthStatus = L("battery.abnormalStatus");
-            ChargingStatus = L("battery.notCharging");
+            Texts.Set(nameof(HealthStatus), () => L("battery.abnormalStatus"), v => HealthStatus = v);
+            Texts.Set(nameof(ChargingStatus), () => L("battery.notCharging"), v => ChargingStatus = v);
         }
         else
         {
             HealthPercent = rawHealth;
             HealthStatusKey = GetHealthStatusKey(HealthPercent);
-            HealthStatus = GetHealthStatus(HealthPercent);
+            Texts.Set(nameof(HealthStatus), () => GetHealthStatus(HealthPercent), v => HealthStatus = v);
         }
         CycleCount = info.CycleCount;
         var isFullyCharged = info.ChargePercent >= 100 && 
             (info.Status.Contains("sạc", StringComparison.OrdinalIgnoreCase) || 
              info.Status.Contains("Charging", StringComparison.OrdinalIgnoreCase));
-        EstimatedTime = info.EstimatedRuntime?.ToString(@"h\:mm") 
-            ?? (isFullyCharged 
-                ? L("battery.fullyCharged")
-                : "N/A");
+        Texts.Set(nameof(EstimatedTime), () => info.EstimatedRuntime?.ToString(@"h\:mm") 
+            ?? (isFullyCharged
+            ? L("battery.fullyCharged")
+            : "N/A"), v => EstimatedTime = v);
         // Check feature gate for Recell Detection / Abnormal State Warning
         // Origin/recell heuristics are meaningful only when Windows reports a
         // real battery with usable capacity data. VMs and desktops otherwise
@@ -481,7 +484,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     {
         if (IsTesting || IsStressTesting) return;
         IsTesting = true;
-        StatusMessage = L("battery.testing");
+        Texts.Set(nameof(StatusMessage), () => L("battery.testing"), v => StatusMessage = v);
 
         try
         {
@@ -490,9 +493,9 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             if (string.Equals(HealthStatusKey, "Unavailable", StringComparison.Ordinal))
             {
                 BatteryAssessment = null;
-                StatusMessage = CurrentCapacity <= 0 && DesignCapacity <= 0
+                Texts.Set(nameof(StatusMessage), () => CurrentCapacity <= 0 && DesignCapacity <= 0
                     ? L("quickTest.battery.noBattery")
-                    : L("battery.healthUnavailable");
+                    : L("battery.healthUnavailable"), v => StatusMessage = v);
                 TestResultsStore.Instance.UpdateResult(TestNames.Battery, TestStatus.Skipped, StatusMessage);
                 return;
             }
@@ -503,7 +506,9 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             // Generate Expert Assessment
             if (isAbnormal)
             {
-                var abnormalReason = BatteryOriginWarning?.Split('\n')[0] ?? L("battery.abnormalStatus");
+                var abnormalWarning = BatteryOriginWarning;
+                string AbnormalReason() => abnormalWarning?.Split('\n')[0] ?? L("battery.abnormalStatus");
+                var abnormalReason = AbnormalReason();
                 BatteryAssessment = new BatteryAssessment(
                     DesignCapacityWh: DesignCapacity,
                     CurrentCapacityWh: CurrentCapacity,
@@ -516,7 +521,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                     Recommendation: L("battery.abnormalRecommendation"),
                     EstimatedLifespan: L("battery.abnormalStatus"),
                     ShouldReplace: true);
-                StatusMessage = abnormalReason;
+                Texts.Set(nameof(StatusMessage), AbnormalReason, v => StatusMessage = v);
             }
             else if (_expertAdvisor != null)
             {
@@ -526,11 +531,18 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                     CycleCount,
                     BatteryType
                 );
-                StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, BatteryAssessment.Recommendation);
+                var (designMwh, currentMwh, cycles, chemistry) = ((int)(DesignCapacity * 1000), (int)(CurrentCapacity * 1000), CycleCount, BatteryType);
+                var advisor = _expertAdvisor;
+                Texts.Set(nameof(StatusMessage), () =>
+                {
+                    // Re-run the (pure) advisor so the recommendation follows the current language.
+                    BatteryAssessment = advisor.AnalyzeBattery(designMwh, currentMwh, cycles, chemistry);
+                    return string.Format(L("battery.healthResult"), HealthPercent, BatteryAssessment.Recommendation);
+                }, v => StatusMessage = v);
             }
             else
             {
-                StatusMessage = string.Format(L("battery.healthResult"), HealthPercent, HealthStatus);
+                Texts.Set(nameof(StatusMessage), () => string.Format(L("battery.healthResult"), HealthPercent, HealthStatus), v => StatusMessage = v);
             }
 
             // Update TestResultsStore — abnormal 0%/low-voltage overrides green Passed status
@@ -546,7 +558,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                 // Single 0%-on-AC reading: not proof of a dead pack yet — ask for a re-check.
                 status = TestStatus.Warning;
                 details = string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining());
-                StatusMessage = details;
+                Texts.Set(nameof(StatusMessage), () => string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining()), v => StatusMessage = v);
             }
             else
             {
@@ -563,7 +575,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Log.Warning(ex, "[BatteryTestViewModel] RunBatteryTestAsync failed");
-            StatusMessage = $"{L("common.error")}: {ex.Message}";
+            Texts.Set(nameof(StatusMessage), () => $"{L("common.error")}: {ex.Message}", v => StatusMessage = v);
         }
         finally
         {
@@ -642,7 +654,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         if (_disposed || IsTesting || IsStressTesting || Volatile.Read(ref _isStartingStress) != 0) return;
         if (_batteryService == null)
         {
-            StatusMessage = L("error.batteryService");
+            Texts.Set(nameof(StatusMessage), () => L("error.batteryService"), v => StatusMessage = v);
             return;
         }
 
@@ -652,7 +664,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         CancelSafe(oldCts);
         IsTesting = true;
         DrainHistory.Clear();
-        StatusMessage = L("battery.drainMonitoring");
+        Texts.Set(nameof(StatusMessage), () => L("battery.drainMonitoring"), v => StatusMessage = v);
 
         try
         {
@@ -674,12 +686,12 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = L("battery.drainTestStopped");
+            Texts.Set(nameof(StatusMessage), () => L("battery.drainTestStopped"), v => StatusMessage = v);
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "[BatteryTestViewModel] Drain test failed");
-            StatusMessage = $"{L("common.error")}: {ex.Message}";
+            Texts.Set(nameof(StatusMessage), () => $"{L("common.error")}: {ex.Message}", v => StatusMessage = v);
         }
         finally
         {
@@ -692,7 +704,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                 if (DrainHistory.Count > 0)
                 {
                     var avgWattage = DrainHistory.Average(d => d.Wattage);
-                    StatusMessage = string.Format(L("battery.drainTestComplete"), avgWattage.ToString("F1"));
+                    Texts.Set(nameof(StatusMessage), () => string.Format(L("battery.drainTestComplete"), avgWattage.ToString("F1")), v => StatusMessage = v);
                 }
             });
         }
@@ -726,14 +738,14 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     {
         if (_disposed || IsAutoConfiguring) return;
         IsAutoConfiguring = true;
-        StatusMessage = "⚙️ " + L("battery.autoConfiguring");
+        Texts.Set(nameof(StatusMessage), () => "⚙️ " + L("battery.autoConfiguring"), v => StatusMessage = v);
 
         try
         {
             if (_batteryService == null)
             {
-                StatusMessage = L("error.batteryService");
-                AutoConfigStatus = "";
+                Texts.Set(nameof(StatusMessage), () => L("error.batteryService"), v => StatusMessage = v);
+                Texts.Set(nameof(AutoConfigStatus), () => "", v => AutoConfigStatus = v);
                 return;
             }
 
@@ -790,25 +802,25 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             if (result.CurrentBatteryPercent < 95)
                 manualMessages.Add(L("battery.needCharge100"));
             
-            AutoConfigStatus = "✅ " + string.Format(L("battery.autoConfigDone"), string.Join(", ", autoItems));
+            Texts.Set(nameof(AutoConfigStatus), () => "✅ " + string.Format(L("battery.autoConfigDone"), string.Join(", ", autoItems)), v => AutoConfigStatus = v);
             
             if (manualMessages.Count > 0)
             {
-                StatusMessage = result.IsOnBattery 
+                Texts.Set(nameof(StatusMessage), () => result.IsOnBattery 
                     ? $"⚠️ {string.Join(" | ", manualMessages)}"
-                    : $"⚠️ {L("battery.pluggedIn").Split('|')[0].Trim()} | {string.Join(" | ", manualMessages)}";
+                    : $"⚠️ {L("battery.pluggedIn").Split('|')[0].Trim()} | {string.Join(" | ", manualMessages)}", v => StatusMessage = v);
             }
             else
             {
-                StatusMessage = result.IsOnBattery 
+                Texts.Set(nameof(StatusMessage), () => result.IsOnBattery 
                     ? "✅ " + string.Format(L("battery.readyToTest"), result.CurrentBatteryPercent)
-                    : "⚠️ " + string.Format(L("battery.pluggedIn"), result.CurrentBatteryPercent);
+                    : "⚠️ " + string.Format(L("battery.pluggedIn"), result.CurrentBatteryPercent), v => StatusMessage = v);
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"❌ {L("common.error")}: {ex.Message}";
-            AutoConfigStatus = "";
+            Texts.Set(nameof(StatusMessage), () => $"❌ {L("common.error")}: {ex.Message}", v => StatusMessage = v);
+            Texts.Set(nameof(AutoConfigStatus), () => "", v => AutoConfigStatus = v);
         }
         finally
         {
@@ -828,14 +840,14 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     {
         if (IsTesting || IsStressTesting) return;
         await LoadBatteryInfoAsync();
-        StatusMessage = L("battery.refreshed");
+        Texts.Set(nameof(StatusMessage), () => L("battery.refreshed"), v => StatusMessage = v);
     }
 
     [RelayCommand]
     private void ClearHistory()
     {
         DrainHistory.Clear();
-        StatusMessage = L("battery.historyCleared");
+        Texts.Set(nameof(StatusMessage), () => L("battery.historyCleared"), v => StatusMessage = v);
     }
 
     /// <summary>
@@ -890,7 +902,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             StressTestAvgWattage = saved.AverageWattage;
             StressTestEstimatedRuntime = saved.FormatEstimatedRuntime();
             
-            StatusMessage = $"📋 {L("battery.previousResult")} {saved.StartTime:dd/MM HH:mm}";
+            Texts.Set(nameof(StatusMessage), () => $"📋 {L("battery.previousResult")} {saved.StartTime:dd/MM HH:mm}", v => StatusMessage = v);
         }
         catch (Exception ex)
         {
@@ -931,6 +943,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _texts?.Dispose();
         if (_disposed) return;
         _disposed = true;
         _deactivated = true;

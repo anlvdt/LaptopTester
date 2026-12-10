@@ -57,9 +57,9 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         _chargerService = chargerService;
         _loc = localizationService;
 
-        StatusText = _loc.Get("charger.subtitle") ?? "";
-        AdapterAssessmentText = _loc.Get("charger.needData") ?? "";
-        ChargingStatusText = _loc.Get("charger.notPlugged") ?? "";
+        Texts.Set(nameof(StatusText), () => _loc.Get("charger.subtitle") ?? "", v => StatusText = v);
+        Texts.Set(nameof(AdapterAssessmentText), () => _loc.Get("charger.needData") ?? "", v => AdapterAssessmentText = v);
+        Texts.Set(nameof(ChargingStatusText), () => _loc.Get("charger.notPlugged") ?? "", v => ChargingStatusText = v);
 
         // Offload initial WMI battery capacity & power status probes off the UI thread
         _ = InitializePowerStatusAsync();
@@ -71,6 +71,9 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     }
 
     private string L(string key) => _loc.Get(key) ?? key;
+    // Rebuilds code-built text when the language changes (P2-04).
+    private LocalizedTextTracker? _texts;
+    private LocalizedTextTracker Texts => _texts ??= new LocalizedTextTracker(_loc);
 
     private async Task InitializePowerStatusAsync()
     {
@@ -146,17 +149,17 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             _lastPowerStatus = power;
             HasBattery = power.HasBattery;
             BatteryPercent = power.BatteryPercent;
-            BatteryStatusText = power.HasBattery ? $"{power.BatteryPercent}%" : L("charger.noBattery");
+            Texts.Set(nameof(BatteryStatusText), () => power.HasBattery ? $"{power.BatteryPercent}%" : L("charger.noBattery"), v => BatteryStatusText = v);
             IsCharging = power.IsCharging;
 
             if (!power.HasBattery)
             {
                 IsCharging = false;
-                ChargingStatusText = L("charger.noBattery");
+                Texts.Set(nameof(ChargingStatusText), () => L("charger.noBattery"), v => ChargingStatusText = v);
                 ChargingStatusColor = "TextMuted";
                 CurrentWattageText = "-- W";
                 CurrentVoltageText = "-- V";
-                StatusText = L("charger.noBatteryDetails");
+                Texts.Set(nameof(StatusText), () => L("charger.noBatteryDetails"), v => StatusText = v);
                 if (IsTesting)
                 {
                     IsTesting = false;
@@ -177,23 +180,23 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                 if (wattage == 0 && !power.EffectivelyCharging &&
                     (power.BatteryPercent <= 5 || (voltage > 0 && voltage < 8.5)))
                 {
-                    ChargingStatusText = L("charger.acBatteryNotCharging");
+                    Texts.Set(nameof(ChargingStatusText), () => L("charger.acBatteryNotCharging"), v => ChargingStatusText = v);
                     ChargingStatusColor = "Warning";
                 }
                 else if (wattage == 0 && !power.EffectivelyCharging && power.BatteryPercent >= 80)
                 {
-                    ChargingStatusText = L("charger.acBatteryFull");
+                    Texts.Set(nameof(ChargingStatusText), () => L("charger.acBatteryFull"), v => ChargingStatusText = v);
                     ChargingStatusColor = "Success";
                 }
                 else
                 {
-                    ChargingStatusText = L("dashboard.charging");
+                    Texts.Set(nameof(ChargingStatusText), () => L("dashboard.charging"), v => ChargingStatusText = v);
                     ChargingStatusColor = "Success";
                 }
             }
             else
             {
-                ChargingStatusText = L("charger.notPlugged");
+                Texts.Set(nameof(ChargingStatusText), () => L("charger.notPlugged"), v => ChargingStatusText = v);
                 ChargingStatusColor = "TextMuted";
             }
 
@@ -227,16 +230,16 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             {
                 CurrentWattageText = $"{0.0:F1} W";
                 CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
-                StatusText = string.Format(
+                Texts.Set(nameof(StatusText), () => string.Format(
                     L("charger.batteryNotAcceptingCharge"),
                     power.BatteryPercent,
-                    CurrentVoltageText);
+                    CurrentVoltageText), v => StatusText = v);
             }
             else if (power.IsCharging && !power.EffectivelyCharging && power.BatteryPercent >= 80)
             {
                 CurrentWattageText = $"{0.0:F1} W";
                 CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
-                StatusText = L("charger.batteryFullHint");
+                Texts.Set(nameof(StatusText), () => L("charger.batteryFullHint"), v => StatusText = v);
             }
             else
             {
@@ -245,7 +248,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
                 if (IsTesting && _wattageReadings.Count == 0)
                 {
-                    StatusText = L("charger.waitingData");
+                    Texts.Set(nameof(StatusText), () => L("charger.waitingData"), v => StatusText = v);
                 }
             }
         }
@@ -277,13 +280,13 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         ApplyPowerStatus(power);
         if (!power.HasBattery)
         {
-            StatusText = L("charger.noBatteryDetails");
+            Texts.Set(nameof(StatusText), () => L("charger.noBatteryDetails"), v => StatusText = v);
             return;
         }
         if (!power.IsCharging)
         {
             // View layer should display the dialog — ViewModel just provides the info
-            StatusText = L("charger.plugFirst");
+            Texts.Set(nameof(StatusText), () => L("charger.plugFirst"), v => StatusText = v);
             return;
         }
 
@@ -299,7 +302,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         _lastPercentChangeTime = DateTime.Now;
         _estimatedWattageFromPercent = 0;
 
-        StatusText = L("charger.measuring");
+        Texts.Set(nameof(StatusText), () => L("charger.measuring"), v => StatusText = v);
         ApplyPowerStatus(power);
 
         _testTimer?.Stop();
@@ -319,7 +322,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
         IsStartButtonVisible = true;
         IsStopButtonVisible = false;
-        StatusText = L("charger.stopped");
+        Texts.Set(nameof(StatusText), () => L("charger.stopped"), v => StatusText = v);
 
         UpdateTestResults();
         RunAssessment();
@@ -332,7 +335,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
         {
             if (last.BatteryPercent <= 5 || (last.VoltageV > 0 && last.VoltageV < 8.5))
             {
-                AdapterAssessmentText = L("charger.assessBatteryNotCharging");
+                Texts.Set(nameof(AdapterAssessmentText), () => L("charger.assessBatteryNotCharging"), v => AdapterAssessmentText = v);
                 AdapterAssessmentColor = "Warning";
                 TestResultsStore.Instance.UpdateResult(
                     TestNames.Charger,
@@ -344,7 +347,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
             if (last.BatteryPercent >= 80)
             {
-                AdapterAssessmentText = L("charger.assessBatteryFull");
+                Texts.Set(nameof(AdapterAssessmentText), () => L("charger.assessBatteryFull"), v => AdapterAssessmentText = v);
                 AdapterAssessmentColor = "Warning";
                 TestResultsStore.Instance.UpdateResult(
                     TestNames.Charger,
@@ -355,15 +358,18 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             }
         }
 
-        var assessment = _chargerService.AssessAdapter(_wattageReadings);
+        // Grade against the pack (C-rate) with the live battery %, not a cached value (P2-08).
+        int? livePercent = _lastPowerStatus is { HasBattery: true } ps ? ps.BatteryPercent : null;
+        var assessment = _chargerService.AssessAdapter(_wattageReadings, livePercent, _batteryCapacityWh);
 
-        var text = string.Format(L(assessment.AssessmentKey), assessment.MaxWattage.ToString("F0"));
-        if (assessment.IsUnstable)
+        string BuildAssessmentText()
         {
-            text += "\n" + L("charger.unstable");
+            var t = string.Format(L(assessment.AssessmentKey), assessment.MaxWattage.ToString("F0"));
+            return assessment.IsUnstable ? t + "\n" + L("charger.unstable") : t;
         }
 
-        AdapterAssessmentText = text;
+        var text = BuildAssessmentText();
+        Texts.Set(nameof(AdapterAssessmentText), BuildAssessmentText, v => AdapterAssessmentText = v);
         AdapterAssessmentColor = assessment.AssessmentColor;
 
         TestStatus? storeStatus = assessment.AssessmentColor switch
@@ -402,6 +408,7 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _texts?.Dispose();
         if (_disposed) return;
         _disposed = true;
         _autoTimer?.Stop();

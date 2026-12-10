@@ -1226,7 +1226,7 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
         if (session.Hardware != null)
             Add("Hardware", TestStatus.Passed,
-                $"{system.Manufacturer} {system.Model} · {session.Hardware.Cpu?.Name}");
+                $"{system.DisplayName} · {session.Hardware.Cpu?.Name}");
         else
             Add("Hardware", TestStatus.Warning, "No hardware report");
 
@@ -1247,8 +1247,15 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
         {
             var st = session.Drivers.ProblemDeviceCount == 0 ? TestStatus.Passed
                 : session.Drivers.ProblemDeviceCount <= 2 ? TestStatus.Warning : TestStatus.Failed;
-            Add("Driver Health", st,
-                $"Score {session.Drivers.HealthScore}, problems: {session.Drivers.ProblemDeviceCount}");
+            var driverDetails = $"Score {session.Drivers.HealthScore}, problems: {session.Drivers.ProblemDeviceCount}";
+            if (session.Drivers.HardwareFaultCount > 0)
+            {
+                // Possible hardware faults (Code 10/43) are named so the buyer can test that part (P2-09).
+                driverDetails += " · possible hardware fault: " + string.Join(", ", session.Drivers.ProblemDevices
+                    .Where(d => d.IsPossibleHardwareFault).Take(3)
+                    .Select(d => $"{d.Name} (Code {d.ConfigManagerErrorCode})"));
+            }
+            Add("Driver Health", st, driverDetails);
         }
         else
             Add("Driver Health", TestStatus.Skipped, "Not available");

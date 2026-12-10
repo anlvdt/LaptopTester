@@ -435,6 +435,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (vm != null)
         {
             _activeGuidedCheck = vm;
+            vm.Activate();
             if (preset is { } p)
                 vm.SelectPreset(p);
         }
@@ -503,7 +504,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (vm != null)
         {
             _activeGuidedCheck = vm;
-            vm.RefreshFromStore();
+            vm.Activate();
         }
         CurrentView = vm;
         NotifyGuidedPeripheralBarChanged();
@@ -967,7 +968,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _activeQuickTestWizard?.StopTestCommand.Execute(null);
         _quickTestNav?.EndQuickTestMode();
         _activeQuickTestWizard = null;
-        _activeGuidedCheck?.Deactivate();
+        // Leaving the guided flow for good: unsubscribe from LanguageChanged/store events (P2-03).
+        _activeGuidedCheck?.Dispose();
         _activeGuidedCheck = null;
 
         _navigationHistory.Clear();
@@ -1117,10 +1119,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             "Compare" => _serviceProvider?.GetService<CompareViewModel>(),
             "Onboarding" => _serviceProvider?.GetService<OnboardingViewModel>(),
             "QuickTest" => _activeQuickTestWizard ?? _serviceProvider?.GetService<QuickTestWizardViewModel>(),
-            "GuidedCheck" => _activeGuidedCheck ?? _serviceProvider?.GetService<GuidedCheckViewModel>(),
+            "GuidedCheck" => ActivateGuided(_activeGuidedCheck ?? _serviceProvider?.GetService<GuidedCheckViewModel>()),
             "ShopCheckout" => _serviceProvider?.GetService<ShopCheckoutViewModel>(),
             _ => _serviceProvider?.GetService<DashboardViewModel>()
         };
+    }
+
+    private GuidedCheckViewModel? ActivateGuided(GuidedCheckViewModel? vm)
+    {
+        if (vm == null) return null;
+        _activeGuidedCheck = vm;
+        vm.Activate();
+        return vm;
     }
 
     private static KeyboardTestViewModel? ActivateKeyboard(KeyboardTestViewModel? vm)

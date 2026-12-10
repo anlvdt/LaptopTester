@@ -127,8 +127,8 @@ public class SmarterTrackingV41Tests
             var chargerSvc = new Mock<IChargerTestService>();
             chargerSvc.Setup(s => s.GetBatteryCapacityWh()).Returns(50);
             chargerSvc.Setup(s => s.GetPowerStatus()).Returns(new ChargerPowerStatus(true, true, 65, 65.0, 20.0));
-            chargerSvc.Setup(s => s.AssessAdapter(It.IsAny<List<double>>()))
-                .Returns(new ChargerAssessment("charger.adapterStandard", "Success", 65, 65, false));
+            chargerSvc.Setup(s => s.AssessAdapter(It.IsAny<List<double>>(), It.IsAny<int?>(), It.IsAny<double>()))
+                .Returns(new ChargerAssessment("charger.chargeFast", "Success", 65, 65, false));
             using (var chargerVm = new ChargerTestViewModel(chargerSvc.Object, loc))
             {
                 chargerVm.StopTestCommand.Execute(null);

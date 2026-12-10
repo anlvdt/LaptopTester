@@ -141,24 +141,7 @@ public partial class MainWindow : Window
     private void ApplyResponsiveLayout(double width, double height)
     {
         var autoFit = _settingsService?.Settings.AutoFitWindow ?? true;
-        var autoScale = UiLayoutDensity.ResolveAutoFitScale(width, height, autoFit);
-        if (WorkspaceScaleTransform != null)
-        {
-            WorkspaceScaleTransform.ScaleX = autoScale;
-            WorkspaceScaleTransform.ScaleY = autoScale;
-        }
-        _mainVm?.SetAutoFitScale(autoScale);
 
-        if (MainContentHost != null)
-            MainContentHost.MaxWidth = autoFit ? double.PositiveInfinity : 1140.0;
-
-        // Use icon-only navigation first, then remove the brand block on very
-        // narrow effective viewports such as 720p at 150–175% Windows scaling.
-        _mainVm?.SetViewportMode(
-            compact: width > 0 && width < 1050,
-            narrow: width > 0 && (width < 900 || height < 520));
-
-        // Spacing / type scale for 720p shops and high-res / low-DPI-scaling monitors
         var dpiScale = 1.0;
         try
         {
@@ -171,7 +154,32 @@ public partial class MainWindow : Window
             /* keep 1.0 */
         }
 
-        UiLayoutDensity.Apply(width, height, dpiScale);
+        // P2-07: everything below works from the size the workspace really lays out at.
+        var layout = UiLayoutDensity.ResolveEffectiveLayout(width, height, dpiScale, autoFit);
+        if (WorkspaceScaleTransform != null)
+        {
+            WorkspaceScaleTransform.ScaleX = layout.AutoScale;
+            WorkspaceScaleTransform.ScaleY = layout.AutoScale;
+        }
+        // "Display" glyph snapping blurs under a non-identity scale; use "Ideal" while scaled.
+        if (WorkspaceBodyHost != null)
+            TextOptions.SetTextFormattingMode(WorkspaceBodyHost,
+                layout.IsScaled ? TextFormattingMode.Ideal : TextFormattingMode.Display);
+        _mainVm?.SetAutoFitScale(layout.AutoScale);
+
+        if (MainContentHost != null)
+            MainContentHost.MaxWidth = autoFit ? double.PositiveInfinity : 1140.0;
+
+        // Use icon-only navigation first, then remove the brand block on very
+        // narrow effective viewports such as 720p at 150–175% Windows scaling.
+        var lw = layout.LayoutWidth;
+        var lh = layout.LayoutHeight;
+        _mainVm?.SetViewportMode(
+            compact: lw > 0 && lw < 1050,
+            narrow: lw > 0 && (lw < 900 || lh < 520));
+
+        // Spacing / type scale for 720p shops and high-res / low-DPI-scaling monitors
+        UiLayoutDensity.Apply(layout, dpiScale);
     }
 
     /// <summary>Fit default Normal window to min(1360, 88% WorkArea) x min(840, 88% WorkArea), centered.</summary>

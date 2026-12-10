@@ -46,7 +46,7 @@ public class NoviceFirstV60Tests
         var mainCs = ReadUi("Views", "MainWindow.xaml.cs");
         var doc = XDocument.Parse(mainXaml);
 
-        mainCs.Should().Contain("width > 0 && width < 1050");
+        mainCs.Should().Contain("lw > 0 && lw < 1050"); // post-Auto-Fit layout width (P2-07)
 
         var sidebar = doc.Descendants()
             .FirstOrDefault(e => e.Attributes().Any(a =>

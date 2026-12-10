@@ -54,6 +54,42 @@ public class ResponsiveViewportTests
             fontScale.Should().BeLessOrEqualTo(1.0, "Windows already enlarges high-DPI content");
     }
 
+    // P2-07: Auto-Fit's transform and the density/font policy must not stack.
+    [Theory]
+    [InlineData(1352, 718, 1.0)]
+    [InlineData(960, 680, 1.25)]
+    [InlineData(3840, 2088, 1.0)]
+    [InlineData(1366, 728, 1.0)]
+    public void AutoFit_DensityAndFontComeFromThePostTransformLayout(double width, double height, double dpi)
+    {
+        var layout = UiLayoutDensity.ResolveEffectiveLayout(width, height, dpi, autoFitEnabled: true);
+
+        layout.LayoutWidth.Should().BeApproximately(width / layout.AutoScale, 0.01);
+        layout.LayoutHeight.Should().BeApproximately(height / layout.AutoScale, 0.01);
+        layout.Density.Should().Be(UiLayoutDensity.Resolve(layout.LayoutWidth, layout.LayoutHeight));
+        if (layout.IsScaled)
+            layout.FontScale.Should().Be(1.0, "the transform already scales text");
+        layout.CombinedTextScale.Should().BeLessOrEqualTo(1.20, "never the former ~1.34x stacked zoom");
+    }
+
+    [Fact]
+    public void AutoFit_FourKAt100Percent_DoesNotStackFontBumpOnTransform()
+    {
+        var layout = UiLayoutDensity.ResolveEffectiveLayout(3840, 2088, 1.0, autoFitEnabled: true);
+        layout.AutoScale.Should().Be(1.20);
+        layout.FontScale.Should().Be(1.0);
+        layout.CombinedTextScale.Should().Be(1.20);
+    }
+
+    [Fact]
+    public void AutoFit_Disabled_KeepsRawSizeAndFontPolicy()
+    {
+        var layout = UiLayoutDensity.ResolveEffectiveLayout(3840, 2160, 1.0, autoFitEnabled: false);
+        layout.AutoScale.Should().Be(1.0);
+        layout.LayoutWidth.Should().Be(3840);
+        layout.FontScale.Should().Be(UiLayoutDensity.ResolveFontScale(3840, 2160, 1.0));
+    }
+
     [Fact]
     public void FourKAt100Percent_GetsOnlyAModestReadabilityBump()
     {
@@ -74,8 +110,8 @@ public class ResponsiveViewportTests
         shell.Should().Contain("IsCompactNav");
         shell.Should().Contain("TextOptions.TextFormattingMode=\"Display\"");
         shell.Should().Contain("TextOptions.TextRenderingMode=\"ClearType\"");
-        shellCode.Should().Contain("width > 0 && width < 1050");
-        shellCode.Should().Contain("width < 900 || height < 520");
+        shellCode.Should().Contain("lw > 0 && lw < 1050"); // post-Auto-Fit layout size (P2-07)
+        shellCode.Should().Contain("lw < 900 || lh < 520");
         shellCode.Should().Contain("DpiChanged +=");
     }
 

@@ -105,7 +105,8 @@ public class DriverHealthService : IDriverHealthService
             .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var score = CalculateHealthScore(total, problemCount);
+        var hardwareFaults = devices.Count(d => d.IsPossibleHardwareFault);
+        var score = CalculateHealthScore(total, problemCount, hardwareFaults);
         return new DriverHealthReport(
             TotalDevicesScanned: total,
             ProblemDeviceCount: problemCount,
@@ -117,12 +118,22 @@ public class DriverHealthService : IDriverHealthService
         );
     }
 
-    internal static int CalculateHealthScore(int totalDevices, int problemCount)
+    /// <summary>
+    /// ConfigManager codes that can mean failing hardware rather than a missing/broken driver:
+    /// 10 = device cannot start, 43 = device reported problems (P2-09).
+    /// Everything else (1, 18, 22, 24, 28, 31, 37, 39, 52…) is software/recoverable.
+    /// </summary>
+    public static bool IsPossibleHardwareFaultCode(uint code) => code is 10 or 43;
+
+    internal static int CalculateHealthScore(int totalDevices, int problemCount, int hardwareFaultCount = 0)
     {
         if (totalDevices <= 0)
             return 0;
         if (problemCount <= 0)
             return 100;
+
+        // A possible hardware fault weighs twice as much as a driver/software problem.
+        problemCount += Math.Clamp(hardwareFaultCount, 0, problemCount);
 
         // Each problem device costs more early; floors at 5 per device.
         // 1 problem = -15, 2 = -28, 3 = -39, etc. (penalty per device: 15, 13, 11, ...)
@@ -241,6 +252,9 @@ public record DriverHealthReport(
     string? Error
 )
 {
+    public int HardwareFaultCount => ProblemDevices.Count(d => d.IsPossibleHardwareFault);
+    public int SoftwareIssueCount => Math.Max(0, ProblemDeviceCount - HardwareFaultCount);
+
     public static DriverHealthReport Empty(string? error = null) => new(
         TotalDevicesScanned: 0,
         ProblemDeviceCount: 0,
@@ -261,4 +275,7 @@ public record DriverDeviceIssue(
     string Status,
     uint ConfigManagerErrorCode,
     string ErrorDescription
-);
+)
+{
+    public bool IsPossibleHardwareFault => DriverHealthService.IsPossibleHardwareFaultCode(ConfigManagerErrorCode);
+}

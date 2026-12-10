@@ -151,6 +151,16 @@ public static class VerdictBands
         return Math.Clamp((int)Math.Round(earnedPoints * 100.0 / testedMaxPoints), 0, 100);
     }
 
+    /// <summary>
+    /// Equal-weight score from status counts, with the same rules as <see cref="WeightedScore"/>:
+    /// Passed = full credit, Warning = half, Failed = none, Skipped/not run excluded.
+    /// </summary>
+    public static int ScoreFromCounts(int passed, int warning, int failed)
+    {
+        passed = Math.Max(0, passed); warning = Math.Max(0, warning); failed = Math.Max(0, failed);
+        return WeightedScore(2 * passed + warning, 2 * (passed + warning + failed));
+    }
+
     public static string EvaluateBatteryHealthStatus(double healthPercent)
     {
         if (double.IsNaN(healthPercent) || healthPercent <= 0)

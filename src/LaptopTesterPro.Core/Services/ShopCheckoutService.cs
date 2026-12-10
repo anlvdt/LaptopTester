@@ -252,15 +252,22 @@ public class ShopCheckoutService : IShopCheckoutService
         int? driverScore = !isWinPe && drivers is { Error: null } ? drivers.HealthScore : null;
         int? startupScore = !isWinPe && startup is { Error: null } ? startup.HealthScore : null;
 
+        bool hasCritical = HasCriticalFailure(hardware, antiFake, battery, storage);
+
+        // An abnormal battery is a replaceable part (P1-01): grade the rest of the machine on its own
+        // and let the fixable-major cap below set the ceiling, so a battery-only fault can't drop to Red.
+        bool batteryIsFixableFault = !hasCritical && battery is { IsAbnormal: true };
         var rawOverall = CalculateOverallScore(
             ScoreHardware(hardware),
             ScoreAntiFake(antiFake),
             driverScore,
             startupScore,
-            ScoreBatteryPercent(battery),
+            batteryIsFixableFault ? null : ScoreBatteryPercent(battery),
             ScoreStorage(storage));
-
-        bool hasCritical = HasCriticalFailure(hardware, antiFake, battery, storage);
+        if (batteryIsFixableFault && rawOverall == 0 &&
+            ScoreHardware(hardware) is null && ScoreAntiFake(antiFake) is null &&
+            driverScore is null && startupScore is null && ScoreStorage(storage) is null)
+            rawOverall = VerdictBands.FixableMajorScoreCeiling;
         var overall = VerdictBands.ApplyCriticalFloorCap(rawOverall, hasCritical);
         if (!hasCritical && HasFixableMajorWarning(battery, drivers))
             overall = Math.Min(overall, VerdictBands.FixableMajorScoreCeiling);

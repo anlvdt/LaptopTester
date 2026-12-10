@@ -22,6 +22,9 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
 
     private string L(string key) => _localization?.Get(key) ?? key;
+    // Rebuilds code-built text when the language changes (P2-04).
+    private LocalizedTextTracker? _texts;
+    private LocalizedTextTracker Texts => _texts ??= new LocalizedTextTracker(_localization);
 
     private static void CancelSafe(CancellationTokenSource? cts)
     {
@@ -170,40 +173,10 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         string? interfaceType,
         bool isNvme,
         bool isHdd,
-        string? driveType = null)
-    {
-        if (speedMbPerSec <= 0)
-            return "None";
-
-        var iface = $"{interfaceType} {driveType}";
-        bool treatAsNvme = isNvme ||
-                           iface.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ||
-                           iface.Contains("PCIe", StringComparison.OrdinalIgnoreCase);
-        bool treatAsHdd = !treatAsNvme &&
-                          (isHdd ||
-                           iface.Contains("HDD", StringComparison.OrdinalIgnoreCase) ||
-                           iface.Contains("USB", StringComparison.OrdinalIgnoreCase));
-
-        if (treatAsNvme)
-        {
-            return isRead
-                ? (speedMbPerSec >= 1500 ? "Fast" : speedMbPerSec >= 600 ? "Good" : "Slow")
-                : (speedMbPerSec >= 1000 ? "Fast" : speedMbPerSec >= 400 ? "Good" : "Slow");
-        }
-
-        if (treatAsHdd)
-        {
-            return isRead
-                ? (speedMbPerSec >= 120 ? "Fast" : speedMbPerSec >= 70 ? "Good" : "Slow")
-                : (speedMbPerSec >= 100 ? "Fast" : speedMbPerSec >= 50 ? "Good" : "Slow");
-        }
-
-        // SATA / non-NVMe SSD (typical real-world seq read 280-550 MB/s, write 220-520 MB/s)
-        return isRead
-            ? (speedMbPerSec >= 450 ? "Fast" : speedMbPerSec >= 280 ? "Good" : "Slow")
-            : (speedMbPerSec >= 380 ? "Fast" : speedMbPerSec >= 220 ? "Good" : "Slow");
-    }
+        string? driveType = null) =>
+        StorageSpeedGrading.EvaluateSpeedVerdictLevel(speedMbPerSec, isRead, interfaceType, isNvme, isHdd, driveType);
     
+
     // Visibility flags for SMART data fields that may not be available
     public bool HasPowerOnHours => PowerOnHours != "---" && PowerOnHours != "N/A";
     public bool HasPowerOnCount => PowerOnCount != "---" && PowerOnCount != "N/A";
@@ -272,7 +245,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         _expertAdvisor = expertAdvisor;
         _localization = localization;
         _aiAdvisor = aiAdvisor;
-        StatusMessage = L("storage.clickTest");
+        Texts.Set(nameof(StatusMessage), () => L("storage.clickTest"), v => StatusMessage = v);
         
         // Don't auto-load in constructor - let the view trigger it
         // This prevents blocking during navigation
@@ -283,13 +256,13 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         if (IsLoading) return; // Prevent re-entry
         
         IsLoading = true;
-        StatusMessage = L("storage.scanning");
+        Texts.Set(nameof(StatusMessage), () => L("storage.scanning"), v => StatusMessage = v);
 
         try
         {
             if (_storageService == null)
             {
-                StatusMessage = L("storage.serviceError");
+                Texts.Set(nameof(StatusMessage), () => L("storage.serviceError"), v => StatusMessage = v);
                 return;
             }
 
@@ -313,7 +286,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             }
             else
             {
-                StatusMessage = L("storage.scanTimeout");
+                Texts.Set(nameof(StatusMessage), () => L("storage.scanTimeout"), v => StatusMessage = v);
                 return;
             }
 
@@ -336,7 +309,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = string.Format(L("common.errorFormat"), ex.Message);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("common.errorFormat"), ex.Message), v => StatusMessage = v);
         }
         finally
         {
@@ -361,13 +334,13 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             // Restore selection or select first
             SelectedDrive = Drives.FirstOrDefault(d => d.Letter == currentSelection) ?? Drives.FirstOrDefault();
             
-            StatusMessage = Drives.Count > 0 
+            Texts.Set(nameof(StatusMessage), () => Drives.Count > 0 
                 ? string.Format(L("storage.foundDrives"), Drives.Count)
-                : L("storage.noDrives");
+                : L("storage.noDrives"), v => StatusMessage = v);
         }
         catch (Exception ex)
         {
-            StatusMessage = string.Format(L("storage.updateError"), ex.Message);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("storage.updateError"), ex.Message), v => StatusMessage = v);
         }
     }
 
@@ -397,13 +370,13 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
 
         if (SelectedDrive == null)
         {
-            StatusMessage = L("storage.selectDrive");
+            Texts.Set(nameof(StatusMessage), () => L("storage.selectDrive"), v => StatusMessage = v);
             return;
         }
 
         if (_storageService == null)
         {
-            StatusMessage = L("storage.serviceError");
+            Texts.Set(nameof(StatusMessage), () => L("storage.serviceError"), v => StatusMessage = v);
             return;
         }
 
@@ -416,7 +389,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         WriteSpeed = 0;
         RandomReadIOPS = 0;
         RandomWriteIOPS = 0;
-        StatusMessage = L("storage.testingSpeed");
+        Texts.Set(nameof(StatusMessage), () => L("storage.testingSpeed"), v => StatusMessage = v);
 
         try
         {
@@ -432,7 +405,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             RandomWriteIOPS = result.RandomWriteIOPS;
             TestProgress = 100;
 
-            StatusMessage = string.Format(L("storage.testComplete"), ReadSpeed, WriteSpeed);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("storage.testComplete"), ReadSpeed, WriteSpeed), v => StatusMessage = v);
 
             // Update TestResultsStore
             _lastSpeedTestSlow = ReadSpeed <= 100;
@@ -443,19 +416,19 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         }
         catch (UnauthorizedAccessException)
         {
-            StatusMessage = L("storage.accessDenied");
+            Texts.Set(nameof(StatusMessage), () => L("storage.accessDenied"), v => StatusMessage = v);
         }
         catch (IOException ex)
         {
-            StatusMessage = string.Format(L("storage.ioError"), ex.Message);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("storage.ioError"), ex.Message), v => StatusMessage = v);
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = L("storage.testStopped");
+            Texts.Set(nameof(StatusMessage), () => L("storage.testStopped"), v => StatusMessage = v);
         }
         catch (Exception ex)
         {
-            StatusMessage = string.Format(L("common.errorFormat"), ex.Message);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("common.errorFormat"), ex.Message), v => StatusMessage = v);
         }
         finally
         {
@@ -491,7 +464,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         CancelSafe(oldCts);
 
         IsTesting = true;
-        StatusMessage = L("storage.readingSmart");
+        Texts.Set(nameof(StatusMessage), () => L("storage.readingSmart"), v => StatusMessage = v);
         HasSMARTData = false;
 
         try
@@ -511,25 +484,25 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             if (smartUnavailable)
             {
                 StorageAssessment = null;
-                StatusMessage = string.IsNullOrWhiteSpace(HealthStatus)
+                Texts.Set(nameof(StatusMessage), () => string.IsNullOrWhiteSpace(HealthStatus)
                     ? L("storage.smartUnavailable")
-                    : HealthStatus;
+                    : HealthStatus, v => StatusMessage = v);
             }
             else if (_expertAdvisor != null && SelectedDrive != null)
             {
-                StorageAssessment = _expertAdvisor.AnalyzeStorage(
-                    SelectedDrive.Model,
-                    SelectedDrive.TotalBytes,
-                    SelectedDrive.Type,
-                    ReadSpeed,
-                    WriteSpeed,
-                    HealthPercent
-                );
-                StatusMessage = string.Format(L("storage.healthResult"), HealthPercent, StorageAssessment.Recommendation);
+                var (model, bytes, type, read, write, health) = (SelectedDrive.Model, SelectedDrive.TotalBytes,
+                    SelectedDrive.Type, ReadSpeed, WriteSpeed, HealthPercent);
+                var advisor = _expertAdvisor;
+                Texts.Set(nameof(StatusMessage), () =>
+                {
+                    // Re-run the (pure) advisor so tier text and warnings follow the current language.
+                    StorageAssessment = advisor.AnalyzeStorage(model, bytes, type, read, write, health);
+                    return string.Format(L("storage.healthResult"), health, StorageAssessment.Recommendation);
+                }, v => StatusMessage = v);
             }
             else
             {
-                StatusMessage = string.Format(L("storage.driveHealth"), HealthPercent, HealthStatus);
+                Texts.Set(nameof(StatusMessage), () => string.Format(L("storage.driveHealth"), HealthPercent, HealthStatus), v => StatusMessage = v);
             }
 
             UpdateStoreFromSmartHealth();
@@ -539,11 +512,11 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = L("storage.testStopped");
+            Texts.Set(nameof(StatusMessage), () => L("storage.testStopped"), v => StatusMessage = v);
         }
         catch (Exception ex)
         {
-            StatusMessage = string.Format(L("common.errorFormat"), ex.Message);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("common.errorFormat"), ex.Message), v => StatusMessage = v);
         }
         finally
         {
@@ -640,7 +613,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         
         // Health
         HealthPercent = smartData.HealthPercent;
-        HealthStatus = smartData.HealthStatus;
+        Texts.Set(nameof(HealthStatus), () => smartData.HealthStatus, v => HealthStatus = v);
         FailureRiskLevel = smartData.FailureRiskLevel;
         Temperature = smartData.Temperature;
 
@@ -663,14 +636,14 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         if (smartData.PowerOnHours > 0)
         {
             var hours = smartData.PowerOnHours;
-            PowerOnHours = string.Format(L("storage.hours"), hours, hours / 24);
+            Texts.Set(nameof(PowerOnHours), () => string.Format(L("storage.hours"), hours, hours / 24), v => PowerOnHours = v);
         }
         else
         {
-            PowerOnHours = "---";
+            Texts.Set(nameof(PowerOnHours), () => "---", v => PowerOnHours = v);
         }
         
-        PowerOnCount = smartData.PowerCycleCount > 0 ? string.Format(L("storage.times"), smartData.PowerCycleCount) : "---";
+        Texts.Set(nameof(PowerOnCount), () => smartData.PowerCycleCount > 0 ? string.Format(L("storage.times"), smartData.PowerCycleCount) : "---", v => PowerOnCount = v);
         
         // Data written/read (convert bytes to TB)
         if (smartData.TotalBytesWritten > 0)
@@ -738,15 +711,15 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         // Could not read SMART data - show unavailable
         FirmwareVersion = "N/A";
         SerialNumber = "N/A";
-        PowerOnHours = "N/A";
-        PowerOnCount = "N/A";
+        Texts.Set(nameof(PowerOnHours), () => "N/A", v => PowerOnHours = v);
+        Texts.Set(nameof(PowerOnCount), () => "N/A", v => PowerOnCount = v);
         TotalBytesWritten = "N/A";
         TotalBytesRead = "N/A";
         InterfaceType = SelectedDrive.Type.Contains("NVMe") ? "NVMe" : "SATA";
         TransferMode = "---";
         RotationRate = IsHDD ? "---" : "";
         HealthPercent = 0;
-        HealthStatus = L("storage.smartUnavailable");
+        Texts.Set(nameof(HealthStatus), () => L("storage.smartUnavailable"), v => HealthStatus = v);
         HasSMARTData = false;
         FailureRiskLevel = "Low";
         Temperature = 0;
@@ -839,13 +812,14 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = string.Format(L("storage.scanError"), ex.Message);
+            Texts.Set(nameof(StatusMessage), () => string.Format(L("storage.scanError"), ex.Message), v => StatusMessage = v);
             IsLoading = false;
         }
     }
 
     public void Dispose()
     {
+        _texts?.Dispose();
         if (_disposed) return;
         _disposed = true;
         var cts = Interlocked.Exchange(ref _cts, null);
