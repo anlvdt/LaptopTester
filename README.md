@@ -87,8 +87,8 @@ LaptopTester combines guided buyer checklists, interactive screen/keyboard/audio
 | <img src="docs/screenshots/active-workflow.png" alt="Active Guided Workflow with Auto-Sync and Progress" width="440" /> | <img src="docs/screenshots/compare.png" alt="Side-by-Side Comparison with Diff Classification" width="440" /> |
 | **Test Report &amp; Export Summary** | **Command Palette (`Ctrl+K`)** |
 | <img src="docs/screenshots/report.png" alt="Test Report &amp; Export Summary" width="440" /> | <img src="docs/screenshots/command-palette.png" alt="Quick Command Palette (Ctrl+K)" width="440" /> |
-| **WinPE Mode: S.M.A.R.T. &amp; SSD Speed Test** | **WinPE Mode: Automated Buyer/Shop Checkout** |
-| <img src="docs/screenshots/winpe-storage.png" alt="WinPE S.M.A.R.T. and SSD Speed Test" width="440" /> | <img src="docs/screenshots/winpe-shopcheckout.png" alt="WinPE Automated Buyer/Shop Checkout Verdict" width="440" /> |
+| **Storage S.M.A.R.T. &amp; SSD Speed Test** | **Unified Guided Check (Traffic-Light Verdict)** |
+| <img src="docs/screenshots/winpe-storage.png" alt="LaptopTester v5.0.0 S.M.A.R.T. and SSD Speed Test" width="440" /> | <img src="docs/screenshots/winpe-shopcheckout.png" alt="LaptopTester v5.0.0 Unified Guided Check Verdict" width="440" /> |
 
 ---
 
