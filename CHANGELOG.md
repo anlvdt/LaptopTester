@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.8 (2026-12-11)
+
+- Enable community usage metrics sync in WinPE when internet is available (short 4-second timeout, silent when offline, live sidebar updates even on read-only USB/ISO media); upgrade sidebar community counter icon to pure WPF vector SVG (SvgIconKind.Users) so zero tofu glyphs appear on WinPE.
+
 ## v5.0.7 (2026-12-11)
 
 - Tightened DashboardView vertical spacing so all 3 bottom How-It-Works cards fit above the taskbar on 1080p @ 125% DPI; added 1px bottom border separator to MainWindow and Topmost=True to FullScreenTestWindow; fixed SegoeMdl2Fallback forceFallback=null and bound CameraToggleButton + live status text across Camera, Speaker, Microphone, Touchpad, Battery, and Physical views directly to SvgIcon/SvgText; added Capture-WinPE-Screen.cmd.
