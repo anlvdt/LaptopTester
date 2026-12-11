@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.7 (2026-12-11)
+
+- Tightened DashboardView vertical spacing so all 3 bottom How-It-Works cards fit above the taskbar on 1080p @ 125% DPI; added 1px bottom border separator to MainWindow and Topmost=True to FullScreenTestWindow; fixed SegoeMdl2Fallback forceFallback=null and bound CameraToggleButton + live status text across Camera, Speaker, Microphone, Touchpad, Battery, and Physical views directly to SvgIcon/SvgText; added Capture-WinPE-Screen.cmd.
+
 ## v5.0.6 (2026-12-11)
 
 - Replaced all emoji/symbol icons with pure WPF SVG vector icons (SvgIcon & SvgText) so zero tofu boxes appear on WinPE; hardened taskbar-aware work-area clamping across ABM_GETTASKBARPOS, Shell_TrayWnd, DWMWA_EXTENDED_FRAME_BOUNDS, EnumWindows topmost edge-bars, and post-maximize SetWindowPos; fixed WinPE E2E owned modal dismissal in step 9c and UIA DashboardWinPeBadge exposure.
