@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.4" => new[]
+            {
+                L("whatsnew.v504.1",
+                    "LaptopTester 5.0.4 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Báo rõ \"Không có driver\" kèm tên thiết bị PnP và mã lỗi Windows trên Camera, Touchpad, Loa, Micro, Wi-Fi và Bluetooth khi thiếu driver (đặc biệt trên Windows sạch hoặc WinPE)",
+                    "LaptopTester 5.0.4 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Reports missing PnP drivers clearly (\"No driver\" + device name & Windows error code) across Camera, Touchpad, Speaker, Microphone, Wi-Fi, and Bluetooth tests (especially on clean Windows or WinPE)"),
+                L("whatsnew.v504.2",
+                    "Sửa hiển thị Touchpad: không còn báo nhầm \"HID-compliant Driver\" khi máy chưa có driver touchpad; hiển thị rõ trạng thái thiếu driver",
+                    "Fixed Touchpad status: no longer shows misleading \"HID-compliant Driver\" when no touchpad or driver is detected; clearly indicates missing driver state"),
+                L("whatsnew.v504.3",
+                    "Tích hợp bộ test UI/UX tự động không cần PowerShell (--winpe-ui-e2e) chạy trực tiếp trên USB cứu hộ WinPE (NHV BOOT Win10PE, Anhdv Boot Win11PE), lưu log theo từng phiên và tự động fallback --winpe-selftest",
+                    "Built-in zero-PowerShell real UI/UX E2E & RAM telemetry runner (--winpe-ui-e2e) for WinPE rescue USBs (NHV BOOT Win10PE, Anhdv Boot Win11PE), with timestamped run folders and automatic --winpe-selftest fallback"),
+            },
             "5.0.3" => new[]
             {
                 L("whatsnew.v503.1",
