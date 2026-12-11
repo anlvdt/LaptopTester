@@ -67,6 +67,12 @@ def bump(version: str, changelog: list[str] | None = None) -> None:
         count=1,
     )
     csproj_text = re.sub(
+        r"<AssemblyVersion>[^<]+</AssemblyVersion>",
+        f"<AssemblyVersion>{version}.0</AssemblyVersion>",
+        csproj_text,
+        count=1,
+    )
+    csproj_text = re.sub(
         r"<FileVersion>[^<]+</FileVersion>",
         f"<FileVersion>{version}.0</FileVersion>",
         csproj_text,

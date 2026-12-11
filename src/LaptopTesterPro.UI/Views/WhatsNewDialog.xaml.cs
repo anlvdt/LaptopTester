@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.1" => new[]
+            {
+                L("whatsnew.v501.1",
+                    "LaptopTester 5.0.1 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Thống nhất kết luận pin lỗi (linh kiện thay được) ở mức Vàng trên GuidedCheck, Báo cáo, Lịch sử và bản xuất PDF/HTML; xác nhận pin 0% cắm sạc sau 2 phút mới kết luận hỏng",
+                    "LaptopTester 5.0.1 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Unified replaceable-battery verdicts to Fair (Yellow) across GuidedCheck, Report, History cards, and PDF/HTML exports, with 2-minute confirmation for 0%-on-AC readings"),
+                L("whatsnew.v501.2",
+                    "Chẩn đoán chính xác hơn: chấm công suất sạc theo dung lượng pin (không đánh lỗi oan củ sạc 45W), phân loại đúng SSD SATA vs NVMe, cảnh báo Driver Code 10/43 lỗi phần cứng và nhận diện đúng máy ảo VM",
+                    "Diagnostic accuracy upgrades: capacity-aware charger grading (45W adapters no longer fail unfairly), accurate SATA vs NVMe SSD detection and speed grading, Driver Code 10/43 hardware-fault warnings, and clean VM disclosure"),
+                L("whatsnew.v501.3",
+                    "Nâng cấp trải nghiệm & đồng bộ UI: chuẩn hóa khóa so sánh lịch sử (GuidedCheck vs Manual), bỏ lặp tên hãng (HP HP), đồng bộ bộ đếm 21 bài test, đổi ngôn ngữ sống toàn bộ phụ đề EDID, tương phản WCAG AA trên báo cáo và chặn thu nhỏ cửa sổ quá cỡ tối thiểu",
+                    "UI/UX & reliability polish: canonical History Compare matching across GuidedCheck and Manual sessions, deduplicated vendor names, consistent 21-tool count badges, live EN/VI EDID relocalization, WCAG AA report contrast, and minimum window size clamping"),
+            },
             "5.0.0" => new[]
             {
                 L("whatsnew.v500.1",
