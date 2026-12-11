@@ -7,10 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <!-- Version first so $(Version) expands in AssemblyName / Product -->
-    <Version>5.0.5</Version>
-    <AssemblyVersion>5.0.5.0</AssemblyVersion>
-    <FileVersion>5.0.5.0</FileVersion>
-    <InformationalVersion>5.0.5</InformationalVersion>
+    <Version>5.0.6</Version>
+    <AssemblyVersion>5.0.6.0</AssemblyVersion>
+    <FileVersion>5.0.6.0</FileVersion>
+    <InformationalVersion>5.0.6</InformationalVersion>
     <!-- Versioned exe: LaptopTester-v4.1.0.exe (auto-update finds LaptopTester*.exe) -->
     <AssemblyName>LaptopTester-v$(Version)</AssemblyName>
     <Product>LaptopTester v$(Version)</Product>
