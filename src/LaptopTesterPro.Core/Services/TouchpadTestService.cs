@@ -3,6 +3,7 @@ namespace LaptopTesterPro.Core.Services;
 public class TouchpadTestService : ITouchpadTestService
 {
     private TouchpadInfo? _cachedInfo;
+    public MissingDriverDevice? LastMissingDriver { get; private set; }
 
     public bool IsMultiTouchSupported => _cachedInfo?.MaxTouchPoints > 1;
     public int MaxTouchPoints => _cachedInfo?.MaxTouchPoints ?? 0;
@@ -67,11 +68,13 @@ public class TouchpadTestService : ITouchpadTestService
                     }
                 }
 
+                LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Touchpad);
                 _cachedInfo = new TouchpadInfo("Not Detected", false, false, 0);
                 return _cachedInfo;
             }
             catch
             {
+                LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Touchpad);
                 _cachedInfo = new TouchpadInfo("Unknown", false, false, 0);
                 return _cachedInfo;
             }

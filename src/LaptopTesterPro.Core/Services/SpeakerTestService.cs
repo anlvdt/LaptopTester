@@ -11,6 +11,7 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
     private WaveOutEvent? _waveOut;
     private readonly object _playbackLock = new();
     private volatile bool _disposed;
+    public MissingDriverDevice? LastMissingDriver { get; private set; }
 
     public event EventHandler<double>? LeftLevelChanged;
     public event EventHandler<double>? RightLevelChanged;
@@ -38,17 +39,25 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
     public async Task<SpeakerInfo> GetSpeakerInfoAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        LastMissingDriver = null;
         return await Task.Run(() =>
         {
             try
             {
-                return ResolveSpeakerInfoWithProbes(
+                var info = ResolveSpeakerInfoWithProbes(
                     ProbeCoreAudio,
                     ProbeWmiAudio,
                     ProbeWaveOutAudio);
+                if (!info.IsDefault || info.SampleRate <= 0 ||
+                    string.Equals(info.DeviceName, "None", StringComparison.OrdinalIgnoreCase))
+                {
+                    LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
+                }
+                return info;
             }
             catch
             {
+                LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
                 return new SpeakerInfo("None", 0, 0, false);
             }
         }, cancellationToken);

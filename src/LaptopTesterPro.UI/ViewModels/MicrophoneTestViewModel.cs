@@ -14,6 +14,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
     private DateTime _recordingStartTime;
     private volatile bool _aborted;
     private bool _disposed;
+    internal Func<MissingDriverDevice?>? MissingDriverLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -129,7 +130,29 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         try
         {
             var info = await _microphoneService.GetMicrophoneInfoAsync();
-            if (_disposed) return;
+            if (_disposed || info == null) return;
+            bool micUnavailable = !info.IsDefault || info.SampleRate <= 0 ||
+                string.Equals(info.DeviceName, "None", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(info.DeviceName, "Unknown", StringComparison.OrdinalIgnoreCase);
+            if (micUnavailable)
+            {
+                var missing = MissingDriverLookup?.Invoke() ?? (_microphoneService as MicrophoneTestService)?.LastMissingDriver;
+                if (missing != null)
+                {
+                    MicrophoneName = $"{missing.DeviceName} ({L("common.noDriver")})";
+                    MicrophoneInterface = L("common.noDriver");
+                    StatusMessage = $"⚠ {string.Format(L("microphone.noDriverWarning"), missing.DeviceName, missing.ErrorCode)}";
+                }
+                else
+                {
+                    MicrophoneName = L("microphone.noMicOrDriver");
+                    MicrophoneInterface = L("common.noDriver");
+                    StatusMessage = $"⚠ {L("microphone.noMicOrDriver")}";
+                }
+                SampleRate = "---";
+                Channels = "---";
+                return;
+            }
             MicrophoneName = info.DeviceName;
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels} channels";

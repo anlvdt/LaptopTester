@@ -1,6 +1,7 @@
 using FluentAssertions;
 using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.ViewModels;
 using Moq;
 using Xunit;
@@ -53,5 +54,31 @@ public class CameraTestViewModelTests
 
         sut.Dispose();
         sut.Dispose();
+    }
+
+    [Fact]
+    public async Task DetectCameras_WhenNoCamerasAndMissingPnpDriver_ReportsNoDriverClearly()
+    {
+        var cameraMock = new Mock<ICameraService>();
+        cameraMock.Setup(c => c.GetCamerasAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<CameraInfo>());
+
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        using var sut = new CameraTestViewModel(cameraMock.Object, localization: locMock.Object)
+        {
+            MissingDriverLookup = () => new MissingDriverDevice(
+                "HP HD Camera", @"USB\VID_04F2&PID_B52C", "Camera", 18, "Reinstall drivers")
+        };
+
+        await sut.RefreshCamerasCommand.ExecuteAsync(null);
+
+        sut.CameraDetected.Should().BeFalse();
+        sut.CameraName.Should().Contain("HP HD Camera").And.Contain("common.noDriver");
+        sut.CameraInterface.Should().Be("common.noDriver");
+        sut.ObstructionStatus.Should().Contain("camera.noDriverShort");
+        sut.ObstructionStatusColor.Should().Be("Warning");
+        sut.StatusMessage.Should().Contain("camera.noDriverWarning");
     }
 }

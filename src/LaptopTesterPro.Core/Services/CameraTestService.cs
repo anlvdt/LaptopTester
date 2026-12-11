@@ -29,6 +29,7 @@ public class CameraTestService : ICameraService, IDisposable
     public double CurrentFps => _currentFps;
     public string ActiveBackendName { get; private set; } = "None";
     public string LastOpenDiagnostic { get; private set; } = "";
+    public MissingDriverDevice? LastMissingDriver { get; private set; }
 
     public event EventHandler<byte[]>? FrameCaptured;
     public event EventHandler<CameraRawFrame>? RawFrameCaptured;
@@ -821,6 +822,7 @@ public class CameraTestService : ICameraService, IDisposable
     public async Task<List<CameraInfo>> GetCamerasAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        LastMissingDriver = null;
         var cameras = new List<CameraInfo>();
         var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -936,6 +938,13 @@ public class CameraTestService : ICameraService, IDisposable
                         cameras.Add(cam);
                 }
             }
+        }
+
+        if (cameras.Count == 0)
+        {
+            LastMissingDriver = await Task.Run(
+                () => PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Camera),
+                cancellationToken).ConfigureAwait(false);
         }
 
         // Never fabricate a fake camera when 0 capture devices exist

@@ -57,6 +57,7 @@ public partial class App : Application
     private ILocalizationService? _localization;
     private readonly CancellationTokenSource _shutdownCts = new();
     private bool _isWinPeSelfTestMode;
+    private bool _isUiE2eChild;
     private string? _selfTestOutDir;
     private readonly List<string> _selfTestDispatcherFaults = new();
 
@@ -90,6 +91,24 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Any(a => string.Equals(a, "--winpe-ui-e2e", StringComparison.OrdinalIgnoreCase)))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var exitCode = 1;
+            try
+            {
+                exitCode = Task.Run(() => WinPeUiE2eOrchestrator.RunAsync(e.Args)).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                try { Console.Error.WriteLine($"[WINPE-UI] Fatal error: {ex.Message}"); } catch { }
+                exitCode = 1;
+            }
+            Environment.ExitCode = exitCode;
+            Shutdown(exitCode);
+            return;
+        }
+
         // Force software rendering in WinPE or Tier-0 software-only graphics environments
         try
         {
@@ -135,6 +154,9 @@ public partial class App : Application
             string.Equals(a, "--force-start", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "/force", StringComparison.OrdinalIgnoreCase));
 
+        _isUiE2eChild = e.Args.Any(a =>
+            string.Equals(a, "--ui-e2e-child", StringComparison.OrdinalIgnoreCase));
+
         _isWinPeSelfTestMode = e.Args.Any(a =>
             string.Equals(a, "--winpe-selftest", StringComparison.OrdinalIgnoreCase));
         for (int i = 0; i < e.Args.Length; i++)
@@ -149,7 +171,7 @@ public partial class App : Application
             }
         }
 
-        if (!AcquireSingleInstanceOrActivateOther(forceStart))
+        if (!AcquireSingleInstanceOrActivateOther(forceStart, _isUiE2eChild))
         {
             // Another live UI instance was activated — exit this process quietly
             Shutdown();
@@ -305,8 +327,8 @@ public partial class App : Application
             mainWindow.Show();
             mainWindow.Activate();
             
-            // Skip automatic update check in WinPE or unattended self-test mode
-            if (!WinPeEnvironment.Current.IsWinPe && !_isWinPeSelfTestMode)
+            // Skip automatic update check in WinPE, self-test, or UI E2E child mode
+            if (!WinPeEnvironment.Current.IsWinPe && !_isWinPeSelfTestMode && !_isUiE2eChild)
             {
                 // Check for updates after window shows (fire-and-forget with error handling)
                 _ = CheckForUpdatesAsync(_shutdownCts.Token).ContinueWith(t =>
@@ -443,8 +465,19 @@ public partial class App : Application
     /// Never brick startup: zombies / stuck mutex after failed update are cleared.
     /// Returns false when another live UI was activated (caller should Shutdown).
     /// </summary>
-    private static bool AcquireSingleInstanceOrActivateOther(bool forceStart)
+    private static bool AcquireSingleInstanceOrActivateOther(bool forceStart, bool isUiE2eChild = false)
     {
+        if (isUiE2eChild)
+        {
+            // Keep parent --winpe-ui-e2e orchestrator alive; child runs under private mutex
+            try
+            {
+                _mutex = new Mutex(true, MutexName + "_UiE2eChild_" + Environment.ProcessId, out _);
+            }
+            catch { /* run without mutex */ }
+            return true;
+        }
+
         if (forceStart)
         {
             Log.Warning("--force-start: killing other LaptopTester processes and ignoring sticky mutex");

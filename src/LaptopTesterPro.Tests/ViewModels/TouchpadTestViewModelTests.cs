@@ -59,4 +59,54 @@ public class TouchpadTestViewModelTests
             TestResultsStore.Instance.ClearAll();
         }
     }
+
+    [Fact]
+    public async Task NotPresent_WithMissingPnpDriver_ReportsMissingDriverCodeAndName()
+    {
+        var tcs = new TaskCompletionSource<TouchpadInfo>();
+        var tpMock = new Mock<ITouchpadTestService>();
+        tpMock.Setup(t => t.GetTouchpadInfoAsync()).Returns(tcs.Task);
+
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        using var sut = new TouchpadTestViewModel(tpMock.Object, locMock.Object)
+        {
+            MissingDriverLookup = () => new MissingDriverDevice(
+                "Synaptics SMBus TouchPad", @"ACPI\SYN3025", "Mouse", 28, "Drivers not installed")
+        };
+
+        tcs.SetResult(new TouchpadInfo("Not Detected", false, false, 0));
+        await Task.Delay(80);
+
+        sut.IsPresent.Should().BeFalse();
+        sut.TouchpadInfo.Should().Be("Synaptics SMBus TouchPad");
+        sut.TouchpadDriver.Should().Be("common.noDriverCode");
+        sut.StatusMessage.Should().Contain("touchpad.noDriverWarning");
+    }
+
+    [Fact]
+    public async Task NotPresent_WithoutPnpDriverIssue_ReportsNoDriverInsteadOfHidCompliantDriver()
+    {
+        var tcs = new TaskCompletionSource<TouchpadInfo>();
+        var tpMock = new Mock<ITouchpadTestService>();
+        tpMock.Setup(t => t.GetTouchpadInfoAsync()).Returns(tcs.Task);
+
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        using var sut = new TouchpadTestViewModel(tpMock.Object, locMock.Object)
+        {
+            MissingDriverLookup = () => null
+        };
+
+        tcs.SetResult(new TouchpadInfo("Not Detected", false, false, 0));
+        await Task.Delay(80);
+
+        sut.IsPresent.Should().BeFalse();
+        sut.TouchpadInfo.Should().Be("touchpad.notDetected");
+        sut.TouchpadDriver.Should().Be("common.noDriver");
+        sut.TouchpadDriver.Should().NotBe("HID-compliant Driver");
+        sut.StatusMessage.Should().Contain("touchpad.noTouchpadOrDriver");
+    }
 }

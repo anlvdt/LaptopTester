@@ -25,6 +25,8 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     private int _isRunningFullTest;
     private volatile bool _deactivated;
     private bool _disposed;
+    private MissingDriverDevice? _missingDriver;
+    internal Func<MissingDriverDevice?>? MissingDriverLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -381,7 +383,11 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             }
 
             if (_disposed) return;
-            
+
+            MissingDriverDevice? missingDriver = cameras.Count == 0
+                ? (MissingDriverLookup?.Invoke() ?? (_cameraService as CameraTestService)?.LastMissingDriver)
+                : null;
+
             await RunOnUiAsync(() =>
             {
                 AvailableCameras.Clear();
@@ -392,6 +398,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
                 if (cameras.Count > 0)
                 {
+                    _missingDriver = null;
                     SelectedCamera = cameras[0];
                     CameraDetected = true;
                     CameraName = cameras[0].DeviceName;
@@ -400,11 +407,23 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
                 }
                 else
                 {
+                    _missingDriver = missingDriver;
                     SelectedCamera = null;
                     CameraDetected = false;
                     HasMultipleCameras = false;
-                    CameraName = L("camera.noCameraFound");
-                    StatusMessage = $"⚠ {L("camera.noCameraWarning")}";
+                    if (missingDriver != null)
+                    {
+                        CameraName = $"{missingDriver.DeviceName} ({L("common.noDriver")})";
+                        CameraInterface = L("common.noDriver");
+                        ObstructionStatus = $"⚠ {L("camera.noDriverShort")}";
+                        ObstructionStatusColor = "Warning";
+                        StatusMessage = $"⚠ {string.Format(L("camera.noDriverWarning"), missingDriver.DeviceName, missingDriver.ErrorCode)}";
+                    }
+                    else
+                    {
+                        CameraName = L("camera.noCameraFound");
+                        StatusMessage = $"⚠ {L("camera.noCameraWarning")}";
+                    }
                 }
             });
         }
@@ -431,7 +450,9 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         if (!CameraDetected)
         {
-            StatusMessage = $"⚠ {L("camera.noCameraFound")}!";
+            StatusMessage = _missingDriver != null
+                ? $"⚠ {string.Format(L("camera.noDriverWarning"), _missingDriver.DeviceName, _missingDriver.ErrorCode)}"
+                : $"⚠ {L("camera.noCameraFound")}!";
             return;
         }
 
@@ -658,7 +679,9 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     {
         if (_disposed || !CameraDetected)
         {
-            StatusMessage = $"⚠ {L("camera.noCameraToTest")}";
+            StatusMessage = _missingDriver != null
+                ? $"⚠ {string.Format(L("camera.noDriverWarning"), _missingDriver.DeviceName, _missingDriver.ErrorCode)}"
+                : $"⚠ {L("camera.noCameraToTest")}";
             return;
         }
 

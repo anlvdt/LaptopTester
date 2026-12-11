@@ -399,6 +399,11 @@ public static class WinPeSelfTestRunner
 
             if (!camVm.CameraDetected)
             {
+                if (camSvc is CameraTestService cts3 && cts3.LastMissingDriver != null)
+                {
+                    var drv = cts3.LastMissingDriver;
+                    return ("WARN", $"Không có driver camera: {drv.DeviceName} (Err={drv.ErrorCode}) | UI='{camVm.CameraName}' | PnP=[{pnpSummary}]");
+                }
                 return ("WARN", $"No active camera / WinPE driver missing (Detected={camVm.AvailableCameras.Count} [{camNames}] | PnP=[{pnpSummary}] | {diag})");
             }
 

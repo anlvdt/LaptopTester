@@ -15,6 +15,7 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     private long _playbackGeneration;
     private string? _activeChannelKey;
     private bool _disposed;
+    internal Func<MissingDriverDevice?>? MissingDriverLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -230,6 +231,30 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         try
         {
             var info = await _speakerService.GetSpeakerInfoAsync();
+            if (info == null) return;
+            bool speakerUnavailable = !info.IsDefault || info.SampleRate <= 0 ||
+                string.Equals(info.DeviceName, "None", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(info.DeviceName, "Unknown", StringComparison.OrdinalIgnoreCase);
+            if (speakerUnavailable)
+            {
+                var missing = MissingDriverLookup?.Invoke() ?? (_speakerService as SpeakerTestService)?.LastMissingDriver;
+                if (missing != null)
+                {
+                    SpeakerInfo = $"{missing.DeviceName} ({L("common.noDriver")})";
+                    AudioInterface = L("common.noDriver");
+                    StatusMessage = $"⚠ {string.Format(L("speaker.noDriverWarning"), missing.DeviceName, missing.ErrorCode)}";
+                }
+                else
+                {
+                    SpeakerInfo = L("speaker.noSpeakerOrDriver");
+                    AudioInterface = L("common.noDriver");
+                    StatusMessage = $"⚠ {L("speaker.noSpeakerOrDriver")}";
+                }
+                SampleRate = "---";
+                Channels = "---";
+                BitDepth = "---";
+                return;
+            }
             SpeakerInfo = info.DeviceName;
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels}.1 Surround";

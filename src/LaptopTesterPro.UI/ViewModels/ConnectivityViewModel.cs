@@ -17,6 +17,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _speedCts;
     private bool _disposed;
+    internal Func<MissingDriverDevice?>? MissingWifiDriverLookup { get; set; }
+    internal Func<MissingDriverDevice?>? MissingBluetoothDriverLookup { get; set; }
 
     // Card Type Detection
     [ObservableProperty]
@@ -515,13 +517,28 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             }
             else
             {
+                MissingDriverDevice? missingWifi = null;
+                if (MissingWifiDriverLookup != null || _wifiService == null || _wifiService is WiFiTestService)
+                {
+                    missingWifi = MissingWifiDriverLookup?.Invoke()
+                        ?? await Task.Run(() => PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.WiFi), ct);
+                }
+
                 await RunOnUiAsync(() =>
                 {
                     HasWiFi = false;
-                    WifiAdapterName = L("connectivity.noWiFiAdapter");
+                    if (missingWifi != null)
+                    {
+                        WifiAdapterName = string.Format(L("connectivity.noWifiDriver"), missingWifi.DeviceName, missingWifi.ErrorCode);
+                        ConnectedNetwork = L("common.noDriver");
+                    }
+                    else
+                    {
+                        WifiAdapterName = L("connectivity.noWiFiAdapter");
+                        ConnectedNetwork = L("connectivity.notConnectedWifi");
+                    }
                     WifiStandard = "";
                     WifiSupportedBands = "";
-                    ConnectedNetwork = L("connectivity.notConnectedWifi");
                     IsWiFiConnected = false;
                 });
             }
@@ -771,10 +788,19 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             }
             else
             {
+                MissingDriverDevice? missingBt = null;
+                if (MissingBluetoothDriverLookup != null || _bluetoothService == null || _bluetoothService is BluetoothTestService)
+                {
+                    missingBt = MissingBluetoothDriverLookup?.Invoke()
+                        ?? await Task.Run(() => PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Bluetooth), ct);
+                }
+
                 await RunOnUiAsync(() =>
                 {
                     HasBluetooth = false;
-                    BluetoothAdapterName = L("connectivity.noBluetoothAdapter");
+                    BluetoothAdapterName = missingBt != null
+                        ? string.Format(L("connectivity.noBluetoothDriver"), missingBt.DeviceName, missingBt.ErrorCode)
+                        : L("connectivity.noBluetoothAdapter");
                     BluetoothVersionLabel = "";
                     BluetoothEnabled = false;
                 });

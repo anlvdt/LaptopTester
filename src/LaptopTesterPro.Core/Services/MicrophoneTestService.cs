@@ -18,12 +18,14 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private volatile bool _disposed;
     private byte[]? _recordedData;
     public byte[]? LastRecordedData => _recordedData;
+    public MissingDriverDevice? LastMissingDriver { get; private set; }
 
     public event EventHandler<double>? InputLevelChanged;
 
     public async Task<MicrophoneInfo> GetMicrophoneInfoAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        LastMissingDriver = null;
         return await Task.Run(() =>
         {
             try
@@ -114,10 +116,16 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 
                 // If no explicit mic found but sound devices exist, the first one likely has mic capability
                 // (integrated audio codecs like Realtek/Intel combine speaker+mic)
-                return new MicrophoneInfo("Default Microphone", 44100, 1, deviceCount > 0);
+                bool available = deviceCount > 0;
+                if (!available)
+                {
+                    LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
+                }
+                return new MicrophoneInfo("Default Microphone", 44100, 1, available);
             }
             catch
             {
+                LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
                 return new MicrophoneInfo("Unknown", 44100, 1, false);
             }
         });

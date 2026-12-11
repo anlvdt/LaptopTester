@@ -15,6 +15,8 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
     private readonly IQuickTestNavigationService? _quickTestNav;
     private Dictionary<string, string>? _rawPrecisionSettings;
     private bool _disposed;
+    private MissingDriverDevice? _missingDriver;
+    internal Func<MissingDriverDevice?>? MissingDriverLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -166,8 +168,14 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
             var info = await _touchpadService.GetTouchpadInfoAsync();
             if (_disposed) return;
 
-            var driver = DetectTouchpadDriver(info.DeviceName);
-            var manufacturer = DetectTouchpadManufacturer(info.DeviceName);
+            var missingDriver = !info.IsPresent
+                ? (MissingDriverLookup?.Invoke() ?? (_touchpadService as TouchpadTestService)?.LastMissingDriver)
+                : null;
+            var driver = info.IsPresent ? DetectTouchpadDriver(info.DeviceName) : L("common.noDriver");
+            var mfgInput = info.IsPresent ? info.DeviceName : (missingDriver?.DeviceName ?? "");
+            var manufacturer = DetectTouchpadManufacturer(mfgInput);
+            if (!info.IsPresent && manufacturer == "Unknown")
+                manufacturer = "---";
             var multiTouch = info.MaxTouchPoints > 1;
             Dictionary<string, string>? settings = null;
 
@@ -185,23 +193,37 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
 
             await RunOnUiAsync(() =>
             {
-                TouchpadInfo = info.DeviceName;
-                TouchpadDriver = driver;
-                TouchpadManufacturer = manufacturer;
+                _missingDriver = missingDriver;
                 IsPresent = info.IsPresent;
                 MultiTouchSupported = multiTouch;
                 MaxTouchPoints = info.MaxTouchPoints;
                 IsPrecision = info.SupportsPrecision;
 
+                if (info.IsPresent)
+                {
+                    TouchpadInfo = info.DeviceName;
+                    TouchpadDriver = driver;
+                    TouchpadManufacturer = manufacturer;
+                }
+                else if (missingDriver != null)
+                {
+                    TouchpadInfo = missingDriver.DeviceName;
+                    TouchpadDriver = string.Format(L("common.noDriverCode"), missingDriver.ErrorCode);
+                    TouchpadManufacturer = manufacturer;
+                    StatusMessage = $"⚠ {string.Format(L("touchpad.noDriverWarning"), missingDriver.DeviceName, missingDriver.ErrorCode)}";
+                }
+                else
+                {
+                    TouchpadInfo = L("touchpad.notDetected");
+                    TouchpadDriver = L("common.noDriver");
+                    TouchpadManufacturer = "---";
+                    StatusMessage = $"⚠ {L("touchpad.noTouchpadOrDriver")}";
+                }
+
                 if (settings != null)
                 {
                     _rawPrecisionSettings = settings;
                     PopulatePrecisionSettings(settings);
-                }
-
-                if (!IsPresent)
-                {
-                    StatusMessage = L("touchpad.noTouchpad");
                 }
             });
         }
@@ -238,7 +260,9 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
     {
         if (!IsPresent)
         {
-            StatusMessage = L("touchpad.noTouchpadToTest");
+            StatusMessage = _missingDriver != null
+                ? $"⚠ {string.Format(L("touchpad.noDriverWarning"), _missingDriver.DeviceName, _missingDriver.ErrorCode)}"
+                : $"⚠ {L("touchpad.noTouchpadOrDriver")}";
             return;
         }
 
