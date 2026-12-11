@@ -320,7 +320,7 @@ internal static class WinPeUiE2eOrchestrator
             if (dashNode == null)
                 throw new InvalidOperationException("DashboardStartGuidedCheckButton did not appear");
 
-            var badge = await FindByNativeIdAsync(ctx, "DashboardWinPeBadge", ctx.MainWindowId, 1500).ConfigureAwait(false);
+            var badge = await FindByNativeIdAsync(ctx, "DashboardWinPeBadge", ctx.MainWindowId, 4000).ConfigureAwait(false);
             bool badgeVisible = badge != null && !badge.States.Contains("offscreen", StringComparer.OrdinalIgnoreCase);
 
             baselineMetric = SampleMetrics(ctx, "Baseline_Dashboard");
@@ -525,28 +525,24 @@ internal static class WinPeUiE2eOrchestrator
             await ClickNativeIdAsync(ctx, "HardwareHubTemperatureTile", 400).ConfigureAwait(false);
             await ClickNativeIdAsync(ctx, "TemperatureStartStressButton", 400).ConfigureAwait(false);
 
-            var wins = await GetAppWindowsAsync(ctx).ConfigureAwait(false);
-            foreach (var w in wins)
+            try
             {
-                if (w.Id != ctx.MainWindowId)
-                {
-                    var doc = await RunAdAsync(ctx, new[] { "find", "--app", ctx.AppName, "--window-id", w.Id, "--role", "button", "--last" }, allowError: true).ConfigureAwait(false);
-                    var refId = doc.RootElement.TryGetProperty("data", out var d) && d.TryGetProperty("match", out var m) && m.ValueKind == JsonValueKind.Object
-                        ? GetStr(m, "ref_id")
-                        : null;
-                    if (!string.IsNullOrEmpty(refId))
-                        await ClickRefAsync(ctx, refId).ConfigureAwait(false);
-                }
-            }
+                await DismissConfirmDialogsAsync(ctx).ConfigureAwait(false);
+                await WaitUiMsAsync(ctx, 3000).ConfigureAwait(false);
 
-            await WaitUiMsAsync(ctx, 3000).ConfigureAwait(false);
-            var stopBtn = await FindByNativeIdAsync(ctx, "TemperatureStopStressButton", ctx.MainWindowId, 10000).ConfigureAwait(false);
-            if (IsNodeEnabled(stopBtn))
-            {
-                await TryClickNodeAsync(ctx, stopBtn, "TemperatureStopStressButton", 800).ConfigureAwait(false);
+                var stopBtn = await FindByNativeIdAsync(ctx, "TemperatureStopStressButton", ctx.MainWindowId, 10000).ConfigureAwait(false);
+                if (IsNodeEnabled(stopBtn))
+                {
+                    await TryClickNodeAsync(ctx, stopBtn, "TemperatureStopStressButton", 800).ConfigureAwait(false);
+                }
+
+                var metric = SampleMetrics(ctx, "CpuStress_Stopped");
+                return ("PASS", $"CPU Stress start/stop completed; Private={metric?.PrivateMB ?? 0}MB");
             }
-            var metric = SampleMetrics(ctx, "CpuStress_Stopped");
-            return ("PASS", $"CPU Stress start/stop completed; Private={metric?.PrivateMB ?? 0}MB");
+            finally
+            {
+                await EnsureNoModalWindowOpenAsync(ctx).ConfigureAwait(false);
+            }
         }).ConfigureAwait(false);
 
         // 9d. Camera
@@ -1121,6 +1117,85 @@ internal static class WinPeUiE2eOrchestrator
         }
 
         throw new InvalidOperationException($"UI element click exhausted retries: NativeId='{nativeId}'");
+    }
+
+    private static async Task DismissConfirmDialogsAsync(RunnerContext ctx)
+    {
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            var wins = await GetAppWindowsAsync(ctx).ConfigureAwait(false);
+            var modals = wins.Where(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal)).ToList();
+            if (modals.Count == 0)
+            {
+                await WaitUiMsAsync(ctx, 500).ConfigureAwait(false);
+                continue;
+            }
+
+            foreach (var w in modals)
+            {
+                await ClickModalDismissButtonAsync(ctx, w.Id, preferYes: true).ConfigureAwait(false);
+            }
+
+            await WaitUiMsAsync(ctx, 400).ConfigureAwait(false);
+            var remaining = (await GetAppWindowsAsync(ctx).ConfigureAwait(false))
+                .Any(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal));
+            if (!remaining)
+                return;
+        }
+    }
+
+    private static async Task EnsureNoModalWindowOpenAsync(RunnerContext ctx)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var wins = await GetAppWindowsAsync(ctx).ConfigureAwait(false);
+            var modals = wins.Where(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal)).ToList();
+            if (modals.Count == 0)
+                return;
+
+            foreach (var w in modals)
+            {
+                var clicked = await ClickModalDismissButtonAsync(ctx, w.Id, preferYes: false).ConfigureAwait(false);
+                if (!clicked)
+                {
+                    await RunAdAsync(ctx, new[] { "press", "Escape", "--app", ctx.AppName, "--window-id", w.Id }, allowError: true).ConfigureAwait(false);
+                }
+            }
+
+            await WaitUiMsAsync(ctx, 350).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<bool> ClickModalDismissButtonAsync(RunnerContext ctx, string windowId, bool preferYes)
+    {
+        var orderedIds = preferYes
+            ? new[] { "ConfirmYesButton", "ConfirmNoButton" }
+            : new[] { "ConfirmNoButton", "ConfirmYesButton" };
+
+        foreach (var id in orderedIds)
+        {
+            var btn = await FindByNativeIdAsync(ctx, id, windowId, preferYes && id == "ConfirmYesButton" ? 3000 : 1500).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(btn?.RefId))
+            {
+                using var clickDoc = await RunAdAsync(ctx, new[] { "click", btn.RefId, "--timeout-ms", "15000" }, allowError: true).ConfigureAwait(false);
+                if (IsOk(clickDoc))
+                    return true;
+            }
+        }
+
+        var doc = await RunAdAsync(ctx, new[] { "find", "--app", ctx.AppName, "--window-id", windowId, "--role", "button", "--last" }, allowError: true).ConfigureAwait(false);
+        var refId = doc.RootElement.TryGetProperty("data", out var d)
+                    && d.TryGetProperty("match", out var m)
+                    && m.ValueKind == JsonValueKind.Object
+            ? GetStr(m, "ref_id")
+            : null;
+        if (!string.IsNullOrEmpty(refId))
+        {
+            using var clickDoc = await RunAdAsync(ctx, new[] { "click", refId, "--timeout-ms", "15000" }, allowError: true).ConfigureAwait(false);
+            return IsOk(clickDoc);
+        }
+
+        return false;
     }
 
     private static async Task<string?> CaptureShotAsync(RunnerContext ctx, string fileName)

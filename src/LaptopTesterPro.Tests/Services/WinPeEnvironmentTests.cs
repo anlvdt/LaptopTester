@@ -6,6 +6,7 @@ using System.Windows.Media;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Controls;
+using LaptopTesterPro.UI.Views;
 using Moq;
 using Xunit;
 
@@ -324,5 +325,93 @@ public class WinPeEnvironmentTests
     public void BatteryTestService_SanitizeWmiCapacityMWh_RejectsSentinelValues(uint raw, int expected)
     {
         BatteryTestService.SanitizeWmiCapacityMWh(raw).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WinPeEnvironment_IsSymbolFontInstalled_ReflectsProbe(bool installed)
+    {
+        var probe = new Mock<IWinPeProbe>();
+        probe.Setup(p => p.GetSystemRoot()).Returns(@"X:\Windows");
+        probe.Setup(p => p.HasMiniNtRegistryKey()).Returns(true);
+        probe.Setup(p => p.IsIconFontInstalled()).Returns(true);
+        probe.Setup(p => p.IsSymbolFontInstalled()).Returns(installed);
+
+        var sut = new WinPeEnvironment(probe.Object);
+
+        sut.IsSymbolFontInstalled.Should().Be(installed);
+    }
+
+    [Theory]
+    [InlineData("▶ Bật Camera", "Bật Camera")]
+    [InlineData("■ Dừng", "Dừng")]
+    [InlineData("⏹ Dừng", "Dừng")]
+    [InlineData("⚠ Không thể mở camera.", "[!] Không thể mở camera.")]
+    [InlineData("✓", "OK")]
+    [InlineData("✓ Đạt", "[OK] Đạt")]
+    [InlineData("✕ Lỗi", "[X] Lỗi")]
+    [InlineData("📸 Chụp ảnh", "Chụp ảnh")]
+    [InlineData("Kiểm tra máy tính 100%", "Kiểm tra máy tính 100%")]
+    public void SegoeMdl2Fallback_SanitizeMissingSymbolFontText_RemovesTofuGlyphsCleanly(string input, string expected)
+    {
+        SegoeMdl2Fallback.SanitizeMissingSymbolFontText(input).Should().Be(expected);
+    }
+
+    [StaFact]
+    public void SegoeMdl2Fallback_ApplySymbolFallbackIfNeeded_PreservesOneWayBinding()
+    {
+        var host = new GlyphBindingHost { Glyph = "▶ Bật Camera" };
+        var tb = new TextBlock { DataContext = host };
+        tb.SetBinding(TextBlock.TextProperty, new Binding(nameof(GlyphBindingHost.Glyph)) { Mode = BindingMode.OneWay });
+
+        SegoeMdl2Fallback.ApplySymbolFallbackIfNeeded(tb, forceFallback: true).Should().BeTrue();
+        tb.Text.Should().Be("Bật Camera");
+
+        host.Glyph = "■ Dừng";
+        tb.Text.Should().Be("Dừng");
+    }
+
+    [Fact]
+    public void MainWindow_ComputeEffectiveWorkArea_ClampsAboveVisibleBottomTaskbar()
+    {
+        var monitor = new MainWindow.PixelRect(0, 0, 1920, 1080);
+        var rcWork = new MainWindow.PixelRect(0, 0, 1920, 1042);
+        var taskbar = new MainWindow.PixelRect(0, 1020, 1920, 1080);
+
+        var effective = MainWindow.ComputeEffectiveWorkArea(monitor, rcWork, taskbar, isTaskbarAutoHide: false);
+
+        effective.Should().Be(new MainWindow.PixelRect(0, 0, 1920, 1020));
+    }
+
+    [Fact]
+    public void MainWindow_ComputeEffectiveWorkArea_HandlesTopLeftRightAndAutoHide()
+    {
+        var monitor = new MainWindow.PixelRect(0, 0, 1920, 1080);
+        var rcWork = new MainWindow.PixelRect(0, 0, 1920, 1042);
+
+        MainWindow.ComputeEffectiveWorkArea(
+            monitor, rcWork, new MainWindow.PixelRect(0, 0, 1920, 48), isTaskbarAutoHide: false)
+            .Should().Be(new MainWindow.PixelRect(0, 48, 1920, 1042));
+
+        MainWindow.ComputeEffectiveWorkArea(
+            monitor, rcWork, new MainWindow.PixelRect(0, 0, 72, 1080), isTaskbarAutoHide: false)
+            .Should().Be(new MainWindow.PixelRect(72, 0, 1920, 1042));
+
+        MainWindow.ComputeEffectiveWorkArea(
+            monitor, rcWork, new MainWindow.PixelRect(1848, 0, 1920, 1080), isTaskbarAutoHide: false)
+            .Should().Be(new MainWindow.PixelRect(0, 0, 1848, 1042));
+
+        MainWindow.ComputeEffectiveWorkArea(
+            monitor, rcWork, new MainWindow.PixelRect(0, 1020, 1920, 1080), isTaskbarAutoHide: true)
+            .Should().Be(rcWork);
+    }
+
+    [Fact]
+    public void WhatsNew_505_MentionsGplAnd100Percent()
+    {
+        var items = WhatsNewDialog.GetHighlightsForVersion("5.0.5");
+        items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
+        items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
     }
 }

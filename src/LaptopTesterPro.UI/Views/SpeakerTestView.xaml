@@ -30,7 +30,7 @@
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="✓" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,12,0">
+                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,12,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>
@@ -43,7 +43,7 @@
                         </TextBlock.Style>
                     </TextBlock>
                     <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="✓" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0">
+                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>

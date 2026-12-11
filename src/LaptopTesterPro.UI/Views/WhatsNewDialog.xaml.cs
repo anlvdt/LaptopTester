@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.5" => new[]
+            {
+                L("whatsnew.v505.1",
+                    "LaptopTester 5.0.5 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Khắc phục triệt để lỗi icon/ký tự bị ô vuông (▯) trên WinPE thiếu font Segoe UI Symbol (như Anhdv Boot Premium) và bổ sung ảnh DIB BMP 32-bit chuẩn trong app-icon.ico cho thanh taskbar WinPE",
+                    "LaptopTester 5.0.5 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Eliminated square-box (▯) symbol/glyph tofu on stripped WinPE builds missing Segoe UI Symbol (such as Anhdv Boot Premium) and rebuilt app-icon.ico with standard 32-bit DIB BMP frames for WinPE taskbar rendering"),
+                L("whatsnew.v505.2",
+                    "Sửa phóng to toàn màn hình bị trượt xuống dưới taskbar trên Win11PE DPI 125%: tính vùng làm việc thực tế kết hợp kích thước taskbar đang hiển thị (Shell_TrayWnd)",
+                    "Fixed maximized window sliding behind the taskbar on 125% DPI Win11PE by computing effective work area from live visible Shell_TrayWnd bounds"),
+                L("whatsnew.v505.3",
+                    "Ổn định bộ test UI/UX tự động trên WinPE (--winpe-ui-e2e): tự động đóng hộp thoại xác nhận khi stress CPU và tăng thời gian nhận diện badge Chế độ WinPE",
+                    "Stabilized built-in WinPE UI/UX E2E runner (--winpe-ui-e2e): reliably dismisses CPU stress confirmation modals and extends WinPE badge detection timeout"),
+            },
             "5.0.4" => new[]
             {
                 L("whatsnew.v504.1",

@@ -118,6 +118,20 @@ public static class SegoeMdl2Fallback
             typeof(SegoeMdl2Fallback),
             new PropertyMetadata(false));
 
+    private static readonly DependencyProperty IsSymbolSanitizedProperty =
+        DependencyProperty.RegisterAttached(
+            "IsSymbolSanitized",
+            typeof(bool),
+            typeof(SegoeMdl2Fallback),
+            new PropertyMetadata(false));
+
+    private static readonly DependencyProperty SkipSymbolSanitizeOnTranslateProperty =
+        DependencyProperty.RegisterAttached(
+            "SkipSymbolSanitizeOnTranslate",
+            typeof(bool),
+            typeof(SegoeMdl2Fallback),
+            new PropertyMetadata(false));
+
     private static readonly DependencyProperty IsTextHookedProperty =
         DependencyProperty.RegisterAttached(
             "IsTextHooked",
@@ -134,6 +148,9 @@ public static class SegoeMdl2Fallback
 
     public static bool GetIsMdl2Source(DependencyObject obj) => (bool)obj.GetValue(IsMdl2SourceProperty);
     public static void SetIsMdl2Source(DependencyObject obj, bool value) => obj.SetValue(IsMdl2SourceProperty, value);
+
+    public static bool GetIsSymbolSanitized(DependencyObject obj) => (bool)obj.GetValue(IsSymbolSanitizedProperty);
+    public static void SetIsSymbolSanitized(DependencyObject obj, bool value) => obj.SetValue(IsSymbolSanitizedProperty, value);
 
     private static bool GetIsTranslating(DependencyObject obj) => (bool)obj.GetValue(IsTranslatingProperty);
     private static void SetIsTranslating(DependencyObject obj, bool value) => obj.SetValue(IsTranslatingProperty, value);
@@ -159,10 +176,11 @@ public static class SegoeMdl2Fallback
         if (sender is not TextBlock tb)
             return;
 
-        if (WinPeEnvironment.Current.IsIconFontInstalled)
-            return;
+        if (!WinPeEnvironment.Current.IsIconFontInstalled)
+            ApplyFallbackIfNeeded(tb, forceFallback: false);
 
-        ApplyFallbackIfNeeded(tb, forceFallback: false);
+        if (!WinPeEnvironment.Current.IsSymbolFontInstalled)
+            ApplySymbolFallbackIfNeeded(tb, forceFallback: false);
     }
 
     private static void OnTextBlockUnloaded(object sender, RoutedEventArgs e)
@@ -194,6 +212,8 @@ public static class SegoeMdl2Fallback
             return false;
 
         SetIsMdl2Source(tb, true);
+        if (forceFallback == true)
+            tb.SetValue(SkipSymbolSanitizeOnTranslateProperty, true);
 
         // Clone Style when it contains TextProperty Setters/Triggers or Segoe MDL2 FontFamily,
         // so DataTriggers and Style Setters keep working natively without local Text overrides.
@@ -210,21 +230,63 @@ public static class SegoeMdl2Fallback
             tb.FontFamily = FallbackFontFamily;
         }
 
+        var valueSource = DependencyPropertyHelper.GetValueSource(tb, TextBlock.TextProperty);
         var isDataBound = BindingOperations.IsDataBound(tb, TextBlock.TextProperty);
-        var textSource = DependencyPropertyHelper.GetValueSource(tb, TextBlock.TextProperty).BaseValueSource;
+        var textSource = valueSource.BaseValueSource;
 
-        if (isDataBound)
+        if (isDataBound || valueSource.IsExpression)
         {
-            TranslateTextPreservingBindingOrLocal(tb, isDataBound: true);
+            TranslateTextPreservingBindingOrLocal(tb, useSetCurrentValue: true);
             EnsureTextHooked(tb);
         }
         else if (textSource == BaseValueSource.Local)
         {
-            TranslateTextPreservingBindingOrLocal(tb, isDataBound: false);
+            TranslateTextPreservingBindingOrLocal(tb, useSetCurrentValue: false);
             EnsureTextHooked(tb);
         }
         // When textSource is Style / StyleTrigger / Default (not locally set and not data-bound),
         // the cloned Style above handles initial and triggered Text values cleanly.
+
+        return true;
+    }
+
+    public static bool ApplySymbolFallbackIfNeeded(TextBlock tb, bool? forceFallback = null)
+    {
+        if (tb == null)
+            return false;
+
+        var shouldApply = forceFallback ?? !WinPeEnvironment.Current.IsSymbolFontInstalled;
+        if (!shouldApply)
+            return false;
+
+        // Leave pure Segoe MDL2 Assets TextBlocks untouched when segmdl2.ttf is installed.
+        var isMdl2 = GetIsMdl2Source(tb)
+                     || IsSegoeMdl2Font(tb.FontFamily)
+                     || HasSegoeMdl2FontInStyle(tb.Style);
+        if (isMdl2)
+            return false;
+
+        SetIsSymbolSanitized(tb, true);
+
+        if (tb.Style != null && HasTextSettersOrTriggers(tb.Style))
+        {
+            tb.Style = CloneStyleWithFallback(tb.Style, translateMdl2: false, sanitizeSymbols: true);
+        }
+
+        var valueSource = DependencyPropertyHelper.GetValueSource(tb, TextBlock.TextProperty);
+        var isDataBound = BindingOperations.IsDataBound(tb, TextBlock.TextProperty);
+        var textSource = valueSource.BaseValueSource;
+
+        if (isDataBound || valueSource.IsExpression)
+        {
+            SanitizeTextPreservingBindingOrLocal(tb, useSetCurrentValue: true);
+            EnsureTextHooked(tb);
+        }
+        else if (textSource == BaseValueSource.Local)
+        {
+            SanitizeTextPreservingBindingOrLocal(tb, useSetCurrentValue: false);
+            EnsureTextHooked(tb);
+        }
 
         return true;
     }
@@ -244,38 +306,71 @@ public static class SegoeMdl2Fallback
 
     private static void OnTextBlockTextChanged(object? sender, EventArgs e)
     {
-        if (sender is not TextBlock tb || !GetIsMdl2Source(tb) || GetIsTranslating(tb))
+        if (sender is not TextBlock tb || GetIsTranslating(tb))
             return;
 
+        var isMdl2 = GetIsMdl2Source(tb);
+        var isSymbol = GetIsSymbolSanitized(tb);
+        if (!isMdl2 && !isSymbol)
+            return;
+
+        var valueSource = DependencyPropertyHelper.GetValueSource(tb, TextBlock.TextProperty);
         var isDataBound = BindingOperations.IsDataBound(tb, TextBlock.TextProperty);
-        var textSource = DependencyPropertyHelper.GetValueSource(tb, TextBlock.TextProperty).BaseValueSource;
-        if (!isDataBound && textSource != BaseValueSource.Local)
+        var textSource = valueSource.BaseValueSource;
+        if (!isDataBound && !valueSource.IsExpression && textSource != BaseValueSource.Local)
             return;
 
-        TranslateTextPreservingBindingOrLocal(tb, isDataBound);
+        if (isMdl2)
+            TranslateTextPreservingBindingOrLocal(tb, useSetCurrentValue: isDataBound || valueSource.IsExpression);
+        else
+            SanitizeTextPreservingBindingOrLocal(tb, useSetCurrentValue: isDataBound || valueSource.IsExpression);
     }
 
-    private static void TranslateTextPreservingBindingOrLocal(TextBlock tb, bool isDataBound)
+    private static void TranslateTextPreservingBindingOrLocal(TextBlock tb, bool useSetCurrentValue)
     {
         if (GetIsTranslating(tb))
             return;
 
         var current = tb.Text;
         var translated = TranslateGlyph(current);
+        if (!(bool)tb.GetValue(SkipSymbolSanitizeOnTranslateProperty)
+            && !WinPeEnvironment.Current.IsSymbolFontInstalled)
+        {
+            translated = SanitizeMissingSymbolFontText(translated);
+        }
+
         if (string.Equals(current, translated, StringComparison.Ordinal))
             return;
 
+        ApplyTranslatedText(tb, translated, useSetCurrentValue);
+    }
+
+    private static void SanitizeTextPreservingBindingOrLocal(TextBlock tb, bool useSetCurrentValue)
+    {
+        if (GetIsTranslating(tb))
+            return;
+
+        var current = tb.Text;
+        var sanitized = SanitizeMissingSymbolFontText(current);
+        if (string.Equals(current, sanitized, StringComparison.Ordinal))
+            return;
+
+        ApplyTranslatedText(tb, sanitized, useSetCurrentValue);
+    }
+
+    private static void ApplyTranslatedText(TextBlock tb, string text, bool useSetCurrentValue)
+    {
         SetIsTranslating(tb, true);
         try
         {
-            if (isDataBound)
+            if (useSetCurrentValue)
             {
                 // SetCurrentValue updates effective value without detaching OneWay BindingExpressions
-                tb.SetCurrentValue(TextBlock.TextProperty, translated);
+                tb.SetCurrentValue(TextBlock.TextProperty, text);
             }
             else
             {
-                tb.Text = translated;
+                tb.Text = text;
             }
         }
         finally
@@ -361,17 +456,17 @@ public static class SegoeMdl2Fallback
         _ => null
     };
 
-    private static Style CloneStyleWithFallback(Style original)
+    private static Style CloneStyleWithFallback(Style original, bool translateMdl2 = true, bool sanitizeSymbols = false)
     {
         if (ClonedStyleMarkers.TryGetValue(original, out _))
             return original;
 
-        if (ClonedStyles.TryGetValue(original, out var cached))
+        if (translateMdl2 && !sanitizeSymbols && ClonedStyles.TryGetValue(original, out var cached))
             return cached;
 
         var clone = new Style(original.TargetType ?? typeof(TextBlock));
         if (original.BasedOn != null)
-            clone.BasedOn = CloneStyleWithFallback(original.BasedOn);
+            clone.BasedOn = CloneStyleWithFallback(original.BasedOn, translateMdl2, sanitizeSymbols);
 
         if (original.Resources is { Count: > 0 })
         {
@@ -386,7 +481,7 @@ public static class SegoeMdl2Fallback
             {
                 if (setter.Property == TextBlock.FontFamilyProperty)
                     hasFontSetter = true;
-                clone.Setters.Add(CloneSetterWithFallback(setter));
+                clone.Setters.Add(CloneSetterWithFallback(setter, translateMdl2, sanitizeSymbols));
             }
             else
             {
@@ -394,33 +489,39 @@ public static class SegoeMdl2Fallback
             }
         }
 
-        if (!hasFontSetter && (clone.TargetType == null || typeof(TextBlock).IsAssignableFrom(clone.TargetType)))
+        if (translateMdl2 && !hasFontSetter && (clone.TargetType == null || typeof(TextBlock).IsAssignableFrom(clone.TargetType)))
         {
             clone.Setters.Add(new Setter(TextBlock.FontFamilyProperty, FallbackFontFamily));
         }
 
         foreach (var trigger in original.Triggers)
         {
-            clone.Triggers.Add(CloneTriggerWithFallback(trigger));
+            clone.Triggers.Add(CloneTriggerWithFallback(trigger, translateMdl2, sanitizeSymbols));
         }
 
-        ClonedStyles.AddOrUpdate(original, clone);
+        if (translateMdl2 && !sanitizeSymbols)
+            ClonedStyles.AddOrUpdate(original, clone);
         ClonedStyleMarkers.AddOrUpdate(clone, null);
         return clone;
     }
 
-    private static Setter CloneSetterWithFallback(Setter setter)
+    private static Setter CloneSetterWithFallback(Setter setter, bool translateMdl2, bool sanitizeSymbols)
     {
         if (setter.Property == TextBlock.TextProperty && setter.Value is string rawText)
-            return new Setter(setter.Property, TranslateGlyph(rawText), setter.TargetName);
+        {
+            var text = translateMdl2 ? TranslateGlyph(rawText) : rawText;
+            if (sanitizeSymbols)
+                text = SanitizeMissingSymbolFontText(text);
+            return new Setter(setter.Property, text, setter.TargetName);
+        }
 
-        if (setter.Property == TextBlock.FontFamilyProperty && setter.Value is FontFamily ff && IsSegoeMdl2Font(ff))
+        if (translateMdl2 && setter.Property == TextBlock.FontFamilyProperty && setter.Value is FontFamily ff && IsSegoeMdl2Font(ff))
             return new Setter(setter.Property, FallbackFontFamily, setter.TargetName);
 
         return new Setter(setter.Property, setter.Value, setter.TargetName);
     }
 
-    private static TriggerBase CloneTriggerWithFallback(TriggerBase trigger)
+    private static TriggerBase CloneTriggerWithFallback(TriggerBase trigger, bool translateMdl2, bool sanitizeSymbols)
     {
         switch (trigger)
         {
@@ -432,7 +533,7 @@ public static class SegoeMdl2Fallback
                     Value = t.Value,
                     SourceName = t.SourceName
                 };
-                CopyTriggerSettersAndActions(t.Setters, copy.Setters, t.EnterActions, copy.EnterActions, t.ExitActions, copy.ExitActions);
+                CopyTriggerSettersAndActions(t.Setters, copy.Setters, t.EnterActions, copy.EnterActions, t.ExitActions, copy.ExitActions, translateMdl2, sanitizeSymbols);
                 return copy;
             }
             case DataTrigger dt:
@@ -442,7 +543,7 @@ public static class SegoeMdl2Fallback
                     Binding = dt.Binding,
                     Value = dt.Value
                 };
-                CopyTriggerSettersAndActions(dt.Setters, copy.Setters, dt.EnterActions, copy.EnterActions, dt.ExitActions, copy.ExitActions);
+                CopyTriggerSettersAndActions(dt.Setters, copy.Setters, dt.EnterActions, copy.EnterActions, dt.ExitActions, copy.ExitActions, translateMdl2, sanitizeSymbols);
                 return copy;
             }
             case MultiTrigger mt:
@@ -450,7 +551,7 @@ public static class SegoeMdl2Fallback
                 var copy = new MultiTrigger();
                 foreach (var cond in mt.Conditions)
                     copy.Conditions.Add(cond);
-                CopyTriggerSettersAndActions(mt.Setters, copy.Setters, mt.EnterActions, copy.EnterActions, mt.ExitActions, copy.ExitActions);
+                CopyTriggerSettersAndActions(mt.Setters, copy.Setters, mt.EnterActions, copy.EnterActions, mt.ExitActions, copy.ExitActions, translateMdl2, sanitizeSymbols);
                 return copy;
             }
             case MultiDataTrigger mdt:
@@ -458,7 +559,7 @@ public static class SegoeMdl2Fallback
                 var copy = new MultiDataTrigger();
                 foreach (var cond in mdt.Conditions)
                     copy.Conditions.Add(cond);
-                CopyTriggerSettersAndActions(mdt.Setters, copy.Setters, mdt.EnterActions, copy.EnterActions, mdt.ExitActions, copy.ExitActions);
+                CopyTriggerSettersAndActions(mdt.Setters, copy.Setters, mdt.EnterActions, copy.EnterActions, mdt.ExitActions, copy.ExitActions, translateMdl2, sanitizeSymbols);
                 return copy;
             }
             default:
@@ -472,11 +573,13 @@ public static class SegoeMdl2Fallback
         TriggerActionCollection sourceEnter,
         TriggerActionCollection targetEnter,
         TriggerActionCollection sourceExit,
-        TriggerActionCollection targetExit)
+        TriggerActionCollection targetExit,
+        bool translateMdl2,
+        bool sanitizeSymbols)
     {
         foreach (var sb in sourceSetters)
         {
-            targetSetters.Add(sb is Setter s ? CloneSetterWithFallback(s) : sb);
+            targetSetters.Add(sb is Setter s ? CloneSetterWithFallback(s, translateMdl2, sanitizeSymbols) : sb);
         }
 
         foreach (var a in sourceEnter)
@@ -522,5 +625,176 @@ public static class SegoeMdl2Fallback
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Replaces symbols/emoji stripped from minimal WinPE images (missing seguisym.ttf / seguiemj.ttf)
+    /// with characters guaranteed to exist in base Segoe UI so buttons and status labels never render tofu boxes.
+    /// </summary>
+    public static string SanitizeMissingSymbolFontText(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text ?? string.Empty;
+
+        var needsSanitize = false;
+        foreach (var ch in text)
+        {
+            if (IsTofuProneChar(ch))
+            {
+                needsSanitize = true;
+                break;
+            }
+        }
+
+        if (!needsSanitize)
+            return text;
+
+        var trimmed = text.Trim().Replace("\uFE0E", string.Empty).Replace("\uFE0F", string.Empty);
+        switch (trimmed)
+        {
+            case "✓" or "✔" or "✅":
+                return "OK";
+            case "✕" or "✗" or "✖" or "❌":
+                return "X";
+            case "⚠":
+                return "[!]";
+            case "ℹ":
+                return "i";
+            case "▶" or "►":
+                return ">";
+            case "■" or "⏹":
+                return "[]";
+            case "↻" or "⟳":
+                return "R";
+        }
+
+        var sb = new StringBuilder(text.Length);
+        var skipFollowingSpace = false;
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+
+            if (ch is '\uFE0E' or '\uFE0F' or '\u20E3')
+                continue;
+
+            if (skipFollowingSpace)
+            {
+                skipFollowingSpace = false;
+                if (ch == ' ')
+                    continue;
+            }
+
+            if (char.IsSurrogate(ch))
+            {
+                if (char.IsHighSurrogate(ch) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    var cp = char.ConvertToUtf32(ch, text[i + 1]);
+                    i++;
+                    if (cp == 0x2705)
+                    {
+                        AppendBadgeToken(sb, text, i, "[OK]", "OK");
+                        continue;
+                    }
+                }
+
+                // Pictographic/emoji surrogate pair -> drop and trim redundant single separator space
+                skipFollowingSpace = sb.Length == 0 || sb[^1] == ' ';
+                continue;
+            }
+
+            if (!IsTofuProneChar(ch))
+            {
+                sb.Append(ch);
+                continue;
+            }
+
+            switch (ch)
+            {
+                case '✓' or '✔' or '✅':
+                    AppendBadgeToken(sb, text, i, "[OK]", "OK");
+                    break;
+                case '✕' or '✗' or '✖' or '❌':
+                    AppendBadgeToken(sb, text, i, "[X]", "X");
+                    break;
+                case '⚠':
+                    sb.Append("[!]");
+                    break;
+                case 'ℹ':
+                    AppendBadgeToken(sb, text, i, "[i]", "i");
+                    break;
+                case '▶' or '►' or '■' or '⏹' or '↻' or '⟳':
+                    skipFollowingSpace = sb.Length == 0 || sb[^1] == ' ';
+                    break;
+                case '★':
+                    sb.Append('*');
+                    break;
+                case '☆':
+                    sb.Append('o');
+                    break;
+                case '●':
+                    sb.Append('•');
+                    break;
+                case '○':
+                    sb.Append('o');
+                    break;
+                case '☐':
+                    sb.Append("[ ]");
+                    break;
+                case '☑':
+                    sb.Append("[x]");
+                    break;
+                case '▾' or '▼' or '↓' or '⬇':
+                    sb.Append('v');
+                    break;
+                case '▴' or '▲' or '↑' or '⬆':
+                    sb.Append('^');
+                    break;
+                case '◂' or '◀':
+                    sb.Append('<');
+                    break;
+                case '▸':
+                    sb.Append('>');
+                    break;
+                case '←':
+                    sb.Append("<-");
+                    break;
+                case '→':
+                    sb.Append("->");
+                    break;
+                default:
+                    // Other stripped WinPE pictographs (e.g. ⚡ ⚙ ⌨ ⏱ ☀)
+                    skipFollowingSpace = sb.Length == 0 || sb[^1] == ' ';
+                    break;
+            }
+        }
+
+        var result = sb.ToString();
+        if (string.IsNullOrWhiteSpace(result) && !string.IsNullOrWhiteSpace(text))
+            return "•";
+        return result;
+    }
+
+    private static void AppendBadgeToken(StringBuilder sb, string source, int index, string prefixToken, string standaloneToken)
+    {
+        var hasTrailingSpace = index + 1 < source.Length && char.IsWhiteSpace(source[index + 1]);
+        sb.Append(hasTrailingSpace ? prefixToken : standaloneToken);
+    }
+
+    private static bool IsTofuProneChar(char ch)
+    {
+        if (ch <= '\u024F')
+            return false; // Basic Latin + Latin Extended-A/B
+        if (ch is >= '\u1E00' and <= '\u1EFF')
+            return false; // Vietnamese Latin Extended Additional
+        if (ch is >= '\u2000' and <= '\u206F')
+            return false; // General Punctuation (• – — …)
+        if (ch == '\u20AB')
+            return false; // Vietnamese Dong sign ₫
+
+        return ch is '\uFE0E' or '\uFE0F' or '\u20E3'
+               || char.IsSurrogate(ch)
+               || ch is >= '\u2100' and <= '\u2BFF'
+               || ch is >= '\uE000' and <= '\uF8FF';
     }
 }

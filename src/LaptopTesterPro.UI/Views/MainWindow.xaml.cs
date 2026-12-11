@@ -455,13 +455,14 @@ public partial class MainWindow : Window
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
                 if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
                 {
+                    var effectiveWork = GetEffectiveWorkArea(info);
                     var source = PresentationSource.FromVisual(this);
                     double scaleX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
                     double scaleY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
                     if (scaleX > 0 && scaleY > 0)
                     {
-                        workW = (info.rcWork.Right - info.rcWork.Left) / scaleX;
-                        workH = (info.rcWork.Bottom - info.rcWork.Top) / scaleY;
+                        workW = (effectiveWork.Right - effectiveWork.Left) / scaleX;
+                        workH = (effectiveWork.Bottom - effectiveWork.Top) / scaleY;
                     }
                 }
             }
@@ -538,7 +539,7 @@ public partial class MainWindow : Window
                 var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
                 if (GetMonitorInfo(monitor, ref monitorInfo))
                 {
-                    var work = monitorInfo.rcWork;
+                    var work = GetEffectiveWorkArea(monitorInfo);
                     var monitor_rect = monitorInfo.rcMonitor;
                     mmi.ptMaxPosition.X = work.Left - monitor_rect.Left;
                     mmi.ptMaxPosition.Y = work.Top - monitor_rect.Top;
@@ -559,11 +560,142 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
+    public readonly record struct PixelRect(int Left, int Top, int Right, int Bottom);
+
+    /// <summary>
+    /// Computes the effective usable monitor work area in physical pixels by clamping <paramref name="workRect"/>
+    /// inside <paramref name="monitorRect"/> and subtracting a visible, non-auto-hide taskbar docked to any edge.
+    /// Prevents maximized WindowStyle=None windows from sliding behind custom WinPE taskbars (e.g., 125% DPI Win11PE).
+    /// </summary>
+    public static PixelRect ComputeEffectiveWorkArea(
+        PixelRect monitorRect,
+        PixelRect workRect,
+        PixelRect? taskbarRect,
+        bool isTaskbarAutoHide)
+    {
+        var left = Math.Max(monitorRect.Left, workRect.Left);
+        var top = Math.Max(monitorRect.Top, workRect.Top);
+        var right = Math.Min(monitorRect.Right, workRect.Right);
+        var bottom = Math.Min(monitorRect.Bottom, workRect.Bottom);
+
+        if (!isTaskbarAutoHide && taskbarRect is { } tb)
+        {
+            var monW = monitorRect.Right - monitorRect.Left;
+            var monH = monitorRect.Bottom - monitorRect.Top;
+            var tbW = tb.Right - tb.Left;
+            var tbH = tb.Bottom - tb.Top;
+
+            var intersects = tbW > 0 && tbH > 0 && monW > 0 && monH > 0
+                             && tb.Right > monitorRect.Left && tb.Left < monitorRect.Right
+                             && tb.Bottom > monitorRect.Top && tb.Top < monitorRect.Bottom;
+
+            if (intersects)
+            {
+                const int edgeTolerance = 4;
+                if (tb.Bottom >= monitorRect.Bottom - edgeTolerance && tbH < monH / 2 && tbW >= monW / 2)
+                    bottom = Math.Min(bottom, tb.Top);
+                else if (tb.Top <= monitorRect.Top + edgeTolerance && tbH < monH / 2 && tbW >= monW / 2)
+                    top = Math.Max(top, tb.Bottom);
+                else if (tb.Left <= monitorRect.Left + edgeTolerance && tbW < monW / 2 && tbH >= monH / 2)
+                    left = Math.Max(left, tb.Right);
+                else if (tb.Right >= monitorRect.Right - edgeTolerance && tbW < monW / 2 && tbH >= monH / 2)
+                    right = Math.Min(right, tb.Left);
+            }
+        }
+
+        if (right <= left || bottom <= top)
+            return workRect;
+
+        return new PixelRect(left, top, right, bottom);
+    }
+
+    private static PixelRect GetEffectiveWorkArea(MONITORINFO monitorInfo)
+    {
+        var monitorRect = new PixelRect(
+            monitorInfo.rcMonitor.Left, monitorInfo.rcMonitor.Top,
+            monitorInfo.rcMonitor.Right, monitorInfo.rcMonitor.Bottom);
+        var effective = new PixelRect(
+            monitorInfo.rcWork.Left, monitorInfo.rcWork.Top,
+            monitorInfo.rcWork.Right, monitorInfo.rcWork.Bottom);
+
+        var isAutoHide = false;
+        try
+        {
+            const uint ABM_GETSTATE = 0x00000004;
+            const int ABS_AUTOHIDE = 0x00000001;
+            var abd = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>() };
+            var state = (int)SHAppBarMessage(ABM_GETSTATE, ref abd);
+            isAutoHide = (state & ABS_AUTOHIDE) != 0;
+        }
+        catch
+        {
+            /* assume visible taskbar when ABM_GETSTATE is unavailable */
+        }
+
+        try
+        {
+            var primaryTray = FindWindow("Shell_TrayWnd", null);
+            if (primaryTray != IntPtr.Zero && IsWindowVisible(primaryTray) && GetWindowRect(primaryTray, out var tbRect))
+            {
+                effective = ComputeEffectiveWorkArea(
+                    monitorRect,
+                    effective,
+                    new PixelRect(tbRect.Left, tbRect.Top, tbRect.Right, tbRect.Bottom),
+                    isAutoHide);
+            }
+
+            var secondaryTray = IntPtr.Zero;
+            while ((secondaryTray = FindWindowEx(IntPtr.Zero, secondaryTray, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+            {
+                if (IsWindowVisible(secondaryTray) && GetWindowRect(secondaryTray, out var secRect))
+                {
+                    effective = ComputeEffectiveWorkArea(
+                        monitorRect,
+                        effective,
+                        new PixelRect(secRect.Left, secRect.Top, secRect.Right, secRect.Bottom),
+                        isAutoHide);
+                }
+            }
+        }
+        catch
+        {
+            /* fallback to rcWork if shell probe fails */
+        }
+
+        return effective;
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
 
     [DllImport("user32.dll")]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string? lpszClass, string? lpszWindow);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("shell32.dll")]
+    private static extern IntPtr SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct APPBARDATA
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public uint uCallbackMessage;
+        public uint uEdge;
+        public RECT rc;
+        public IntPtr lParam;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }

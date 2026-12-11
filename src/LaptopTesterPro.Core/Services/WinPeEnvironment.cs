@@ -18,6 +18,7 @@ public interface IWinPeProbe
     bool IsReadOnlyMedia();
     bool IsDirectoryWritable(string dir);
     bool IsIconFontInstalled();
+    bool IsSymbolFontInstalled() => HasFont("Segoe UI Symbol");
     bool HasFont(string familyName);
     WinPeCapabilities ProbeCapabilities();
 }
@@ -28,6 +29,7 @@ public interface IWinPeEnvironment
     string SystemDrive { get; }
     bool IsReadOnlyMedia { get; }
     bool IsIconFontInstalled { get; }
+    bool IsSymbolFontInstalled => true;
     WinPeCapabilities Capabilities { get; }
 }
 
@@ -137,6 +139,8 @@ public sealed class WindowsWinPeProbe : IWinPeProbe
 
     public bool IsIconFontInstalled() => HasFont("Segoe MDL2 Assets");
 
+    public bool IsSymbolFontInstalled() => HasFont("Segoe UI Symbol");
+
     public bool HasFont(string familyName)
     {
         if (string.IsNullOrWhiteSpace(familyName))
@@ -147,11 +151,20 @@ public sealed class WindowsWinPeProbe : IWinPeProbe
 
         try
         {
+            var sysRoot = GetSystemRoot();
+            var fontsDir = Path.Combine(sysRoot, "Fonts");
+
+            string? knownFontFile = null;
             if (familyName.Contains("Segoe MDL2 Assets", StringComparison.OrdinalIgnoreCase))
+                knownFontFile = "segmdl2.ttf";
+            else if (familyName.Contains("Segoe UI Symbol", StringComparison.OrdinalIgnoreCase))
+                knownFontFile = "seguisym.ttf";
+            else if (familyName.Contains("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase))
+                knownFontFile = "seguiemj.ttf";
+
+            if (knownFontFile != null)
             {
-                var sysRoot = GetSystemRoot();
-                var fontFile = Path.Combine(sysRoot, "Fonts", "segmdl2.ttf");
-                if (File.Exists(fontFile))
+                if (File.Exists(Path.Combine(fontsDir, knownFontFile)))
                     return true;
             }
 
@@ -161,7 +174,15 @@ public sealed class WindowsWinPeProbe : IWinPeProbe
             {
                 foreach (var valueName in key.GetValueNames())
                 {
-                    if (valueName.Contains(familyName, StringComparison.OrdinalIgnoreCase))
+                    if (!valueName.Contains(familyName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var val = key.GetValue(valueName) as string;
+                    if (string.IsNullOrWhiteSpace(val))
+                        continue;
+
+                    var fontPath = Path.IsPathRooted(val) ? val : Path.Combine(fontsDir, val);
+                    if (File.Exists(fontPath))
                         return true;
                 }
             }
@@ -261,6 +282,7 @@ public sealed class WinPeEnvironment : IWinPeEnvironment
     public string SystemDrive { get; }
     public bool IsReadOnlyMedia { get; }
     public bool IsIconFontInstalled { get; }
+    public bool IsSymbolFontInstalled { get; }
     public WinPeCapabilities Capabilities => _capabilities.Value;
 
     public WinPeEnvironment(IWinPeProbe? probe = null)
@@ -277,6 +299,7 @@ public sealed class WinPeEnvironment : IWinPeEnvironment
         SystemDrive = ExtractSystemDrive(systemRoot);
         IsReadOnlyMedia = SafeCall(() => activeProbe.IsReadOnlyMedia(), false);
         IsIconFontInstalled = SafeCall(() => activeProbe.IsIconFontInstalled(), !IsWinPe);
+        IsSymbolFontInstalled = SafeCall(() => activeProbe.IsSymbolFontInstalled(), !IsWinPe);
         _capabilities = new Lazy<WinPeCapabilities>(
             () => SafeCall(() => activeProbe.ProbeCapabilities(), new WinPeCapabilities(false, false, false, false, false))
                   ?? new WinPeCapabilities(false, false, false, false, false),
