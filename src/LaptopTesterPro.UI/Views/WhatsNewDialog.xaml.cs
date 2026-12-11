@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.3" => new[]
+            {
+                L("whatsnew.v503.1",
+                    "LaptopTester 5.0.3 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Chủ động nén và thu hồi bộ nhớ Large Object Heap (LOH) ngay sau bài Benchmark RAM và Stress Test RAM, loại bỏ đỉnh tăng RAM trên 1GB khi chạy lặp lại nhiều lần",
+                    "LaptopTester 5.0.3 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Proactively compacts and reclaims Large Object Heap (LOH) memory immediately after Memory Benchmark and RAM Stress tests, eliminating 1GB+ transient RAM spikes across repeated runs"),
+                L("whatsnew.v503.2",
+                    "Dọn dẹp chắc chắn bài test RAM: các khối bộ nhớ cấp phát luôn được giải phóng kể cả khi hoàn tất bình thường, hủy giữa chừng hoặc máy ít RAM",
+                    "Guaranteed RAM Stress cleanup: allocated test chunks are always cleared and trimmed on normal completion, cancellation, or low-memory conditions"),
+                L("whatsnew.v503.3",
+                    "Tối ưu vòng đời tài nguyên: gọi Dispose() sạch sẽ cho luồng QuickTestWizardViewModel cũ khi chuyển trang, quay về Trang chủ hoặc đóng ứng dụng",
+                    "Resource hygiene: cleanly disposes legacy QuickTestWizardViewModel when navigating away, returning home, or closing the app"),
+            },
             "5.0.2" => new[]
             {
                 L("whatsnew.v502.1",
