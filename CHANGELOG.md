@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.5 (2026-12-11)
+
+- Fix WinPE tofu symbol boxes when seguisym.ttf is missing + rebuild app-icon.ico with 32-bit DIB BMP frames; fix maximized window sliding under taskbar on 125% DPI Win11PE (Shell_TrayWnd-aware work area); stabilize --winpe-ui-e2e CPU stress confirm dialog dismissal and WinPE badge timeout.
+
 ## v5.0.4 (2026-12-11)
 
 - - Report missing device drivers clearly (No
