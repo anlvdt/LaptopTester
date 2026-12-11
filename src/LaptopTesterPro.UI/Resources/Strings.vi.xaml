@@ -1123,8 +1123,8 @@
     <!-- Charger Test -->
     <system:String x:Key="Charger.Title">Kiểm Tra Sạc &amp; Nguồn</system:String>
     <system:String x:Key="Charger.Subtitle">Cắm sạc để bắt đầu đo công suất</system:String>
-    <system:String x:Key="Charger.StartTest">▶ Bắt đầu đo</system:String>
-    <system:String x:Key="Charger.StopTest">⏹ Dừng</system:String>
+    <system:String x:Key="Charger.StartTest">Bắt đầu đo</system:String>
+    <system:String x:Key="Charger.StopTest">Dừng</system:String>
     <system:String x:Key="Charger.NotPlugged">Chưa cắm sạc</system:String>
     <system:String x:Key="Charger.Power">CÔNG SUẤT</system:String>
     <system:String x:Key="Charger.Voltage">ĐIỆN ÁP</system:String>
@@ -1179,9 +1179,9 @@
     <system:String x:Key="Hardware.System">HỆ THỐNG</system:String>
     <system:String x:Key="Hardware.Advisor">TƯ VẤN THAM KHẢO</system:String>
     <system:String x:Key="Hardware.AdvisorNote">Phân tích tự động dựa trên thông số kỹ thuật</system:String>
-    <system:String x:Key="Hardware.Strengths">✓ Điểm nổi bật</system:String>
-    <system:String x:Key="Hardware.Notes">💬 Lưu ý</system:String>
-    <system:String x:Key="Hardware.SuitableFor">🎯 Phù hợp cho</system:String>
+    <system:String x:Key="Hardware.Strengths">Điểm nổi bật</system:String>
+    <system:String x:Key="Hardware.Notes">Lưu ý</system:String>
+    <system:String x:Key="Hardware.SuitableFor">Phù hợp cho</system:String>
     <system:String x:Key="Hardware.Upgrade">KHẢ NĂNG NÂNG CẤP</system:String>
     <system:String x:Key="Hardware.Storage">Ổ cứng</system:String>
     <system:String x:Key="Hardware.StorageLabel">Ổ CỨNG</system:String>
@@ -1235,11 +1235,11 @@
     <system:String x:Key="AntiFake.CompareDesc">Nếu thông số khác nhau giữa các nguồn → Có thể bị fake</system:String>
     <system:String x:Key="AntiFake.Component">Thành phần</system:String>
     <system:String x:Key="AntiFake.WMIWindows">Thông tin Windows hiển thị</system:String>
-    <system:String x:Key="AntiFake.WMIWindowsNote">⚠️ Có thể bị phần mềm sửa</system:String>
+    <system:String x:Key="AntiFake.WMIWindowsNote">Có thể bị phần mềm sửa</system:String>
     <system:String x:Key="AntiFake.RegistrySMBIOS">Thông số gốc từ phần cứng (BIOS/Chip)</system:String>
-    <system:String x:Key="AntiFake.RegistrySMBIOSNote">🔒 Khó làm giả</system:String>
+    <system:String x:Key="AntiFake.RegistrySMBIOSNote">Khó làm giả</system:String>
     <system:String x:Key="AntiFake.Match">Khớp?</system:String>
-    <system:String x:Key="AntiFake.ExplanationTitle">💡 Cách đọc kết quả:</system:String>
+    <system:String x:Key="AntiFake.ExplanationTitle">Cách đọc kết quả:</system:String>
     <system:String x:Key="AntiFake.ExplanationLine1">• Cột phải: thông số gốc đọc trực tiếp từ phần cứng — độc lập phần mềm Windows</system:String>
     <system:String x:Key="AntiFake.ExplanationLine2">• Cột trái (Windows hiển thị) dễ bị phần mềm giả mạo sửa đổi tên CPU/RAM</system:String>
     <system:String x:Key="AntiFake.ExplanationLine3">• Không khớp → cần kiểm tra thêm. Khớp ≠ 100% an toàn nếu đã chỉnh sâu phần cứng</system:String>
@@ -1271,7 +1271,7 @@
     <system:String x:Key="BIOS.RAM">RAM</system:String>
     <system:String x:Key="BIOS.XMP">• XMP/DOCP: Nên bật (RAM đúng tốc độ)</system:String>
     <system:String x:Key="BIOS.RAMCheck">• Kiểm tra dung lượng RAM khớp thực tế</system:String>
-    <system:String x:Key="BIOS.PasswordWarning">⚠️ CẢNH BÁO MẬT KHẨU</system:String>
+    <system:String x:Key="BIOS.PasswordWarning">CẢNH BÁO MẬT KHẨU</system:String>
     <system:String x:Key="BIOS.CheckNow">KIỂM TRA NGAY:</system:String>
     <system:String x:Key="BIOS.SupervisorPwd">1. Supervisor Password: Phải TRỐNG</system:String>
     <system:String x:Key="BIOS.SupervisorPwdWarn">   → Có: KHÔNG MUA hoặc giảm giá</system:String>
@@ -1282,7 +1282,7 @@
     <system:String x:Key="BIOS.ThinkPadPwd2">• Phá phải thay Mainboard (5-10 triệu)</system:String>
     <system:String x:Key="BIOS.ThinkPadPwd3">• Khóa HDD: Ổ cứng thành gạch!</system:String>
     <system:String x:Key="BIOS.RejectBuy">→ Có mật khẩu: TỪ CHỐI MUA!</system:String>
-    <system:String x:Key="BIOS.OtherSecurity">🔒 BẢO MẬT KHÁC</system:String>
+    <system:String x:Key="BIOS.OtherSecurity">BẢO MẬT KHÁC</system:String>
     <system:String x:Key="BIOS.Computrace">• Computrace: 'Disabled'/'Inactive'</system:String>
     <system:String x:Key="BIOS.IntelAMT">• Intel AMT/vPro: Nên 'Disabled'</system:String>
     <system:String x:Key="BIOS.SecureBoot">• Secure Boot: 'Enabled' cho bảo mật</system:String>
@@ -1293,8 +1293,8 @@
     <system:String x:Key="BIOS.AlwaysOnUSB">• Always On USB: Tùy nhu cầu</system:String>
     <system:String x:Key="BIOS.FnCtrlSwap">• Fn/Ctrl Key Swap: Tùy thích</system:String>
     <system:String x:Key="BIOS.ResultQuestion">Các cài đặt trong BIOS có chính xác và an toàn không?</system:String>
-    <system:String x:Key="BIOS.PassButton">✓ Đạt - Cài đặt đúng</system:String>
-    <system:String x:Key="BIOS.FailButton">✗ Lỗi - Có vấn đề</system:String>
+    <system:String x:Key="BIOS.PassButton">Đạt - Cài đặt đúng</system:String>
+    <system:String x:Key="BIOS.FailButton">Lỗi - Có vấn đề</system:String>
     
     <!-- Official distribution -->
     <system:String x:Key="Official.SourceTitle">Nguồn tải chính thức</system:String>
@@ -1535,8 +1535,8 @@
     <system:String x:Key="Hardware.CheckGpuType">Kiểm tra loại GPU</system:String>
     <system:String x:Key="Hardware.DualGpu">Có {0} GPU (tích hợp + rời)</system:String>
     <system:String x:Key="Hardware.ScanError">Lỗi quét phần cứng: {0}</system:String>
-    <system:String x:Key="Hardware.AiAnalyzing">🤖 Đang phân tích bằng AI...</system:String>
-    <system:String x:Key="Hardware.AiAdviceTitle">🤖 TƯ VẤN TỪ AI</system:String>
+    <system:String x:Key="Hardware.AiAnalyzing">Đang phân tích bằng AI...</system:String>
+    <system:String x:Key="Hardware.AiAdviceTitle">TƯ VẤN TỪ AI</system:String>
     <system:String x:Key="Hardware.AiRefresh">Làm mới AI</system:String>
     <system:String x:Key="Hardware.AiPoweredBy">Được hỗ trợ bởi</system:String>
     

@@ -912,14 +912,18 @@ internal static class WinPeUiE2eOrchestrator
         RunnerContext ctx,
         string nativeId,
         string? windowId = null,
-        int timeoutMs = 25000)
+        int timeoutMs = 25000,
+        bool omitWindowId = false)
     {
         var args = new List<string> { "find", "--app", ctx.AppName };
-        var effectiveWin = windowId ?? ctx.MainWindowId;
-        if (!string.IsNullOrWhiteSpace(effectiveWin))
+        if (!omitWindowId)
         {
-            args.Add("--window-id");
-            args.Add(effectiveWin);
+            var effectiveWin = windowId ?? ctx.MainWindowId;
+            if (!string.IsNullOrWhiteSpace(effectiveWin))
+            {
+                args.Add("--window-id");
+                args.Add(effectiveWin);
+            }
         }
         args.Add("--native-id");
         args.Add(nativeId);
@@ -1123,24 +1127,29 @@ internal static class WinPeUiE2eOrchestrator
     {
         for (int attempt = 0; attempt < 5; attempt++)
         {
-            var wins = await GetAppWindowsAsync(ctx).ConfigureAwait(false);
-            var modals = wins.Where(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal)).ToList();
-            if (modals.Count == 0)
+            var stopBtn = await FindByNativeIdAsync(ctx, "TemperatureStopStressButton", ctx.MainWindowId, 700).ConfigureAwait(false);
+            var yesGlobal = await FindByNativeIdAsync(ctx, "ConfirmYesButton", null, 1200, omitWindowId: true).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(yesGlobal?.RefId))
             {
-                await WaitUiMsAsync(ctx, 500).ConfigureAwait(false);
+                await RunAdAsync(ctx, new[] { "click", yesGlobal.RefId, "--timeout-ms", "15000" }, allowError: true).ConfigureAwait(false);
+                await WaitUiMsAsync(ctx, 400).ConfigureAwait(false);
                 continue;
             }
 
-            foreach (var w in modals)
+            var wins = await GetAppWindowsAsync(ctx).ConfigureAwait(false);
+            var modals = wins.Where(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal)).ToList();
+            if (modals.Count > 0)
             {
-                await ClickModalDismissButtonAsync(ctx, w.Id, preferYes: true).ConfigureAwait(false);
+                foreach (var w in modals)
+                    await ClickModalDismissButtonAsync(ctx, w.Id, preferYes: true).ConfigureAwait(false);
+                await WaitUiMsAsync(ctx, 400).ConfigureAwait(false);
+                continue;
             }
 
-            await WaitUiMsAsync(ctx, 400).ConfigureAwait(false);
-            var remaining = (await GetAppWindowsAsync(ctx).ConfigureAwait(false))
-                .Any(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal));
-            if (!remaining)
+            if (IsNodeEnabled(stopBtn))
                 return;
+
+            await WaitUiMsAsync(ctx, 400).ConfigureAwait(false);
         }
     }
 
@@ -1148,20 +1157,38 @@ internal static class WinPeUiE2eOrchestrator
     {
         for (int attempt = 0; attempt < 3; attempt++)
         {
+            var dismissedAny = false;
+            foreach (var id in new[] { "ConfirmNoButton", "ConfirmYesButton" })
+            {
+                var btn = await FindByNativeIdAsync(ctx, id, null, 1000, omitWindowId: true).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(btn?.RefId))
+                {
+                    await RunAdAsync(ctx, new[] { "click", btn.RefId, "--timeout-ms", "15000" }, allowError: true).ConfigureAwait(false);
+                    dismissedAny = true;
+                    break;
+                }
+            }
+
             var wins = await GetAppWindowsAsync(ctx).ConfigureAwait(false);
             var modals = wins.Where(w => !string.Equals(w.Id, ctx.MainWindowId, StringComparison.Ordinal)).ToList();
-            if (modals.Count == 0)
+            if (!dismissedAny && modals.Count == 0)
                 return;
 
             foreach (var w in modals)
             {
                 var clicked = await ClickModalDismissButtonAsync(ctx, w.Id, preferYes: false).ConfigureAwait(false);
                 if (!clicked)
-                {
                     await RunAdAsync(ctx, new[] { "press", "Escape", "--app", ctx.AppName, "--window-id", w.Id }, allowError: true).ConfigureAwait(false);
-                }
             }
 
+            await WaitUiMsAsync(ctx, 350).ConfigureAwait(false);
+        }
+
+        // Last-resort recovery if an owned modal still blocks MainNavHardware
+        var navProbe = await FindByNativeIdAsync(ctx, "MainNavHardware", ctx.MainWindowId, 1500).ConfigureAwait(false);
+        if (navProbe == null)
+        {
+            await RunAdAsync(ctx, new[] { "press", "Escape", "--app", ctx.AppName }, allowError: true).ConfigureAwait(false);
             await WaitUiMsAsync(ctx, 350).ConfigureAwait(false);
         }
     }

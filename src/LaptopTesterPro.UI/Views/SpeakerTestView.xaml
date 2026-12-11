@@ -30,9 +30,9 @@
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Speaker.Left}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,12,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                    <controls:SvgIcon Kind="Check" Size="14" Margin="4,0,12,0">
+                        <controls:SvgIcon.Style>
+                            <Style TargetType="{x:Type controls:SvgIcon}">
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding LeftSpeakerOk}" Value="True">
@@ -40,12 +40,12 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </controls:SvgIcon.Style>
+                    </controls:SvgIcon>
                     <TextBlock Text="{DynamicResource Speaker.Right}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                    <controls:SvgIcon Kind="Check" Size="14" Margin="4,0,0,0">
+                        <controls:SvgIcon.Style>
+                            <Style TargetType="{x:Type controls:SvgIcon}">
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabled}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding RightSpeakerOk}" Value="True">
@@ -53,8 +53,8 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </controls:SvgIcon.Style>
+                    </controls:SvgIcon>
                 </StackPanel>
             </Border>
         </Grid>

@@ -465,7 +465,7 @@
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="✓" Foreground="{DynamicResource Success}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <controls:SvgIcon Kind="Check" Size="13" Foreground="{DynamicResource Success}" Margin="0,0,4,0"/>
                                                     <TextBlock Text="{Binding PassedTests}" Foreground="{DynamicResource Success}" FontWeight="SemiBold"/>
                                                 </StackPanel>
                                             </Border>
@@ -487,7 +487,7 @@
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="⚠" Foreground="{DynamicResource Warning}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <controls:SvgIcon Kind="Warning" Size="13" Foreground="{DynamicResource Warning}" Margin="0,0,4,0"/>
                                                     <TextBlock Text="{Binding WarningTests}" Foreground="{DynamicResource Warning}" FontWeight="SemiBold"/>
                                                 </StackPanel>
                                             </Border>
@@ -509,7 +509,7 @@
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="✗" Foreground="{DynamicResource Error}" FontSize="{DynamicResource SmallFontSize}" Margin="0,0,4,0"/>
+                                                    <controls:SvgIcon Kind="Cross" Size="13" Foreground="{DynamicResource Error}" Margin="0,0,4,0"/>
                                                     <TextBlock Text="{Binding FailedTests}" Foreground="{DynamicResource Error}" FontWeight="SemiBold"/>
                                                 </StackPanel>
                                             </Border>

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LaptopTesterPro.UI.Views"
              xmlns:vm="clr-namespace:LaptopTesterPro.UI.ViewModels"
+             xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="PhysicalInspectionView">
 
@@ -83,13 +84,15 @@
                         <TextBlock Text="{Binding Description}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="✓" Style="{StaticResource OkButton}" Margin="0,0,4,0"
+                        <Button Style="{StaticResource OkButton}" Margin="0,0,4,0"
                                 Command="{Binding DataContext.MarkAsPassedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                 CommandParameter="{Binding}"
                                 AutomationProperties.Name="{Binding PassActionName}"
                                 AutomationProperties.HelpText="{Binding Name}"
                                 AutomationProperties.AutomationId="PhysicalItemPassButton"
-                                ToolTip="{DynamicResource Physical.MarkPass}"/>
+                                ToolTip="{DynamicResource Physical.MarkPass}">
+                            <controls:SvgIcon Kind="Check" Size="14"/>
+                        </Button>
                         <Button Content="!" Style="{StaticResource WarnButton}" Margin="0,0,4,0"
                                 Command="{Binding DataContext.MarkAsWarningCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                 CommandParameter="{Binding}"
@@ -97,13 +100,15 @@
                                 AutomationProperties.HelpText="{Binding Name}"
                                 AutomationProperties.AutomationId="PhysicalItemWarnButton"
                                 ToolTip="{DynamicResource Physical.MarkWarn}"/>
-                        <Button Content="✗" Style="{StaticResource FailButton}"
+                        <Button Style="{StaticResource FailButton}"
                                 Command="{Binding DataContext.MarkAsFailedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                 CommandParameter="{Binding}"
                                 AutomationProperties.Name="{Binding FailActionName}"
                                 AutomationProperties.HelpText="{Binding Name}"
                                 AutomationProperties.AutomationId="PhysicalItemFailButton"
-                                ToolTip="{DynamicResource Physical.MarkFail}"/>
+                                ToolTip="{DynamicResource Physical.MarkFail}">
+                            <controls:SvgIcon Kind="Cross" Size="14"/>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>

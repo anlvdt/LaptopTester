@@ -57,14 +57,14 @@
                         BorderBrush="{DynamicResource Info}"
                         BorderThickness="1"
                         CornerRadius="7" Padding="10,5" VerticalAlignment="Center"
-                        ToolTip="{Binding WinPeTooltipText}"
-                        AutomationProperties.Name="{Binding WinPeBadgeText}"
-                        AutomationProperties.AutomationId="DashboardWinPeBadge">
+                        ToolTip="{Binding WinPeTooltipText}">
                     <TextBlock Text="{Binding WinPeBadgeText}"
                                FontSize="{DynamicResource SmallFontSize}"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource InfoLight}"
-                               VerticalAlignment="Center"/>
+                               VerticalAlignment="Center"
+                               AutomationProperties.Name="{Binding WinPeBadgeText}"
+                               AutomationProperties.AutomationId="DashboardWinPeBadge"/>
                 </Border>
             </Grid>
 

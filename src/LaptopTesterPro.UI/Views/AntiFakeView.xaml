@@ -326,11 +326,17 @@
                                     <TextBlock Text="{DynamicResource AntiFake.Component}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Padding="10,8" Foreground="{DynamicResource TextPrimary}"/>
                                     <StackPanel Grid.Column="1" Margin="10,6">
                                         <TextBlock Text="{DynamicResource AntiFake.WMIWindows}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="{DynamicResource AntiFake.WMIWindowsNote}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource Warning}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <controls:SvgIcon Kind="Warning" Size="12" Foreground="{DynamicResource Warning}" Margin="0,0,4,0"/>
+                                            <TextBlock Text="{DynamicResource AntiFake.WMIWindowsNote}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource Warning}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Margin="10,6">
                                         <TextBlock Text="{DynamicResource AntiFake.RegistrySMBIOS}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="{DynamicResource AntiFake.RegistrySMBIOSNote}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource Success}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <controls:SvgIcon Kind="Lock" Size="12" Foreground="{DynamicResource Success}" Margin="0,0,4,0"/>
+                                            <TextBlock Text="{DynamicResource AntiFake.RegistrySMBIOSNote}" FontSize="{DynamicResource KpiLabelFontSize}" Foreground="{DynamicResource Success}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                     <TextBlock Grid.Column="3" Text="{DynamicResource AntiFake.Match}" FontSize="{DynamicResource SmallFontSize}" FontWeight="Bold" Padding="10,8" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
                                 </Grid>

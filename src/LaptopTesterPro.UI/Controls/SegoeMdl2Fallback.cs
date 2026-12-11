@@ -132,6 +132,13 @@ public static class SegoeMdl2Fallback
             typeof(SegoeMdl2Fallback),
             new PropertyMetadata(false));
 
+    private static readonly DependencyProperty WatchForSvgSymbolsProperty =
+        DependencyProperty.RegisterAttached(
+            "WatchForSvgSymbols",
+            typeof(bool),
+            typeof(SegoeMdl2Fallback),
+            new PropertyMetadata(false));
+
     private static readonly DependencyProperty IsTextHookedProperty =
         DependencyProperty.RegisterAttached(
             "IsTextHooked",
@@ -179,8 +186,28 @@ public static class SegoeMdl2Fallback
         if (!WinPeEnvironment.Current.IsIconFontInstalled)
             ApplyFallbackIfNeeded(tb, forceFallback: false);
 
-        if (!WinPeEnvironment.Current.IsSymbolFontInstalled)
-            ApplySymbolFallbackIfNeeded(tb, forceFallback: false);
+        // Upgrade any emoji / symbol-prefixed TextBlock to crisp SVG vector Inlines
+        var isMdl2 = GetIsMdl2Source(tb) || IsSegoeMdl2Font(tb.FontFamily) || HasSegoeMdl2FontInStyle(tb.Style);
+        if (!isMdl2)
+        {
+            if (SvgText.TryAttachToTextBlock(tb))
+                return;
+
+            // Watch initially plain data-bound TextBlocks (e.g. StatusMessage) so later updates containing ⚠/✓/📸 upgrade to SVG.
+            if (BindingOperations.IsDataBound(tb, TextBlock.TextProperty)
+                && BindingOperations.GetBindingBase(tb, TextBlock.TextProperty) is not Binding { Mode: BindingMode.TwoWay or BindingMode.OneWayToSource })
+            {
+                tb.SetValue(WatchForSvgSymbolsProperty, true);
+                EnsureTextHooked(tb);
+            }
+
+            if (WinPeEnvironment.Current.IsWinPe
+                || !WinPeEnvironment.Current.IsSymbolFontInstalled
+                || !WinPeEnvironment.Current.IsEmojiFontInstalled)
+            {
+                ApplySymbolFallbackIfNeeded(tb, forceFallback: false);
+            }
+        }
     }
 
     private static void OnTextBlockUnloaded(object sender, RoutedEventArgs e)
@@ -252,10 +279,11 @@ public static class SegoeMdl2Fallback
 
     public static bool ApplySymbolFallbackIfNeeded(TextBlock tb, bool? forceFallback = null)
     {
-        if (tb == null)
+        if (tb == null || SvgText.GetIsSvgBound(tb))
             return false;
 
-        var shouldApply = forceFallback ?? !WinPeEnvironment.Current.IsSymbolFontInstalled;
+        var env = WinPeEnvironment.Current;
+        var shouldApply = forceFallback ?? (env.IsWinPe || !env.IsSymbolFontInstalled || !env.IsEmojiFontInstalled);
         if (!shouldApply)
             return false;
 
@@ -309,6 +337,9 @@ public static class SegoeMdl2Fallback
         if (sender is not TextBlock tb || GetIsTranslating(tb))
             return;
 
+        if (!SvgText.GetIsSvgBound(tb) && (bool)tb.GetValue(WatchForSvgSymbolsProperty) && SvgText.TryAttachToTextBlock(tb))
+            return;
+
         var isMdl2 = GetIsMdl2Source(tb);
         var isSymbol = GetIsSymbolSanitized(tb);
         if (!isMdl2 && !isSymbol)
@@ -333,8 +364,9 @@ public static class SegoeMdl2Fallback
 
         var current = tb.Text;
         var translated = TranslateGlyph(current);
+        var env = WinPeEnvironment.Current;
         if (!(bool)tb.GetValue(SkipSymbolSanitizeOnTranslateProperty)
-            && !WinPeEnvironment.Current.IsSymbolFontInstalled)
+            && (env.IsWinPe || !env.IsSymbolFontInstalled || !env.IsEmojiFontInstalled))
         {
             translated = SanitizeMissingSymbolFontText(translated);
         }
@@ -408,7 +440,7 @@ public static class SegoeMdl2Fallback
         return false;
     }
 
-    private static bool HasSegoeMdl2FontInStyle(Style? style)
+    internal static bool HasSegoeMdl2FontInStyle(Style? style)
     {
         while (style != null)
         {

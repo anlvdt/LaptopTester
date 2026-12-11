@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.6" => new[]
+            {
+                L("whatsnew.v506.1",
+                    "LaptopTester 5.0.6 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Thay toàn bộ icon/emoji (✓, ✗, ⚠, ▶, ⏹, 📸, 🔒, 💡, 🤖...) sang hệ thống SVG vector thuần WPF (SvgIcon & SvgText), loại bỏ hoàn toàn lỗi ô vuông (▯) trên WinPE kể cả khi thiếu font hệ thống",
+                    "LaptopTester 5.0.6 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Replaced all emoji & symbol icons (✓, ✗, ⚠, ▶, ⏹, 📸, 🔒, 💡, 🤖...) with a pure WPF SVG vector icon system (SvgIcon & SvgText), eliminating square-box tofu (▯) across every screen on WinPE and Windows"),
+                L("whatsnew.v506.2",
+                    "Gia cố phóng to & giới hạn vùng cửa sổ tránh taskbar trên WinPE: kết hợp ABM_GETTASKBARPOS, Shell_TrayWnd, DWMWA_EXTENDED_FRAME_BOUNDS và quét EnumWindows thanh topmost, kèm bước kẹp lại kích thước sau Maximize nếu bị trượt dưới taskbar",
+                    "Hardened taskbar-aware window work-area clamping for WinPE: combines ABM_GETTASKBARPOS, Shell_TrayWnd, DWMWA_EXTENDED_FRAME_BOUNDS, topmost edge-bar scanning, and a post-maximize bounds clamp guard so LaptopTester never slides under WinPE taskbars"),
+                L("whatsnew.v506.3",
+                    "Sửa dứt điểm kẹt hộp thoại xác nhận (ConfirmDialog) thuộc MainWindow ở bài 9c và gắn AutomationId DashboardWinPeBadge trực tiếp lên TextBlock cho kiểm thử UI/UX WinPE",
+                    "Fixed WinPE UI E2E owned modal dialog (ConfirmDialog) dismissal in step 9c and exposed DashboardWinPeBadge directly on its TextBlock in UIA ControlView"),
+            },
             "5.0.5" => new[]
             {
                 L("whatsnew.v505.1",

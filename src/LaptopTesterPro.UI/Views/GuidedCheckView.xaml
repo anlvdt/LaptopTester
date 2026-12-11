@@ -1,6 +1,7 @@
 <UserControl x:Class="LaptopTesterPro.UI.Views.GuidedCheckView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LaptopTesterPro.UI.Controls"
              Background="{DynamicResource AppBackground}"
              AutomationProperties.AutomationId="GuidedCheckView">
     <Grid>
@@ -49,19 +50,13 @@
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="1"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsStage1Done}" Value="True">
-                                            <Setter Property="Text" Value="✓"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="1" FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding IsStage1Done, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                            <controls:SvgIcon Kind="Check" Size="14" Foreground="{DynamicResource TextOnAccent}"
+                                              Visibility="{Binding IsStage1Done, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        </Grid>
                     </Border>
                     <TextBlock Grid.Column="1" Text="{DynamicResource GuidedCheck.Stage1Label}" FontSize="{DynamicResource SmallFontSize}"
                                FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -91,23 +86,23 @@
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="2"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsStage2Active}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsStage2Done}" Value="True">
-                                            <Setter Property="Text" Value="✓"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="2" FontWeight="Bold" FontSize="{DynamicResource SmallFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding IsStage2Done, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsStage2Active}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <controls:SvgIcon Kind="Check" Size="14" Foreground="{DynamicResource TextOnAccent}"
+                                              Visibility="{Binding IsStage2Done, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        </Grid>
                     </Border>
                     <TextBlock Grid.Column="1" Text="{DynamicResource GuidedCheck.Stage2Label}" FontSize="{DynamicResource SmallFontSize}"
                                FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>

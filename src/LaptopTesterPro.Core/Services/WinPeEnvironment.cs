@@ -19,6 +19,7 @@ public interface IWinPeProbe
     bool IsDirectoryWritable(string dir);
     bool IsIconFontInstalled();
     bool IsSymbolFontInstalled() => HasFont("Segoe UI Symbol");
+    bool IsEmojiFontInstalled() => HasFont("Segoe UI Emoji");
     bool HasFont(string familyName);
     WinPeCapabilities ProbeCapabilities();
 }
@@ -30,6 +31,7 @@ public interface IWinPeEnvironment
     bool IsReadOnlyMedia { get; }
     bool IsIconFontInstalled { get; }
     bool IsSymbolFontInstalled => true;
+    bool IsEmojiFontInstalled => true;
     WinPeCapabilities Capabilities { get; }
 }
 
@@ -140,6 +142,8 @@ public sealed class WindowsWinPeProbe : IWinPeProbe
     public bool IsIconFontInstalled() => HasFont("Segoe MDL2 Assets");
 
     public bool IsSymbolFontInstalled() => HasFont("Segoe UI Symbol");
+
+    public bool IsEmojiFontInstalled() => HasFont("Segoe UI Emoji");
 
     public bool HasFont(string familyName)
     {
@@ -283,6 +287,7 @@ public sealed class WinPeEnvironment : IWinPeEnvironment
     public bool IsReadOnlyMedia { get; }
     public bool IsIconFontInstalled { get; }
     public bool IsSymbolFontInstalled { get; }
+    public bool IsEmojiFontInstalled { get; }
     public WinPeCapabilities Capabilities => _capabilities.Value;
 
     public WinPeEnvironment(IWinPeProbe? probe = null)
@@ -300,6 +305,7 @@ public sealed class WinPeEnvironment : IWinPeEnvironment
         IsReadOnlyMedia = SafeCall(() => activeProbe.IsReadOnlyMedia(), false);
         IsIconFontInstalled = SafeCall(() => activeProbe.IsIconFontInstalled(), !IsWinPe);
         IsSymbolFontInstalled = SafeCall(() => activeProbe.IsSymbolFontInstalled(), !IsWinPe);
+        IsEmojiFontInstalled = SafeCall(() => activeProbe.IsEmojiFontInstalled(), !IsWinPe);
         _capabilities = new Lazy<WinPeCapabilities>(
             () => SafeCall(() => activeProbe.ProbeCapabilities(), new WinPeCapabilities(false, false, false, false, false))
                   ?? new WinPeCapabilities(false, false, false, false, false),

@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private readonly ILocalizationService? _localization;
     private MainViewModel? _mainVm;
     private bool _isCloseRequested;
+    private bool _isClampingMaximizedBounds;
+    private string? _lastMaximizeDiag;
 
     public MainWindow()
     {
@@ -183,11 +185,32 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Fit default Normal window to min(1360, 88% WorkArea) x min(840, 88% WorkArea), centered.</summary>
-    private void ClampToWorkArea()
+    private void ClampToWorkArea(IntPtr hwnd = default)
     {
         try
         {
             var work = SystemParameters.WorkArea;
+            if (hwnd != IntPtr.Zero)
+            {
+                var monitor = MonitorFromWindow(hwnd, 2);
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
+                {
+                    var effective = GetEffectiveWorkArea(info, out _);
+                    var source = PresentationSource.FromVisual(this);
+                    var scaleX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
+                    var scaleY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+                    if (scaleX > 0 && scaleY > 0)
+                    {
+                        work = new Rect(
+                            effective.Left / scaleX,
+                            effective.Top / scaleY,
+                            (effective.Right - effective.Left) / scaleX,
+                            (effective.Bottom - effective.Top) / scaleY);
+                    }
+                }
+            }
+
             if (work.Width <= 0 || work.Height <= 0) return;
 
             var targetW = Math.Max(MinWidth, Math.Min(1360.0, work.Width * 0.88));
@@ -455,7 +478,7 @@ public partial class MainWindow : Window
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
                 if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
                 {
-                    var effectiveWork = GetEffectiveWorkArea(info);
+                    var effectiveWork = GetEffectiveWorkArea(info, out var diag);
                     var source = PresentationSource.FromVisual(this);
                     double scaleX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
                     double scaleY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
@@ -463,6 +486,43 @@ public partial class MainWindow : Window
                     {
                         workW = (effectiveWork.Right - effectiveWork.Left) / scaleX;
                         workH = (effectiveWork.Bottom - effectiveWork.Top) / scaleY;
+                    }
+
+                    if (handle != IntPtr.Zero && GetWindowRect(handle, out var actualRect))
+                    {
+                        var diagKey = $"{diag}|act=({actualRect.Left},{actualRect.Top},{actualRect.Right},{actualRect.Bottom})";
+                        if (!string.Equals(_lastMaximizeDiag, diagKey, StringComparison.Ordinal))
+                        {
+                            _lastMaximizeDiag = diagKey;
+                            Serilog.Log.Information("[Window] Maximize {DiagKey}", diagKey);
+                        }
+
+                        var protrudes = actualRect.Bottom > effectiveWork.Bottom
+                                        || actualRect.Top < effectiveWork.Top
+                                        || actualRect.Left < effectiveWork.Left
+                                        || actualRect.Right > effectiveWork.Right;
+                        if (protrudes && !_isClampingMaximizedBounds)
+                        {
+                            _isClampingMaximizedBounds = true;
+                            try
+                            {
+                                const uint SWP_NOZORDER = 0x0004;
+                                const uint SWP_NOACTIVATE = 0x0010;
+                                const uint SWP_ASYNCWINDOWPOS = 0x4000;
+                                SetWindowPos(
+                                    handle,
+                                    IntPtr.Zero,
+                                    effectiveWork.Left,
+                                    effectiveWork.Top,
+                                    effectiveWork.Right - effectiveWork.Left,
+                                    effectiveWork.Bottom - effectiveWork.Top,
+                                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                            }
+                            finally
+                            {
+                                _isClampingMaximizedBounds = false;
+                            }
+                        }
                     }
                 }
             }
@@ -472,6 +532,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            _lastMaximizeDiag = null;
             MainWindowChrome.ResizeBorderThickness = new Thickness(5);
             RootGrid.Margin = new Thickness(0);
         }
@@ -525,6 +586,8 @@ public partial class MainWindow : Window
     {
         var handle = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(handle)?.AddHook(WndProc);
+        if (WindowState == WindowState.Normal)
+            ClampToWorkArea(handle);
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -539,7 +602,7 @@ public partial class MainWindow : Window
                 var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
                 if (GetMonitorInfo(monitor, ref monitorInfo))
                 {
-                    var work = GetEffectiveWorkArea(monitorInfo);
+                    var work = GetEffectiveWorkArea(monitorInfo, out _);
                     var monitor_rect = monitorInfo.rcMonitor;
                     mmi.ptMaxPosition.X = work.Left - monitor_rect.Left;
                     mmi.ptMaxPosition.Y = work.Top - monitor_rect.Top;
@@ -564,8 +627,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Computes the effective usable monitor work area in physical pixels by clamping <paramref name="workRect"/>
-    /// inside <paramref name="monitorRect"/> and subtracting a visible, non-auto-hide taskbar docked to any edge.
-    /// Prevents maximized WindowStyle=None windows from sliding behind custom WinPE taskbars (e.g., 125% DPI Win11PE).
+    /// inside <paramref name="monitorRect"/> and subtracting a visible taskbar docked to any edge.
+    /// If <paramref name="isTaskbarAutoHide"/> is true, only skips clamping when the taskbar is actually hidden
+    /// (thickness overlap &lt; 12 px) so bogus ABM_GETSTATE auto-hide flags on WinPE never cause overlap.
     /// </summary>
     public static PixelRect ComputeEffectiveWorkArea(
         PixelRect monitorRect,
@@ -578,27 +642,32 @@ public partial class MainWindow : Window
         var right = Math.Min(monitorRect.Right, workRect.Right);
         var bottom = Math.Min(monitorRect.Bottom, workRect.Bottom);
 
-        if (!isTaskbarAutoHide && taskbarRect is { } tb)
+        if (taskbarRect is { } tb)
         {
             var monW = monitorRect.Right - monitorRect.Left;
             var monH = monitorRect.Bottom - monitorRect.Top;
             var tbW = tb.Right - tb.Left;
             var tbH = tb.Bottom - tb.Top;
+            var overlapW = Math.Min(monitorRect.Right, tb.Right) - Math.Max(monitorRect.Left, tb.Left);
+            var overlapH = Math.Min(monitorRect.Bottom, tb.Bottom) - Math.Max(monitorRect.Top, tb.Top);
 
-            var intersects = tbW > 0 && tbH > 0 && monW > 0 && monH > 0
-                             && tb.Right > monitorRect.Left && tb.Left < monitorRect.Right
-                             && tb.Bottom > monitorRect.Top && tb.Top < monitorRect.Bottom;
-
-            if (intersects)
+            if (tbW > 0 && tbH > 0 && monW > 0 && monH > 0 && overlapW > 0 && overlapH > 0)
             {
                 const int edgeTolerance = 4;
-                if (tb.Bottom >= monitorRect.Bottom - edgeTolerance && tbH < monH / 2 && tbW >= monW / 2)
+                const int minVisibleThicknessPx = 12;
+
+                var isBottom = tb.Bottom >= monitorRect.Bottom - edgeTolerance && tbH < monH / 2 && overlapW >= monW / 2;
+                var isTop = tb.Top <= monitorRect.Top + edgeTolerance && tbH < monH / 2 && overlapW >= monW / 2;
+                var isLeft = tb.Left <= monitorRect.Left + edgeTolerance && tbW < monW / 2 && overlapH >= monH / 2;
+                var isRight = tb.Right >= monitorRect.Right - edgeTolerance && tbW < monW / 2 && overlapH >= monH / 2;
+
+                if (isBottom && (!isTaskbarAutoHide || overlapH >= minVisibleThicknessPx))
                     bottom = Math.Min(bottom, tb.Top);
-                else if (tb.Top <= monitorRect.Top + edgeTolerance && tbH < monH / 2 && tbW >= monW / 2)
+                else if (isTop && (!isTaskbarAutoHide || overlapH >= minVisibleThicknessPx))
                     top = Math.Max(top, tb.Bottom);
-                else if (tb.Left <= monitorRect.Left + edgeTolerance && tbW < monW / 2 && tbH >= monH / 2)
+                else if (isLeft && (!isTaskbarAutoHide || overlapW >= minVisibleThicknessPx))
                     left = Math.Max(left, tb.Right);
-                else if (tb.Right >= monitorRect.Right - edgeTolerance && tbW < monW / 2 && tbH >= monH / 2)
+                else if (isRight && (!isTaskbarAutoHide || overlapW >= minVisibleThicknessPx))
                     right = Math.Min(right, tb.Left);
             }
         }
@@ -609,7 +678,7 @@ public partial class MainWindow : Window
         return new PixelRect(left, top, right, bottom);
     }
 
-    private static PixelRect GetEffectiveWorkArea(MONITORINFO monitorInfo)
+    private static PixelRect GetEffectiveWorkArea(MONITORINFO monitorInfo, out string diagnosticSummary)
     {
         var monitorRect = new PixelRect(
             monitorInfo.rcMonitor.Left, monitorInfo.rcMonitor.Top,
@@ -619,51 +688,142 @@ public partial class MainWindow : Window
             monitorInfo.rcWork.Right, monitorInfo.rcWork.Bottom);
 
         var isAutoHide = false;
+        var abmDiag = "none";
         try
         {
             const uint ABM_GETSTATE = 0x00000004;
+            const uint ABM_GETTASKBARPOS = 0x00000005;
             const int ABS_AUTOHIDE = 0x00000001;
+
             var abd = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>() };
             var state = (int)SHAppBarMessage(ABM_GETSTATE, ref abd);
             isAutoHide = (state & ABS_AUTOHIDE) != 0;
+
+            var posData = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>() };
+            if (SHAppBarMessage(ABM_GETTASKBARPOS, ref posData) != IntPtr.Zero)
+            {
+                var abmRect = new PixelRect(posData.rc.Left, posData.rc.Top, posData.rc.Right, posData.rc.Bottom);
+                effective = ComputeEffectiveWorkArea(monitorRect, effective, abmRect, isAutoHide);
+                abmDiag = $"({abmRect.Left},{abmRect.Top},{abmRect.Right},{abmRect.Bottom})";
+            }
         }
         catch
         {
-            /* assume visible taskbar when ABM_GETSTATE is unavailable */
+            /* shell appbar query unavailable */
         }
 
+        var trayHits = new List<string>();
         try
         {
-            var primaryTray = FindWindow("Shell_TrayWnd", null);
-            if (primaryTray != IntPtr.Zero && IsWindowVisible(primaryTray) && GetWindowRect(primaryTray, out var tbRect))
+            void ApplyWindowRects(IntPtr trayHwnd, string tag)
             {
-                effective = ComputeEffectiveWorkArea(
-                    monitorRect,
-                    effective,
-                    new PixelRect(tbRect.Left, tbRect.Top, tbRect.Right, tbRect.Bottom),
-                    isAutoHide);
+                if (trayHwnd == IntPtr.Zero || !IsWindowVisible(trayHwnd))
+                    return;
+
+                if (GetWindowRect(trayHwnd, out var wRect))
+                {
+                    var pr = new PixelRect(wRect.Left, wRect.Top, wRect.Right, wRect.Bottom);
+                    effective = ComputeEffectiveWorkArea(monitorRect, effective, pr, isAutoHide);
+                    trayHits.Add($"{tag}:({pr.Left},{pr.Top},{pr.Right},{pr.Bottom})");
+                }
+
+                if (TryGetDwmExtendedBounds(trayHwnd, out var dwmRect))
+                {
+                    effective = ComputeEffectiveWorkArea(monitorRect, effective, dwmRect, isAutoHide);
+                }
             }
+
+            ApplyWindowRects(FindWindow("Shell_TrayWnd", null), "Shell_TrayWnd");
 
             var secondaryTray = IntPtr.Zero;
             while ((secondaryTray = FindWindowEx(IntPtr.Zero, secondaryTray, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+                ApplyWindowRects(secondaryTray, "SecondaryTray");
+
+            // Fallback for custom WinPE shells (WinXShell/PE taskbar): scan visible uncloaked WS_EX_TOPMOST edge bars.
+            var ownPid = (uint)Environment.ProcessId;
+            var monW = monitorRect.Right - monitorRect.Left;
+            var monH = monitorRect.Bottom - monitorRect.Top;
+            EnumWindows((wnd, _) =>
             {
-                if (IsWindowVisible(secondaryTray) && GetWindowRect(secondaryTray, out var secRect))
+                if (!IsWindowVisible(wnd) || IsWindowCloaked(wnd))
+                    return true;
+
+                GetWindowThreadProcessId(wnd, out var pid);
+                if (pid == 0 || pid == ownPid)
+                    return true;
+
+                const int GWL_EXSTYLE = -20;
+                const int WS_EX_TOPMOST = 0x00000008;
+                const int WS_EX_TRANSPARENT = 0x00000020;
+                var exStyle = GetWindowLong(wnd, GWL_EXSTYLE);
+                if ((exStyle & WS_EX_TOPMOST) == 0 || (exStyle & WS_EX_TRANSPARENT) != 0)
+                    return true;
+
+                if (!GetWindowRect(wnd, out var r))
+                    return true;
+
+                var pr = TryGetDwmExtendedBounds(wnd, out var dpr) ? dpr : new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
+                var w = pr.Right - pr.Left;
+                var h = pr.Bottom - pr.Top;
+                var overlapW = Math.Min(monitorRect.Right, pr.Right) - Math.Max(monitorRect.Left, pr.Left);
+                var overlapH = Math.Min(monitorRect.Bottom, pr.Bottom) - Math.Max(monitorRect.Top, pr.Top);
+
+                var horizBar = h >= 16 && h <= monH / 4 && overlapW >= (int)(monW * 0.65)
+                               && (pr.Bottom >= monitorRect.Bottom - 4 || pr.Top <= monitorRect.Top + 4);
+                var vertBar = w >= 16 && w <= monW / 4 && overlapH >= (int)(monH * 0.65)
+                              && (pr.Left <= monitorRect.Left + 4 || pr.Right >= monitorRect.Right - 4);
+
+                if (horizBar || vertBar)
                 {
-                    effective = ComputeEffectiveWorkArea(
-                        monitorRect,
-                        effective,
-                        new PixelRect(secRect.Left, secRect.Top, secRect.Right, secRect.Bottom),
-                        isAutoHide);
+                    effective = ComputeEffectiveWorkArea(monitorRect, effective, pr, isAutoHide);
+                    trayHits.Add($"TopEdge:({pr.Left},{pr.Top},{pr.Right},{pr.Bottom})");
                 }
-            }
+                return true;
+            }, IntPtr.Zero);
         }
         catch
         {
-            /* fallback to rcWork if shell probe fails */
+            /* fallback to collected bounds */
         }
 
+        diagnosticSummary =
+            $"mon=({monitorRect.Left},{monitorRect.Top},{monitorRect.Right},{monitorRect.Bottom}) " +
+            $"rcWork=({monitorInfo.rcWork.Left},{monitorInfo.rcWork.Top},{monitorInfo.rcWork.Right},{monitorInfo.rcWork.Bottom}) " +
+            $"autoHide={isAutoHide} abm={abmDiag} bars=[{string.Join(";", trayHits)}] " +
+            $"eff=({effective.Left},{effective.Top},{effective.Right},{effective.Bottom})";
         return effective;
     }
+
+    private static bool TryGetDwmExtendedBounds(IntPtr hwnd, out PixelRect rect)
+    {
+        rect = default;
+        try
+        {
+            const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+            if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) == 0
+                && r.Right > r.Left && r.Bottom > r.Top)
+            {
+                rect = new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
+                return true;
+            }
+        }
+        catch { /* dwmapi unavailable */ }
+        return false;
+    }
+
+    private static bool IsWindowCloaked(IntPtr hwnd)
+    {
+        try
+        {
+            const int DWMWA_CLOAKED = 14;
+            if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0)
+                return cloaked != 0;
+        }
+        catch { /* dwmapi unavailable */ }
+        return false;
+    }
+
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
@@ -682,6 +842,24 @@ public partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
     [DllImport("shell32.dll")]
     private static extern IntPtr SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);

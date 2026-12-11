@@ -28,10 +28,20 @@
                 <TextBlock Text="{Binding StatusText}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button AutomationProperties.Name="{DynamicResource Charger.StartTest}" AutomationProperties.AutomationId="ChargerStartButton" Content="{DynamicResource Charger.StartTest}" Command="{Binding StartTestCommand}" IsEnabled="{Binding HasBattery}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
-                        Visibility="{Binding IsStartButtonVisible, Converter={StaticResource BoolToVisibility}}"/>
-                <Button AutomationProperties.Name="{DynamicResource Charger.StopTest}" AutomationProperties.AutomationId="ChargerStopButton" Content="{DynamicResource Charger.StopTest}" Command="{Binding StopTestCommand}" Style="{DynamicResource DangerButton}"
-                        Visibility="{Binding IsStopButtonVisible, Converter={StaticResource BoolToVisibility}}"/>
+                <Button AutomationProperties.Name="{DynamicResource Charger.StartTest}" AutomationProperties.AutomationId="ChargerStartButton" Command="{Binding StartTestCommand}" IsEnabled="{Binding HasBattery}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
+                        Visibility="{Binding IsStartButtonVisible, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                        <controls:SvgIcon Kind="Play" Size="13" Margin="0,0,6,0"/>
+                        <TextBlock Text="{DynamicResource Charger.StartTest}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button AutomationProperties.Name="{DynamicResource Charger.StopTest}" AutomationProperties.AutomationId="ChargerStopButton" Command="{Binding StopTestCommand}" Style="{DynamicResource DangerButton}"
+                        Visibility="{Binding IsStopButtonVisible, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                        <controls:SvgIcon Kind="Stop" Size="12" Margin="0,0,6,0"/>
+                        <TextBlock Text="{DynamicResource Charger.StopTest}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Grid>
 

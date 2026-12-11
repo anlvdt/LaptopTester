@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Media;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
@@ -403,14 +404,103 @@ public class WinPeEnvironmentTests
             .Should().Be(new MainWindow.PixelRect(0, 0, 1848, 1042));
 
         MainWindow.ComputeEffectiveWorkArea(
-            monitor, rcWork, new MainWindow.PixelRect(0, 1020, 1920, 1080), isTaskbarAutoHide: true)
+            monitor, rcWork, new MainWindow.PixelRect(0, 1078, 1920, 1138), isTaskbarAutoHide: true)
             .Should().Be(rcWork);
+
+        // Even if WinPE shell returns bogus ABS_AUTOHIDE=true, a visibly docked 60px taskbar must still clamp
+        MainWindow.ComputeEffectiveWorkArea(
+            monitor, rcWork, new MainWindow.PixelRect(0, 1020, 1920, 1080), isTaskbarAutoHide: true)
+            .Should().Be(new MainWindow.PixelRect(0, 0, 1920, 1020));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WinPeEnvironment_IsEmojiFontInstalled_ReflectsProbe(bool installed)
+    {
+        var probe = new Mock<IWinPeProbe>();
+        probe.Setup(p => p.GetSystemRoot()).Returns(@"X:\Windows");
+        probe.Setup(p => p.HasMiniNtRegistryKey()).Returns(true);
+        probe.Setup(p => p.IsIconFontInstalled()).Returns(true);
+        probe.Setup(p => p.IsSymbolFontInstalled()).Returns(true);
+        probe.Setup(p => p.IsEmojiFontInstalled()).Returns(installed);
+
+        var sut = new WinPeEnvironment(probe.Object);
+
+        sut.IsEmojiFontInstalled.Should().Be(installed);
+    }
+
+    [Theory]
+    [InlineData("▶ Bật Camera", SvgIconKind.Play, "Bật Camera")]
+    [InlineData("⚠ Không thể mở camera.", SvgIconKind.Warning, "Không thể mở camera.")]
+    [InlineData("✓ Cả hai loa hoạt động bình thường!", SvgIconKind.Check, "Cả hai loa hoạt động bình thường!")]
+    [InlineData("📸 Đã chụp ảnh", SvgIconKind.Camera, "Đã chụp ảnh")]
+    [InlineData("🔒 Khó làm giả", SvgIconKind.Lock, "Khó làm giả")]
+    [InlineData("🤖 Đang phân tích bằng AI...", SvgIconKind.Bot, "Đang phân tích bằng AI...")]
+    public void SvgText_Tokenize_MapsEmojisAndSymbolsToSvgKinds(string input, SvgIconKind expectedKind, string expectedText)
+    {
+        var segments = SvgText.Tokenize(input);
+
+        segments.Should().ContainSingle(s => s.IconKind == expectedKind);
+        segments.Should().ContainSingle(s => s.Text == expectedText);
+    }
+
+    [Fact]
+    public void SvgText_Tokenize_HandlesMultiColorDotsAndPreservesPlainTypography()
+    {
+        var dots = SvgText.Tokenize("🟢 Tốt · 🔴 Lỗi");
+        dots.Should().Contain(s => s.IconKind == SvgIconKind.DotFilled && s.FixedHexColor == "#22C55E");
+        dots.Should().Contain(s => s.IconKind == SvgIconKind.DotFilled && s.FixedHexColor == "#EF4444");
+
+        SvgText.ContainsEmojiOrSymbol("Chống Fake → Ngoại Hình").Should().BeFalse();
+        SvgText.ContainsEmojiOrSymbol("Kiểm tra 100% — Hoàn tất").Should().BeFalse();
+    }
+
+    [StaFact]
+    public void SvgIcon_AllEnumKinds_HaveValidFrozenGeometries()
+    {
+        foreach (var kind in Enum.GetValues<SvgIconKind>())
+        {
+            var geo = SvgIcon.GetGeometryForTest(kind);
+            geo.Should().NotBeNull($"SvgIconKind.{kind} should parse to a valid Geometry");
+            geo.IsFrozen.Should().BeTrue($"SvgIconKind.{kind} geometry should be frozen for performance");
+        }
+    }
+
+    [StaFact]
+    public void SvgText_TryAttachToTextBlock_MigratesOneWayBindingToLiveSvgInlines()
+    {
+        var host = new GlyphBindingHost { Glyph = "▶ Bật Camera" };
+        var tb = new TextBlock { DataContext = host };
+        tb.SetBinding(TextBlock.TextProperty, new Binding(nameof(GlyphBindingHost.Glyph)) { Mode = BindingMode.OneWay });
+
+        SvgText.TryAttachToTextBlock(tb).Should().BeTrue();
+        tb.Inlines.OfType<InlineUIContainer>().Select(c => c.Child).OfType<SvgIcon>()
+            .Should().ContainSingle(i => i.Kind == SvgIconKind.Play);
+        string.Concat(tb.Inlines.OfType<Run>().Select(r => r.Text)).Should().Be("Bật Camera");
+
+        host.Glyph = "⏹ Dừng";
+        tb.Inlines.OfType<InlineUIContainer>().Select(c => c.Child).OfType<SvgIcon>()
+            .Should().ContainSingle(i => i.Kind == SvgIconKind.Stop);
+        string.Concat(tb.Inlines.OfType<Run>().Select(r => r.Text)).Should().Be("Dừng");
+
+        host.Glyph = "Hoàn tất";
+        tb.Inlines.OfType<InlineUIContainer>().Should().BeEmpty();
+        string.Concat(tb.Inlines.OfType<Run>().Select(r => r.Text)).Should().Be("Hoàn tất");
     }
 
     [Fact]
     public void WhatsNew_505_MentionsGplAnd100Percent()
     {
         var items = WhatsNewDialog.GetHighlightsForVersion("5.0.5");
+        items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
+        items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void WhatsNew_506_MentionsGplAnd100Percent()
+    {
+        var items = WhatsNewDialog.GetHighlightsForVersion("5.0.6");
         items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
         items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
     }

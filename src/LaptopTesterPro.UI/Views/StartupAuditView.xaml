@@ -179,22 +179,21 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBlock FontWeight="Bold" FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource TextOnAccent}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="?"/>
+                                            <controls:SvgIcon Size="15" Foreground="{DynamicResource TextOnAccent}">
+                                                <controls:SvgIcon.Style>
+                                                    <Style TargetType="{x:Type controls:SvgIcon}">
+                                                        <Setter Property="Kind" Value="Info"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding RiskLevel}" Value="Low">
-                                                                <Setter Property="Text" Value="✓"/>
+                                                                <Setter Property="Kind" Value="Check"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding RiskLevel}" Value="Medium">
-                                                                <Setter Property="Text" Value="!"/>
+                                                                <Setter Property="Kind" Value="Warning"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                                </controls:SvgIcon.Style>
+                                            </controls:SvgIcon>
                                         </Border>
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource BodyFontSize}"

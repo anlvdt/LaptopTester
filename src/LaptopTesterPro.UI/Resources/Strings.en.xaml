@@ -1149,8 +1149,8 @@
     <!-- Charger Test -->
     <system:String x:Key="Charger.Title">Charger &amp; Power Test</system:String>
     <system:String x:Key="Charger.Subtitle">Plug in charger to start measuring power</system:String>
-    <system:String x:Key="Charger.StartTest">▶ Start Test</system:String>
-    <system:String x:Key="Charger.StopTest">⏹ Stop</system:String>
+    <system:String x:Key="Charger.StartTest">Start Test</system:String>
+    <system:String x:Key="Charger.StopTest">Stop</system:String>
     <system:String x:Key="Charger.NotPlugged">Not plugged in</system:String>
     <system:String x:Key="Charger.Power">POWER</system:String>
     <system:String x:Key="Charger.Voltage">VOLTAGE</system:String>
@@ -1205,9 +1205,9 @@
     <system:String x:Key="Hardware.System">SYSTEM</system:String>
     <system:String x:Key="Hardware.Advisor">REFERENCE ADVICE</system:String>
     <system:String x:Key="Hardware.AdvisorNote">Assessment is for reference only - Final decision is yours</system:String>
-    <system:String x:Key="Hardware.Strengths">✓ Highlights</system:String>
-    <system:String x:Key="Hardware.Notes">💬 Notes</system:String>
-    <system:String x:Key="Hardware.SuitableFor">🎯 Suitable for</system:String>
+    <system:String x:Key="Hardware.Strengths">Highlights</system:String>
+    <system:String x:Key="Hardware.Notes">Notes</system:String>
+    <system:String x:Key="Hardware.SuitableFor">Suitable for</system:String>
     <system:String x:Key="Hardware.Upgrade">UPGRADE POSSIBILITIES</system:String>
     <system:String x:Key="Hardware.Storage">Storage</system:String>
     <system:String x:Key="Hardware.StorageLabel">STORAGE</system:String>
@@ -1264,8 +1264,8 @@
     <system:String x:Key="Hardware.CheckGpuType">Check GPU type</system:String>
     <system:String x:Key="Hardware.DualGpu">{0} GPUs (integrated + discrete)</system:String>
     <system:String x:Key="Hardware.ScanError">Hardware scan error: {0}</system:String>
-    <system:String x:Key="Hardware.AiAnalyzing">🤖 Analyzing with AI...</system:String>
-    <system:String x:Key="Hardware.AiAdviceTitle">🤖 AI ADVICE</system:String>
+    <system:String x:Key="Hardware.AiAnalyzing">Analyzing with AI...</system:String>
+    <system:String x:Key="Hardware.AiAdviceTitle">AI ADVICE</system:String>
     <system:String x:Key="Hardware.AiRefresh">Refresh AI</system:String>
     <system:String x:Key="Hardware.AiPoweredBy">Powered by</system:String>
     
@@ -1296,11 +1296,11 @@
     <system:String x:Key="AntiFake.CompareDesc">If specs differ between sources → May be fake</system:String>
     <system:String x:Key="AntiFake.Component">Component</system:String>
     <system:String x:Key="AntiFake.WMIWindows">Windows/WMI</system:String>
-    <system:String x:Key="AntiFake.WMIWindowsNote">⚠️ Easily faked</system:String>
+    <system:String x:Key="AntiFake.WMIWindowsNote">Easily faked</system:String>
     <system:String x:Key="AntiFake.RegistrySMBIOS">CPUID / SMBIOS / Kernel</system:String>
-    <system:String x:Key="AntiFake.RegistrySMBIOSNote">🔒 Hardware truth source</system:String>
+    <system:String x:Key="AntiFake.RegistrySMBIOSNote">Hardware truth source</system:String>
     <system:String x:Key="AntiFake.Match">Match?</system:String>
-    <system:String x:Key="AntiFake.ExplanationTitle">💡 How to read results:</system:String>
+    <system:String x:Key="AntiFake.ExplanationTitle">How to read results:</system:String>
     <system:String x:Key="AntiFake.ExplanationLine1">• Right column: CPUID / raw SMBIOS / kernel RAM — independent of easy registry spoof</system:String>
     <system:String x:Key="AntiFake.ExplanationLine2">• Left column (WMI) is easier to spoof with software (especially CPU name)</system:String>
     <system:String x:Key="AntiFake.ExplanationLine3">• Mismatch → investigate. Match ≠ 100% safe if firmware was edited</system:String>
@@ -1332,7 +1332,7 @@
     <system:String x:Key="BIOS.RAM">RAM</system:String>
     <system:String x:Key="BIOS.XMP">• XMP/DOCP: Should enable (RAM at correct speed)</system:String>
     <system:String x:Key="BIOS.RAMCheck">• Check RAM capacity matches actual</system:String>
-    <system:String x:Key="BIOS.PasswordWarning">⚠️ PASSWORD WARNING</system:String>
+    <system:String x:Key="BIOS.PasswordWarning">PASSWORD WARNING</system:String>
     <system:String x:Key="BIOS.CheckNow">CHECK NOW:</system:String>
     <system:String x:Key="BIOS.SupervisorPwd">1. Supervisor Password: Must be EMPTY</system:String>
     <system:String x:Key="BIOS.SupervisorPwdWarn">   → If set: DON'T BUY or negotiate price</system:String>
@@ -1343,19 +1343,19 @@
     <system:String x:Key="BIOS.ThinkPadPwd2">• Cracking requires motherboard replacement</system:String>
     <system:String x:Key="BIOS.ThinkPadPwd3">• HDD lock: Drive becomes a brick!</system:String>
     <system:String x:Key="BIOS.RejectBuy">→ If password set: REJECT PURCHASE!</system:String>
-    <system:String x:Key="BIOS.OtherSecurity">🔒 OTHER SECURITY</system:String>
+    <system:String x:Key="BIOS.OtherSecurity">OTHER SECURITY</system:String>
     <system:String x:Key="BIOS.Computrace">• Computrace: 'Disabled'/'Inactive'</system:String>
     <system:String x:Key="BIOS.IntelAMT">• Intel AMT/vPro: Should be 'Disabled'</system:String>
     <system:String x:Key="BIOS.SecureBoot">• Secure Boot: 'Enabled' for security</system:String>
     <system:String x:Key="BIOS.TPM">• TPM: 'Enabled' (Win 11 required)</system:String>
-    <system:String x:Key="BIOS.ThinkPadSettings">💻 THINKPAD SETTINGS</system:String>
+    <system:String x:Key="BIOS.ThinkPadSettings">THINKPAD SETTINGS</system:String>
     <system:String x:Key="BIOS.BatteryThreshold">• Battery Threshold: 80% (battery longevity)</system:String>
     <system:String x:Key="BIOS.RapidCharge">• Rapid Charge: 'Enabled' (fast charging)</system:String>
     <system:String x:Key="BIOS.AlwaysOnUSB">• Always On USB: As needed</system:String>
     <system:String x:Key="BIOS.FnCtrlSwap">• Fn/Ctrl Key Swap: Personal preference</system:String>
     <system:String x:Key="BIOS.ResultQuestion">Are BIOS settings correct and safe?</system:String>
-    <system:String x:Key="BIOS.PassButton">✓ Pass - Settings correct</system:String>
-    <system:String x:Key="BIOS.FailButton">✗ Fail - Has issues</system:String>
+    <system:String x:Key="BIOS.PassButton">Pass - Settings correct</system:String>
+    <system:String x:Key="BIOS.FailButton">Fail - Has issues</system:String>
     
     <!-- Official distribution -->
     <system:String x:Key="Official.SourceTitle">Official download sources</system:String>
