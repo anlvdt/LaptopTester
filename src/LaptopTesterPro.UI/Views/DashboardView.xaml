@@ -253,7 +253,7 @@
                     </Button.Style>
                     <StackPanel IsHitTestVisible="False">
                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Border Style="{DynamicResource BrandIconTile}" Width="34" Height="34" Margin="0,0,8,0">
+                            <Border Style="{DynamicResource BrandIconTile}" Background="{DynamicResource SuccessSubtle}" Width="34" Height="34" Margin="0,0,8,0">
                                 <TextBlock Text="&#xE90F;" Style="{DynamicResource BrandIconGlyph}" Foreground="{DynamicResource Success}"/>
                             </Border>
                             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
@@ -287,8 +287,8 @@
                     </Button.Style>
                     <StackPanel IsHitTestVisible="False">
                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Border Style="{DynamicResource BrandIconTile}" Width="34" Height="34" Margin="0,0,8,0">
-                                <TextBlock Text="&#xE73E;" Style="{DynamicResource BrandIconGlyph}" Foreground="{DynamicResource InfoLight}"/>
+                            <Border Style="{DynamicResource BrandIconTile}" Background="{DynamicResource InfoSubtle}" Width="34" Height="34" Margin="0,0,8,0">
+                                <TextBlock Text="&#xE73E;" Style="{DynamicResource BrandIconGlyph}" Foreground="{DynamicResource Info}"/>
                             </Border>
                             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
                                     CornerRadius="4" Padding="7,3" VerticalAlignment="Center">

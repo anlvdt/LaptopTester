@@ -204,6 +204,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
             failed = true;
             Serilog.Log.Warning(ex, "[Microphone] Recording failed");
             StatusMessage = $"{L("common.error")}: {ex.Message}";
+            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Failed, ex.Message);
         }
         finally
         {
@@ -245,7 +246,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
 
                     if (HasRecording)
                     {
-                        var status = MicrophoneWorking ? TestStatus.Passed : TestStatus.Failed;
+                        var status = MicrophoneWorking ? TestStatus.Passed : TestStatus.Warning;
                         var details = MicrophoneWorking
                             ? $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
                               (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "")

@@ -626,11 +626,11 @@
     <system:String x:Key="Settings.EnableShortcuts">Enable shortcuts</system:String>
     <system:String x:Key="Settings.ShortcutHome">Checkup</system:String>
     <system:String x:Key="Settings.ShortcutWorkflow">Guided Check</system:String>
-    <system:String x:Key="Settings.ShortcutHardware">All Tools</system:String>
-    <system:String x:Key="Settings.ShortcutDevices">All Tools</system:String>
-    <system:String x:Key="Settings.ShortcutReport">Report</system:String>
+    <system:String x:Key="Settings.ShortcutHardware">Single tests</system:String>
+    <system:String x:Key="Settings.ShortcutDevices">Single tests</system:String>
+    <system:String x:Key="Settings.ShortcutReport">Export report</system:String>
     <system:String x:Key="Settings.ShortcutSettings">Settings</system:String>
-    <system:String x:Key="Settings.ShortcutHistory">History</system:String>
+    <system:String x:Key="Settings.ShortcutHistory">Test history</system:String>
     <system:String x:Key="Settings.Data">Data</system:String>
     <system:String x:Key="Settings.TotalTests">Total tests run</system:String>
     <system:String x:Key="Settings.MaskSensitiveData">Mask serial/MAC when exporting</system:String>
@@ -1307,9 +1307,9 @@
     <system:String x:Key="AntiFake.IssuesTitle">DETECTED ISSUES DETAILS</system:String>
     <system:String x:Key="AntiFake.WaitingForScan">Waiting for scan to display results</system:String>
     <system:String x:Key="AntiFake.AllHardwareValid">All hardware specs are valid</system:String>
-    <system:String x:Key="AntiFake.CPUMatched">• CPU: Specs match across sources</system:String>
-    <system:String x:Key="AntiFake.RAMValid">• RAM: Capacity is valid</system:String>
-    <system:String x:Key="AntiFake.NoBIOSModification">• No signs of BIOS modification</system:String>
+    <system:String x:Key="AntiFake.CPUMatched">CPU: Specs match across sources</system:String>
+    <system:String x:Key="AntiFake.RAMValid">RAM: Capacity is valid</system:String>
+    <system:String x:Key="AntiFake.NoBIOSModification">No signs of BIOS modification</system:String>
     <system:String x:Key="AntiFake.Expected">Expected:</system:String>
     <system:String x:Key="AntiFake.Actual">Actual:</system:String>
     

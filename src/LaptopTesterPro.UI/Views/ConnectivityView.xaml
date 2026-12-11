@@ -31,10 +31,10 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                 <Button AutomationProperties.Name="{DynamicResource Connectivity.ScanAll}" AutomationProperties.AutomationId="ConnectivityScanButton" Content="{DynamicResource Connectivity.ScanAll}" ToolTip="{DynamicResource Connectivity.ScanAll}" Command="{Binding ScanAllCommand}"
                         Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"
-                        IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"/>
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"/>
                 <Button AutomationProperties.Name="{DynamicResource Connectivity.SpeedTest}" AutomationProperties.AutomationId="ConnectivitySpeedButton" Content="{DynamicResource Connectivity.SpeedTest}" ToolTip="{DynamicResource Connectivity.SpeedTest}" Command="{Binding RunSpeedTestCommand}"
                         Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0"
-                        IsEnabled="{Binding IsSpeedTesting, Converter={StaticResource InverseBoolConverter}}"/>
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"/>
                 <Button AutomationProperties.Name="{DynamicResource Connectivity.Stop}" AutomationProperties.AutomationId="ConnectivityStopButton" Content="{DynamicResource Connectivity.Stop}" ToolTip="{DynamicResource Connectivity.Stop}" Command="{Binding StopTestCommand}"
                         Style="{DynamicResource SecondaryButton}"
                         Visibility="{Binding IsSpeedTesting, Converter={StaticResource BoolToVisibilityConverter}}"/>

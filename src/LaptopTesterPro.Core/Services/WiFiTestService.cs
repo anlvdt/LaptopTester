@@ -461,8 +461,8 @@ public class WiFiTestService : IWiFiTestService
                 }
                 sw.Stop();
 
-                // Require ≥500KB and ≥1.5s so TCP slow-start does not dominate
-                if (totalBytes >= 500_000 && sw.Elapsed.TotalSeconds >= 1.5)
+                // Accept high-throughput links that finish maxBytes quickly (e.g. >0.15s) while still guarding against cached/instant 0ms hits
+                if (totalBytes >= 500_000 && sw.Elapsed.TotalSeconds >= 0.15 && (sw.Elapsed.TotalSeconds >= 1.0 || totalBytes >= maxBytes))
                 {
                     var sizeMb = totalBytes / 1024.0 / 1024.0;
                     var speedMbps = (sizeMb * 8) / sw.Elapsed.TotalSeconds;
@@ -505,7 +505,7 @@ public class WiFiTestService : IWiFiTestService
                 using var response = await _httpClient.PostAsync(url, content, ct).ConfigureAwait(false);
                 sw.Stop();
 
-                if (response.IsSuccessStatusCode && sw.Elapsed.TotalSeconds >= 0.5)
+                if (response.IsSuccessStatusCode && sw.Elapsed.TotalSeconds >= 0.15)
                 {
                     var sizeMb = data.Length / 1024.0 / 1024.0;
                     samples.Add((sizeMb * 8) / sw.Elapsed.TotalSeconds);

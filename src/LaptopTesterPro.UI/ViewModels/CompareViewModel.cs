@@ -275,13 +275,7 @@ public partial class CompareViewModel : ObservableObject
         var firstStatus = (baseline.Status ?? "").Trim();
         var anyStatusChanged = ordered.Any(r =>
             !string.Equals((r.Status ?? "").Trim(), firstStatus, StringComparison.OrdinalIgnoreCase));
-        if (anyStatusChanged)
-            return CompareDiffKind.Changed;
-
-        var firstDetails = (baseline.Details ?? "").Trim();
-        var anyDetailsChanged = ordered.Any(r =>
-            !string.Equals((r.Details ?? "").Trim(), firstDetails, StringComparison.OrdinalIgnoreCase));
-        return anyDetailsChanged ? CompareDiffKind.Changed : CompareDiffKind.Unchanged;
+        return anyStatusChanged ? CompareDiffKind.Changed : CompareDiffKind.Unchanged;
     }
 
     private static int? GetStatusRank(string? status) => (status ?? "").Trim().ToLowerInvariant() switch

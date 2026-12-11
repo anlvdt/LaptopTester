@@ -1,5 +1,6 @@
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
+using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.ViewModels;
 using Xunit;
 
@@ -127,6 +128,50 @@ public class CompareViewModelTests
                 CompareViewModel.ResolveTestDisplayName("testName.hardware", loc),
                 CompareViewModel.ResolveTestDisplayName("testName.battery", loc)
             });
+        }
+        finally
+        {
+            CompareData.Sessions = previous;
+        }
+    }
+
+    [Fact]
+    public void Refresh_IdenticalStatusesWithDifferentDetails_MarkedUnchanged()
+    {
+        var previous = CompareData.Sessions;
+        try
+        {
+            CompareData.Sessions = new List<TestSession>
+            {
+                new()
+                {
+                    Id = "s1",
+                    Date = new DateTime(2026, 3, 1),
+                    Results = new List<TestResultItem>
+                    {
+                        new() { TestName = TestNames.Hardware, Status = "Passed", Details = "Pass 1 details" },
+                        new() { TestName = TestNames.Battery, Status = "Failed", Details = "0% 6.7V" }
+                    }
+                },
+                new()
+                {
+                    Id = "s2",
+                    Date = new DateTime(2026, 3, 2),
+                    Results = new List<TestResultItem>
+                    {
+                        new() { TestName = TestNames.Hardware, Status = "Passed", Details = "Pass 2 different wording" },
+                        new() { TestName = TestNames.Battery, Status = "Failed", Details = "Pin lỗi 0%" }
+                    }
+                }
+            };
+
+            var sut = new CompareViewModel();
+
+            sut.ChangedCount.Should().Be(0);
+            sut.ImprovedCount.Should().Be(0);
+            sut.RegressedCount.Should().Be(0);
+            sut.UnchangedCount.Should().Be(2);
+            sut.CompareRows.Should().OnlyContain(r => r.DiffKind == CompareDiffKind.Unchanged && !r.HasDiff);
         }
         finally
         {

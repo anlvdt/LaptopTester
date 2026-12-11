@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.2" => new[]
+            {
+                L("whatsnew.v502.1",
+                    "LaptopTester 5.0.2 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Cải thiện độ chính xác đo tốc độ mạng (khóa nút lúc đang quét, nhận đúng mẫu băng thông cao) và tránh báo Đỏ oan khi ghi âm Micro trong phòng yên tĩnh",
+                    "LaptopTester 5.0.2 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Improved network speed test reliability (prevents clicks during initial scan, accepts fast-link samples) and quiet-room Microphone captures now report Warning instead of false Failed"),
+                L("whatsnew.v502.2",
+                    "So sánh lịch sử gọn sạch hơn: chỉ gắn nhãn Thay đổi khi trạng thái bài test thực sự khác nhau (không còn báo thay đổi giả giữa các phiên cùng Đạt/Cảnh báo/Không đạt)",
+                    "Cleaner History Compare: only flags rows as Changed when test statuses actually differ (no false Changed badges across matching Pass/Warning/Fail sessions)"),
+                L("whatsnew.v502.3",
+                    "Hoàn thiện giao diện & ngôn ngữ: tăng tương phản icon chế độ Sáng ở Trang chủ, đổi VI/EN cập nhật ngay Ổ cứng & Pin, đồng bộ phím tắt Cài Đặt, bỏ dấu chấm kép Chống giả, ẩn nhãn Lớp trống ở Driver và bọc dòng badge tốc độ USB",
+                    "UI & localization polish: high-contrast Light-mode Home card icons, instant EN/VI Storage & Battery relocalization, synced Settings shortcut labels, single separators in Anti-Fake, hidden blank Class in Driver Health, and wrapped USB speed badges"),
+            },
             "5.0.1" => new[]
             {
                 L("whatsnew.v501.1",

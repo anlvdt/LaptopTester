@@ -30,6 +30,12 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly IWinPeEnvironment _winPe;
     private readonly ISettingsService? _settingsService;
     private string _cachedDisplayInfo = "";
+    private bool _hasStorageSummary;
+    private int _lastStorageCount;
+    private int _lastStorageTotalGB;
+    private string _lastStorageTypes = "";
+    private bool _hasBatterySummary;
+    private LaptopTesterPro.Core.Models.BatteryInfo? _lastBatteryReport;
     private bool _deferredScanScheduled;
     private bool _subscribedHardware;
     private bool _disposed;
@@ -332,6 +338,51 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         RefreshScanStatusText();
         RefreshTestSummary();
         RefreshCommunityBadgeText();
+        RefreshDynamicSummaryLabels();
+    }
+
+    private void RefreshDynamicSummaryLabels()
+    {
+        if (_hasStorageSummary)
+        {
+            StorageInfo = string.Format(
+                _localization.Get("dashboard.driveFormat"),
+                _lastStorageTotalGB,
+                _lastStorageCount,
+                _lastStorageTypes);
+        }
+        else if (!IsLoading && !HasHardwareScan)
+        {
+            var notScanned = _localization.Get("hardware.notScanned");
+            SystemModel = _localization.Get("dashboard.windowsPc");
+            CpuName = notScanned;
+            RamInfo = notScanned;
+            GpuName = notScanned;
+            StorageInfo = notScanned;
+        }
+
+        if (_hasBatterySummary)
+        {
+            if (_lastBatteryReport != null)
+            {
+                var (batteryInfo, batteryAlert) = FormatBatterySummaryWithAlert(_lastBatteryReport);
+                BatteryInfo = batteryInfo;
+                BatteryAlertLevel = batteryAlert;
+            }
+            else
+            {
+                TaskHelpers.SafeFireAndForget(Task.Run(() =>
+                {
+                    if (_disposed) return;
+                    var (batteryInfo, batteryAlert) = FormatBatterySummaryWithAlert(null);
+                    RunOnUi(() =>
+                    {
+                        BatteryInfo = batteryInfo;
+                        BatteryAlertLevel = batteryAlert;
+                    });
+                }), "Dashboard.RefreshBatteryLabel");
+            }
+        }
     }
 
     private void RefreshTestSummary()
@@ -516,6 +567,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         var totalGB = _hardwareViewModel.TotalStorageGB;
         var storageTypes = _hardwareViewModel.StorageTypes;
         var storageInfo = string.Format(_localization.Get("dashboard.driveFormat"), totalGB, storageCount, storageTypes);
+        _lastStorageCount = storageCount;
+        _lastStorageTotalGB = totalGB;
+        _lastStorageTypes = storageTypes;
+        _hasStorageSummary = true;
         
         // Display - reuse initial WMI display scan if already captured
         string displayInfo = _cachedDisplayInfo;
@@ -526,6 +581,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         }
         
         // Battery - reuse HardwareReport battery health + lightweight Win32 power status (no duplicate WMI)
+        _lastBatteryReport = report.Battery;
+        _hasBatterySummary = true;
         var (batteryInfo, batteryAlert) = FormatBatterySummaryWithAlert(report.Battery);
 
         // OS Info - prefer friendly Windows edition/product name over raw "Windows NT ..." string
@@ -572,6 +629,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             _cachedDisplayInfo = displayInfo;
             
             // Battery WMI/Win32 query — use shared method
+            _lastBatteryReport = null;
+            _hasBatterySummary = true;
+            _hasStorageSummary = false;
             string batteryInfo = QueryBatteryInfo();
             var batteryFaultText = _localization.Get("dashboard.batteryFault");
             var batteryAlert = !string.IsNullOrEmpty(batteryFaultText) &&

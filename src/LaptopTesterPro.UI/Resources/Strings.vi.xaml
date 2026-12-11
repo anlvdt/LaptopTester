@@ -624,13 +624,13 @@
     <system:String x:Key="Settings.ViewOnboarding">Xem hướng dẫn</system:String>
     <system:String x:Key="Settings.Shortcuts">Phím Tắt</system:String>
     <system:String x:Key="Settings.EnableShortcuts">Bật phím tắt</system:String>
-    <system:String x:Key="Settings.ShortcutHome">Kiểm Tra Máy</system:String>
-    <system:String x:Key="Settings.ShortcutWorkflow">Kiểm tra nhanh</system:String>
-    <system:String x:Key="Settings.ShortcutHardware">Công Cụ Lẻ</system:String>
-    <system:String x:Key="Settings.ShortcutDevices">Công Cụ Lẻ</system:String>
-    <system:String x:Key="Settings.ShortcutReport">Báo cáo</system:String>
+    <system:String x:Key="Settings.ShortcutHome">Kiểm tra máy</system:String>
+    <system:String x:Key="Settings.ShortcutWorkflow">Kiểm tra có hướng dẫn</system:String>
+    <system:String x:Key="Settings.ShortcutHardware">Bài test lẻ</system:String>
+    <system:String x:Key="Settings.ShortcutDevices">Bài test lẻ</system:String>
+    <system:String x:Key="Settings.ShortcutReport">Xuất báo cáo</system:String>
     <system:String x:Key="Settings.ShortcutSettings">Cài đặt</system:String>
-    <system:String x:Key="Settings.ShortcutHistory">Lịch sử</system:String>
+    <system:String x:Key="Settings.ShortcutHistory">Lịch sử test</system:String>
     <system:String x:Key="Settings.Data">Dữ Liệu</system:String>
     <system:String x:Key="Settings.TotalTests">Tổng số lần test</system:String>
     <system:String x:Key="Settings.MaskSensitiveData">Che serial/MAC khi xuất báo cáo</system:String>
@@ -1246,9 +1246,9 @@
     <system:String x:Key="AntiFake.IssuesTitle">CHI TIẾT VẤN ĐỀ PHÁT HIỆN</system:String>
     <system:String x:Key="AntiFake.WaitingForScan">Chờ quét để hiển thị kết quả</system:String>
     <system:String x:Key="AntiFake.AllHardwareValid">Tất cả thông số phần cứng hợp lệ</system:String>
-    <system:String x:Key="AntiFake.CPUMatched">• CPU: Thông số khớp giữa các nguồn</system:String>
-    <system:String x:Key="AntiFake.RAMValid">• RAM: Dung lượng hợp lệ</system:String>
-    <system:String x:Key="AntiFake.NoBIOSModification">• Không có dấu hiệu chỉnh sửa BIOS</system:String>
+    <system:String x:Key="AntiFake.CPUMatched">CPU: Thông số khớp giữa các nguồn</system:String>
+    <system:String x:Key="AntiFake.RAMValid">RAM: Dung lượng hợp lệ</system:String>
+    <system:String x:Key="AntiFake.NoBIOSModification">Không có dấu hiệu chỉnh sửa BIOS</system:String>
     <system:String x:Key="AntiFake.Expected">Mong đợi:</system:String>
     <system:String x:Key="AntiFake.Actual">Thực tế:</system:String>
     

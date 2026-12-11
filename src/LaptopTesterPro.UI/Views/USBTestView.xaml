@@ -178,14 +178,14 @@
 
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Name}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                        <Border Background="{DynamicResource Accent}" CornerRadius="3" Padding="5,2" Margin="0,0,6,0">
+                                                    <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <Border Background="{DynamicResource Accent}" CornerRadius="3" Padding="5,2" Margin="0,0,6,3">
                                                             <TextBlock Text="{Binding Type}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextOnAccent}" FontWeight="SemiBold"/>
                                                         </Border>
-                                                        <Border Background="{DynamicResource CardBackground}" CornerRadius="3" Padding="5,2" Margin="0,0,6,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                                        <Border Background="{DynamicResource CardBackground}" CornerRadius="3" Padding="5,2" Margin="0,0,6,3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                                                             <TextBlock Text="{Binding SpeedLabel}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"/>
                                                         </Border>
-                                                    </StackPanel>
+                                                    </WrapPanel>
                                                     <TextBlock Text="{Binding Position}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,3,0,0"/>
                                                     <TextBlock Text="{Binding DeviceName}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Success}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                                                Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibilityConverter}}"/>

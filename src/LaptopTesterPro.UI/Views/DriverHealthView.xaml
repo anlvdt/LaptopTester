@@ -175,8 +175,11 @@
                                             <TextBlock Text="{Binding ErrorDescription}" FontSize="{DynamicResource SmallFontSize}"
                                                        Foreground="{DynamicResource Warning}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                <TextBlock Text="{DynamicResource DriverHealth.ColClass}" Style="{DynamicResource SmallText}" Margin="0,0,4,0"/>
-                                                <TextBlock Text="{Binding PnpClass}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,12,0"/>
+                                                <StackPanel Orientation="Horizontal"
+                                                            Visibility="{Binding PnpClass, Converter={StaticResource StringToVisibilityConverter}}">
+                                                    <TextBlock Text="{DynamicResource DriverHealth.ColClass}" Style="{DynamicResource SmallText}" Margin="0,0,4,0"/>
+                                                    <TextBlock Text="{Binding PnpClass}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,12,0"/>
+                                                </StackPanel>
                                                 <TextBlock Text="{DynamicResource DriverHealth.ColCode}" Style="{DynamicResource SmallText}" Margin="0,0,4,0"/>
                                                 <TextBlock Text="{Binding ConfigManagerErrorCode}" FontSize="{DynamicResource SmallFontSize}" FontFamily="Consolas"
                                                            Foreground="{DynamicResource TextSecondary}"/>
