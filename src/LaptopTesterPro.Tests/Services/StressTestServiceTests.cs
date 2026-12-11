@@ -56,4 +56,16 @@ public class StressTestServiceTests
         var act = () => sut.RunFullStressTestAsync(5, ct: cts.Token);
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
+
+    [Fact]
+    public async Task RunRamTestAsync_WhenCancelledPreOrMidRun_ThrowsAndCleansUpCleanly()
+    {
+        using var sut = new StressTestService(CreateIdleProvider());
+        using var cts = new CancellationTokenSource();
+        var progress = new Progress<StressTestProgress>(_ => cts.Cancel());
+
+        var act = () => sut.RunRamTestAsync(16, progress, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
 }

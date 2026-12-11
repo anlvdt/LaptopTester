@@ -182,4 +182,49 @@ public class MainViewModelTests
         sut.NavigateToCommand.Execute("WorkflowSelection");
         sut.IsWorkflowSelection.Should().BeTrue();
     }
+
+    [Fact]
+    public void NavigateAway_And_GoHome_DisposeLegacyQuickTestWizard()
+    {
+        var services = new ServiceCollection();
+        var loc = new LocalizationService();
+        loc.SetLanguageWithoutNotify("en");
+        var nav = new QuickTestNavigationService();
+        var settingsMock = new Mock<ISettingsService>();
+        settingsMock.Setup(s => s.Settings).Returns(new AppSettings
+        {
+            ShowPageUsageHints = false,
+            RecentPages = new List<string>()
+        });
+
+        services.AddSingleton<ILocalizationService>(loc);
+        services.AddSingleton<IQuickTestNavigationService>(nav);
+        services.AddSingleton(settingsMock.Object);
+        services.AddSingleton(new DashboardViewModel(loc));
+        services.AddSingleton(new BatteryTestViewModel());
+        services.AddTransient(_ => new QuickTestWizardViewModel(
+            Mock.Of<IHardwareService>(),
+            Mock.Of<IBatteryTestService>(),
+            Mock.Of<ITemperatureService>(),
+            localization: loc,
+            quickTestNav: nav));
+
+        using var sp = services.BuildServiceProvider();
+        using var sut = new MainViewModel(sp);
+
+        sut.NavigateToCommand.Execute("QuickTest");
+        var firstWizard = sut.CurrentView.Should().BeOfType<QuickTestWizardViewModel>().Subject;
+        firstWizard.IsDisposed.Should().BeFalse();
+
+        sut.NavigateToCommand.Execute("Battery");
+        firstWizard.IsDisposed.Should().BeTrue();
+
+        sut.NavigateToCommand.Execute("QuickTest");
+        var secondWizard = sut.CurrentView.Should().BeOfType<QuickTestWizardViewModel>().Subject;
+        secondWizard.Should().NotBeSameAs(firstWizard);
+        secondWizard.IsDisposed.Should().BeFalse();
+
+        sut.GoHomeCommand.Execute(null);
+        secondWizard.IsDisposed.Should().BeTrue();
+    }
 }

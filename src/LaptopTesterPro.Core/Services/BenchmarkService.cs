@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using LibreHardwareMonitor.Hardware;
@@ -254,116 +256,138 @@ public class BenchmarkService : IBenchmarkService, IDisposable
         await Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
-            int size = GetSafeMemoryBufferSizeBytes();
-            byte[] buffer1 = new byte[size];
-            ct.ThrowIfCancellationRequested();
-            byte[] buffer2 = new byte[size];
-            ct.ThrowIfCancellationRequested();
-            var random = new Random();
-            
-            // Pre-generate random data to avoid measuring random generation time
-            byte[] sourcePattern = new byte[1024 * 1024]; // 1MB pattern
-            random.NextBytes(sourcePattern);
-            ct.ThrowIfCancellationRequested();
-
-            progress?.Report(5);
-            
-            // Warmup - avoid JIT compilation affecting results
-            for (int i = 0; i < Math.Min(size, 1024 * 1024); i += 64)
+            try
             {
-                if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
-                buffer1[i] = sourcePattern[i % sourcePattern.Length];
+                int size = GetSafeMemoryBufferSizeBytes();
+                (readSpeed, writeSpeed, copySpeed, latency) = RunMemoryBenchmarkWorkload(size, progress, ct);
             }
-            
-            progress?.Report(10);
-
-            // Write Test - measure actual memory write bandwidth
-            var sw = Stopwatch.StartNew();
-            for (int offset = 0; offset < size; offset += sourcePattern.Length)
+            finally
             {
-                ct.ThrowIfCancellationRequested();
-                int copyLen = Math.Min(sourcePattern.Length, size - offset);
-                Buffer.BlockCopy(sourcePattern, 0, buffer1, offset, copyLen);
+                // Drop workload frame references before compacting LOH (~544 MB) so RAM returns immediately.
+                ReclaimLargeObjectHeap();
             }
-            sw.Stop();
-            ct.ThrowIfCancellationRequested();
-            writeSpeed = sw.Elapsed.TotalSeconds > 0
-                ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
-                : 0;
-
-            progress?.Report(30);
-
-            // Read Test - sequential read with cache line optimization (64 bytes)
-            sw.Restart();
-            long sum = 0;
-            // Use unsafe for more accurate memory read measurement
-            for (int i = 0; i < buffer1.Length; i += 64)
-            {
-                if ((i & 0xFFFFF) == 0) ct.ThrowIfCancellationRequested();
-                sum += buffer1[i];
-                sum += buffer1[i + 8];
-                sum += buffer1[i + 16];
-                sum += buffer1[i + 24];
-                sum += buffer1[i + 32];
-                sum += buffer1[i + 40];
-                sum += buffer1[i + 48];
-                sum += buffer1[i + 56];
-            }
-            sw.Stop();
-            ct.ThrowIfCancellationRequested();
-            readSpeed = sw.Elapsed.TotalSeconds > 0
-                ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
-                : 0;
-            
-            // Prevent compiler optimization
-            if (sum == long.MinValue) Console.WriteLine(sum);
-
-            progress?.Report(60);
-
-            // Copy Test - memory to memory bandwidth
-            ct.ThrowIfCancellationRequested();
-            sw.Restart();
-            Buffer.BlockCopy(buffer1, 0, buffer2, 0, size);
-            ct.ThrowIfCancellationRequested();
-            sw.Stop();
-            ct.ThrowIfCancellationRequested();
-            copySpeed = sw.Elapsed.TotalSeconds > 0
-                ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
-                : 0;
-
-            progress?.Report(80);
-
-            // Latency Test - dependent pointer-chasing stride chain across cache lines (true DRAM latency)
-            const int strideInts = 16; // 64 bytes per cache line
-            int nodeCount = Math.Max(4096, Math.Min(size / 64, 524_288)); // Up to 32 MB working set (> L3 cache)
-            int[] chain = BuildPointerChasingChain(nodeCount, strideInts, random, ct);
-
-            // Warmup pointer-chasing loop
-            int idx = 0;
-            for (int i = 0; i < 4096; i++)
-                idx = chain[idx];
-
-            const int iterations = 500_000;
-            long startTicks = Stopwatch.GetTimestamp();
-            for (int i = 0; i < iterations; i++)
-            {
-                if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
-                idx = chain[idx];
-            }
-            long endTicks = Stopwatch.GetTimestamp();
-
-            // Prevent dead-code elimination
-            if (idx == int.MinValue) Console.WriteLine(idx);
-
-            double elapsedNs = (endTicks - startTicks) * 1_000_000_000.0 / Stopwatch.Frequency;
-            latency = elapsedNs / iterations; // nanoseconds per dependent DRAM access
-
-            progress?.Report(100);
         }, ct);
 
         ct.ThrowIfCancellationRequested();
         string rating = readSpeed > 30000 ? "Excellent" : readSpeed > 20000 ? "Good" : readSpeed > 10000 ? "Average" : "Poor";
         return new MemoryBenchmarkResult(Math.Round(readSpeed, 0), Math.Round(writeSpeed, 0), Math.Round(copySpeed, 0), Math.Round(latency, 1), rating);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (double readSpeed, double writeSpeed, double copySpeed, double latency) RunMemoryBenchmarkWorkload(
+        int size, IProgress<int>? progress, CancellationToken ct)
+    {
+        byte[] buffer1 = new byte[size];
+        ct.ThrowIfCancellationRequested();
+        byte[] buffer2 = new byte[size];
+        ct.ThrowIfCancellationRequested();
+        var random = new Random();
+
+        // Pre-generate random data to avoid measuring random generation time
+        byte[] sourcePattern = new byte[1024 * 1024]; // 1MB pattern
+        random.NextBytes(sourcePattern);
+        ct.ThrowIfCancellationRequested();
+
+        progress?.Report(5);
+
+        // Warmup - avoid JIT compilation affecting results
+        for (int i = 0; i < Math.Min(size, 1024 * 1024); i += 64)
+        {
+            if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+            buffer1[i] = sourcePattern[i % sourcePattern.Length];
+        }
+
+        progress?.Report(10);
+
+        // Write Test - measure actual memory write bandwidth
+        var sw = Stopwatch.StartNew();
+        for (int offset = 0; offset < size; offset += sourcePattern.Length)
+        {
+            ct.ThrowIfCancellationRequested();
+            int copyLen = Math.Min(sourcePattern.Length, size - offset);
+            Buffer.BlockCopy(sourcePattern, 0, buffer1, offset, copyLen);
+        }
+        sw.Stop();
+        ct.ThrowIfCancellationRequested();
+        double writeSpeed = sw.Elapsed.TotalSeconds > 0
+            ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+            : 0;
+
+        progress?.Report(30);
+
+        // Read Test - sequential read with cache line optimization (64 bytes)
+        sw.Restart();
+        long sum = 0;
+        // Use unsafe for more accurate memory read measurement
+        for (int i = 0; i < buffer1.Length; i += 64)
+        {
+            if ((i & 0xFFFFF) == 0) ct.ThrowIfCancellationRequested();
+            sum += buffer1[i];
+            sum += buffer1[i + 8];
+            sum += buffer1[i + 16];
+            sum += buffer1[i + 24];
+            sum += buffer1[i + 32];
+            sum += buffer1[i + 40];
+            sum += buffer1[i + 48];
+            sum += buffer1[i + 56];
+        }
+        sw.Stop();
+        ct.ThrowIfCancellationRequested();
+        double readSpeed = sw.Elapsed.TotalSeconds > 0
+            ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+            : 0;
+
+        // Prevent compiler optimization
+        if (sum == long.MinValue) Console.WriteLine(sum);
+
+        progress?.Report(60);
+
+        // Copy Test - memory to memory bandwidth
+        ct.ThrowIfCancellationRequested();
+        sw.Restart();
+        Buffer.BlockCopy(buffer1, 0, buffer2, 0, size);
+        ct.ThrowIfCancellationRequested();
+        sw.Stop();
+        ct.ThrowIfCancellationRequested();
+        double copySpeed = sw.Elapsed.TotalSeconds > 0
+            ? (size / 1024.0 / 1024.0) / sw.Elapsed.TotalSeconds
+            : 0;
+
+        progress?.Report(80);
+
+        // Latency Test - dependent pointer-chasing stride chain across cache lines (true DRAM latency)
+        const int strideInts = 16; // 64 bytes per cache line
+        int nodeCount = Math.Max(4096, Math.Min(size / 64, 524_288)); // Up to 32 MB working set (> L3 cache)
+        int[] chain = BuildPointerChasingChain(nodeCount, strideInts, random, ct);
+
+        // Warmup pointer-chasing loop
+        int idx = 0;
+        for (int i = 0; i < 4096; i++)
+            idx = chain[idx];
+
+        const int iterations = 500_000;
+        long startTicks = Stopwatch.GetTimestamp();
+        for (int i = 0; i < iterations; i++)
+        {
+            if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+            idx = chain[idx];
+        }
+        long endTicks = Stopwatch.GetTimestamp();
+
+        // Prevent dead-code elimination
+        if (idx == int.MinValue) Console.WriteLine(idx);
+
+        double elapsedNs = (endTicks - startTicks) * 1_000_000_000.0 / Stopwatch.Frequency;
+        double latency = elapsedNs / iterations; // nanoseconds per dependent DRAM access
+
+        progress?.Report(100);
+        return (readSpeed, writeSpeed, copySpeed, latency);
+    }
+
+    internal static void ReclaimLargeObjectHeap()
+    {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]

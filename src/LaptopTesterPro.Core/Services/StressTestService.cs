@@ -266,6 +266,19 @@ public class StressTestService : IStressTestService, IDisposable
             };
         }
 
+        try
+        {
+            return await RunRamTestCoreAsync(sizeMB, progress, ct);
+        }
+        finally
+        {
+            // Run LOH compaction outside the async workload frame even if cancelled mid-test.
+            await Task.Run(BenchmarkService.ReclaimLargeObjectHeap);
+        }
+    }
+
+    private static async Task<RamTestResult> RunRamTestCoreAsync(int sizeMB, IProgress<StressTestProgress>? progress, CancellationToken ct)
+    {
         var errors = 0L;
         long totalBytes = (long)sizeMB * 1024L * 1024L;
         const int maxChunkBytes = 256 * 1024 * 1024; // 256 MB chunks (avoids 2GB single-array limit)
@@ -276,31 +289,31 @@ public class StressTestService : IStressTestService, IDisposable
         var chunks = new List<byte[]>();
         try
         {
-            long remaining = totalBytes;
-            while (remaining > 0)
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                int chunkLen = (int)Math.Min(maxChunkBytes, remaining);
-                chunks.Add(new byte[chunkLen]);
-                remaining -= chunkLen;
+                long remaining = totalBytes;
+                while (remaining > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    int chunkLen = (int)Math.Min(maxChunkBytes, remaining);
+                    chunks.Add(new byte[chunkLen]);
+                    remaining -= chunkLen;
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            chunks.Clear();
-            throw;
-        }
-        catch (Exception ex) when (ex is OutOfMemoryException or OverflowException)
-        {
-            chunks.Clear();
-            return new RamTestResult
+            catch (OperationCanceledException)
             {
-                TestedMB = 0,
-                Errors = -1,
-                Passed = false,
-                ErrorMessage = "Khong du bo nho de test"
-            };
-        }
+                throw;
+            }
+            catch (Exception ex) when (ex is OutOfMemoryException or OverflowException)
+            {
+                return new RamTestResult
+                {
+                    TestedMB = 0,
+                    Errors = -1,
+                    Passed = false,
+                    ErrorMessage = "Khong du bo nho de test"
+                };
+            }
 
         var patterns = new byte[] { 0x00, 0xFF, 0xAA, 0x55, 0x0F, 0xF0 };
         var totalSteps = patterns.Length + 2; // patterns + random + walking
@@ -423,16 +436,22 @@ public class StressTestService : IStressTestService, IDisposable
             errors += walkErrors;
         }
 
-        ct.ThrowIfCancellationRequested();
-        progress?.Report(new StressTestProgress("RAM", 100, errors == 0 ? "PASSED" : $"FAILED - {errors} errors"));
+            ct.ThrowIfCancellationRequested();
+            progress?.Report(new StressTestProgress("RAM", 100, errors == 0 ? "PASSED" : $"FAILED - {errors} errors"));
 
-        return new RamTestResult
+            return new RamTestResult
+            {
+                TestedMB = sizeMB,
+                Errors = errors,
+                Passed = errors == 0,
+                DurationMs = (int)sw.ElapsedMilliseconds
+            };
+        }
+        finally
         {
-            TestedMB = sizeMB,
-            Errors = errors,
-            Passed = errors == 0,
-            DurationMs = (int)sw.ElapsedMilliseconds
-        };
+            chunks.Clear();
+            chunks.TrimExcess();
+        }
     }
 
 

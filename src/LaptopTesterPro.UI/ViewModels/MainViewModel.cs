@@ -967,6 +967,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _activeQuickTestWizard?.StopTestCommand.Execute(null);
         _quickTestNav?.EndQuickTestMode();
+        _activeQuickTestWizard?.Dispose();
         _activeQuickTestWizard = null;
         // Leaving the guided flow for good: unsubscribe from LanguageChanged/store events (P2-03).
         _activeGuidedCheck?.Dispose();
@@ -1064,12 +1065,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 wizardVm.StopTestCommand.Execute(null);
                 _quickTestNav?.EndQuickTestMode();
+                wizardVm.Dispose();
+                if (_activeQuickTestWizard != null && !ReferenceEquals(_activeQuickTestWizard, wizardVm))
+                {
+                    _activeQuickTestWizard.StopTestCommand.Execute(null);
+                    _activeQuickTestWizard.Dispose();
+                }
                 _activeQuickTestWizard = null;
             }
             else if (_activeQuickTestWizard != null)
             {
                 _activeQuickTestWizard.StopTestCommand.Execute(null);
                 _quickTestNav?.EndQuickTestMode();
+                _activeQuickTestWizard.Dispose();
                 _activeQuickTestWizard = null;
             }
 
@@ -1169,6 +1177,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _activeQuickTestWizard?.Dispose();
+        _activeQuickTestWizard = null;
+        _activeGuidedCheck?.Dispose();
+        _activeGuidedCheck = null;
         if (_settingsService != null)
             _settingsService.SettingsChanged -= OnSettingsChanged;
         if (_localization != null)

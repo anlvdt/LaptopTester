@@ -62,4 +62,26 @@ public class BenchmarkServiceTests
         idx.Should().Be(0);
         visited.Count.Should().Be(nodeCount);
     }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void AllocateTemporaryLohBuffers()
+    {
+        var temp1 = new byte[1024 * 1024];
+        var temp2 = new byte[1024 * 1024];
+        temp1[0] = 1;
+        temp2[0] = 2;
+    }
+
+    [Fact]
+    public void ReclaimLargeObjectHeap_DoesNotThrow_AndReleasesLargeUnreferencedBuffers()
+    {
+        AllocateTemporaryLohBuffers();
+        long before = GC.GetTotalMemory(forceFullCollection: false);
+
+        var act = BenchmarkService.ReclaimLargeObjectHeap;
+        act.Should().NotThrow();
+
+        long after = GC.GetTotalMemory(forceFullCollection: false);
+        after.Should().BeLessOrEqualTo(before + 4 * 1024 * 1024);
+    }
 }

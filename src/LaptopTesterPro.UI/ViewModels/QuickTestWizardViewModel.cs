@@ -1535,6 +1535,8 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
     #endregion
 
+    internal bool IsDisposed => _disposed;
+
     public void Dispose()
     {
         if (_disposed) return;
