@@ -74,4 +74,63 @@ public class CompareViewModelTests
             CompareData.Sessions = previous;
         }
     }
+
+    [Fact]
+    public void Refresh_MatchesGuidedCheckCanonicalNamesWithManualTestNameKeys()
+    {
+        var previous = CompareData.Sessions;
+        try
+        {
+            var loc = new LocalizationService();
+            loc.SetLanguageWithoutNotify("vi");
+
+            CompareData.Sessions = new List<TestSession>
+            {
+                new()
+                {
+                    Id = "guided-1",
+                    SourceType = "GuidedCheck",
+                    Results = new List<TestResultItem>
+                    {
+                        new() { TestName = "Hardware", Status = "Passed", Details = "OK" },
+                        new() { TestName = "Anti-Fake", Status = "Passed", Details = "Safe" },
+                        new() { TestName = "Driver Health", Status = "Warning", Details = "Code 28" },
+                        new() { TestName = "Battery", Status = "Failed", Details = "0% 6.7V" }
+                    }
+                },
+                new()
+                {
+                    Id = "manual-1",
+                    SourceType = "Manual",
+                    Results = new List<TestResultItem>
+                    {
+                        new() { TestName = "testName.hardware", Status = "Passed", Details = "OK" },
+                        new() { TestName = "testName.antiFake", Status = "Passed", Details = "Safe" },
+                        new() { TestName = "testName.driverHealth", Status = "Warning", Details = "Code 28" },
+                        new() { TestName = "testName.battery", Status = "Failed", Details = "0% 6.7V" }
+                    }
+                }
+            };
+
+            var sut = new CompareViewModel(loc);
+
+            sut.CompareRows.Should().HaveCount(4);
+            sut.CompareRows.Should().OnlyContain(r =>
+                r.Results.Count == 2 &&
+                r.Results[0].Status != "N/A" &&
+                r.Results[1].Status != "N/A");
+            sut.ChangedCount.Should().Be(0);
+            sut.ImprovedCount.Should().Be(0);
+            sut.RegressedCount.Should().Be(0);
+            sut.CompareRows.Select(r => r.TestName).Should().Contain(new[]
+            {
+                CompareViewModel.ResolveTestDisplayName("testName.hardware", loc),
+                CompareViewModel.ResolveTestDisplayName("testName.battery", loc)
+            });
+        }
+        finally
+        {
+            CompareData.Sessions = previous;
+        }
+    }
 }

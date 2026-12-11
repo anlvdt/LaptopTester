@@ -235,7 +235,7 @@
                                 <Border Grid.Column="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
                                         CornerRadius="8" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                         Visibility="{Binding IsCompactNav, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                    <TextBlock Text="22" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
+                                    <TextBlock Text="21" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
                                 </Border>
                             </Grid>
                         </Button>

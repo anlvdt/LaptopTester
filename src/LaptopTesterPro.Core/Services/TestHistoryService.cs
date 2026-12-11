@@ -33,6 +33,34 @@ public class TestSession
     public List<TestResultItem> Results { get; set; } = new();
     public HardwareSummary Hardware { get; set; } = new();
 
+    /// <summary>
+    /// Visual card severity aligned with VerdictBands: a replaceable-part failure
+    /// (battery alone) surfaces "Warning" instead of alarmist red "Error".
+    /// </summary>
+    [JsonIgnore]
+    public string CardSeverity
+    {
+        get
+        {
+            if (FailedTests > 0)
+            {
+                if (Results.Count == 0) return "Error";
+                var failedResults = Results
+                    .Where(r => string.Equals(EvaluationService.NormalizeStatus(r.Status), "Failed", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (failedResults.Count == 0) return "Error";
+
+                var hasDealBreaker = failedResults.Any(r => VerdictBands.IsDealBreakerTestName(r.TestName));
+                var hasNonFixable = failedResults.Any(r => !VerdictBands.IsFixableMajorTestName(r.TestName));
+                var tested = PassedTests + WarningTests + FailedTests;
+                var passRate = tested > 0 ? (double)PassedTests / tested * 100.0 : 0.0;
+                return (hasDealBreaker || (hasNonFixable && passRate < VerdictBands.PoorMin)) ? "Error" : "Warning";
+            }
+
+            return WarningTests > 0 ? "Warning" : "Normal";
+        }
+    }
+
     [JsonIgnore]
     public string AutomationLabel
     {

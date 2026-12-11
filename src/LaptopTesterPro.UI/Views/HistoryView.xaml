@@ -342,7 +342,10 @@
                                             <Setter Property="BorderThickness" Value="1.5"/>
                                             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding FailedTests, Converter={StaticResource GreaterThanZeroConverter}}" Value="True">
+                                                <DataTrigger Binding="{Binding CardSeverity}" Value="Warning">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource WarningSubtle}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding CardSeverity}" Value="Error">
                                                     <Setter Property="BorderBrush" Value="{DynamicResource ErrorSubtle}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -362,7 +365,10 @@
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="{DynamicResource AccentSubtle}"/>
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding FailedTests, Converter={StaticResource GreaterThanZeroConverter}}" Value="True">
+                                                        <DataTrigger Binding="{Binding CardSeverity}" Value="Warning">
+                                                            <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding CardSeverity}" Value="Error">
                                                             <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -374,7 +380,10 @@
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding FailedTests, Converter={StaticResource GreaterThanZeroConverter}}" Value="True">
+                                                                <DataTrigger Binding="{Binding CardSeverity}" Value="Warning">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding CardSeverity}" Value="Error">
                                                                     <Setter Property="Foreground" Value="{DynamicResource Error}"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>

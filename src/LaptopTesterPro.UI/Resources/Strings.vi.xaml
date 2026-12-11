@@ -3353,7 +3353,7 @@
     <system:String x:Key="Nav.HistorySub">Các máy đã kiểm tra trước đây</system:String>
     <system:String x:Key="Sidebar.CommunityTitle">Cộng đồng đã kiểm tra</system:String>
     <system:String x:Key="Dashboard.QuickTestsHeading">Hoặc kiểm tra nhanh từng linh kiện phổ biến</system:String>
-    <system:String x:Key="Dashboard.ViewAllTools">Xem đủ 22 bài test →</system:String>
+    <system:String x:Key="Dashboard.ViewAllTools">Xem đủ 21 bài test →</system:String>
     <system:String x:Key="Dashboard.QuickBatteryTitle">Pin &amp; Sạc</system:String>
     <system:String x:Key="Dashboard.QuickBatteryDesc">Độ chai pin, kiểm tra sạc vào</system:String>
     <system:String x:Key="Dashboard.QuickDisplayTitle">Màn hình</system:String>

@@ -189,4 +189,43 @@ public class BatteryVerdictConsistencyTests
         ShopCheckoutService.BuildRiskBullets(null, null, null, pending)
             .Should().Contain(b => b.Contains("re-check", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void HistorySessionCardSeverity_IsWarningForBatteryOnlyFailure_AndErrorForDealBreaker()
+    {
+        var batteryOnly = new TestSession
+        {
+            PassedTests = 4,
+            WarningTests = 2,
+            FailedTests = 1,
+            Results = new List<TestResultItem>
+            {
+                new() { TestName = "Hardware", Status = "Passed" },
+                new() { TestName = "Storage", Status = "Passed" },
+                new() { TestName = "Battery", Status = "Failed" }
+            }
+        };
+        batteryOnly.CardSeverity.Should().Be("Warning");
+
+        var dealBreaker = new TestSession
+        {
+            PassedTests = 5,
+            FailedTests = 1,
+            Results = new List<TestResultItem>
+            {
+                new() { TestName = "testName.storage", Status = "Failed" }
+            }
+        };
+        dealBreaker.CardSeverity.Should().Be("Error");
+
+        var allGreen = new TestSession
+        {
+            PassedTests = 6,
+            Results = new List<TestResultItem>
+            {
+                new() { TestName = "Battery", Status = "Passed" }
+            }
+        };
+        allGreen.CardSeverity.Should().Be("Normal");
+    }
 }

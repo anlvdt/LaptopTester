@@ -138,6 +138,40 @@ public partial class CompareViewModel : ObservableObject
         };
     }
 
+    internal static string NormalizeTestKey(string? rawName)
+    {
+        var trimmed = (rawName ?? "").Trim();
+        if (trimmed.Length == 0) return "";
+        return trimmed.ToLowerInvariant() switch
+        {
+            "hardware" or "testname.hardware" => TestNames.Hardware,
+            "anti-fake" or "antifake" or "testname.antifake" => TestNames.AntiFake,
+            "driver health" or "driverhealth" or "drivers" or "testname.driverhealth" => TestNames.DriverHealth,
+            "startup audit" or "startupaudit" or "startup" or "testname.startupaudit" => TestNames.StartupAudit,
+            "battery" or "battery health" or "testname.battery" => TestNames.Battery,
+            "storage" or "testname.storage" => TestNames.Storage,
+            "keyboard" or "testname.keyboard" => TestNames.Keyboard,
+            "touchpad" or "testname.touchpad" => TestNames.Touchpad,
+            "display" or "screen" or "testname.display" => TestNames.Display,
+            "speaker" or "audio" or "testname.speaker" => TestNames.Speaker,
+            "microphone" or "mic" or "testname.microphone" => TestNames.Microphone,
+            "camera" or "webcam" or "testname.camera" => TestNames.Camera,
+            "usb" or "testname.usb" => TestNames.USB,
+            "wifi" or "wi-fi" or "testname.wifi" => TestNames.WiFi,
+            "bluetooth" or "testname.bluetooth" => TestNames.Bluetooth,
+            "ram" or "memory" or "testname.ram" => TestNames.RAM,
+            "cpu" or "cpu benchmark" or "cpubenchmark" or "testname.cpubenchmark" => TestNames.CPUBenchmark,
+            "gpu" or "gpu benchmark" or "gpubenchmark" or "testname.gpubenchmark" => TestNames.GPUBenchmark,
+            "temperature" or "thermal" or "testname.temperature" => TestNames.Temperature,
+            "license" or "windows license" or "testname.license" => TestNames.License,
+            "physical" or "physical inspection" or "testname.physical" => TestNames.Physical,
+            "charger" or "charger & power" or "testname.charger" => TestNames.Charger,
+            "bios" or "bios / uefi" or "testname.bios" => TestNames.Bios,
+            "gamecompat" or "game compatibility" or "testname.gamecompat" => TestNames.GameCompat,
+            _ => trimmed
+        };
+    }
+
     [RelayCommand]
     public void Refresh() => LoadCompareData();
 
@@ -162,20 +196,28 @@ public partial class CompareViewModel : ObservableObject
             return;
         }
 
-        var allTestNames = Sessions
-            .SelectMany(s => s.Results.Select(r => r.TestName))
-            .Distinct()
-            .ToList();
-
-        foreach (var testName in allTestNames)
+        var distinctTests = new List<(string CanonicalKey, string FirstRawName)>();
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var result in Sessions.SelectMany(s => s.Results))
         {
-            var row = new CompareRow { TestName = ResolveTestDisplayName(testName, _localization) };
+            var canonical = NormalizeTestKey(result.TestName);
+            if (seenKeys.Add(canonical))
+            {
+                distinctTests.Add((canonical, result.TestName));
+            }
+        }
+
+        foreach (var entry in distinctTests)
+        {
+            var displaySource = _localization != null ? entry.CanonicalKey : entry.FirstRawName;
+            var row = new CompareRow { TestName = ResolveTestDisplayName(displaySource, _localization) };
             var timeline = new List<(DateTime Date, int Index, CompareResult CompareEntry)>();
 
             for (int i = 0; i < Sessions.Count; i++)
             {
                 var session = Sessions[i];
-                var result = session.Results.FirstOrDefault(r => r.TestName == testName);
+                var result = session.Results.FirstOrDefault(r =>
+                    string.Equals(NormalizeTestKey(r.TestName), entry.CanonicalKey, StringComparison.OrdinalIgnoreCase));
                 var compareResult = new CompareResult
                 {
                     SessionId = session.Id,

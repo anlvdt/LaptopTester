@@ -3337,7 +3337,7 @@
     <system:String x:Key="Nav.HistorySub">Past tested laptops</system:String>
     <system:String x:Key="Sidebar.CommunityTitle">Community verified</system:String>
     <system:String x:Key="Dashboard.QuickTestsHeading">Or jump straight to popular checks</system:String>
-    <system:String x:Key="Dashboard.ViewAllTools">See all 22 tests →</system:String>
+    <system:String x:Key="Dashboard.ViewAllTools">See all 21 tests →</system:String>
     <system:String x:Key="Dashboard.QuickBatteryTitle">Battery &amp; Charge</system:String>
     <system:String x:Key="Dashboard.QuickBatteryDesc">Battery wear &amp; charging health</system:String>
     <system:String x:Key="Dashboard.QuickDisplayTitle">Display</system:String>
