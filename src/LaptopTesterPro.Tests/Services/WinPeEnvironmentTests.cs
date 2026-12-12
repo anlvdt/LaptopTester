@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -7,6 +10,7 @@ using System.Windows.Media;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Controls;
+using LaptopTesterPro.UI.ViewModels;
 using LaptopTesterPro.UI.Views;
 using Moq;
 using Xunit;
@@ -175,7 +179,7 @@ public class WinPeEnvironmentTests
     }
 
     [Fact]
-    public async Task UsageMetricsService_SkipsTelemetryInWinPe()
+    public async Task UsageMetricsService_InWinPe_SyncsWhenEnabledAndOnline()
     {
         var winPeMock = new Mock<IWinPeEnvironment>();
         winPeMock.Setup(w => w.IsWinPe).Returns(true);
@@ -183,11 +187,62 @@ public class WinPeEnvironmentTests
         var settingsMock = new Mock<ISettingsService>();
         settingsMock.Setup(s => s.Settings).Returns(new AppSettings { EnableAnonymousUsageMetrics = true });
 
-        var sut = new UsageMetricsService(settingsMock.Object, winPe: winPeMock.Object);
-        var result = await sut.SyncAsync("free", new[] { "s1" });
-        result.Should().BeNull();
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"success":true,"metrics":{"totalUsers":582,"totalMachinesTested":91,"totalTests":123}}""",
+                Encoding.UTF8,
+                "application/json")
+        });
+        using var httpClient = new HttpClient(handler);
 
+        var sut = new UsageMetricsService(settingsMock.Object, winPe: winPeMock.Object, httpClient: httpClient);
+        var result = await sut.SyncAsync("free", new[] { "s1" });
+
+        handler.CallCount.Should().Be(1);
+        result.Should().NotBeNull();
+        result!.TotalUsers.Should().Be(582);
+        result.TotalMachinesTested.Should().Be(91);
+        result.TotalTests.Should().Be(123);
+    }
+
+    [Fact]
+    public async Task UsageMetricsService_InWinPe_SkipsWhenOptedOut()
+    {
+        var winPeMock = new Mock<IWinPeEnvironment>();
+        winPeMock.Setup(w => w.IsWinPe).Returns(true);
+
+        var settingsMock = new Mock<ISettingsService>();
+        settingsMock.Setup(s => s.Settings).Returns(new AppSettings { EnableAnonymousUsageMetrics = false });
+
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var httpClient = new HttpClient(handler);
+
+        var sut = new UsageMetricsService(settingsMock.Object, winPe: winPeMock.Object, httpClient: httpClient);
+        var result = await sut.SyncAsync("free", new[] { "s1" });
+
+        result.Should().BeNull();
         sut.TrackTestSession("s1");
+        handler.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task UsageMetricsService_InWinPe_ReturnsNullSilentlyWhenOffline()
+    {
+        var winPeMock = new Mock<IWinPeEnvironment>();
+        winPeMock.Setup(w => w.IsWinPe).Returns(true);
+
+        var settingsMock = new Mock<ISettingsService>();
+        settingsMock.Setup(s => s.Settings).Returns(new AppSettings { EnableAnonymousUsageMetrics = true });
+
+        var handler = new StubHttpMessageHandler(_ => throw new HttpRequestException("Network is unreachable"));
+        using var httpClient = new HttpClient(handler);
+
+        var sut = new UsageMetricsService(settingsMock.Object, winPe: winPeMock.Object, httpClient: httpClient);
+        var result = await sut.SyncAsync("free", new[] { "s1" });
+
+        handler.CallCount.Should().Be(1);
+        result.Should().BeNull();
     }
 
     [Theory]
@@ -522,10 +577,62 @@ public class WinPeEnvironmentTests
     }
 
     [Fact]
+    public void WhatsNew_508_MentionsGplAnd100Percent()
+    {
+        var items = WhatsNewDialog.GetHighlightsForVersion("5.0.8");
+        items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
+        items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void WhatsNew_507_MentionsGplAnd100Percent()
     {
         var items = WhatsNewDialog.GetHighlightsForVersion("5.0.7");
         items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
         items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [StaFact]
+    public void SvgIcon_Users_RendersCleanlyAndReplacesMdl2CommunityGlyphInMainWindow()
+    {
+        var icon = new SvgIcon { Kind = SvgIconKind.Users, Size = 14 };
+        icon.Measure(new Size(20, 20));
+        icon.DesiredSize.Width.Should().BeGreaterThan(0);
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "VERSION")))
+            dir = dir.Parent;
+        dir.Should().NotBeNull();
+
+        var mainWindowXaml = File.ReadAllText(Path.Combine(dir!.FullName, "src", "LaptopTesterPro.UI", "Views", "MainWindow.xaml"));
+        mainWindowXaml.Should().NotContain("&#xE716;");
+        mainWindowXaml.Should().Contain("Kind=\"Users\"");
+    }
+
+    [StaFact]
+    public void MainViewModel_ApplyCommunityMetrics_UpdatesSidebarProperties()
+    {
+        using var vm = new MainViewModel();
+        vm.ApplyCommunityMetrics(123, 91);
+
+        vm.HasCommunityMetrics.Should().BeTrue();
+        vm.CommunitySidebarText.Should().Contain("123").And.Contain("91");
+        vm.CommunityRailText.Should().Be("123");
+
+        vm.ApplyCommunityMetrics(0, 0);
+        vm.HasCommunityMetrics.Should().BeFalse();
+        vm.CommunitySidebarText.Should().BeEmpty();
+        vm.CommunityRailText.Should().BeEmpty();
+    }
+
+    private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        public int CallCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            CallCount++;
+            return Task.FromResult(responder(request));
+        }
     }
 }

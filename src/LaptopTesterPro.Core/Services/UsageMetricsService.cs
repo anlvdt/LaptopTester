@@ -29,28 +29,32 @@ public sealed class UsageMetricsService : IUsageMetricsService
 {
     private const string Endpoint = "https://us-central1-laptoptester.cloudfunctions.net/recordUsage";
     private const int MaxSessionsPerRequest = 100;
+    private static readonly TimeSpan WinPeRequestTimeout = TimeSpan.FromSeconds(4);
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
     private readonly ISettingsService? _settingsService;
     private readonly IAppDataPathResolver _pathResolver;
     private readonly IWinPeEnvironment _winPe;
+    private readonly HttpClient _httpClient;
     private readonly Lazy<string> _installationId;
     private readonly Lazy<string> _machineHash = new(CreateMachineHash);
 
     public UsageMetricsService(
         ISettingsService? settingsService = null,
         IAppDataPathResolver? pathResolver = null,
-        IWinPeEnvironment? winPe = null)
+        IWinPeEnvironment? winPe = null,
+        HttpClient? httpClient = null)
     {
         _settingsService = settingsService;
         _pathResolver = pathResolver ?? AppDataPathResolver.Current;
         _winPe = winPe ?? WinPeEnvironment.Current;
+        _httpClient = httpClient ?? HttpClient;
         _installationId = new Lazy<string>(() => LoadOrCreateInstallationId(_pathResolver));
     }
 
     public async Task<CommunityUsageMetricsResult?> SyncAsync(string? tier, IEnumerable<string> testSessionIds,
         CancellationToken cancellationToken = default)
     {
-        if (_winPe.IsWinPe || _settingsService?.Settings.EnableAnonymousUsageMetrics != true)
+        if (_settingsService?.Settings.EnableAnonymousUsageMetrics != true)
             return null;
         var sessionHashes = (testSessionIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id)).Select(HashSessionId)
@@ -60,23 +64,37 @@ public sealed class UsageMetricsService : IUsageMetricsService
 
         foreach (var testIds in chunks)
         {
+            CancellationTokenSource? winPeTimeoutCts = null;
             try
             {
+                var requestToken = cancellationToken;
+                if (_winPe.IsWinPe)
+                {
+                    winPeTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    winPeTimeoutCts.CancelAfter(WinPeRequestTimeout);
+                    requestToken = winPeTimeoutCts.Token;
+                }
+
                 var payload = new { installationId = Hash(_installationId.Value), machineId = _machineHash.Value,
                     tier = NormalizeTier(tier), testIds };
                 using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-                using var response = await HttpClient.PostAsync(Endpoint, content, cancellationToken).ConfigureAwait(false);
+                using var response = await _httpClient.PostAsync(Endpoint, content, requestToken).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode) continue;
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                var result = await JsonSerializer.DeserializeAsync<UsageMetricsResponse>(stream, cancellationToken: cancellationToken)
+                await using var stream = await response.Content.ReadAsStreamAsync(requestToken).ConfigureAwait(false);
+                var result = await JsonSerializer.DeserializeAsync<UsageMetricsResponse>(stream, cancellationToken: requestToken)
                     .ConfigureAwait(false);
                 if (result?.success == true && result.metrics != null)
                     latest = new CommunityUsageMetricsResult { TotalUsers = result.metrics.totalUsers,
                         TotalMachinesTested = result.metrics.totalMachinesTested, TotalTests = result.metrics.totalTests };
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or JsonException)
             {
                 System.Diagnostics.Debug.WriteLine($"[UsageMetrics] sync skipped: {ex.Message}");
+                if (cancellationToken.IsCancellationRequested) break;
+            }
+            finally
+            {
+                winPeTimeoutCts?.Dispose();
             }
         }
         return latest;
@@ -84,7 +102,7 @@ public sealed class UsageMetricsService : IUsageMetricsService
 
     public void TrackTestSession(string sessionId)
     {
-        if (_winPe.IsWinPe || _settingsService?.Settings.EnableAnonymousUsageMetrics != true)
+        if (_settingsService?.Settings.EnableAnonymousUsageMetrics != true)
             return;
 
         if (!string.IsNullOrWhiteSpace(sessionId))

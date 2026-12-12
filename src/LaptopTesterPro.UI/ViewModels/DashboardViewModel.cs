@@ -224,8 +224,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         LoadCachedCommunityMetrics();
 
         TaskHelpers.SafeFireAndForget(LoadDataAsync(), "Dashboard.LoadDataAsync");
-        if (!_winPe.IsWinPe)
-            TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
+        TaskHelpers.SafeFireAndForget(LoadCommunityUsageAsync(), "Dashboard.LoadCommunityUsageAsync");
     }
 
     private void LoadCachedCommunityMetrics()
@@ -318,6 +317,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
                     CommunityTestsText = metrics.TotalTests.ToString("N0");
                     HasCommunityMetrics = true;
                     RefreshCommunityBadgeText();
+                    try { _services?.GetService<MainViewModel>()?.ApplyCommunityMetrics(metrics.TotalTests, metrics.TotalMachinesTested); }
+                    catch (InvalidOperationException) { /* Ignore if MainViewModel is not yet registered/resolved */ }
                 });
             }
         }

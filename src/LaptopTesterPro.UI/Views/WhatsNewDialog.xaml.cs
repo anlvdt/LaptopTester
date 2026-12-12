@@ -81,6 +81,15 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.8" => new[]
+            {
+                L("whatsnew.v508.1",
+                    "LaptopTester 5.0.8 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Khôi phục bộ đếm lượt kiểm tra cộng đồng trên thanh bên khi chạy WinPE có mạng (timeout ngắn 4 giây, im lặng khi offline và hiển thị ngay cả trên USB/ISO chỉ đọc)",
+                    "LaptopTester 5.0.8 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Enabled community test counter sync in WinPE when internet is available (short 4-second timeout, silent when offline, and updates live even on read-only USB/ISO media)"),
+                L("whatsnew.v508.2",
+                    "Nâng cấp icon cộng đồng trên thanh bên từ glyph Segoe MDL2 sang icon vector SVG (SvgIconKind.Users) sắc nét trên mọi bản WinPE",
+                    "Upgraded sidebar community badge icon from Segoe MDL2 glyph to pure WPF vector SVG (SvgIconKind.Users) for crisp rendering on every WinPE build"),
+            },
             "5.0.7" => new[]
             {
                 L("whatsnew.v507.1",

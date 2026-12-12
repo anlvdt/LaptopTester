@@ -47,7 +47,8 @@ public enum SvgIconKind
     Snowflake,
     Shield,
     DotFilled,
-    DotOutline
+    DotOutline,
+    Users
 }
 
 public sealed record SvgTextSegment(string? Text, SvgIconKind? IconKind, string? FixedHexColor);
@@ -220,6 +221,7 @@ public sealed class SvgIcon : FrameworkElement
                 SvgIconKind.Shield => ("M 12,2 L 20,5.5 V 11.5 C 20,16.5 16.5,20.5 12,22 C 7.5,20.5 4,16.5 4,11.5 V 5.5 Z", false),
                 SvgIconKind.DotFilled => ("M 12,5 A 7,7 0 1 1 11.99,5 Z", true),
                 SvgIconKind.DotOutline => ("M 12,5 A 7,7 0 1 1 11.99,5 Z", false),
+                SvgIconKind.Users => ("M 16,21 V 19 A 4,4 0 0 0 12,15 H 5 A 4,4 0 0 0 1,19 V 21 M 4.5,7 A 4,4 0 1 1 12.5,7 A 4,4 0 1 1 4.5,7 Z M 23,21 V 19 A 4,4 0 0 0 20,15.13 M 16,3.13 A 4,4 0 0 1 16,10.87", false),
                 _ => ("M 4,12.5 L 9.5,18 L 20,6.5", false)
             };
             var geo = Geometry.Parse(data);

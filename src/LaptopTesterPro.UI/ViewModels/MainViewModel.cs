@@ -289,30 +289,48 @@ public partial class MainViewModel : ObservableObject, IDisposable
             IsRepoStarred = s.HasStarredRepo;
             CurrentLanguageCode = string.Equals(s.Language, "en", StringComparison.OrdinalIgnoreCase) ? "EN" : "VI";
 
-            if (s.CachedCommunityTests > 0 || s.CachedCommunityMachines > 0)
-            {
-                var tests = s.CachedCommunityTests.ToString("N0");
-                var machines = s.CachedCommunityMachines.ToString("N0");
-                HasCommunityMetrics = true;
-                CommunitySidebarText = string.Format(
-                    L("sidebar.communityFormat", "{0} lượt · {1} máy"), tests, machines);
-                CommunityRailText = tests;
-                CommunitySidebarTooltip = string.Format(
-                    L("sidebar.communityTooltipFormat", "Thống kê thực từ cộng đồng LaptopTester: {0} lượt kiểm tra trên {1} máy"),
-                    tests, machines);
-            }
-            else
-            {
-                HasCommunityMetrics = false;
-                CommunitySidebarText = "";
-                CommunityRailText = "";
-                CommunitySidebarTooltip = "";
-            }
+            ApplyCommunityMetrics(s.CachedCommunityTests, s.CachedCommunityMachines);
         }
         else if (_localization != null)
         {
             CurrentLanguageCode = string.Equals(_localization.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase) ? "EN" : "VI";
+            ApplyCommunityMetrics(0, 0);
+        }
+    }
+
+    public void ApplyCommunityMetrics(long totalTests, long totalMachines)
+    {
+        if (_disposed) return;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() => ApplyCommunityMetricsCore(totalTests, totalMachines));
+            return;
+        }
+        ApplyCommunityMetricsCore(totalTests, totalMachines);
+    }
+
+    private void ApplyCommunityMetricsCore(long totalTests, long totalMachines)
+    {
+        if (_disposed) return;
+        if (totalTests > 0 || totalMachines > 0)
+        {
+            var tests = totalTests.ToString("N0");
+            var machines = totalMachines.ToString("N0");
+            HasCommunityMetrics = true;
+            CommunitySidebarText = string.Format(
+                L("sidebar.communityFormat", "{0} lượt · {1} máy"), tests, machines);
+            CommunityRailText = tests;
+            CommunitySidebarTooltip = string.Format(
+                L("sidebar.communityTooltipFormat", "Thống kê thực từ cộng đồng LaptopTester: {0} lượt kiểm tra trên {1} máy"),
+                tests, machines);
+        }
+        else
+        {
             HasCommunityMetrics = false;
+            CommunitySidebarText = "";
+            CommunityRailText = "";
+            CommunitySidebarTooltip = "";
         }
     }
 
