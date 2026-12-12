@@ -287,7 +287,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource BodyFontSize}" VerticalAlignment="Top" Margin="0,2,10,0" Style="{StaticResource HealthIconStyle}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource HealthForegroundStyle}"/>
+                        <TextBlock Grid.Column="1" controls:SvgText.SourceText="{Binding StatusMessage}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource HealthForegroundStyle}"/>
                     </Grid>
                 </Border>
 
@@ -635,7 +635,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Text="{Binding AutoConfigStatus}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Success}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                <TextBlock controls:SvgText.SourceText="{Binding AutoConfigStatus}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource Success}" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding AutoConfigStatus, Converter={StaticResource StringToVisibilityConverter}}"/>
                             </StackPanel>
 

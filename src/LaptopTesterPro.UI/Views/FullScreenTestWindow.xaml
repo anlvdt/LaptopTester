@@ -6,6 +6,7 @@
         WindowStyle="None"
         WindowState="Maximized"
         AllowsTransparency="False"
+        Topmost="True"
         Background="Black"
         Focusable="True"
         PreviewKeyDown="OnKeyDown">

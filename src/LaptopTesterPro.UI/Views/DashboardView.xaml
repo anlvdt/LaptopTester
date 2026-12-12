@@ -40,9 +40,9 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                   Padding="0,0,2,0">
-        <StackPanel Margin="0,0,0,8">
+        <StackPanel Margin="0,0,0,2">
             <!-- Header -->
-            <Grid Margin="0,0,0,12">
+            <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -69,9 +69,9 @@
             </Grid>
 
             <!-- Compact Device Spec Strip (Model + inline CPU / RAM / SSD / Screen / Battery chips) -->
-            <Border Style="{DynamicResource Card}" Padding="{DynamicResource CardCompactPadding}" Margin="0,0,0,14">
+            <Border Style="{DynamicResource Card}" Padding="{DynamicResource CardCompactPadding}" Margin="0,0,0,8">
                 <StackPanel>
-                    <Grid Margin="0,0,0,8">
+                    <Grid Margin="0,0,0,5">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -100,7 +100,7 @@
                                Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                         <!-- CPU -->
                         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                                CornerRadius="6" Padding="9,5" Margin="0,0,8,6" MaxWidth="300" ToolTip="{Binding CpuName}">
+                                CornerRadius="6" Padding="9,4" Margin="0,0,8,2" MaxWidth="300" ToolTip="{Binding CpuName}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{DynamicResource Dashboard.Cpu}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
@@ -110,7 +110,7 @@
                         </Border>
                         <!-- RAM -->
                         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                                CornerRadius="6" Padding="9,5" Margin="0,0,8,6" ToolTip="{Binding RamInfo}">
+                                CornerRadius="6" Padding="9,4" Margin="0,0,8,2" ToolTip="{Binding RamInfo}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{DynamicResource Dashboard.Ram}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
@@ -120,7 +120,7 @@
                         </Border>
                         <!-- SSD / Storage -->
                         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                                CornerRadius="6" Padding="9,5" Margin="0,0,8,6" ToolTip="{Binding StorageInfo}">
+                                CornerRadius="6" Padding="9,4" Margin="0,0,8,2" ToolTip="{Binding StorageInfo}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{DynamicResource Dashboard.Storage}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
@@ -130,7 +130,7 @@
                         </Border>
                         <!-- Screen -->
                         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                                CornerRadius="6" Padding="9,5" Margin="0,0,8,6" ToolTip="{Binding DisplayInfo}">
+                                CornerRadius="6" Padding="9,4" Margin="0,0,8,2" ToolTip="{Binding DisplayInfo}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{DynamicResource Dashboard.Display}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
@@ -139,7 +139,7 @@
                             </StackPanel>
                         </Border>
                         <!-- Battery (with instant amber/red status badge if abnormal) -->
-                        <Border CornerRadius="6" Padding="9,5" Margin="0,0,0,6" BorderThickness="1" ToolTip="{Binding BatteryInfo}">
+                        <Border CornerRadius="6" Padding="9,4" Margin="0,0,0,2" BorderThickness="1" ToolTip="{Binding BatteryInfo}">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -194,11 +194,11 @@
             </Border>
 
             <!-- Center: Clean Checkup Selector -->
-            <TextBlock Text="{DynamicResource Dashboard.IntentHeading}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,10"/>
+            <TextBlock Text="{DynamicResource Dashboard.IntentHeading}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,6"/>
 
-            <UniformGrid x:Name="RecommendedGrid" Columns="3" Margin="0,0,0,16">
+            <UniformGrid x:Name="RecommendedGrid" Columns="3" Margin="0,0,0,10">
                 <!-- Card 1: Mua / bán laptop cũ (~3 phút · Khuyên dùng) -->
-                <Button x:Name="IntentBuyUsedButton" Margin="0,0,10,0" Padding="16,14" VerticalContentAlignment="Top"
+                <Button x:Name="IntentBuyUsedButton" Margin="0,0,10,0" Padding="14,10" VerticalContentAlignment="Top"
                         Command="{Binding SelectBuyUsedPresetCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.IntentBuyUsedTitle}"
                         AutomationProperties.AutomationId="DashboardIntentBuyUsedButton">
@@ -214,7 +214,7 @@
                         </Style>
                     </Button.Style>
                     <StackPanel IsHitTestVisible="False">
-                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,5">
                             <Border Style="{DynamicResource BrandIconTile}" Background="{DynamicResource Accent}" Width="34" Height="34" Margin="0,0,8,0">
                                 <TextBlock Text="&#xE7BF;" Style="{DynamicResource BrandIconGlyph}" Foreground="{DynamicResource TextOnAccent}"/>
                             </Border>
@@ -236,7 +236,7 @@
                 </Button>
 
                 <!-- Card 2: Kiểm tra nhanh (~30 giây) -->
-                <Button x:Name="IntentHealthButton" Margin="5,0" Padding="16,14" VerticalContentAlignment="Top"
+                <Button x:Name="IntentHealthButton" Margin="5,0" Padding="14,10" VerticalContentAlignment="Top"
                         Command="{Binding SelectQuickCheckPresetCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.IntentHealthTitle}"
                         AutomationProperties.AutomationId="DashboardIntentHealthButton">
@@ -252,7 +252,7 @@
                         </Style>
                     </Button.Style>
                     <StackPanel IsHitTestVisible="False">
-                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,5">
                             <Border Style="{DynamicResource BrandIconTile}" Background="{DynamicResource SuccessSubtle}" Width="34" Height="34" Margin="0,0,8,0">
                                 <TextBlock Text="&#xE90F;" Style="{DynamicResource BrandIconGlyph}" Foreground="{DynamicResource Success}"/>
                             </Border>
@@ -270,7 +270,7 @@
                 </Button>
 
                 <!-- Card 3: Kiểm tra toàn diện (~8 phút) -->
-                <Button x:Name="IntentFullButton" Margin="10,0,0,0" Padding="16,14" VerticalContentAlignment="Top"
+                <Button x:Name="IntentFullButton" Margin="10,0,0,0" Padding="14,10" VerticalContentAlignment="Top"
                         Command="{Binding SelectFullCheckPresetCommand}"
                         AutomationProperties.Name="{DynamicResource GuidedCheck.PresetFullTitle}"
                         AutomationProperties.AutomationId="DashboardIntentFullButton">
@@ -286,7 +286,7 @@
                         </Style>
                     </Button.Style>
                     <StackPanel IsHitTestVisible="False">
-                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,5">
                             <Border Style="{DynamicResource BrandIconTile}" Background="{DynamicResource InfoSubtle}" Width="34" Height="34" Margin="0,0,8,0">
                                 <TextBlock Text="&#xE73E;" Style="{DynamicResource BrandIconGlyph}" Foreground="{DynamicResource Info}"/>
                             </Border>
@@ -305,10 +305,10 @@
             </UniformGrid>
 
             <!-- Primary CTA + Live Session Progress Strip (Community counter now lives on Left Sidebar) -->
-            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,18">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
                 <Button Style="{DynamicResource TestPrimaryAction}"
                         Command="{Binding NavigateToGuidedCheckCommand}"
-                        MinHeight="48" Padding="26,11" Margin="0,0,14,4"
+                        MinHeight="42" Padding="24,8" Margin="0,0,14,2"
                         AutomationProperties.Name="{DynamicResource Dashboard.StartCheckup}"
                         AutomationProperties.AutomationId="DashboardStartGuidedCheckButton">
                     <StackPanel IsHitTestVisible="False" Orientation="Horizontal">
@@ -341,7 +341,7 @@
             </WrapPanel>
 
             <!-- Section 1: 6 Popular Quick Tests (Direct 1-Click Access, fills empty lower viewport purposefully) -->
-            <Grid Margin="0,0,0,8">
+            <Grid Margin="0,0,0,5">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -354,9 +354,9 @@
                         AutomationProperties.AutomationId="DashboardViewAllToolsButton"/>
             </Grid>
 
-            <UniformGrid Columns="3" Margin="0,0,0,10">
+            <UniformGrid Columns="3" Margin="0,0,0,6">
                 <!-- 1. Battery & Charging -->
-                <Button Style="{DynamicResource ClickableCardButton}" Padding="12,10" Margin="0,0,8,8"
+                <Button Style="{DynamicResource ClickableCardButton}" Padding="10,7" Margin="0,0,8,6"
                         Command="{Binding NavigateToBatteryCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickBatteryTitle}"
                         AutomationProperties.AutomationId="DashboardQuickBattery">
@@ -380,7 +380,7 @@
                 </Button>
 
                 <!-- 2. Display -->
-                <Button Style="{DynamicResource ClickableCardButton}" Padding="12,10" Margin="4,0,4,8"
+                <Button Style="{DynamicResource ClickableCardButton}" Padding="10,7" Margin="4,0,4,6"
                         Command="{Binding NavigateToDisplayCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickDisplayTitle}"
                         AutomationProperties.AutomationId="DashboardQuickDisplay">
@@ -404,7 +404,7 @@
                 </Button>
 
                 <!-- 3. Keyboard -->
-                <Button Style="{DynamicResource ClickableCardButton}" Padding="12,10" Margin="8,0,0,8"
+                <Button Style="{DynamicResource ClickableCardButton}" Padding="10,7" Margin="8,0,0,6"
                         Command="{Binding NavigateToKeyboardCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickKeyboardTitle}"
                         AutomationProperties.AutomationId="DashboardQuickKeyboard">
@@ -428,7 +428,7 @@
                 </Button>
 
                 <!-- 4. Storage SSD -->
-                <Button Style="{DynamicResource ClickableCardButton}" Padding="12,10" Margin="0,0,8,0"
+                <Button Style="{DynamicResource ClickableCardButton}" Padding="10,7" Margin="0,0,8,0"
                         Command="{Binding NavigateToStorageCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickStorageTitle}"
                         AutomationProperties.AutomationId="DashboardQuickStorage">
@@ -452,7 +452,7 @@
                 </Button>
 
                 <!-- 5. Speaker & Mic -->
-                <Button Style="{DynamicResource ClickableCardButton}" Padding="12,10" Margin="4,0"
+                <Button Style="{DynamicResource ClickableCardButton}" Padding="10,7" Margin="4,0"
                         Command="{Binding NavigateToSpeakerCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickAudioTitle}"
                         AutomationProperties.AutomationId="DashboardQuickAudio">
@@ -476,7 +476,7 @@
                 </Button>
 
                 <!-- 6. Driver Health -->
-                <Button Style="{DynamicResource ClickableCardButton}" Padding="12,10" Margin="8,0,0,0"
+                <Button Style="{DynamicResource ClickableCardButton}" Padding="10,7" Margin="8,0,0,0"
                         Command="{Binding NavigateToDriverHealthCommand}"
                         AutomationProperties.Name="{DynamicResource Dashboard.QuickDriverTitle}"
                         AutomationProperties.AutomationId="DashboardQuickDriver">
@@ -501,10 +501,10 @@
             </UniformGrid>
 
             <!-- Section 2: Compact 3-Step Visual Guide -->
-            <Border Style="{DynamicResource Card}" Padding="{DynamicResource CardCompactPadding}" Margin="0,4,0,0"
+            <Border Style="{DynamicResource Card}" Padding="{DynamicResource CardCompactPadding}" Margin="0,2,0,0"
                     AutomationProperties.AutomationId="DashboardHowItWorksCard">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource Dashboard.HowItWorksHeading}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{DynamicResource Dashboard.HowItWorksHeading}" Style="{DynamicResource SectionHeader}" Margin="0,0,0,5"/>
                     <UniformGrid Columns="3">
                         <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
                             <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource AccentSubtle}" Margin="0,0,9,0" VerticalAlignment="Center">

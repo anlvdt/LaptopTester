@@ -161,7 +161,7 @@
                     <TextBlock Style="{DynamicResource KpiValueText}" Foreground="{DynamicResource Success}" Margin="0,2,0,0">
                         <Run Text="{Binding PassedCount, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding TotalItems, Mode=OneWay}"/>
                     </TextBlock>
-                    <TextBlock Text="{Binding OverallStatus}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{Binding StatusColor, Converter={StaticResource ResourceKeyToBrush}}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock controls:SvgText.SourceText="{Binding OverallStatus}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold" Foreground="{Binding StatusColor, Converter={StaticResource ResourceKeyToBrush}}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Border>
 

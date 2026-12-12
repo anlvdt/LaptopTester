@@ -174,7 +174,7 @@
                                 </StackPanel>
                                 <StackPanel Margin="6,0,0,0">
                                     <TextBlock Text="{DynamicResource Touchpad.Driver}" Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource KpiLabelFontSize}"/>
-                                    <TextBlock Text="{Binding TouchpadDriver}" ToolTip="{Binding TouchpadDriver}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock controls:SvgText.SourceText="{Binding TouchpadDriver}" ToolTip="{Binding TouchpadDriver}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource SmallFontSize}" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </UniformGrid>
                         </StackPanel>

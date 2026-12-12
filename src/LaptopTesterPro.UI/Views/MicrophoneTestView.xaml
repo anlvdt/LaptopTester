@@ -127,7 +127,7 @@
                         <TextBlock Text="{Binding MicrophoneName, FallbackValue={StaticResource Microphone.SearchingDevice}}"
                                    FontSize="{DynamicResource IconFontSizeLarge}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
                                    HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="None"/>
-                        <TextBlock Text="{Binding StatusMessage, FallbackValue={StaticResource Microphone.ClickRecord}}"
+                        <TextBlock controls:SvgText.SourceText="{Binding StatusMessage, FallbackValue={StaticResource Microphone.ClickRecord}}"
                                    Style="{DynamicResource SmallText}" HorizontalAlignment="Center"
                                    Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="None"/>
                     </StackPanel>

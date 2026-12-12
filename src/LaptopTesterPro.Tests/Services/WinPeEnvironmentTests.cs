@@ -504,4 +504,28 @@ public class WinPeEnvironmentTests
         items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
         items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void FullScreenTestWindow_HasTopmostTrue_AndMainWindowHasBottomSeparator()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "VERSION")))
+            dir = dir.Parent;
+        dir.Should().NotBeNull();
+
+        var fullScreenXaml = File.ReadAllText(Path.Combine(dir!.FullName, "src", "LaptopTesterPro.UI", "Views", "FullScreenTestWindow.xaml"));
+        fullScreenXaml.Should().Contain("Topmost=\"True\"");
+
+        var mainWindowXaml = File.ReadAllText(Path.Combine(dir.FullName, "src", "LaptopTesterPro.UI", "Views", "MainWindow.xaml"));
+        mainWindowXaml.Should().Contain("VerticalAlignment=\"Bottom\"");
+        mainWindowXaml.Should().Contain("BorderBrush");
+    }
+
+    [Fact]
+    public void WhatsNew_507_MentionsGplAnd100Percent()
+    {
+        var items = WhatsNewDialog.GetHighlightsForVersion("5.0.7");
+        items.Should().Contain(s => s.Contains("GPL", StringComparison.OrdinalIgnoreCase));
+        items.Should().Contain(s => s.Contains("100%", StringComparison.OrdinalIgnoreCase));
+    }
 }

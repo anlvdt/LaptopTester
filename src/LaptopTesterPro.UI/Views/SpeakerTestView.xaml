@@ -181,7 +181,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{DynamicResource Speaker.ChannelRouting}" Style="{DynamicResource CardLabel}" Foreground="{DynamicResource AccentLight}" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" controls:SvgText.SourceText="{Binding StatusMessage}" Style="{DynamicResource SmallText}" VerticalAlignment="Center"/>
                                 </Grid>
                                 <Grid Grid.Row="1">
                                     <Grid.ColumnDefinitions>

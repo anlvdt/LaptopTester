@@ -31,7 +31,23 @@
                 <TextBlock Text="{DynamicResource Camera.Subtitle}" Style="{DynamicResource PageSubtitle}"/>
             </StackPanel>
             <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button AutomationProperties.Name="{Binding CameraButtonText}" AutomationProperties.AutomationId="CameraToggleButton" Content="{Binding CameraButtonText}" Command="{Binding ToggleCameraCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,4"/>
+                <Button AutomationProperties.Name="{Binding CameraButtonText}" AutomationProperties.AutomationId="CameraToggleButton" Command="{Binding ToggleCameraCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,4">
+                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                        <controls:SvgIcon Size="13" Margin="0,0,6,0">
+                            <controls:SvgIcon.Style>
+                                <Style TargetType="{x:Type controls:SvgIcon}">
+                                    <Setter Property="Kind" Value="Play"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCameraActive}" Value="True">
+                                            <Setter Property="Kind" Value="Stop"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </controls:SvgIcon.Style>
+                        </controls:SvgIcon>
+                        <TextBlock Text="{Binding CameraButtonText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button AutomationProperties.Name="{DynamicResource Camera.Capture}" AutomationProperties.AutomationId="CameraCaptureButton" Content="{DynamicResource Camera.Capture}" Command="{Binding CaptureImageCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,4" IsEnabled="{Binding IsCameraActive}"/>
                 <Button AutomationProperties.Name="{DynamicResource Camera.CheckObstruction}" AutomationProperties.AutomationId="CameraObstructionButton" Content="{DynamicResource Camera.CheckObstruction}" Command="{Binding CheckObstructionCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,4"/>
             </WrapPanel>
@@ -75,7 +91,7 @@
             <Border Style="{DynamicResource KpiCard}" Margin="4">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Camera.StatusLabel}" Style="{DynamicResource KpiLabelText}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding ObstructionStatus}" ToolTip="{Binding ObstructionStatus}" Style="{DynamicResource KpiValueText}" FontSize="{DynamicResource BodyFontSize}" Foreground="{Binding ObstructionStatusColor, Converter={StaticResource ResourceKeyToBrush}}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    <TextBlock controls:SvgText.SourceText="{Binding ObstructionStatus}" ToolTip="{Binding ObstructionStatus}" Style="{DynamicResource KpiValueText}" FontSize="{DynamicResource BodyFontSize}" Foreground="{Binding ObstructionStatusColor, Converter={StaticResource ResourceKeyToBrush}}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -187,7 +203,7 @@
                         <TextBlock Text="{DynamicResource Camera.Info}" Style="{DynamicResource KpiLabelText}" Margin="0,0,0,6"/>
                         <TextBlock Text="{DynamicResource Camera.Name}" Style="{DynamicResource SmallText}"/>
                         <TextBlock Text="{Binding CameraName}" Style="{DynamicResource CardDescription}" FontWeight="SemiBold" Margin="0,2,0,4" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Style="{DynamicResource SmallText}"/>
+                        <TextBlock controls:SvgText.SourceText="{Binding StatusMessage}" TextWrapping="Wrap" Style="{DynamicResource SmallText}"/>
                     </StackPanel>
                 </Border>
 

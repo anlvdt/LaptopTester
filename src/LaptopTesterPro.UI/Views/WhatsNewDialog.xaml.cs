@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.0.7" => new[]
+            {
+                L("whatsnew.v507.1",
+                    "LaptopTester 5.0.7 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Tinh gọn khoảng cách dọc Trang chủ để hiển thị trọn vẹn 3 thẻ Quy trình ở đáy khi phóng to 1080p @ 125% (không bị cắt sát mép taskbar), kèm viền đáy 1px tách bạch và Topmost cho màn hình Test điểm chết",
+                    "LaptopTester 5.0.7 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Tightened Dashboard vertical spacing so all 3 bottom How-It-Works cards fit cleanly above the taskbar at 120% AutoFit on 1080p @ 125% DPI, plus a crisp 1px bottom window border separator and Topmost=\"True\" on the full-screen Display Test window"),
+                L("whatsnew.v507.2",
+                    "Diệt sạch 3 chuỗi ký tự ô vuông (▯) cuối cùng trên WinPE: sửa lỗi forceFallback trong SegoeMdl2Fallback, nâng cấp nút CameraToggleButton lên SvgIcon (Play/Stop) và gắn trực tiếp SvgText.SourceText cho các dòng trạng thái Camera, Loa, Micro, Touchpad, Pin và Ngoại hình",
+                    "Eliminated the last remaining square-box tofu glyphs (▯) on WinPE: fixed forceFallback: null in SegoeMdl2Fallback, upgraded CameraToggleButton to vector SvgIcon (Play/Stop), and bound live status lines (Camera, Speaker, Microphone, Touchpad, Battery, Physical) directly to SvgText.SourceText"),
+                L("whatsnew.v507.3",
+                    "Tích hợp công cụ chụp toàn màn hình WinPE gồm cả taskbar (Capture-WinPE-Screen.cmd) không cần PowerShell để kiểm chứng UI đa môi trường",
+                    "Bundled zero-PowerShell WinPE full-screen diagnostic capture tool (Capture-WinPE-Screen.cmd) for capturing desktop + taskbar layout verification"),
+            },
             "5.0.6" => new[]
             {
                 L("whatsnew.v506.1",

@@ -184,7 +184,7 @@ public static class SegoeMdl2Fallback
             return;
 
         if (!WinPeEnvironment.Current.IsIconFontInstalled)
-            ApplyFallbackIfNeeded(tb, forceFallback: false);
+            ApplyFallbackIfNeeded(tb, forceFallback: null);
 
         // Upgrade any emoji / symbol-prefixed TextBlock to crisp SVG vector Inlines
         var isMdl2 = GetIsMdl2Source(tb) || IsSegoeMdl2Font(tb.FontFamily) || HasSegoeMdl2FontInStyle(tb.Style);
@@ -205,7 +205,7 @@ public static class SegoeMdl2Fallback
                 || !WinPeEnvironment.Current.IsSymbolFontInstalled
                 || !WinPeEnvironment.Current.IsEmojiFontInstalled)
             {
-                ApplySymbolFallbackIfNeeded(tb, forceFallback: false);
+                ApplySymbolFallbackIfNeeded(tb, forceFallback: null);
             }
         }
     }
