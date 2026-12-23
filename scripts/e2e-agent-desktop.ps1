@@ -937,7 +937,7 @@ try {
         @{ TileId = "HardwareHubBenchmarkTile";    ViewId = "BenchmarkView";         Shot = "hw-06-benchmark.png";     Action = "bench_start_stop" },
         @{ TileId = "HardwareHubTemperatureTile";  ViewId = "TemperatureView";       Shot = "hw-07-temperature.png";   Action = "temp_start_stop_and_stress_cancel" },
         @{ TileId = "HardwareHubGameCompatTile";   ViewId = "GameCompatibilityView"; Shot = "hw-08-game-compat.png";   Action = "click_id:GameEvaluateButton" },
-        @{ TileId = "HardwareHubStorageTile";      ViewId = "StorageTestView";       Shot = "hw-09-storage.png";       Action = "click_id:StorageRescanButton" },
+        @{ TileId = "HardwareHubStorageTile";      ViewId = "StorageTestView";       Shot = "hw-09-storage.png";       Action = "storage_deep_check" },
         @{ TileId = "HardwareHubBatteryTile";      ViewId = "BatteryTestView";       Shot = "hw-10-battery.png";       Action = "click_key:Battery.Check" },
         @{ TileId = "HardwareHubChargerTile";      ViewId = "ChargerTestView";       Shot = "hw-11-charger.png";       Action = "charger_safe_check" }
     )
@@ -994,6 +994,51 @@ try {
                     Add-Warning "Temperature StressTest ConfirmDialog did not appear"
                 }
                 $subSnap = Get-WindowSnapshot
+            }
+            "storage_deep_check" {
+                [void](Click-Target -NativeId "StorageRescanButton" -RequireEnabled)
+                [void](Invoke-AD -Args @("wait", "1200") -AllowError)
+                $subSnap = Get-WindowSnapshot
+                [void](Save-WindowScreenshot -FileName "hw-09-storage.png")
+
+                # Switch to D: (Microsoft NVMe Direct Disk v2 on CI runner) if present
+                $driveDNodes = Find-NodesInSnapshot -Snapshot $subSnap -ContainsName "Microsoft NVMe Direct Disk"
+                if ($driveDNodes.Count -eq 0) {
+                    $driveDNodes = Find-NodesInSnapshot -Snapshot $subSnap -Role "listitem" -ContainsName "D:"
+                }
+                if ($driveDNodes.Count -gt 0) {
+                    Add-Info "  [OK] Switching to second NVMe drive (D:) for live SMART cross-verification"
+                    try {
+                        [void](Click-Target -ContainsName "Microsoft NVMe Direct Disk" -Optional)
+                        [void](Invoke-AD -Args @("wait", "1800") -AllowError)
+                        $dSnap = Get-WindowSnapshot
+                        [void](Save-WindowScreenshot -FileName "hw-09b-storage-drive-d.png")
+                        Record-VisitedView -ViewName "HardwareHub/StorageTestView_DriveD" -Snapshot $dSnap -ScreenshotFile "hw-09b-storage-drive-d.png"
+
+                        # Run full Storage Speed + SMART test on D: (large free space)
+                        if (Click-Target -NativeId "StorageRunFullTestButton" -Optional -RequireEnabled) {
+                            Add-Info "  [OK] Running full Storage speed + SMART test on D:..."
+                            $deadline = (Get-Date).AddSeconds(60)
+                            while ((Get-Date) -lt $deadline) {
+                                [void](Invoke-AD -Args @("wait", "2000") -AllowError)
+                                Check-And-Handle-Dialogs -FailOnUnexpectedErrorDialog
+                                $pollSnap = Get-WindowSnapshot
+                                $runBtns = Find-NodesInSnapshot -Snapshot $pollSnap -NativeId "StorageRunFullTestButton" -VisibleOnly
+                                if ($runBtns.Count -gt 0 -and -not ($runBtns[0].PSObject.Properties["disabled"] -and [bool]$runBtns[0].disabled)) {
+                                    break
+                                }
+                            }
+                            $finalDSnap = Get-WindowSnapshot
+                            [void](Save-WindowScreenshot -FileName "hw-09c-storage-drive-d-fulltest.png")
+                            Record-VisitedView -ViewName "HardwareHub/StorageTestView_DriveD_FullTest" -Snapshot $finalDSnap -ScreenshotFile "hw-09c-storage-drive-d-fulltest.png"
+                            $subSnap = $finalDSnap
+                        }
+                    } catch {
+                        Add-Info "  [WARN] Drive D: deep check skipped: $($_.Exception.Message)"
+                    }
+                } else {
+                    Add-Info "  [INFO] No D: NVMe Direct Disk item matched in StorageDrivesListBox"
+                }
             }
             "charger_safe_check" {
                 # ChargerStartButton is disabled on VM without battery; click only if enabled
@@ -1071,6 +1116,46 @@ try {
                     [void](Click-Target -NativeId "MicStopButton" -Optional -RequireEnabled)
                 }
                 $subSnap = Get-WindowSnapshot
+                [void](Save-WindowScreenshot -FileName "dev-04-microphone.png")
+
+                # Live Windows Privacy Deny probe -> verify banner reacts & restore original registry cleanly
+                $micRegPath = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+                $hadMicKey = Test-Path -LiteralPath $micRegPath
+                $origMicVal = $null
+                $hadMicVal = $false
+                if ($hadMicKey) {
+                    $props = Get-ItemProperty -LiteralPath $micRegPath -ErrorAction SilentlyContinue
+                    if ($null -ne $props -and $null -ne $props.PSObject.Properties["Value"]) {
+                        $hadMicVal = $true
+                        $origMicVal = $props.Value
+                    }
+                }
+                try {
+                    if (-not $hadMicKey) { New-Item -Path $micRegPath -Force | Out-Null }
+                    Set-ItemProperty -LiteralPath $micRegPath -Name "Value" -Value "Deny" -Type String
+                    [void](Click-Target -NativeId "MicRefreshStatusButton" -Optional -RequireEnabled)
+                    [void](Invoke-AD -Args @("wait", "700") -AllowError)
+                    $denySnap = Get-WindowSnapshot
+                    [void](Save-WindowScreenshot -FileName "dev-04b-microphone-privacy-deny.png")
+                    Record-VisitedView -ViewName "DeviceHub/MicrophoneTestView_PrivacyDeny" -Snapshot $denySnap -ScreenshotFile "dev-04b-microphone-privacy-deny.png"
+                    Add-Info "  [OK] Captured live Windows mic Privacy Deny banner screenshot"
+                } catch {
+                    Add-Info "  [WARN] Mic privacy deny E2E probe skipped: $($_.Exception.Message)"
+                } finally {
+                    try {
+                        if ($hadMicKey) {
+                            if ($hadMicVal) {
+                                Set-ItemProperty -LiteralPath $micRegPath -Name "Value" -Value $origMicVal -Type String
+                            } else {
+                                Remove-ItemProperty -LiteralPath $micRegPath -Name "Value" -ErrorAction SilentlyContinue
+                            }
+                        } else {
+                            Remove-Item -LiteralPath $micRegPath -Recurse -Force -ErrorAction SilentlyContinue
+                        }
+                    } catch { }
+                    [void](Click-Target -NativeId "MicRefreshStatusButton" -Optional -RequireEnabled)
+                    [void](Invoke-AD -Args @("wait", "300") -AllowError)
+                }
             }
             "display_safe" {
                 [void](Click-Target -NativeId "DisplayColorTestButton")

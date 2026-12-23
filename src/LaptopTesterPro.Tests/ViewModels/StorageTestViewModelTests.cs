@@ -141,4 +141,26 @@ public class StorageTestViewModelTests
         entry.Should().NotBeNull();
         entry!.Status.Should().Be(TestStatus.Warning);
     }
+
+    [Fact]
+    public void SelectedDriveChanged_UpdatesDriveTypeFlagsAndResetsStaleSpeedMetrics()
+    {
+        using var sut = new StorageTestViewModel();
+        sut.SelectedDrive = new StorageDriveDisplay("C:", "Primary NVMe", "NVMe SSD", 256L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024, "NTFS");
+        sut.IsNVMe.Should().BeTrue();
+        sut.IsHDD.Should().BeFalse();
+
+        sut.ReadSpeed = 2400;
+        sut.WriteSpeed = 1800;
+        sut.RandomReadIOPS = 120000;
+        sut.RandomWriteIOPS = 90000;
+
+        sut.SelectedDrive = new StorageDriveDisplay("D:", "Backup HDD", "HDD", 1024L * 1024 * 1024 * 1024, 500L * 1024 * 1024 * 1024, "NTFS");
+        sut.IsNVMe.Should().BeFalse();
+        sut.IsHDD.Should().BeTrue();
+        sut.ReadSpeed.Should().Be(0);
+        sut.WriteSpeed.Should().Be(0);
+        sut.RandomReadIOPS.Should().Be(0);
+        sut.RandomWriteIOPS.Should().Be(0);
+    }
 }

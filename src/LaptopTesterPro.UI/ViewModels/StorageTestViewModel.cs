@@ -69,6 +69,40 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(WriteSpeedVerdictLevel))]
     private StorageDriveDisplay? _selectedDrive;
 
+    partial void OnSelectedDriveChanged(StorageDriveDisplay? oldValue, StorageDriveDisplay? newValue)
+    {
+        if (_disposed || newValue == null)
+            return;
+        if (string.Equals(oldValue?.Letter, newValue.Letter, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        IsNVMe = newValue.Type.Contains("NVMe", StringComparison.OrdinalIgnoreCase);
+        IsHDD = newValue.Type.Contains("HDD", StringComparison.OrdinalIgnoreCase);
+        ReadSpeed = 0;
+        WriteSpeed = 0;
+        RandomReadIOPS = 0;
+        RandomWriteIOPS = 0;
+        StorageAssessment = null;
+
+        if (!IsLoading && !IsTesting)
+        {
+            _ = ReloadSelectedDriveSmartAsync(newValue);
+        }
+    }
+
+    private async Task ReloadSelectedDriveSmartAsync(StorageDriveDisplay drive)
+    {
+        if (_disposed || _storageService == null) return;
+        try
+        {
+            await ReadRealSMARTDataAsync();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Storage] Reload SMART on drive switch failed for {Letter}", drive.Letter);
+        }
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ReadSpeedVerdictLevel))]
     private double _readSpeed;
