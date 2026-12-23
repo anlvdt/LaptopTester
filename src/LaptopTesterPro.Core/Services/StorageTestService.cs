@@ -692,7 +692,10 @@ public class StorageTestService : IStorageTestService
                         smart.HealthPercent,
                         smart.Temperature,
                         smart.PowerOnHours,
-                        string.IsNullOrWhiteSpace(smart.HealthStatus) ? "Good" : smart.HealthStatus);
+                        string.IsNullOrWhiteSpace(smart.HealthStatus) ? "Good" : smart.HealthStatus,
+                        smart.VerificationConfidence,
+                        smart.VerificationSummary,
+                        smart.ConflictWarning);
                 }
 
                 return new StorageHealthInfo(key, 0, 0, 0, "Cannot read");

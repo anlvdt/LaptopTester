@@ -62,4 +62,51 @@ public class MicrophoneTestServiceTests
         var act = () => sut.Dispose();
         act.Should().NotThrow();
     }
+
+    [Theory]
+    [InlineData(false, true, false, false, 0.8f, false, MicrophoneMuteState.DeviceDisabled)]
+    [InlineData(false, false, false, false, 0.8f, false, MicrophoneMuteState.Unavailable)]
+    [InlineData(true, false, true, true, 0.0f, true, MicrophoneMuteState.PrivacyBlocked)]
+    [InlineData(true, false, false, true, 0.8f, false, MicrophoneMuteState.EndpointMuted)]
+    [InlineData(true, false, false, false, 0.005f, false, MicrophoneMuteState.VolumeZero)]
+    [InlineData(true, false, false, false, 0.8f, true, MicrophoneMuteState.SuspectedHardwareMute)]
+    [InlineData(true, false, false, false, 0.8f, false, MicrophoneMuteState.Unmuted)]
+    public void ClassifyMicrophoneState_EnforcesAccuratePrecedence(
+        bool deviceFound, bool deviceDisabled, bool privacyBlocked, bool endpointMuted,
+        float volumeScalar, bool digitalSilence, MicrophoneMuteState expected)
+    {
+        MicrophoneTestService.ClassifyMicrophoneState(
+            deviceFound, deviceDisabled, privacyBlocked, endpointMuted, volumeScalar, digitalSilence)
+            .Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("Allow", "Allow", "Allow", "Allow", null, false)]
+    [InlineData("Deny", "Allow", "Allow", "Allow", null, true)]
+    [InlineData("Allow", "deny", "Allow", "Allow", null, true)]
+    [InlineData(null, null, "Deny", null, null, true)]
+    [InlineData(null, null, null, "Deny", 0, true)]
+    [InlineData("Allow", "Allow", "Allow", "Allow", 2, true)]
+    [InlineData("Allow", "Allow", "Allow", "Allow", 1, false)]
+    public void IsPrivacyValueDenied_DetectsRegistryAndPolicyDenials(
+        string? hkcuRoot, string? hkcuNonPackaged, string? hklmRoot, string? hklmNonPackaged,
+        int? policy, bool expected)
+    {
+        MicrophoneTestService.IsPrivacyValueDenied(
+            hkcuRoot, hkcuNonPackaged, hklmRoot, hklmNonPackaged, policy)
+            .Should().Be(expected);
+    }
+
+    [Fact]
+    public void IsAllZeroDigitalSilence_DetectsTrueSilenceAndRejectsShortOrNoisyBuffers()
+    {
+        var zeros = new byte[10000];
+        MicrophoneTestService.IsAllZeroDigitalSilence(zeros, zeros.Length, minSamples: 4410).Should().BeTrue();
+        MicrophoneTestService.IsAllZeroDigitalSilence(zeros, 4000, minSamples: 4410).Should().BeFalse();
+
+        var withNoise = new byte[10000];
+        withNoise[500] = 1;
+        MicrophoneTestService.IsAllZeroDigitalSilence(withNoise, withNoise.Length, minSamples: 4410).Should().BeFalse();
+        MicrophoneTestService.IsAllZeroDigitalSilence(null, 10000, minSamples: 4410).Should().BeFalse();
+    }
 }

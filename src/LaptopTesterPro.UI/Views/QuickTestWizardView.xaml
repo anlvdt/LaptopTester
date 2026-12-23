@@ -262,7 +262,21 @@
             <Border x:Name="MicrophoneTestPanel" Background="{DynamicResource CardBackground}" CornerRadius="{StaticResource AppCornerRadius}" Padding="{DynamicResource CardPadding}" Margin="{DynamicResource SectionGap}" Visibility="{Binding WaitingForMicrophoneConfirm, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource QuickTest.MicrophoneTest}" Style="{DynamicResource PageTitle}" Margin="0,0,0,12"/>
-                    <TextBlock Text="{DynamicResource QuickTest.MicrophoneTestDesc}" Style="{DynamicResource PageSubtitle}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                    <TextBlock Text="{DynamicResource QuickTest.MicrophoneTestDesc}" Style="{DynamicResource PageSubtitle}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                    <!-- Live mute/privacy/hardware-mute warning banner -->
+                    <Border Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                            CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
+                            Visibility="{Binding HasMicrophoneMuteWarning, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.AutomationId="QuickTestMicMuteWarningBanner">
+                        <TextBlock Text="{Binding MicrophoneMuteWarning}" FontSize="{DynamicResource BodyFontSize}"
+                                   Foreground="{DynamicResource Warning}" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <!-- Subtle always-visible hardware mute caveat -->
+                    <TextBlock Text="{DynamicResource QuickTest.Microphone.HardwareMuteHint}"
+                               FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"
+                               TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                     <!-- Audio Waveform Visualizer -->
                     <controls:AudioWaveformControl Level="{Binding MicrophoneLevel}" Margin="0,0,0,16"/>

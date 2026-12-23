@@ -1057,6 +1057,14 @@ try {
                 $subSnap = Get-WindowSnapshot
             }
             "mic_safe" {
+                $caveatNodes = Find-NodesInSnapshot -Snapshot $subSnap -NativeId "MicHardwareMuteCaveat"
+                if ($caveatNodes.Count -eq 0) {
+                    Add-Info "  [WARN] MicHardwareMuteCaveat not visible in initial MicrophoneTestView snapshot"
+                } else {
+                    Add-Info "  [OK] MicHardwareMuteCaveat present on MicrophoneTestView"
+                }
+                [void](Click-Target -NativeId "MicRefreshStatusButton" -Optional -RequireEnabled)
+                [void](Invoke-AD -Args @("wait", "400") -AllowError)
                 if (Click-Target -NativeId "MicStartButton" -Optional -RequireEnabled) {
                     [void](Invoke-AD -Args @("wait", "500") -AllowError)
                     Check-And-Handle-Dialogs # Ignore benign "no microphone" info dialog if VM has no audio input

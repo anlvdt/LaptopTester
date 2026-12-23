@@ -482,4 +482,41 @@ public class ShopCheckoutServiceTests
         session.VerdictBand.Should().Be("Critical");
         session.OverallScore.Should().BeLessThanOrEqualTo(VerdictBands.CriticalScoreCeiling);
     }
+
+    [Fact]
+    public async Task RunAsync_StorageConflict_ExcludedFromScoreAndDoesNotTriggerCriticalVerdict()
+    {
+        var hw = new Mock<IHardwareService>();
+        hw.Setup(h => h.GetFullReportAsync()).ReturnsAsync(MakeHardware());
+
+        var af = new Mock<IAntiFakeService>();
+        af.Setup(a => a.ScanForSpoofingAsync(It.IsAny<HardwareReport>()))
+            .ReturnsAsync(new AntiFakeReport(false, SpoofingRisk.None, new(), new(), new(), DateTime.UtcNow));
+
+        var drv = new Mock<IDriverHealthService>();
+        drv.Setup(d => d.AnalyzeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DriverHealthReport(10, 0, 100, "Good", Array.Empty<DriverDeviceIssue>(), DateTime.UtcNow, null));
+
+        var st = new Mock<IStartupAuditService>();
+        st.Setup(s => s.AnalyzeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StartupAuditReport(2, 0, 2, 0, 100, "Good", Array.Empty<StartupAuditItem>(), DateTime.UtcNow, null));
+
+        var sto = new Mock<IStorageTestService>();
+        sto.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StorageDriveInfo> { new("C:", "Conflicted SSD", "NVMe SSD", 512_000_000_000, 200_000_000_000, "NTFS") });
+        sto.Setup(s => s.GetHealthInfoAsync("C:", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StorageHealthInfo(
+                "C:", 25, 42, 300, "Needs Verification",
+                SmartVerificationConfidence.Conflict,
+                "Conflict: WMI 25% vs LHM 97%",
+                "WMI 25% vs LHM 97%"));
+
+        var sut = new ShopCheckoutService(hw.Object, af.Object, drv.Object, st.Object, sto.Object);
+        var session = await sut.RunAsync(new ShopCheckoutRequest());
+
+        ShopCheckoutService.ScoreStorage(session.Storage).Should().BeNull();
+        session.VerdictBand.Should().Be("Healthy");
+        session.OverallScore.Should().BeGreaterThanOrEqualTo(95);
+        session.RiskBullets.Should().Contain(b => b.Contains("needs verification", StringComparison.OrdinalIgnoreCase));
+    }
 }

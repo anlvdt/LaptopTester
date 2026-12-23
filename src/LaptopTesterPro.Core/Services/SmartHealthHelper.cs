@@ -7,78 +7,39 @@ namespace LaptopTesterPro.Core.Services;
 public static class SmartHealthHelper
 {
     /// <summary>
-    /// Get SMART for all physical drives — single scoring path via SmartDataService.
-    /// Krugertech attributes are merged when present (temperature / reallocated / wear).
+    /// Get SMART for all physical drives — single cross-verified scoring path via SmartDataService
+    /// (NVMe IOCTL + LibreHardwareMonitor + ATA WMI + Krugertech + Windows Storage WMI).
     /// </summary>
     public static List<SmartDriveReport> GetAllDrivesSmart()
     {
         var results = new List<SmartDriveReport>();
         var primary = SmartDataService.GetAllDrivesSmartData();
 
-        // Optional direct-access enrichment keyed by disk index
-        Dictionary<int, SmartDriveReport>? kruger = null;
-        try
-        {
-            kruger = TryReadKrugertech()
-                .GroupBy(r => r.DriveIndex)
-                .ToDictionary(g => g.Key, g => g.First());
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[SmartHealthHelper] Krugertech enrich skipped: {ex.Message}");
-        }
-
         foreach (var data in primary)
         {
-            var health = data.HealthPercent;
-            var temp = data.Temperature;
-            var hours = data.PowerOnHours;
-            var realloc = data.ReallocatedSectors;
-            int? wear = null;
-            var status = data.HealthStatus;
-            var source = "SmartDataService";
-            var attrs = new List<SmartAttributeInfo>();
-
-            if (kruger != null && kruger.TryGetValue(data.DiskIndex, out var k))
-            {
-                // Prefer Krugertech temp/realloc if primary missing
-                if (temp <= 0 && k.Temperature > 0) temp = k.Temperature;
-                if (hours <= 0 && k.PowerOnHours > 0) hours = k.PowerOnHours;
-                if (realloc <= 0 && k.ReallocatedSectors > 0) realloc = k.ReallocatedSectors;
-                if (k.WearLevelPercent is int w) wear = w;
-                // Stricter of the two health scores (preserve Krugertech score when primary is unavailable)
-                var primaryUnavailable = string.Equals(status, "Unavailable", StringComparison.OrdinalIgnoreCase);
-                health = primaryUnavailable && k.HealthPercent > 0
-                    ? k.HealthPercent
-                    : Math.Min(health, k.HealthPercent);
-                if (!string.IsNullOrEmpty(k.Status) &&
-                    string.Equals(k.Status, "BAD", StringComparison.OrdinalIgnoreCase))
-                    status = "Critical";
-                else if (primaryUnavailable && !string.IsNullOrEmpty(k.Status))
-                    status = k.Status;
-                attrs = k.Attributes;
-                source = "SmartDataService+Krugertech";
-            }
+            int? wear = data.PercentageUsed > 0 ? Math.Clamp(100 - data.PercentageUsed, 0, 100) : null;
+            var attrs = data.SmartAttributes.Values
+                .Select(a => new SmartAttributeInfo(a.Id, a.Name, a.Current, a.Worst, a.Threshold, a.RawValue))
+                .ToList();
+            var source = !string.IsNullOrWhiteSpace(data.VerificationSummary)
+                ? data.VerificationSummary
+                : "SmartDataService";
 
             results.Add(new SmartDriveReport(
                 DriveIndex: data.DiskIndex,
                 Model: data.Model,
                 SerialNumber: data.SerialNumber,
                 FirmwareVersion: data.FirmwareRevision,
-                Status: status,
-                HealthPercent: health,
-                Temperature: temp,
-                PowerOnHours: hours,
-                ReallocatedSectors: realloc,
+                Status: data.HealthStatus,
+                HealthPercent: data.HealthPercent,
+                Temperature: data.Temperature,
+                PowerOnHours: data.PowerOnHours,
+                ReallocatedSectors: data.ReallocatedSectors,
                 WearLevelPercent: wear,
                 Attributes: attrs,
                 Source: source
             ));
         }
-
-        // If SmartDataService returned nothing, fall back to Krugertech-only
-        if (results.Count == 0 && kruger is { Count: > 0 })
-            results.AddRange(kruger.Values);
 
         return results;
     }
@@ -90,12 +51,15 @@ public static class SmartHealthHelper
         {
             foreach (var d in GetAllDrivesSmart())
             {
-                if (string.Equals(d.Status, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
+                if (VerdictBands.IsStorageConflictStatus(d.Status) ||
+                    string.Equals(d.Status, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(d.Status, "Unknown", StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (d.HealthPercent < 50) return true;
                 if (string.Equals(d.Status, "BAD", StringComparison.OrdinalIgnoreCase)) return true;
                 if (string.Equals(d.Status, "Critical", StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.Equals(d.Status, "Unhealthy", StringComparison.OrdinalIgnoreCase)) return true;
+                if (d.Status.Contains("Critical", StringComparison.OrdinalIgnoreCase)) return true;
             }
             return false;
         }

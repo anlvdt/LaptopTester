@@ -350,6 +350,9 @@ public class ShopCheckoutService : IShopCheckoutService
     internal static int? ScoreStorage(StorageHealthInfo? storage)
     {
         if (storage == null) return null;
+        if (storage.Confidence == SmartVerificationConfidence.Conflict ||
+            VerdictBands.IsStorageConflictStatus(storage.Status))
+            return null;
         if (VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent))
             return null;
         return Math.Clamp(storage.HealthPercent, 0, 100);
@@ -384,6 +387,8 @@ public class ShopCheckoutService : IShopCheckoutService
 
         // Replaceable battery wear/fault is a fixable Yellow warning rather than an automatic Red deal-breaker.
         if (storage != null &&
+            storage.Confidence != SmartVerificationConfidence.Conflict &&
+            !VerdictBands.IsStorageConflictStatus(storage.Status) &&
             !VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent) &&
             (storage.HealthPercent < 40 || VerdictBands.IsStorageCriticalStatus(storage.Status)))
             return true;
@@ -484,7 +489,16 @@ public class ShopCheckoutService : IShopCheckoutService
 
         if (storage != null)
         {
-            if (VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent))
+            if (storage.Confidence == SmartVerificationConfidence.Conflict ||
+                VerdictBands.IsStorageConflictStatus(storage.Status))
+            {
+                var detail = !string.IsNullOrWhiteSpace(storage.ConflictWarning)
+                    ? storage.ConflictWarning
+                    : "conflicting SMART sources — verify with CrystalDiskInfo or vendor tool";
+                bullets.Add($"Storage: needs verification ({detail})");
+                if (bullets.Count >= maxBullets) return bullets;
+            }
+            else if (VerdictBands.IsStorageUnavailableStatus(storage.Status, storage.HealthPercent))
             {
                 bullets.Add("Storage: SMART health unavailable (drive could not be read)");
                 if (bullets.Count >= maxBullets) return bullets;

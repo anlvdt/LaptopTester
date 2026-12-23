@@ -119,8 +119,42 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Header with mic icon and name -->
-                    <StackPanel Grid.Row="0" HorizontalAlignment="Stretch" Margin="8,4,8,10">
+                    <!-- Hardware / OS Mute Warning Banner + Header -->
+                    <StackPanel Grid.Row="0" HorizontalAlignment="Stretch">
+                        <Border Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                CornerRadius="8" Padding="12,10" Margin="8,4,8,8"
+                                Visibility="{Binding IsMicBlockedOrMuted, Converter={StaticResource BoolToVisibilityConverter}}"
+                                AutomationProperties.AutomationId="MicMuteWarningBanner">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <controls:SvgIcon Kind="Warning" Size="18"
+                                                  Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding MuteWarningTitle}" FontSize="{DynamicResource BodyFontSize}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Warning}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding MuteWarningMessage}" Style="{DynamicResource SmallText}"
+                                               Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Button Content="{DynamicResource Microphone.Unmute}" Command="{Binding TryUnmuteCommand}"
+                                            Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0"
+                                            Visibility="{Binding CanTryUnmute, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            AutomationProperties.Name="{DynamicResource Microphone.Unmute}"
+                                            AutomationProperties.AutomationId="MicUnmuteButton"/>
+                                    <Button Content="{DynamicResource Microphone.RefreshStatus}" Command="{Binding RefreshStatusCommand}"
+                                            Style="{DynamicResource SecondaryButton}"
+                                            AutomationProperties.Name="{DynamicResource Microphone.RefreshStatus}"
+                                            AutomationProperties.AutomationId="MicRefreshStatusButton"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Header with mic icon and name -->
+                        <StackPanel HorizontalAlignment="Stretch" Margin="8,4,8,10">
                         <Border Background="{DynamicResource InfoSubtle}" CornerRadius="28" Width="52" Height="52" Margin="0,0,0,8" HorizontalAlignment="Center">
                             <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource IconFontSizeLarge}" Foreground="{DynamicResource AccentLight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -130,6 +164,7 @@
                         <TextBlock controls:SvgText.SourceText="{Binding StatusMessage, FallbackValue={StaticResource Microphone.ClickRecord}}"
                                    Style="{DynamicResource SmallText}" HorizontalAlignment="Center"
                                    Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="None"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- Audio Waveform Visualizer -->
@@ -233,6 +268,22 @@
                         <TextBlock Text="{DynamicResource Microphone.Instruction2}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                         <TextBlock Text="{DynamicResource Microphone.Instruction3}" Style="{DynamicResource SmallText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                         <TextBlock Text="{DynamicResource Microphone.Instruction4}" Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
+
+                        <!-- Always-visible hardware mute caveat -->
+                        <Border Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
+                                AutomationProperties.AutomationId="MicHardwareMuteCaveat">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <controls:SvgIcon Kind="Info" Size="14"
+                                                  Foreground="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                                <TextBlock Grid.Column="1" Text="{DynamicResource Microphone.HardwareMuteNote}"
+                                           Style="{DynamicResource SmallText}" TextWrapping="Wrap"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -3266,6 +3266,12 @@
     <system:String x:Key="Attribution.OpenGitHub">Mở kho mã nguồn GitHub</system:String>
     <system:String x:Key="Attribution.OpenFacebook">Mở trang Facebook tác giả</system:String>
     <system:String x:Key="Dashboard.OpenWorkflowsCard">Mở danh sách quy trình</system:String>
+    <system:String x:Key="Microphone.Unmute">Bật tiếng</system:String>
+    <system:String x:Key="Microphone.RefreshStatus">Kiểm tra lại</system:String>
+    <system:String x:Key="Microphone.HardwareMuteNote">Lưu ý: Nhiều laptop dùng phím cứng/EC tắt micro (có đèn LED trên phím). Windows không phải lúc nào cũng đọc được trạng thái này — hãy đảm bảo đèn mute đã TẮT trước khi kết luận micro hỏng.</system:String>
+    <system:String x:Key="QuickTest.Microphone.HardwareMuteHint">Lưu ý: Phím cứng/EC tắt micro có đèn LED có thể không được Windows phát hiện trực tiếp — hãy đảm bảo đèn mute micro đang TẮT trước khi nói thử.</system:String>
+    <system:String x:Key="Storage.CrossVerifyTitle">KIỂM CHỨNG ĐA NGUỒN (CROSS-CHECK)</system:String>
+    <system:String x:Key="Storage.ConflictWarningTitle">Phát hiện dữ liệu mâu thuẫn giữa các nguồn</system:String>
 
     <!-- v6.0 Shared Navigation, Guided Check, Tools & Novice Verdict Keys -->
     <system:String x:Key="Nav.Checkup">Kiểm tra máy</system:String>

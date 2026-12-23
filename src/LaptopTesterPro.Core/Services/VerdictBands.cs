@@ -191,6 +191,8 @@ public static class VerdictBands
 
     public static string EvaluateStorageHealthStatus(int healthPercent, string? status = null)
     {
+        if (IsStorageConflictStatus(status))
+            return "Warning";
         if (IsStorageUnavailableStatus(status, healthPercent))
             return "Warning";
         if (IsStorageCriticalStatus(status) || healthPercent < 50)
@@ -200,8 +202,15 @@ public static class VerdictBands
         return "Warning";
     }
 
+    public static bool IsStorageConflictStatus(string? status) =>
+        !string.IsNullOrWhiteSpace(status) &&
+        (status.Equals("Needs Verification", StringComparison.OrdinalIgnoreCase) ||
+         status.Contains("Conflict", StringComparison.OrdinalIgnoreCase));
+
     public static bool IsStorageUnavailableStatus(string? status, int healthPercent)
     {
+        if (IsStorageConflictStatus(status))
+            return false;
         if (string.Equals(status, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(status, "Cannot read", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(status, "Unknown", StringComparison.OrdinalIgnoreCase))

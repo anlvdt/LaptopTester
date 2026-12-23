@@ -615,6 +615,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
     private static bool IsStorageSmartUnavailable(StorageHealthInfo storage)
     {
+        if (storage.Confidence == SmartVerificationConfidence.Conflict ||
+            VerdictBands.IsStorageConflictStatus(storage.Status))
+            return false;
         var status = storage.Status ?? string.Empty;
         return storage.HealthPercent <= 0 &&
                (status.Contains("Unavailable", StringComparison.OrdinalIgnoreCase) ||
@@ -623,6 +626,9 @@ public partial class ShopCheckoutViewModel : ObservableObject, IDisposable
 
     private static TestStatus GetStorageHealthStatus(StorageHealthInfo storage)
     {
+        if (storage.Confidence == SmartVerificationConfidence.Conflict ||
+            VerdictBands.IsStorageConflictStatus(storage.Status))
+            return TestStatus.Warning;
         if (IsStorageSmartUnavailable(storage)) return TestStatus.Warning;
         return storage.HealthPercent >= 80 ? TestStatus.Passed
             : storage.HealthPercent >= 50 ? TestStatus.Warning

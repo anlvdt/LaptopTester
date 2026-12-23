@@ -181,4 +181,187 @@ public class SmartDataServiceTests
         SmartDataService.TryExtractDriveLetter((short)0).Should().BeNull();
         SmartDataService.TryExtractDriveLetter(null).Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 0)]
+    [InlineData(17, 0)]
+    [InlineData(18, 0)]
+    [InlineData(3, 75)]
+    [InlineData(4, 75)]
+    [InlineData(5, 30)]
+    [InlineData(6, 30)]
+    [InlineData(7, 30)]
+    [InlineData(16, 30)]
+    public void MapOperationalStatusToHealthHint_DoesNotCapUnknownOrPowerModeAt50(int opCode, int expectedHint)
+    {
+        SmartDataService.MapOperationalStatusToHealthHint(opCode).Should().Be(expectedHint);
+    }
+
+    [Fact]
+    public void TryParseNvmeHealthLogPage_RejectsAllZeroBuffer()
+    {
+        var allZeros = new byte[512];
+        var data = new SmartData { IsNVMe = true };
+
+        var ok = SmartDataService.TryParseNvmeHealthLogPage(allZeros, data);
+
+        ok.Should().BeFalse();
+        data.HasSmartData.Should().BeFalse();
+        data.HasAvailableSpare.Should().BeFalse();
+        data.AvailableSpare.Should().Be(100);
+    }
+
+    [Fact]
+    public void TryParseNvmeHealthLogPage_SeparatesThermalWarningBitFromFatalBits()
+    {
+        var thermalOnly = new byte[512];
+        thermalOnly[0] = 0x02; // Temperature warning bit only
+        thermalOnly[1] = 0x55; thermalOnly[2] = 0x01; // 341K = 68C
+        thermalOnly[3] = 95;
+        thermalOnly[4] = 10;
+
+        var dataThermal = new SmartData { IsNVMe = true };
+        SmartDataService.TryParseNvmeHealthLogPage(thermalOnly, dataThermal).Should().BeTrue();
+        dataThermal.HasCriticalAttribute.Should().BeFalse();
+
+        var fatalSpare = new byte[512];
+        fatalSpare[0] = 0x01; // Spare below threshold (fatal)
+        fatalSpare[1] = 0x3A; fatalSpare[2] = 0x01;
+        fatalSpare[3] = 5;
+        fatalSpare[4] = 10;
+
+        var dataFatal = new SmartData { IsNVMe = true };
+        SmartDataService.TryParseNvmeHealthLogPage(fatalSpare, dataFatal).Should().BeTrue();
+        dataFatal.HasCriticalAttribute.Should().BeTrue();
+    }
+
+    [Fact]
+    public void FindSmartWmiInstance_NeverAttachesUnmatchedLoneInstanceWhenPnpSpecified()
+    {
+        var list = new List<Dictionary<string, object?>>
+        {
+            new() { ["InstanceName"] = @"SCSI\DISK&VEN_WD&PROD_BLUE\4&BBBB&0&000000_0" }
+        };
+
+        var matched = SmartDataService.FindSmartWmiInstance(
+            list, @"SCSI\DISK&VEN_SAMSUNG&PROD_NVME\4&AAAA&0&000000");
+
+        matched.Should().BeNull();
+    }
+
+    [Fact]
+    public void CalculateHealthScore_HandlesHddId231_NonSamsungId177_AndSsdId184Safely()
+    {
+        // HDD where ID 231 is Temperature (38C), NOT SSD life left
+        var hdd = new SmartData { Model = "ST1000LM035", IsHdd = true, HasSmartData = true, Temperature = 38 };
+        hdd.SmartAttributes[231] = new SmartAttribute { Id = 231, Current = 38, Worst = 38, RawValue = 38 };
+        SmartDataService.CalculateHealthScore(hdd);
+        hdd.HealthPercent.Should().Be(100);
+
+        // Non-Samsung SATA SSD where ID 177 is Wear Range Delta (counting up from 1)
+        var nonSamsungSsd = new SmartData { Model = "Crucial MX500 SSD", IsNVMe = false, HasSmartData = true };
+        nonSamsungSsd.SmartAttributes[177] = new SmartAttribute { Id = 177, Current = 1, Worst = 1, RawValue = 1 };
+        SmartDataService.CalculateHealthScore(nonSamsungSsd);
+        nonSamsungSsd.HealthPercent.Should().Be(100);
+
+        // SATA SSD where ID 184 is factory Initial Bad Block Count (Threshold=0, Current=100, Raw=15)
+        var ssdFactoryBlocks = new SmartData { Model = "WD Blue SATA SSD", IsNVMe = false, HasSmartData = true };
+        ssdFactoryBlocks.SmartAttributes[184] = new SmartAttribute { Id = 184, Current = 100, Worst = 100, Threshold = 0, RawValue = 15 };
+        SmartDataService.CalculateHealthScore(ssdFactoryBlocks);
+        ssdFactoryBlocks.HealthPercent.Should().Be(100);
+
+        // HDD ID 184 raw > 0 remains Critical (<= 20)
+        var hddE2e = new SmartData { Model = "ST1000LM035", IsHdd = true, HasSmartData = true };
+        hddE2e.SmartAttributes[184] = new SmartAttribute { Id = 184, Current = 99, Worst = 99, Threshold = 0, RawValue = 1 };
+        SmartDataService.CalculateHealthScore(hddE2e);
+        hddE2e.HealthPercent.Should().BeLessThanOrEqualTo(20);
+    }
+
+    [Fact]
+    public void ApplyReliabilityCounterObject_RejectsWear255AndAllZeroCounters()
+    {
+        var data = new SmartData { Model = "NVMe Drive", IsNVMe = true };
+        var allZero = new Dictionary<string, object?>
+        {
+            ["Temperature"] = 0,
+            ["Wear"] = 0,
+            ["PowerOnHours"] = 0,
+            ["StartStopCycleCount"] = 0
+        };
+        SmartDataService.ApplyReliabilityCounterObject(allZero, data).Should().BeFalse();
+        data.HasSmartData.Should().BeFalse();
+
+        var sentinelWear = new Dictionary<string, object?> { ["Wear"] = 255 };
+        SmartDataService.ApplyReliabilityCounterObject(sentinelWear, data).Should().BeFalse();
+        data.PercentageUsed.Should().Be(0);
+    }
+
+    [Fact]
+    public void CrossVerifyAndReconcile_TwoAgreeingSourcesRejectBogusWmiWear100()
+    {
+        var data = new SmartData { Model = "Samsung 980 PRO", IsNVMe = true, WmiHealthStatus = "Healthy" };
+        var readings = new List<SmartSourceReading>
+        {
+            new("NVMe IOCTL", 100, true, 98, "Good", PercentageUsed: 2, AvailableSpare: 100, AvailableSpareThreshold: 10, TemperatureC: 40, PowerOnHours: 120),
+            new("LibreHardwareMonitor", 85, true, 98, "Good", PercentageUsed: 2, AvailableSpare: 100, TemperatureC: 40, PowerOnHours: 120),
+            new("Windows Storage WMI", 60, true, 0, "Critical", PercentageUsed: 100, AnomalyNote: "WMI Wear=100% conflicts with PhysicalDisk=Healthy")
+        };
+
+        SmartDataService.CrossVerifyAndReconcile(data, readings);
+
+        data.HealthPercent.Should().Be(98);
+        data.HealthStatus.Should().Be("Good");
+        data.VerificationConfidence.Should().Be(SmartVerificationConfidence.High);
+        data.AgreeingSourceCount.Should().Be(2);
+        data.ConflictWarning.Should().BeNull();
+    }
+
+    [Fact]
+    public void CrossVerifyAndReconcile_UnresolvedSplitConflict_ReturnsNeedsVerificationNotCritical()
+    {
+        var data = new SmartData { Model = "Generic SSD", IsNVMe = false };
+        var readings = new List<SmartSourceReading>
+        {
+            new("LibreHardwareMonitor", 85, true, 97, "Good", PercentageUsed: 3),
+            new("ATA WMI SMART", 80, true, 12, "Critical", PercentageUsed: 88)
+        };
+
+        SmartDataService.CrossVerifyAndReconcile(data, readings);
+
+        data.VerificationConfidence.Should().Be(SmartVerificationConfidence.Conflict);
+        data.HealthStatus.Should().Be("Needs Verification");
+        data.FailureRiskLevel.Should().Be("Unknown");
+        data.ConflictWarning.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void CrossVerifyAndReconcile_CorroboratedCritical_ReturnsCritical()
+    {
+        var data = new SmartData { Model = "Failing NVMe", IsNVMe = true, WmiHealthStatus = "Unhealthy" };
+        var readings = new List<SmartSourceReading>
+        {
+            new("NVMe IOCTL", 100, true, 10, "Critical", AvailableSpare: 5, AvailableSpareThreshold: 10, HasCriticalFlag: true),
+            new("LibreHardwareMonitor", 85, true, 15, "Critical", AvailableSpare: 5, HasCriticalFlag: true)
+        };
+
+        SmartDataService.CrossVerifyAndReconcile(data, readings);
+
+        data.HealthPercent.Should().BeLessThanOrEqualTo(15);
+        data.HealthStatus.Should().Be("Unhealthy");
+        data.VerificationConfidence.Should().Be(SmartVerificationConfidence.High);
+    }
+
+    [Fact]
+    public void CrossVerifyAndReconcile_ZeroUsableSources_ReturnsUnavailable()
+    {
+        var data = new SmartData { Model = "Unknown Disk" };
+
+        SmartDataService.CrossVerifyAndReconcile(data, Array.Empty<SmartSourceReading>());
+
+        data.HealthPercent.Should().Be(0);
+        data.HealthStatus.Should().Be("Unavailable");
+        data.VerificationConfidence.Should().Be(SmartVerificationConfidence.Unavailable);
+    }
 }

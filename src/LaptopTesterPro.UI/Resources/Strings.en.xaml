@@ -3250,6 +3250,12 @@
     <system:String x:Key="Attribution.OpenGitHub">Open project GitHub repository</system:String>
     <system:String x:Key="Attribution.OpenFacebook">Open author Facebook page</system:String>
     <system:String x:Key="Dashboard.OpenWorkflowsCard">Open test workflows</system:String>
+    <system:String x:Key="Microphone.Unmute">Unmute</system:String>
+    <system:String x:Key="Microphone.RefreshStatus">Refresh</system:String>
+    <system:String x:Key="Microphone.HardwareMuteNote">Note: Many laptops have a hardware/EC mic mute key (with LED). Windows cannot always read this switch directly — make sure the mic mute LED is OFF before concluding the microphone is faulty.</system:String>
+    <system:String x:Key="QuickTest.Microphone.HardwareMuteHint">Note: Physical/EC mic mute keys with LEDs may not be readable by Windows — make sure the mic mute LED is OFF before speaking.</system:String>
+    <system:String x:Key="Storage.CrossVerifyTitle">MULTI-SOURCE CROSS-VERIFICATION</system:String>
+    <system:String x:Key="Storage.ConflictWarningTitle">Conflicting readings across sources</system:String>
 
     <!-- v6.0 Shared Navigation, Guided Check, Tools & Novice Verdict Keys -->
     <system:String x:Key="Nav.Checkup">Checkup</system:String>

@@ -66,6 +66,21 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _signalToNoiseRatio;
 
+    [ObservableProperty]
+    private MicrophoneMuteState _muteState = MicrophoneMuteState.Unmuted;
+
+    [ObservableProperty]
+    private bool _isMicBlockedOrMuted;
+
+    [ObservableProperty]
+    private bool _canTryUnmute;
+
+    [ObservableProperty]
+    private string _muteWarningTitle = "";
+
+    [ObservableProperty]
+    private string _muteWarningMessage = "";
+
     public MicrophoneTestViewModel() : this(null, null) { }
 
     public MicrophoneTestViewModel(IMicrophoneTestService? microphoneService, ILocalizationService? localization = null)
@@ -79,6 +94,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         if (_microphoneService != null)
         {
             _microphoneService.InputLevelChanged += OnInputLevelChanged;
+            _microphoneService.StatusChanged += OnStatusChanged;
         }
 
         _ = LoadMicrophoneInfoAsync();
@@ -113,6 +129,90 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         else if (dispatcher == null || dispatcher.CheckAccess())
         {
             Apply();
+        }
+    }
+
+    private void OnStatusChanged(object? sender, MicrophoneStatusSnapshot snapshot)
+    {
+        if (_disposed || snapshot == null) return;
+
+        void Apply()
+        {
+            if (_disposed) return;
+            ApplyMuteStatus(snapshot);
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+        else if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+    }
+
+    private void ApplyMuteStatus(MicrophoneStatusSnapshot? status)
+    {
+        if (status == null)
+        {
+            MuteState = MicrophoneMuteState.Unmuted;
+            IsMicBlockedOrMuted = false;
+            CanTryUnmute = false;
+            MuteWarningTitle = "";
+            MuteWarningMessage = "";
+            return;
+        }
+
+        MuteState = status.MuteState;
+        switch (status.MuteState)
+        {
+            case MicrophoneMuteState.EndpointMuted:
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = true;
+                MuteWarningTitle = L("microphone.mute.endpointTitle");
+                MuteWarningMessage = L("microphone.mute.endpointMessage");
+                break;
+            case MicrophoneMuteState.VolumeZero:
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = true;
+                MuteWarningTitle = L("microphone.mute.volumeZeroTitle");
+                MuteWarningMessage = L("microphone.mute.volumeZeroMessage");
+                break;
+            case MicrophoneMuteState.PrivacyBlocked:
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = false;
+                MuteWarningTitle = L("microphone.mute.privacyTitle");
+                MuteWarningMessage = L("microphone.mute.privacyMessage");
+                break;
+            case MicrophoneMuteState.DeviceDisabled:
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = false;
+                MuteWarningTitle = L("microphone.mute.disabledTitle");
+                MuteWarningMessage = L("microphone.mute.disabledMessage");
+                break;
+            case MicrophoneMuteState.Unavailable:
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = false;
+                MuteWarningTitle = L("microphone.mute.unavailableTitle");
+                MuteWarningMessage = L("microphone.mute.unavailableMessage");
+                break;
+            case MicrophoneMuteState.SuspectedHardwareMute:
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = false;
+                MuteWarningTitle = L("microphone.mute.suspectedHwTitle");
+                MuteWarningMessage = L("microphone.mute.suspectedHwMessage");
+                break;
+            default:
+                IsMicBlockedOrMuted = false;
+                CanTryUnmute = false;
+                MuteWarningTitle = "";
+                MuteWarningMessage = "";
+                break;
         }
     }
 
@@ -151,16 +251,79 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
                 }
                 SampleRate = "---";
                 Channels = "---";
+                var unavailStatus = info.Status ?? await _microphoneService.GetMicrophoneStatusAsync();
+                if (!_disposed && unavailStatus != null)
+                    ApplyMuteStatus(unavailStatus);
                 return;
             }
             MicrophoneName = info.DeviceName;
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels} channels";
             MicrophoneInterface = DetectMicrophoneInterface(info.DeviceName);
+
+            var status = info.Status ?? await _microphoneService.GetMicrophoneStatusAsync();
+            if (!_disposed && status != null)
+                ApplyMuteStatus(status);
         }
         catch (Exception ex)
         {
             MicrophoneName = $"Error: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshStatusAsync()
+    {
+        if (_disposed || _microphoneService == null) return;
+        try
+        {
+            var info = await _microphoneService.GetMicrophoneInfoAsync();
+            if (_disposed) return;
+            MicrophoneName = info.DeviceName;
+            SampleRate = FormatSampleRate(info.SampleRate);
+            Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels} channels";
+            MicrophoneInterface = DetectMicrophoneInterface(info.DeviceName);
+
+            var status = await _microphoneService.GetMicrophoneStatusAsync() ?? info.Status;
+            if (!_disposed)
+                ApplyMuteStatus(status);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Microphone] Refresh status failed");
+        }
+    }
+
+    [RelayCommand]
+    private async Task TryUnmuteAsync()
+    {
+        if (_disposed || _microphoneService == null) return;
+        try
+        {
+            bool unmuted = _microphoneService.TryUnmuteEndpoint();
+            if (unmuted)
+            {
+                var status = await _microphoneService.GetMicrophoneStatusAsync();
+                if (!_disposed)
+                {
+                    ApplyMuteStatus(status);
+                    if (!IsMicBlockedOrMuted)
+                        StatusMessage = L("microphone.mute.unmutedOk");
+                }
+            }
+            else
+            {
+                IsMicBlockedOrMuted = true;
+                CanTryUnmute = true;
+                MuteWarningTitle = L("microphone.mute.endpointTitle");
+                MuteWarningMessage = L("microphone.mute.unmuteFailedHw");
+                StatusMessage = L("microphone.mute.unmuteFailedHw");
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Microphone] TryUnmute failed");
+            MuteWarningMessage = L("microphone.mute.unmuteFailedHw");
         }
     }
 
@@ -203,11 +366,22 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         var oldCts = Interlocked.Exchange(ref _cts, cts);
         CancelSafe(oldCts);
 
+        // Refresh status right before recording starts
+        try
+        {
+            var preStatus = await _microphoneService.GetMicrophoneStatusAsync(cts.Token);
+            if (!_disposed && preStatus != null)
+                ApplyMuteStatus(preStatus);
+        }
+        catch { /* Non-fatal pre-check */ }
+
         IsRecording = true;
         HasRecording = false;
         RecordingDuration = 0;
         PeakLevel = 0;
-        StatusMessage = L("microphone.recording");
+        StatusMessage = IsMicBlockedOrMuted
+            ? $"⚠ {MuteWarningTitle}"
+            : L("microphone.recording");
         _recordingStartTime = DateTime.Now;
 
         // Start duration timer
@@ -245,7 +419,32 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
                 HasRecording = RecordingDuration > 0.5;
                 MicrophoneWorking = PeakLevel > 0.05;
 
-                if (HasRecording && _microphoneService is MicrophoneTestService micService)
+                // Re-probe mute status if no sound was picked up (handles hardware mute / digital zero PCM)
+                if (HasRecording && !MicrophoneWorking)
+                {
+                    try
+                    {
+                        var postStatus = await _microphoneService.GetMicrophoneStatusAsync();
+                        if (!_disposed && postStatus != null)
+                            ApplyMuteStatus(postStatus);
+                    }
+                    catch { /* Non-fatal post-check */ }
+
+                    if (!_disposed && MuteState == MicrophoneMuteState.Unmuted && _microphoneService.LastRecordingWasDigitalSilence)
+                    {
+                        ApplyMuteStatus(new MicrophoneStatusSnapshot(
+                            MicrophoneMuteState.SuspectedHardwareMute,
+                            IsEndpointMuted: false,
+                            VolumeScalar: -1f,
+                            IsPrivacyBlocked: false,
+                            HasHardwareMuteSupport: false,
+                            IsHardwareMuteReadable: false,
+                            DeviceName: MicrophoneName));
+                    }
+                }
+
+                // Skip 2s ambient noise floor measurement when endpoint is muted or recording was pure silence
+                if (HasRecording && PeakLevel > 0.0001 && !IsMicBlockedOrMuted && _microphoneService is MicrophoneTestService micService)
                 {
                     try
                     {
@@ -261,20 +460,28 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
 
                 if (!_disposed)
                 {
-                    StatusMessage = HasRecording
-                        ? MicrophoneWorking
-                            ? L("microphone.recordingComplete")
-                            : $"⚠ {L("microphone.noSound")}"
-                        : L("microphone.tooShort");
-
-                    if (HasRecording)
+                    if (!HasRecording)
                     {
-                        var status = MicrophoneWorking ? TestStatus.Passed : TestStatus.Warning;
-                        var details = MicrophoneWorking
-                            ? $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
-                              (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "")
-                            : L("microphone.noSoundDetected");
-                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, status, details);
+                        StatusMessage = L("microphone.tooShort");
+                    }
+                    else if (MicrophoneWorking)
+                    {
+                        StatusMessage = L("microphone.recordingComplete");
+                        var details = $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
+                                      (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "");
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Passed, details);
+                    }
+                    else if (IsMicBlockedOrMuted)
+                    {
+                        // Do NOT mark Failed when muted by OS/privacy/suspected hardware kill switch
+                        StatusMessage = $"⚠ {MuteWarningTitle}";
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, MuteWarningTitle);
+                    }
+                    else
+                    {
+                        // Quiet-room capture reports Warning (consistent with v5.0.2)
+                        StatusMessage = $"⚠ {L("microphone.noSound")}";
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, L("microphone.noSoundDetected"));
                     }
                 }
             }
@@ -379,6 +586,7 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         if (_microphoneService != null)
         {
             _microphoneService.InputLevelChanged -= OnInputLevelChanged;
+            _microphoneService.StatusChanged -= OnStatusChanged;
             // Stop capture only — DI owns the Singleton IMicrophoneTestService lifetime
             _microphoneService.StopRecording();
         }

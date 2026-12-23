@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -5,9 +6,15 @@ namespace LaptopTesterPro.Core.Services;
 
 public class MicrophoneTestService : IMicrophoneTestService, IDisposable
 {
+    private const int DefaultSampleRate = 44100;
+    private const int MinDigitalSilenceSamplesForLiveWarning = 66150; // ~1.5s @ 44.1 kHz
+    private const int MinDigitalSilenceSamplesForStop = 22050;        // ~0.5s @ 44.1 kHz
+
     private WaveInEvent? _waveIn;
     private WaveFileWriter? _writer;
     private WaveOutEvent? _waveOut;
+    private MMDeviceEnumerator? _monitoredEnumerator;
+    private MMDevice? _monitoredDevice;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _playbackCts;
     private string? _recordingPath;
@@ -16,11 +23,407 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private readonly object _stateLock = new();
     private volatile bool _isRecording;
     private volatile bool _disposed;
+    private volatile bool _lastRecordingWasDigitalSilence;
+    private long _totalSamplesRecorded;
+    private long _consecutiveZeroSamples;
+    private int _maxRawSampleAbs;
+    private bool _suspectedHwMuteNotified;
     private byte[]? _recordedData;
     public byte[]? LastRecordedData => _recordedData;
     public MissingDriverDevice? LastMissingDriver { get; private set; }
+    public bool LastRecordingWasDigitalSilence => _lastRecordingWasDigitalSilence;
 
     public event EventHandler<double>? InputLevelChanged;
+    public event EventHandler<MicrophoneStatusSnapshot>? StatusChanged;
+
+    internal static MicrophoneMuteState ClassifyMicrophoneState(
+        bool deviceFound,
+        bool deviceDisabled,
+        bool isPrivacyBlocked,
+        bool isEndpointMuted,
+        float volumeScalar,
+        bool recordedDigitalSilence = false)
+    {
+        if (!deviceFound && deviceDisabled) return MicrophoneMuteState.DeviceDisabled;
+        if (!deviceFound) return MicrophoneMuteState.Unavailable;
+        if (isPrivacyBlocked) return MicrophoneMuteState.PrivacyBlocked;
+        if (isEndpointMuted) return MicrophoneMuteState.EndpointMuted;
+        if (volumeScalar >= 0f && volumeScalar <= 0.01f) return MicrophoneMuteState.VolumeZero;
+        if (recordedDigitalSilence) return MicrophoneMuteState.SuspectedHardwareMute;
+        return MicrophoneMuteState.Unmuted;
+    }
+
+    internal static bool IsPrivacyValueDenied(
+        string? hkcuRoot,
+        string? hkcuNonPackaged,
+        string? hklmRoot,
+        string? hklmNonPackaged,
+        int? policyLetAppsAccessMic)
+    {
+        if (policyLetAppsAccessMic == 2)
+            return true;
+
+        return IsDeny(hkcuRoot) || IsDeny(hkcuNonPackaged) || IsDeny(hklmRoot) || IsDeny(hklmNonPackaged);
+
+        static bool IsDeny(string? value) =>
+            !string.IsNullOrWhiteSpace(value) &&
+            string.Equals(value.Trim(), "Deny", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsAllZeroDigitalSilence(byte[]? pcm16Buffer, int bytesRecorded, int minSamples = 4410)
+    {
+        if (pcm16Buffer == null || bytesRecorded <= 0 || bytesRecorded > pcm16Buffer.Length)
+            return false;
+
+        int sampleCount = bytesRecorded / 2;
+        if (sampleCount < minSamples)
+            return false;
+
+        for (int i = 0; i + 1 < bytesRecorded; i += 2)
+        {
+            short sample = (short)(pcm16Buffer[i] | (pcm16Buffer[i + 1] << 8));
+            if (sample != 0)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool CheckWindowsMicrophonePrivacyBlocked()
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        try
+        {
+            const string consentRoot = @"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+            const string consentNonPackaged = consentRoot + @"\NonPackaged";
+            const string policyPath = @"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy";
+
+            string? hkcuRoot = ReadRegistryString(Registry.CurrentUser, consentRoot, "Value");
+            string? hkcuNonPackaged = ReadRegistryString(Registry.CurrentUser, consentNonPackaged, "Value");
+            string? hklmRoot = ReadRegistryString(Registry.LocalMachine, consentRoot, "Value");
+            string? hklmNonPackaged = ReadRegistryString(Registry.LocalMachine, consentNonPackaged, "Value");
+            int? policyValue = ReadRegistryInt(Registry.LocalMachine, policyPath, "LetAppsAccessMicrophone");
+
+            return IsPrivacyValueDenied(hkcuRoot, hkcuNonPackaged, hklmRoot, hklmNonPackaged, policyValue);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? ReadRegistryString(RegistryKey root, string subKey, string valueName)
+    {
+        try
+        {
+            using var key = root.OpenSubKey(subKey);
+            return key?.GetValue(valueName)?.ToString();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static int? ReadRegistryInt(RegistryKey root, string subKey, string valueName)
+    {
+        try
+        {
+            using var key = root.OpenSubKey(subKey);
+            var raw = key?.GetValue(valueName);
+            return raw is int i ? i : (raw != null && int.TryParse(raw.ToString(), out var parsed) ? parsed : null);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void AttachVolumeMonitor(MMDevice? device, MMDeviceEnumerator? enumerator)
+    {
+        if (!OperatingSystem.IsWindows() || _disposed)
+            return;
+
+        lock (_stateLock)
+        {
+            if (_disposed) return;
+
+            string? newId = null;
+            string? oldId = null;
+            try { newId = device?.ID; } catch { }
+            try { oldId = _monitoredDevice?.ID; } catch { }
+
+            if (!string.IsNullOrEmpty(newId) && string.Equals(newId, oldId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            DetachVolumeMonitorLocked();
+
+            if (device == null)
+                return;
+
+            try
+            {
+                device.AudioEndpointVolume.OnVolumeNotification += OnEndpointVolumeNotification;
+                _monitoredDevice = device;
+                _monitoredEnumerator = enumerator;
+            }
+            catch
+            {
+                try { device.Dispose(); } catch { }
+                try { enumerator?.Dispose(); } catch { }
+            }
+        }
+    }
+
+    private void DetachVolumeMonitorLocked()
+    {
+        var dev = _monitoredDevice;
+        var en = _monitoredEnumerator;
+        _monitoredDevice = null;
+        _monitoredEnumerator = null;
+
+        if (dev != null)
+        {
+            try { dev.AudioEndpointVolume.OnVolumeNotification -= OnEndpointVolumeNotification; } catch { }
+            try { dev.Dispose(); } catch { }
+        }
+        if (en != null)
+        {
+            try { en.Dispose(); } catch { }
+        }
+    }
+
+    private void OnEndpointVolumeNotification(AudioVolumeNotificationData data)
+    {
+        if (_disposed) return;
+        try
+        {
+            var privacyBlocked = CheckWindowsMicrophonePrivacyBlocked();
+            string? deviceName = null;
+            bool hasHwMute = false;
+            lock (_stateLock)
+            {
+                try { deviceName = _monitoredDevice?.FriendlyName; } catch { }
+                try
+                {
+                    if (_monitoredDevice != null)
+                        hasHwMute = (_monitoredDevice.AudioEndpointVolume.HardwareSupport & EEndpointHardwareSupport.Mute) != 0;
+                }
+                catch { }
+            }
+
+            var muteState = ClassifyMicrophoneState(
+                deviceFound: true,
+                deviceDisabled: false,
+                isPrivacyBlocked: privacyBlocked,
+                isEndpointMuted: data.Muted,
+                volumeScalar: data.MasterVolume,
+                recordedDigitalSilence: false);
+
+            var osDetected = muteState is MicrophoneMuteState.PrivacyBlocked
+                or MicrophoneMuteState.EndpointMuted
+                or MicrophoneMuteState.VolumeZero;
+
+            var snapshot = new MicrophoneStatusSnapshot(
+                MuteState: muteState,
+                IsEndpointMuted: data.Muted,
+                VolumeScalar: data.MasterVolume,
+                IsPrivacyBlocked: privacyBlocked,
+                HasHardwareMuteSupport: hasHwMute,
+                IsHardwareMuteReadable: osDetected,
+                DeviceName: deviceName,
+                DiagnosticNote: osDetected
+                    ? $"OS audio state reported: {muteState}"
+                    : "Hardware/EC mic mute switches below Windows cannot be verified directly.");
+
+            StatusChanged?.Invoke(this, snapshot);
+        }
+        catch { /* Non-fatal live monitor notification */ }
+    }
+
+    private MicrophoneStatusSnapshot ProbeMicrophoneStatus(bool recordedDigitalSilence = false, bool attachMonitor = false)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new MicrophoneStatusSnapshot(
+                MicrophoneMuteState.Unavailable,
+                IsEndpointMuted: false,
+                VolumeScalar: -1f,
+                IsPrivacyBlocked: false,
+                HasHardwareMuteSupport: false,
+                IsHardwareMuteReadable: false,
+                DiagnosticNote: "Non-Windows platform");
+        }
+
+        bool isPrivacyBlocked = CheckWindowsMicrophonePrivacyBlocked();
+        bool deviceFound = false;
+        bool deviceDisabled = false;
+        bool isEndpointMuted = false;
+        float volumeScalar = -1f;
+        bool hasHwMuteSupport = false;
+        string? deviceName = null;
+        MMDeviceEnumerator? keepEnum = null;
+        MMDevice? keepDevice = null;
+
+        try
+        {
+            var enumerator = new MMDeviceEnumerator();
+            MMDevice? primary = null;
+            try
+            {
+                primary = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+            }
+            catch { }
+
+            if (primary == null)
+            {
+                try
+                {
+                    primary = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                }
+                catch { }
+            }
+
+            if (primary != null)
+            {
+                deviceFound = true;
+                try { deviceName = primary.FriendlyName; } catch { }
+                try
+                {
+                    var vol = primary.AudioEndpointVolume;
+                    isEndpointMuted = vol.Mute;
+                    volumeScalar = vol.MasterVolumeLevelScalar;
+                    hasHwMuteSupport = (vol.HardwareSupport & EEndpointHardwareSupport.Mute) != 0;
+                }
+                catch { }
+
+                // Also check Communications endpoint if it exists and is muted while Console appears active
+                if (!isEndpointMuted)
+                {
+                    try
+                    {
+                        using var comm = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                        if (comm != null && string.Equals(comm.ID, primary.ID, StringComparison.OrdinalIgnoreCase))
+                        {
+                            isEndpointMuted = comm.AudioEndpointVolume.Mute;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (attachMonitor)
+                {
+                    keepEnum = enumerator;
+                    keepDevice = primary;
+                }
+                else
+                {
+                    try { primary.Dispose(); } catch { }
+                    try { enumerator.Dispose(); } catch { }
+                }
+            }
+            else
+            {
+                try
+                {
+                    var disabled = enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Disabled | DeviceState.Unplugged);
+                    if (disabled != null && disabled.Count > 0)
+                    {
+                        deviceDisabled = true;
+                        try { deviceName = disabled[0].FriendlyName; } catch { }
+                        foreach (var d in disabled)
+                        {
+                            try { d.Dispose(); } catch { }
+                        }
+                    }
+                }
+                catch { }
+                try { enumerator.Dispose(); } catch { }
+            }
+        }
+        catch
+        {
+            // Core Audio unavailable; fall back to WaveIn device count
+            try { deviceFound = WaveIn.DeviceCount > 0; } catch { }
+        }
+
+        if (attachMonitor && keepDevice != null && keepEnum != null)
+        {
+            AttachVolumeMonitor(keepDevice, keepEnum);
+        }
+
+        var muteState = ClassifyMicrophoneState(
+            deviceFound,
+            deviceDisabled,
+            isPrivacyBlocked,
+            isEndpointMuted,
+            volumeScalar,
+            recordedDigitalSilence);
+
+        // Windows cannot reliably read firmware/EC-level physical mic mute switches when OS reports Unmuted.
+        bool isHwMuteReadable = muteState is MicrophoneMuteState.PrivacyBlocked
+            or MicrophoneMuteState.EndpointMuted
+            or MicrophoneMuteState.VolumeZero
+            or MicrophoneMuteState.DeviceDisabled;
+
+        string diagnosticNote = muteState switch
+        {
+            MicrophoneMuteState.PrivacyBlocked => "Blocked by Windows microphone privacy policy/settings.",
+            MicrophoneMuteState.EndpointMuted => "Capture endpoint is muted in Windows Core Audio.",
+            MicrophoneMuteState.VolumeZero => $"Capture volume is near zero ({volumeScalar:P0}).",
+            MicrophoneMuteState.DeviceDisabled => "No active capture device; disabled or unplugged microphone endpoint found.",
+            MicrophoneMuteState.Unavailable => "No capture endpoint detected by Windows.",
+            MicrophoneMuteState.SuspectedHardwareMute => "Recorded stream is 100% digital zero silence — likely hardware/EC mute switch or driver mute.",
+            _ => "OS reports unmuted; firmware/EC physical mic mute switches with LEDs cannot be verified directly by Windows."
+        };
+
+        return new MicrophoneStatusSnapshot(
+            MuteState: muteState,
+            IsEndpointMuted: isEndpointMuted,
+            VolumeScalar: volumeScalar,
+            IsPrivacyBlocked: isPrivacyBlocked,
+            HasHardwareMuteSupport: hasHwMuteSupport,
+            IsHardwareMuteReadable: isHwMuteReadable,
+            DeviceName: deviceName,
+            DiagnosticNote: diagnosticNote);
+    }
+
+    public Task<MicrophoneStatusSnapshot> GetMicrophoneStatusAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.Run(() => ProbeMicrophoneStatus(recordedDigitalSilence: _lastRecordingWasDigitalSilence, attachMonitor: true), cancellationToken);
+    }
+
+    public bool TryUnmuteEndpoint()
+    {
+        if (!OperatingSystem.IsWindows() || _disposed)
+            return false;
+
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+            if (device == null)
+                return false;
+
+            var vol = device.AudioEndpointVolume;
+            vol.Mute = false;
+            if (vol.MasterVolumeLevelScalar <= 0.01f)
+                vol.MasterVolumeLevelScalar = 0.8f;
+
+            // Wait briefly: firmware/EC-latched mute switches often immediately re-mute the endpoint.
+            Thread.Sleep(80);
+            bool stillMuted = vol.Mute;
+            var updated = ProbeMicrophoneStatus(recordedDigitalSilence: false, attachMonitor: true);
+            StatusChanged?.Invoke(this, updated);
+            return !stillMuted && updated.MuteState != MicrophoneMuteState.PrivacyBlocked;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public async Task<MicrophoneInfo> GetMicrophoneInfoAsync(CancellationToken cancellationToken = default)
     {
@@ -28,19 +431,28 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         LastMissingDriver = null;
         return await Task.Run(() =>
         {
+            var status = ProbeMicrophoneStatus(recordedDigitalSilence: false, attachMonitor: true);
             try
             {
-                // === Layer 1: Core Audio MMDeviceEnumerator (modern Windows audio API) ===
+                // === Layer 1: Core Audio MMDeviceEnumerator (Console matches WaveInEvent; fallback Communications) ===
                 try
                 {
                     using var enumerator = new MMDeviceEnumerator();
-                    using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                    MMDevice? device = null;
+                    try { device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console); } catch { }
+                    if (device == null)
+                    {
+                        try { device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications); } catch { }
+                    }
                     if (device != null)
                     {
-                        var name = device.FriendlyName ?? "Default Microphone";
-                        var channels = device.AudioClient?.MixFormat?.Channels ?? 1;
-                        var sampleRate = device.AudioClient?.MixFormat?.SampleRate ?? 44100;
-                        return new MicrophoneInfo(name, sampleRate, channels, true);
+                        using (device)
+                        {
+                            var name = device.FriendlyName ?? "Default Microphone";
+                            var channels = device.AudioClient?.MixFormat?.Channels ?? 1;
+                            var sampleRate = device.AudioClient?.MixFormat?.SampleRate ?? DefaultSampleRate;
+                            return new MicrophoneInfo(name, sampleRate, channels, true, status);
+                        }
                     }
                 }
                 catch { /* Core Audio not available, try next layer */ }
@@ -91,9 +503,10 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                     
                     return new MicrophoneInfo(
                         fullName,
-                        44100,
+                        DefaultSampleRate,
                         caps.Channels,
-                        true
+                        true,
+                        status
                     );
                 }
 
@@ -110,7 +523,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         nameUpper.Contains("AUDIO INPUT") ||
                         nameUpper.Contains("CAPTURE"))
                     {
-                        return new MicrophoneInfo(name, 44100, 1, true);
+                        return new MicrophoneInfo(name, DefaultSampleRate, 1, true, status);
                     }
                 }
 
@@ -121,12 +534,12 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                 {
                     LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
                 }
-                return new MicrophoneInfo("Default Microphone", 44100, 1, available);
+                return new MicrophoneInfo("Default Microphone", DefaultSampleRate, 1, available, status);
             }
             catch
             {
                 LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
-                return new MicrophoneInfo("Unknown", 44100, 1, false);
+                return new MicrophoneInfo("Unknown", DefaultSampleRate, 1, false, status);
             }
         });
     }
@@ -149,17 +562,29 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         lock (_bufferLock)
         {
             _recordingBuffer.Clear();
+            _totalSamplesRecorded = 0;
+            _consecutiveZeroSamples = 0;
+            _maxRawSampleAbs = 0;
+            _suspectedHwMuteNotified = false;
+            _lastRecordingWasDigitalSilence = false;
         }
         DeleteTempRecordingFile();
 
         try
         {
+            if (WaveIn.DeviceCount == 0)
+            {
+                var status = ProbeMicrophoneStatus(recordedDigitalSilence: false);
+                StatusChanged?.Invoke(this, status);
+                return;
+            }
+
             var path = Path.Combine(Path.GetTempPath(), $"mic_test_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid():N}.wav");
             _recordingPath = path;
 
             var waveIn = new WaveInEvent
             {
-                WaveFormat = new WaveFormat(44100, 16, 1),
+                WaveFormat = new WaveFormat(DefaultSampleRate, 16, 1),
                 BufferMilliseconds = 100
             };
 
@@ -172,6 +597,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             waveIn.DataAvailable += (s, e) =>
             {
                 double? levelToNotify = null;
+                bool notifySuspectedHwMute = false;
                 lock (_bufferLock)
                 {
                     if (_writer != null && _isRecording && e.BytesRecorded > 0)
@@ -180,12 +606,46 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         for (int i = 0; i < e.BytesRecorded; i++)
                             _recordingBuffer.Add(e.Buffer[i]);
 
+                        // Track exact digital silence to detect hardware/EC mute switches delivering zero PCM
+                        int sampleCount = e.BytesRecorded / 2;
+                        bool chunkAllZero = true;
+                        for (int i = 0; i + 1 < e.BytesRecorded; i += 2)
+                        {
+                            short sample = (short)(e.Buffer[i] | (e.Buffer[i + 1] << 8));
+                            if (sample != 0)
+                            {
+                                chunkAllZero = false;
+                                int abs = sample == short.MinValue ? 32768 : Math.Abs((int)sample);
+                                if (abs > _maxRawSampleAbs)
+                                    _maxRawSampleAbs = abs;
+                            }
+                        }
+
+                        _totalSamplesRecorded += sampleCount;
+                        if (chunkAllZero)
+                            _consecutiveZeroSamples += sampleCount;
+                        else
+                            _consecutiveZeroSamples = 0;
+
+                        if (!_suspectedHwMuteNotified &&
+                            _maxRawSampleAbs == 0 &&
+                            _consecutiveZeroSamples >= MinDigitalSilenceSamplesForLiveWarning)
+                        {
+                            _suspectedHwMuteNotified = true;
+                            notifySuspectedHwMute = true;
+                        }
+
                         // Calculate input level
                         levelToNotify = CalculateLevel(e.Buffer, e.BytesRecorded);
                     }
                 }
                 if (levelToNotify is double level)
                     InputLevelChanged?.Invoke(this, level);
+                if (notifySuspectedHwMute)
+                {
+                    var snapshot = ProbeMicrophoneStatus(recordedDigitalSilence: true);
+                    StatusChanged?.Invoke(this, snapshot);
+                }
             };
 
             lock (_stateLock)
@@ -249,8 +709,9 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             _writer?.Dispose();
             _writer = null;
 
-            // Save recorded data
+            // Save recorded data and finalize digital silence detection
             _recordedData = _recordingBuffer.Count > 0 ? _recordingBuffer.ToArray() : null;
+            _lastRecordingWasDigitalSilence = _totalSamplesRecorded >= MinDigitalSilenceSamplesForStop && _maxRawSampleAbs == 0;
         }
 
         InputLevelChanged?.Invoke(this, 0);
@@ -483,6 +944,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         CancellationTokenSource? playCts;
         lock (_stateLock)
         {
+            DetachVolumeMonitorLocked();
             recCts = _cts;
             _cts = null;
             playCts = _playbackCts;

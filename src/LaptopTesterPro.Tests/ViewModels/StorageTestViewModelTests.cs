@@ -101,4 +101,44 @@ public class StorageTestViewModelTests
         wmiEntry!.Status.Should().Be(TestStatus.Warning);
         wmiEntry.Details.Should().NotContain("SMART 0%");
     }
+
+    [Fact]
+    public void ApplyWmiSmartData_WithConflict_PublishesWarningInsteadOfFailed()
+    {
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        using var sut = new StorageTestViewModel(null, localization: locMock.Object);
+        var applyWmi = typeof(StorageTestViewModel).GetMethod(
+            "ApplyWmiSmartData",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var updateStore = typeof(StorageTestViewModel).GetMethod(
+            "UpdateStoreFromSmartHealth",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        var conflictData = new SmartData
+        {
+            Model = "Test NVMe",
+            IsNVMe = true,
+            HealthPercent = 97,
+            HealthStatus = "Needs Verification",
+            VerificationConfidence = SmartVerificationConfidence.Conflict,
+            ConflictWarning = "WMI: 0% vs LHM: 97%",
+            SourceReadings = new List<SmartSourceReading>
+            {
+                new("LibreHardwareMonitor", 85, true, 97, "Good"),
+                new("Windows Storage WMI", 60, true, 0, "Critical")
+            }
+        };
+
+        applyWmi.Invoke(sut, new object[] { conflictData });
+        updateStore.Invoke(sut, Array.Empty<object>());
+
+        sut.VerificationConfidence.Should().Be(SmartVerificationConfidence.Conflict);
+        sut.HasConflictWarning.Should().BeTrue();
+        sut.SourceReadingsDisplay.Should().HaveCount(2);
+        var entry = TestResultsStore.Instance.GetResult(TestNames.Storage);
+        entry.Should().NotBeNull();
+        entry!.Status.Should().Be(TestStatus.Warning);
+    }
 }

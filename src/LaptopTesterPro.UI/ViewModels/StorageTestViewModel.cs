@@ -198,6 +198,32 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _statusMessage = "";
 
+    // Multi-source SMART cross-verification
+    [ObservableProperty]
+    private SmartVerificationConfidence _verificationConfidence = SmartVerificationConfidence.Unavailable;
+
+    [ObservableProperty]
+    private string _verificationSummary = "";
+
+    [ObservableProperty]
+    private string _verificationBadgeText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasConflictWarning))]
+    private string _conflictWarning = "";
+
+    public bool HasConflictWarning => !string.IsNullOrWhiteSpace(ConflictWarning);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSmartResetWarning))]
+    private string _smartResetWarning = "";
+
+    public bool HasSmartResetWarning => !string.IsNullOrWhiteSpace(SmartResetWarning);
+
+    public bool HasSourceReadings => SourceReadingsDisplay.Count > 0;
+
+    public ObservableCollection<SmartSourceReading> SourceReadingsDisplay { get; } = new();
+
     // VM Detection
     public bool IsVirtualMachine => VmDetectionService.IsVirtualMachine;
     public string VmWarningMessage => VmDetectionService.WarningMessage;
@@ -478,10 +504,17 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             cts.Token.ThrowIfCancellationRequested();
             if (_disposed) return;
 
-            var smartUnavailable = IsSmartUnavailable();
+            var isConflict = VerificationConfidence == SmartVerificationConfidence.Conflict
+                || VerdictBands.IsStorageConflictStatus(HealthStatus);
+            var smartUnavailable = !isConflict && IsSmartUnavailable();
 
-            // Generate Expert Assessment
-            if (smartUnavailable)
+            // Generate Expert Assessment — never tell the user to replace a drive on an unverified SMART conflict
+            if (isConflict)
+            {
+                StorageAssessment = null;
+                StatusMessage = L("storage.verify.needsVerificationStatus");
+            }
+            else if (smartUnavailable)
             {
                 StorageAssessment = null;
                 Texts.Set(nameof(StatusMessage), () => string.IsNullOrWhiteSpace(HealthStatus)
@@ -538,6 +571,18 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
 
     private void UpdateStoreFromSmartHealth()
     {
+        var isConflict = VerificationConfidence == SmartVerificationConfidence.Conflict
+            || VerdictBands.IsStorageConflictStatus(HealthStatus);
+        if (isConflict)
+        {
+            var conflictSpeedPart = ReadSpeed > 0 ? $"R:{ReadSpeed:F0} W:{WriteSpeed:F0} MB/s | " : "";
+            TestResultsStore.Instance.UpdateResult(
+                TestNames.Storage,
+                TestStatus.Warning,
+                $"{conflictSpeedPart}{L("storage.verify.storeConflict")}");
+            return;
+        }
+
         var smartUnavailable = IsSmartUnavailable();
 
         var isCritical = UncorrectableSectors > 0
@@ -611,16 +656,34 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         FirmwareVersion = smartData.FirmwareRevision != "Unknown" ? smartData.FirmwareRevision : "---";
         SerialNumber = smartData.SerialNumber != "Unknown" ? smartData.SerialNumber : "---";
         
-        // Health
+        // Health & cross-verification
         HealthPercent = smartData.HealthPercent;
         Texts.Set(nameof(HealthStatus), () => smartData.HealthStatus, v => HealthStatus = v);
         FailureRiskLevel = smartData.FailureRiskLevel;
         Temperature = smartData.Temperature;
+        VerificationConfidence = smartData.VerificationConfidence;
+        VerificationSummary = smartData.VerificationSummary ?? "";
+        VerificationBadgeText = smartData.VerificationConfidence switch
+        {
+            SmartVerificationConfidence.High => L("storage.verify.high"),
+            SmartVerificationConfidence.Medium => L("storage.verify.medium"),
+            SmartVerificationConfidence.Low => L("storage.verify.low"),
+            SmartVerificationConfidence.Conflict => L("storage.verify.conflict"),
+            _ => L("storage.verify.unavailable")
+        };
+        ConflictWarning = smartData.ConflictWarning ?? "";
+        SmartResetWarning = smartData.SmartResetWarning ?? "";
+        SourceReadingsDisplay.Clear();
+        foreach (var sr in smartData.SourceReadings)
+            SourceReadingsDisplay.Add(sr);
+        OnPropertyChanged(nameof(HasSourceReadings));
 
-        var statusUnavailable = string.IsNullOrWhiteSpace(smartData.HealthStatus)
+        var isConflictStatus = smartData.VerificationConfidence == SmartVerificationConfidence.Conflict
+            || VerdictBands.IsStorageConflictStatus(smartData.HealthStatus);
+        var statusUnavailable = !isConflictStatus && (string.IsNullOrWhiteSpace(smartData.HealthStatus)
             || smartData.HealthStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
             || smartData.HealthStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(smartData.HealthStatus, L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase);
+            || string.Equals(smartData.HealthStatus, L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase));
         var hasTelemetry = smartData.HealthPercent > 0
             || smartData.Temperature > 0
             || smartData.PowerOnHours > 0
@@ -629,7 +692,8 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             || smartData.TotalBytesRead > 0
             || smartData.ReallocatedSectors > 0
             || smartData.PendingSectors > 0
-            || smartData.UncorrectableSectors > 0;
+            || smartData.UncorrectableSectors > 0
+            || smartData.SourceReadings.Count > 0;
         HasSMARTData = !statusUnavailable && hasTelemetry;
         
         // Power on stats
@@ -721,7 +785,14 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         HealthPercent = 0;
         Texts.Set(nameof(HealthStatus), () => L("storage.smartUnavailable"), v => HealthStatus = v);
         HasSMARTData = false;
-        FailureRiskLevel = "Low";
+        FailureRiskLevel = "Unknown";
+        VerificationConfidence = SmartVerificationConfidence.Unavailable;
+        VerificationSummary = "";
+        VerificationBadgeText = L("storage.verify.unavailable");
+        ConflictWarning = "";
+        SmartResetWarning = "";
+        SourceReadingsDisplay.Clear();
+        OnPropertyChanged(nameof(HasSourceReadings));
         Temperature = 0;
         ReallocatedSectors = 0;
         PendingSectors = 0;

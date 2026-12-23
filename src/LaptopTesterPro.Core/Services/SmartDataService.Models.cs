@@ -47,6 +47,9 @@ public partial class SmartDataService
             health -= Math.Min(20, data.ReallocationEventCount * 2);
 
         // Backblaze/Scrutiny AFR clamps (may be stricter than linear for mid-range raw values)
+        bool isHdd = data.IsHdd || IsLikelyHddModel(data.Model, data.MediaType);
+        bool isSsd = !isHdd && (data.IsNVMe || IsLikelySsdModel(data.Model, data.MediaType));
+
         health = ApplyAfrClamp(health, 5, data.ReallocatedSectors);
         health = ApplyAfrClamp(health, 197, data.PendingSectors);
         health = ApplyAfrClamp(health, 198, data.UncorrectableSectors);
@@ -56,27 +59,31 @@ public partial class SmartDataService
             health = ApplyAfrClamp(health, 187, reportedUncorr.RawValue);
         if (data.SmartAttributes.TryGetValue(188, out var cmdTimeout))
             health = ApplyAfrClamp(health, 188, cmdTimeout.RawValue & 0xFFFF);
-        if (data.SmartAttributes.TryGetValue(184, out var e2e) && (e2e.RawValue > 0 || e2e.IsBelowThreshold))
+        // On some SATA SSDs (e.g. Micron/WD/Intel), ID 184 reports factory Initial Bad Block Count
+        // with Threshold == 0 and Current >= 95. Only treat raw > 0 as critical End-to-End Error
+        // when it is below threshold, on HDD/unknown media, or normalized Current dropped below 95.
+        if (data.SmartAttributes.TryGetValue(184, out var e2e) &&
+            (e2e.IsBelowThreshold ||
+             (e2e.RawValue > 0 && (isHdd || !isSsd || e2e.Threshold > 0 || e2e.Current < 95))))
             health = Math.Min(health, 20);
 
-        // SATA SSD wear attributes (177, 202, 231, 233): normalized remaining life clamped [0..100]
-        if (!data.IsNVMe)
+        // SATA SSD wear attributes (177, 202, 231, 233): normalized remaining life clamped [0..100].
+        // Skip entirely on NVMe and HDDs (on HDDs ID 231 is Temperature!).
+        if (!data.IsNVMe && !isHdd)
         {
+            bool hasOtherSsdWearAttr = HasValidSataWearAttr(data, 202) ||
+                                       HasValidSataWearAttr(data, 231) ||
+                                       HasValidSataWearAttr(data, 233);
+            bool isSamsungModel = (data.Model ?? "").Contains("SAMSUNG", StringComparison.OrdinalIgnoreCase);
+
             foreach (byte wearId in new byte[] { 177, 202, 231, 233 })
             {
                 if (!data.SmartAttributes.TryGetValue(wearId, out var wearAttr))
                     continue;
-                if (wearAttr.Current == 0 && wearAttr.Worst == 0 && !(wearId == 202 && wearAttr.RawValue is > 0 and <= 100))
-                    continue;
 
-                int remaining = Math.Clamp((int)wearAttr.Current, 0, 100);
-                if (wearId == 202 && wearAttr.RawValue is > 0 and <= 100)
-                {
-                    int fromRaw = Math.Clamp(100 - (int)wearAttr.RawValue, 0, 100);
-                    remaining = wearAttr.Current > 0 ? Math.Min(remaining, fromRaw) : fromRaw;
-                }
-
-                health = Math.Min(health, remaining);
+                int? remaining = TryInterpretSataSsdRemainingLife(wearId, wearAttr, data, isSamsungModel, hasOtherSsdWearAttr);
+                if (remaining.HasValue)
+                    health = Math.Min(health, remaining.Value);
             }
         }
 
@@ -101,15 +108,16 @@ public partial class SmartDataService
             health = Math.Min(health, Math.Clamp(100 - data.PercentageUsed, 0, 100));
         }
         
-        if (data.IsNVMe && data.AvailableSpare < 100)
+        // === NVMe: AvailableSpare & Threshold (only when actually reported or explicitly < 100) ===
+        if (data.IsNVMe && (data.HasAvailableSpare || data.AvailableSpare < 100))
         {
-            health -= (100 - data.AvailableSpare) / 2;
-        }
-        
-        // === NVMe: AvailableSpare vs Threshold (CRITICAL indicator) ===
-        if (data.IsNVMe && data.AvailableSpare >= 0 && data.AvailableSpareThreshold > 0)
-        {
-            if (data.AvailableSpare <= data.AvailableSpareThreshold)
+            if (data.AvailableSpare < 100 && data.AvailableSpare >= 0)
+            {
+                health -= (100 - data.AvailableSpare) / 2;
+            }
+
+            if (data.AvailableSpare >= 0 && data.AvailableSpareThreshold > 0 &&
+                data.AvailableSpare <= data.AvailableSpareThreshold)
             {
                 health = Math.Min(health, 10); // Critical: spare blocks exhausted
                 data.HasCriticalAttribute = true;
@@ -155,6 +163,82 @@ public partial class SmartDataService
         // === SMART DATA RESET DETECTION ===
         // Cross-reference attributes to detect drives with reset SMART data
         DetectSmartReset(data);
+    }
+
+    internal static bool IsLikelyHddModel(string? model, string? mediaType)
+    {
+        var m = (model ?? "").ToUpperInvariant();
+        var mt = (mediaType ?? "").ToUpperInvariant();
+        if (m.Contains("SSD") || m.Contains("SOLID STATE") || m.Contains("NVME"))
+            return false;
+        if (mt.Contains("HDD") || mt.Contains("ROTATIONAL"))
+            return true;
+        // Common HDD prefixes/markers
+        if (m.StartsWith("ST") && m.Length >= 6 && char.IsDigit(m[2])) return true; // Seagate ST1000LM...
+        if (m.StartsWith("WDC WD") && !m.Contains("SSD") && !m.Contains("SN")) return true; // WD HDD
+        if (m.StartsWith("HGST") || m.StartsWith("HTS") || m.StartsWith("MQ0") || m.StartsWith("TOSHIBA MQ") || m.StartsWith("TOSHIBA DT") || m.StartsWith("HITACHI HTS"))
+            return true;
+        return false;
+    }
+
+    internal static bool IsLikelySsdModel(string? model, string? mediaType)
+    {
+        var m = (model ?? "").ToUpperInvariant();
+        var mt = (mediaType ?? "").ToUpperInvariant();
+        return m.Contains("SSD") || m.Contains("SOLID STATE") || m.Contains("NVME") ||
+               mt.Contains("SSD") || mt.Contains("SOLID STATE");
+    }
+
+    private static bool HasValidSataWearAttr(SmartData data, byte id) =>
+        data.SmartAttributes.TryGetValue(id, out var a) && (a.Current > 0 || a.Worst > 0);
+
+    internal static int? TryInterpretSataSsdRemainingLife(
+        byte wearId, SmartAttribute wearAttr, SmartData data, bool isSamsungModel, bool hasOtherSsdWearAttr)
+    {
+        if (wearAttr.Current == 0 && wearAttr.Worst == 0 && !(wearId == 202 && wearAttr.RawValue is > 0 and <= 100))
+            return null;
+
+        switch (wearId)
+        {
+            case 177:
+                // On non-Samsung SATA SSDs, ID 177 is often "Wear Range Delta" (counting up from 0..5),
+                // NOT remaining life %. Skip if clearly counting-up or another standard wear attr exists.
+                if (!isSamsungModel && ((wearAttr.Current <= 10 && wearAttr.Worst <= 10) || hasOtherSsdWearAttr))
+                    return null;
+                return Math.Clamp((int)wearAttr.Current, 0, 100);
+
+            case 202:
+                // Some drives count ID 202 Current UP (percentage used) rather than remaining life.
+                if (wearAttr.Current <= 10 && wearAttr.Worst <= 10 && wearAttr.RawValue == wearAttr.Current)
+                    return Math.Clamp(100 - (int)wearAttr.Current, 0, 100);
+
+                int remaining202 = Math.Clamp((int)wearAttr.Current, 0, 100);
+                if (wearAttr.RawValue is > 0 and <= 100)
+                {
+                    // Only combine raw "percent used" when Current is 0 or complements Raw (~100).
+                    if (wearAttr.Current == 0)
+                        remaining202 = Math.Clamp(100 - (int)wearAttr.RawValue, 0, 100);
+                    else if (Math.Abs((wearAttr.Current + wearAttr.RawValue) - 100) <= 5)
+                        remaining202 = Math.Min(remaining202, Math.Clamp(100 - (int)wearAttr.RawValue, 0, 100));
+                }
+                return remaining202;
+
+            case 231:
+                // Guard against misreported temperature in ID 231 when another SSD wear attr exists.
+                bool hasAltWear = data.SmartAttributes.ContainsKey(202) || data.SmartAttributes.ContainsKey(233);
+                if (hasAltWear && data.Temperature > 0 &&
+                    wearAttr.Current == data.Temperature &&
+                    wearAttr.RawValue == data.Temperature &&
+                    wearAttr.Worst < 100)
+                    return null;
+                return Math.Clamp((int)wearAttr.Current, 0, 100);
+
+            case 233:
+                return Math.Clamp((int)wearAttr.Current, 0, 100);
+
+            default:
+                return null;
+        }
     }
 
     /// <summary>Clamp health using Backblaze-derived AFR for a critical SMART attribute.</summary>
@@ -217,6 +301,37 @@ public partial class SmartDataService
     }
 }
 
+public enum SmartVerificationConfidence
+{
+    Unavailable = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3,
+    Conflict = 4
+}
+
+public record SmartSourceReading(
+    string SourceName,
+    int Priority,
+    bool HasDetailedTelemetry,
+    int? HealthPercent,
+    string? HealthStatus,
+    int? PercentageUsed = null,
+    int? AvailableSpare = null,
+    int? AvailableSpareThreshold = null,
+    int? TemperatureC = null,
+    int? PowerOnHours = null,
+    int? PowerCycleCount = null,
+    long? TotalBytesWritten = null,
+    long? TotalBytesRead = null,
+    int? ReallocatedSectors = null,
+    int? PendingSectors = null,
+    int? UncorrectableSectors = null,
+    int? MediaErrors = null,
+    bool PredictFailure = false,
+    bool HasCriticalFlag = false,
+    string? AnomalyNote = null);
+
 public class SmartData
 {
     public string Model { get; set; } = "Unknown";
@@ -226,9 +341,18 @@ public class SmartData
     public string MediaType { get; set; } = "Unknown";
     public long Size { get; set; }
     public bool IsNVMe { get; set; }
+    public bool IsHdd { get; set; }
     public int DiskIndex { get; set; } = -1;
     /// <summary>Win32_DiskDrive.PNPDeviceID — used to match MSStorageDriver_* InstanceName.</summary>
     public string? PnpDeviceId { get; set; }
+    
+    // Cross-verification metadata across independent SMART sources
+    public List<SmartSourceReading> SourceReadings { get; set; } = new();
+    public SmartVerificationConfidence VerificationConfidence { get; set; } = SmartVerificationConfidence.Unavailable;
+    public int AgreeingSourceCount { get; set; }
+    public int TotalSourceCount { get; set; }
+    public string VerificationSummary { get; set; } = "";
+    public string? ConflictWarning { get; set; }
     
     public int HealthPercent { get; set; }
     public string HealthStatus { get; set; } = "Unknown";
@@ -292,7 +416,9 @@ public class SmartData
     {
         get
         {
-            if (string.Equals(HealthStatus, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
+            if (VerificationConfidence == SmartVerificationConfidence.Conflict ||
+                string.Equals(HealthStatus, "Needs Verification", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(HealthStatus, "Unavailable", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(HealthStatus, "Unknown", StringComparison.OrdinalIgnoreCase))
                 return "Unknown";
             if (PredictFailure || HasCriticalAttribute ||

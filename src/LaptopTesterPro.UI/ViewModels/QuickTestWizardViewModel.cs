@@ -101,6 +101,9 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
     
     // Microphone advanced metrics
     [ObservableProperty] private double _microphoneSNR;
+    [ObservableProperty] private string _microphoneMuteWarning = "";
+    public bool HasMicrophoneMuteWarning => !string.IsNullOrWhiteSpace(MicrophoneMuteWarning);
+    partial void OnMicrophoneMuteWarningChanged(string value) => OnPropertyChanged(nameof(HasMicrophoneMuteWarning));
     
     public ObservableCollection<WizardStep> Steps { get; } = new();
     public ObservableCollection<ScoreDeduction> ScoreDeductions { get; } = new();
@@ -517,13 +520,23 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                         ?? drives.First();
                     var health = await _storageService.GetHealthInfoAsync(mainDrive.Letter);
                     var rawStatus = health.Status ?? string.Empty;
+                    var isConflict = health.Confidence == SmartVerificationConfidence.Conflict
+                        || VerdictBands.IsStorageConflictStatus(rawStatus);
                     var hasSmartMetrics = health.Temperature > 0 || health.PowerOnHours > 0;
-                    var smartUnavailable = rawStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
+                    var smartUnavailable = !isConflict && (rawStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
                         || rawStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
                         || rawStatus.Equals(L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase)
-                        || (health.HealthPercent <= 0 && !hasSmartMetrics);
+                        || (health.HealthPercent <= 0 && !hasSmartMetrics));
 
-                    if (smartUnavailable)
+                    if (isConflict)
+                    {
+                        StorageHealth = health.HealthPercent;
+                        StorageHealthStatus = L("quickTest.storage.needsVerification");
+                        StorageStatus = "Warning";
+                        StorageResult = $"{StorageType} - {L("quickTest.storage.needsVerification")}";
+                        StatusText = $"{L("quickTest.storage.label")}: {L("quickTest.storage.needsVerification")}";
+                    }
+                    else if (smartUnavailable)
                     {
                         StorageHealth = 0;
                         StorageHealthStatus = L("quickTest.storage.cannotReadSmart");
@@ -887,9 +900,20 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         if (_microphoneService != null)
         {
             Task? recordingTask = null;
+            MicrophoneMuteWarning = "";
             _microphoneService.InputLevelChanged += OnMicrophoneLevelChanged;
+            _microphoneService.StatusChanged += OnMicrophoneStatusChanged;
             try
             {
+                try
+                {
+                    var micStatus = await _microphoneService.GetMicrophoneStatusAsync(ct);
+                    if (micStatus != null)
+                        ApplyQuickTestMicMuteWarning(micStatus);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { /* Non-fatal mute pre-check */ }
+
                 StatusText = L("quickTest.status.speakToMic");
                 WaitingForMicrophoneConfirm = true;
                 _userInputTask = new TaskCompletionSource<bool>();
@@ -939,6 +963,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
             {
                 _microphoneService.StopRecording();
                 _microphoneService.InputLevelChanged -= OnMicrophoneLevelChanged;
+                _microphoneService.StatusChanged -= OnMicrophoneStatusChanged;
                 if (recordingTask != null)
                 {
                     try { await recordingTask; }
@@ -1004,6 +1029,39 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
         if (dispatcher == null || dispatcher.CheckAccess())
             MicrophoneLevel = level;
+    }
+
+    private void OnMicrophoneStatusChanged(object? sender, MicrophoneStatusSnapshot snapshot)
+    {
+        if (_disposed || snapshot == null) return;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null &&
+            !dispatcher.HasShutdownStarted &&
+            !dispatcher.HasShutdownFinished &&
+            !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed) ApplyQuickTestMicMuteWarning(snapshot);
+            });
+            return;
+        }
+        if (dispatcher == null || dispatcher.CheckAccess())
+            ApplyQuickTestMicMuteWarning(snapshot);
+    }
+
+    private void ApplyQuickTestMicMuteWarning(MicrophoneStatusSnapshot status)
+    {
+        MicrophoneMuteWarning = status.MuteState switch
+        {
+            MicrophoneMuteState.EndpointMuted => $"{L("microphone.mute.endpointTitle")}: {L("microphone.mute.endpointMessage")}",
+            MicrophoneMuteState.VolumeZero => $"{L("microphone.mute.volumeZeroTitle")}: {L("microphone.mute.volumeZeroMessage")}",
+            MicrophoneMuteState.PrivacyBlocked => $"{L("microphone.mute.privacyTitle")}: {L("microphone.mute.privacyMessage")}",
+            MicrophoneMuteState.DeviceDisabled => $"{L("microphone.mute.disabledTitle")}: {L("microphone.mute.disabledMessage")}",
+            MicrophoneMuteState.Unavailable => $"{L("microphone.mute.unavailableTitle")}: {L("microphone.mute.unavailableMessage")}",
+            MicrophoneMuteState.SuspectedHardwareMute => $"{L("microphone.mute.suspectedHwTitle")}: {L("microphone.mute.suspectedHwMessage")}",
+            _ => ""
+        };
     }
 
     [RelayCommand] private void ConfirmMicrophoneOk()
@@ -1258,6 +1316,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         HasBattery = true;
         KeysTestedCount = 0;
         MicrophoneLevel = 0;
+        MicrophoneMuteWarning = "";
         DisplayConfirmed = false;
         FnLockWarning = false; MaxSimultaneousKeys = 0;
         MicrophoneSNR = 0;
@@ -1556,7 +1615,10 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         _microphoneService?.StopRecording();
         _resultsStore.ResultsChanged -= OnResultsStoreChanged;
         if (_microphoneService != null)
+        {
             _microphoneService.InputLevelChanged -= OnMicrophoneLevelChanged;
+            _microphoneService.StatusChanged -= OnMicrophoneStatusChanged;
+        }
         GC.SuppressFinalize(this);
     }
 }

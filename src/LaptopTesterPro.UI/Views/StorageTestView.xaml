@@ -92,7 +92,27 @@
                                         <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
                                         <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding HealthStatus}" Value="Warning">
+                                        <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HealthStatus}" Value="Needs Verification">
+                                        <Setter Property="Background" Value="{DynamicResource WarningSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding HealthStatus}" Value="Bad">
+                                        <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Error}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HealthStatus}" Value="Critical">
+                                        <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Error}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HealthStatus}" Value="Critical - Failure Imminent">
+                                        <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Error}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HealthStatus}" Value="Unhealthy">
                                         <Setter Property="Background" Value="{DynamicResource ErrorSubtle}"/>
                                         <Setter Property="BorderBrush" Value="{DynamicResource Error}"/>
                                     </DataTrigger>
@@ -117,7 +137,22 @@
                                             <DataTrigger Binding="{Binding HealthStatus}" Value="Caution">
                                                 <Setter Property="Background" Value="{DynamicResource Warning}"/>
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding HealthStatus}" Value="Warning">
+                                                <Setter Property="Background" Value="{DynamicResource Warning}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HealthStatus}" Value="Needs Verification">
+                                                <Setter Property="Background" Value="{DynamicResource Warning}"/>
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding HealthStatus}" Value="Bad">
+                                                <Setter Property="Background" Value="{DynamicResource Error}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HealthStatus}" Value="Critical">
+                                                <Setter Property="Background" Value="{DynamicResource Error}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HealthStatus}" Value="Critical - Failure Imminent">
+                                                <Setter Property="Background" Value="{DynamicResource Error}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HealthStatus}" Value="Unhealthy">
                                                 <Setter Property="Background" Value="{DynamicResource Error}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -138,7 +173,27 @@
                                                     <Setter Property="Text" Value="&#xE7BA;"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Warning">
+                                                    <Setter Property="Text" Value="&#xE7BA;"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Needs Verification">
+                                                    <Setter Property="Text" Value="&#xE7BA;"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Bad">
+                                                    <Setter Property="Text" Value="&#xEA39;"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Critical">
+                                                    <Setter Property="Text" Value="&#xEA39;"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Critical - Failure Imminent">
+                                                    <Setter Property="Text" Value="&#xEA39;"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Unhealthy">
                                                     <Setter Property="Text" Value="&#xEA39;"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
                                                 </DataTrigger>
@@ -256,7 +311,22 @@
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Caution">
                                                     <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Warning">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Needs Verification">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Bad">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Critical">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Critical - Failure Imminent">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Unhealthy">
                                                     <Setter Property="Foreground" Value="{DynamicResource Error}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -278,8 +348,23 @@
                                                     <Setter Property="Text" Value="{DynamicResource Storage.HealthCaution}"/>
                                                     <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Warning">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Needs Verification">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding HealthStatus}" Value="Bad">
                                                     <Setter Property="Text" Value="{DynamicResource Storage.HealthBad}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Critical">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Critical - Failure Imminent">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HealthStatus}" Value="Unhealthy">
                                                     <Setter Property="Foreground" Value="{DynamicResource Error}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -627,6 +712,71 @@
                                     </StackPanel>
                                 </Border>
                             </Grid>
+                            <!-- SMART Reset Detection Warning -->
+                            <Border Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                    CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
+                                    Visibility="{Binding HasSmartResetWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.AutomationId="StorageSmartResetWarningBanner">
+                                <TextBlock Text="{Binding SmartResetWarning}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource Warning}" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <!-- Multi-Source Cross-Verification -->
+                            <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="12" Margin="0,12,0,0"
+                                    Visibility="{Binding HasSourceReadings, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.AutomationId="StorageCrossVerifyCard">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{DynamicResource Storage.CrossVerifyTitle}" FontSize="{DynamicResource SmallFontSize}"
+                                                   FontWeight="Bold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                                        <Border Grid.Column="1" Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1" CornerRadius="4" Padding="8,2">
+                                            <TextBlock Text="{Binding VerificationBadgeText}" FontSize="{DynamicResource SmallFontSize}"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding VerificationSummary}" FontSize="{DynamicResource SmallFontSize}"
+                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                    <!-- Unresolved Conflict Banner -->
+                                    <Border Background="{DynamicResource WarningSubtle}" BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                            CornerRadius="6" Padding="10,8" Margin="0,0,0,8"
+                                            Visibility="{Binding HasConflictWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            AutomationProperties.AutomationId="StorageConflictWarningBanner">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource Storage.ConflictWarningTitle}" FontSize="{DynamicResource SmallFontSize}"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource Warning}"/>
+                                            <TextBlock Text="{Binding ConflictWarning}" FontSize="{DynamicResource SmallFontSize}"
+                                                       Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <ItemsControl ItemsSource="{Binding SourceReadingsDisplay}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding SourceName}" FontSize="{DynamicResource SmallFontSize}"
+                                                               Foreground="{DynamicResource TextSecondary}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding HealthPercent, StringFormat={}{0}%, TargetNullValue='---'}"
+                                                               FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimary}" Margin="12,0,8,0"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding HealthStatus, TargetNullValue='Unknown'}"
+                                                               FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
 

@@ -8,11 +8,23 @@ namespace LaptopTesterPro.Core.Services;
 public class MicrophoneTestService : IMicrophoneTestService
 {
     public byte[]? LastRecordedData => null;
+    public bool LastRecordingWasDigitalSilence => false;
     public event EventHandler<double>? InputLevelChanged;
+    public event EventHandler<MicrophoneStatusSnapshot>? StatusChanged;
     public Task<MicrophoneInfo> GetMicrophoneInfoAsync(CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(new MicrophoneInfo("Unavailable (non-Windows)", 0, 0, false));
+        var status = new MicrophoneStatusSnapshot(
+            MicrophoneMuteState.Unavailable, false, -1f, false, false, false,
+            DiagnosticNote: "Unavailable (non-Windows)");
+        return Task.FromResult(new MicrophoneInfo("Unavailable (non-Windows)", 0, 0, false, status));
     }
+    public Task<MicrophoneStatusSnapshot> GetMicrophoneStatusAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(new MicrophoneStatusSnapshot(
+            MicrophoneMuteState.Unavailable, false, -1f, false, false, false,
+            DiagnosticNote: "Unavailable (non-Windows)"));
+    }
+    public bool TryUnmuteEndpoint() => false;
     public Task StartRecordingAsync(CancellationToken ct = default)
     {
         return Task.CompletedTask;

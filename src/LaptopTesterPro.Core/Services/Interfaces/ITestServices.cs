@@ -31,17 +31,48 @@ public enum AudioChannel { Left, Right, Both }
 public record SpeakerInfo(string DeviceName, int SampleRate, int Channels, bool IsDefault);
 
 // ==================== MICROPHONE ====================
+public enum MicrophoneMuteState
+{
+    Unmuted = 0,
+    EndpointMuted = 1,
+    VolumeZero = 2,
+    PrivacyBlocked = 3,
+    DeviceDisabled = 4,
+    SuspectedHardwareMute = 5,
+    Unavailable = 6
+}
+
+public record MicrophoneStatusSnapshot(
+    MicrophoneMuteState MuteState,
+    bool IsEndpointMuted,
+    float VolumeScalar,
+    bool IsPrivacyBlocked,
+    bool HasHardwareMuteSupport,
+    bool IsHardwareMuteReadable,
+    string? DeviceName = null,
+    string? DiagnosticNote = null);
+
 public interface IMicrophoneTestService : IDisposable
 {
     Task<MicrophoneInfo> GetMicrophoneInfoAsync(CancellationToken cancellationToken = default);
+    Task<MicrophoneStatusSnapshot> GetMicrophoneStatusAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new MicrophoneStatusSnapshot(MicrophoneMuteState.Unmuted, false, -1f, false, false, false));
+    bool TryUnmuteEndpoint() => false;
+    bool LastRecordingWasDigitalSilence => false;
     Task StartRecordingAsync(CancellationToken ct = default);
     void StopRecording();
     Task PlayRecordingAsync(CancellationToken ct = default);
     byte[]? GetRecordedData();
     event EventHandler<double>? InputLevelChanged;
+    event EventHandler<MicrophoneStatusSnapshot>? StatusChanged { add { } remove { } }
 }
 
-public record MicrophoneInfo(string DeviceName, int SampleRate, int Channels, bool IsDefault);
+public record MicrophoneInfo(
+    string DeviceName,
+    int SampleRate,
+    int Channels,
+    bool IsDefault,
+    MicrophoneStatusSnapshot? Status = null);
 
 // ==================== WIFI ====================
 public interface IWiFiTestService
@@ -97,7 +128,15 @@ public record StorageDriveInfo(
     string Letter, string Model, string Type, long TotalBytes, long FreeBytes, string FileSystem,
     string? CapacityWarning = null);
 public record StorageSpeedResult(string DriveLetter, double ReadMBps, double WriteMBps, double RandomReadIOPS, double RandomWriteIOPS);
-public record StorageHealthInfo(string DriveLetter, int HealthPercent, int Temperature, long PowerOnHours, string Status);
+public record StorageHealthInfo(
+    string DriveLetter,
+    int HealthPercent,
+    int Temperature,
+    long PowerOnHours,
+    string Status,
+    SmartVerificationConfidence Confidence = SmartVerificationConfidence.High,
+    string? VerificationSummary = null,
+    string? ConflictWarning = null);
 
 // ==================== BATTERY ====================
 public interface IBatteryTestService
