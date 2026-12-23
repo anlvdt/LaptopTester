@@ -109,7 +109,12 @@ public partial class SmartDataService
         }
         
         // === NVMe: AvailableSpare & Threshold (only when actually reported or explicitly < 100) ===
-        if (data.IsNVMe && (data.HasAvailableSpare || data.AvailableSpare < 100))
+        bool spareIsStubZero = data.AvailableSpare == 0 &&
+                               data.AvailableSpareThreshold == 0 &&
+                               !data.HasCriticalAttribute &&
+                               data.PercentageUsed == 0 &&
+                               data.MediaErrors == 0;
+        if (data.IsNVMe && !spareIsStubZero && (data.HasAvailableSpare || data.AvailableSpare < 100))
         {
             if (data.AvailableSpare < 100 && data.AvailableSpare >= 0)
             {

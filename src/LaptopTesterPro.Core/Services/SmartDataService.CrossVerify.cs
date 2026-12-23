@@ -177,19 +177,36 @@ public partial class SmartDataService
         if (temp.WarningTemp > 0) data.WarningTemp = temp.WarningTemp;
         if (temp.CriticalTemp > 0) data.CriticalTemp = temp.CriticalTemp;
 
-        CalculateHealthScore(temp);
+        // Temperature-only log pages (e.g. Hyper-V / virtual NVMe stubs) must NOT fabricate 100% Good
+        // or 50% Bad — match ReadLibreHardwareMonitorSourceReading's honest telemetry check.
+        bool hasRealHealthTelemetry = temp.HasAvailableSpare ||
+                                      temp.PercentageUsed > 0 ||
+                                      temp.PowerOnHours > 0 ||
+                                      temp.PowerCycleCount > 0 ||
+                                      temp.TotalBytesWritten > 0 ||
+                                      temp.TotalBytesRead > 0 ||
+                                      temp.MediaErrors > 0 ||
+                                      temp.UnsafeShutdowns > 0 ||
+                                      temp.HasCriticalAttribute;
 
-        bool hasCritical = temp.HasCriticalAttribute ||
-                           (temp.HasAvailableSpare && temp.AvailableSpareThreshold > 0 &&
-                            temp.AvailableSpare <= temp.AvailableSpareThreshold);
+        if (!hasRealHealthTelemetry && temp.Temperature == 0)
+            return null;
+
+        if (hasRealHealthTelemetry)
+            CalculateHealthScore(temp);
+
+        bool hasCritical = hasRealHealthTelemetry &&
+                           (temp.HasCriticalAttribute ||
+                            (temp.HasAvailableSpare && temp.AvailableSpareThreshold > 0 &&
+                             temp.AvailableSpare <= temp.AvailableSpareThreshold));
 
         return new SmartSourceReading(
             SourceName: "NVMe IOCTL",
             Priority: SourcePriorityNvmeIoctl,
-            HasDetailedTelemetry: true,
-            HealthPercent: temp.HealthPercent,
-            HealthStatus: temp.HealthStatus,
-            PercentageUsed: temp.PercentageUsed,
+            HasDetailedTelemetry: hasRealHealthTelemetry,
+            HealthPercent: hasRealHealthTelemetry ? temp.HealthPercent : null,
+            HealthStatus: hasRealHealthTelemetry ? temp.HealthStatus : null,
+            PercentageUsed: hasRealHealthTelemetry && temp.PercentageUsed > 0 ? temp.PercentageUsed : null,
             AvailableSpare: temp.HasAvailableSpare ? temp.AvailableSpare : null,
             AvailableSpareThreshold: temp.AvailableSpareThreshold > 0 ? temp.AvailableSpareThreshold : null,
             TemperatureC: temp.Temperature > 0 ? temp.Temperature : null,
@@ -524,8 +541,8 @@ public partial class SmartDataService
             var single = credibleDetailed[0];
             bool wmiSaysHealthy = string.Equals(data.WmiHealthStatus, "Healthy", StringComparison.OrdinalIgnoreCase);
 
-            // Detect unresolved conflict: single detailed source says Critical/Bad (<50%) while WMI says Healthy (and not corroborated)
-            if (single.HealthPercent!.Value < 50 && wmiSaysHealthy && !hasCorroboratedCritical)
+            // Detect unresolved conflict: single detailed source says Bad/Critical (<70%) while WMI says Healthy (and not corroborated)
+            if (single.HealthPercent!.Value < 70 && wmiSaysHealthy && !hasCorroboratedCritical)
             {
                 data.VerificationConfidence = SmartVerificationConfidence.Conflict;
                 data.HealthStatus = "Needs Verification";

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
 
@@ -363,5 +364,42 @@ public class SmartDataServiceTests
         data.HealthPercent.Should().Be(0);
         data.HealthStatus.Should().Be("Unavailable");
         data.VerificationConfidence.Should().Be(SmartVerificationConfidence.Unavailable);
+    }
+
+    [Fact]
+    public void TryParseNvmeHealthLogPage_IgnoresStubbedZeroAvailableSpareWhenOnlyTempIsSet()
+    {
+        // Mimics Hyper-V / virtual NVMe log page returning 50C (323K) with all other bytes zero
+        var stubPage = new byte[512];
+        BinaryPrimitives.WriteUInt16LittleEndian(stubPage.AsSpan(1, 2), 323); // 50°C
+
+        var data = new SmartData { Model = "Virtual_Disk NVME Premium", IsNVMe = true, WmiHealthStatus = "Healthy" };
+        SmartDataService.TryParseNvmeHealthLogPage(stubPage, data).Should().BeTrue();
+        data.Temperature.Should().Be(50);
+        data.HasAvailableSpare.Should().BeFalse();
+        data.AvailableSpare.Should().Be(100);
+
+        // On real NVMe hardware with full telemetry, spare is supported; on temp-only virtual stubs,
+        // HasAvailableSpare stays false and HealthPercent stays unpenalized (100 if scored directly).
+        SmartDataService.CalculateHealthScore(data);
+        data.HealthPercent.Should().Be(100);
+        data.HealthStatus.Should().Be("Good");
+    }
+
+    [Fact]
+    public void CrossVerifyAndReconcile_SingleBad50PercentVsWmiHealthy_ReturnsNeedsVerification()
+    {
+        var data = new SmartData { Model = "OEM NVMe", IsNVMe = true, WmiHealthStatus = "Healthy" };
+        var readings = new List<SmartSourceReading>
+        {
+            new("Windows Storage WMI", 60, false, null, "Healthy"),
+            new("NVMe IOCTL", 100, true, 50, "Bad")
+        };
+
+        SmartDataService.CrossVerifyAndReconcile(data, readings);
+
+        data.VerificationConfidence.Should().Be(SmartVerificationConfidence.Conflict);
+        data.HealthStatus.Should().Be("Needs Verification");
+        data.ConflictWarning.Should().NotBeNullOrWhiteSpace();
     }
 }

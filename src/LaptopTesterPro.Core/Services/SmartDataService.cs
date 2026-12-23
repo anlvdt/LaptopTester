@@ -703,7 +703,15 @@ public partial class SmartDataService
         if (tempKelvin > 273 && tempKelvin < 423)
             data.Temperature = tempKelvin - 273;
 
-        if (availSpare <= 100)
+        // Only trust AvailableSpare when the controller actually implements it:
+        // virtual/stubbed NVMe drivers (e.g. Hyper-V) often return temp + zeros for every other field,
+        // including AvailableSpare=0 and AvailableSpareThreshold=0 with CriticalWarning=0.
+        bool spareFieldSupported = availSpare > 0 ||
+                                   availSpareThresh > 0 ||
+                                   (criticalWarning & 0x01) != 0 ||
+                                   pctUsed > 0 ||
+                                   mediaErrors > 0;
+        if (spareFieldSupported && availSpare <= 100)
         {
             data.AvailableSpare = availSpare;
             data.HasAvailableSpare = true;
