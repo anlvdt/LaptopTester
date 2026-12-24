@@ -73,5 +73,6 @@ public record FullTestReport(
     int TotalTests,
     int PassedTests,
     int FailedTests,
-    int WarningTests
+    int WarningTests,
+    IReadOnlyList<CrossTestFinding>? CrossCheckFindings = null
 );

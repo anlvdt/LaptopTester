@@ -185,6 +185,64 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Cross-Test Verification Summary Card (Tier 1) -->
+                    <Border Style="{DynamicResource Card}" Padding="12,10" Margin="0,0,0,10"
+                            BorderBrush="{DynamicResource Accent}"
+                            Visibility="{Binding HasCrossCheckFindings, Converter={StaticResource BoolToVisibilityConverter}}"
+                            AutomationProperties.AutomationId="ReportCrossCheckCard">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Report.CrossCheckTitle}" FontSize="{DynamicResource BodyFontSize}"
+                                           FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding CrossCheckSummaryText}" FontSize="{DynamicResource SmallFontSize}"
+                                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding CrossCheckFindings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                CornerRadius="6" Padding="10,7" Margin="0,0,0,5">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding RuleId}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold"
+                                                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Explanation}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                                <Border x:Name="CcBadge" Grid.Column="2" CornerRadius="4" Padding="6,2" VerticalAlignment="Center"
+                                                        Background="{DynamicResource WarningSubtle}">
+                                                    <TextBlock x:Name="CcBadgeText" Text="{Binding BadgeText}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource Warning}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                                                <Setter TargetName="CcBadge" Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                <Setter TargetName="CcBadgeText" Property="Foreground" Value="{DynamicResource Success}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsCorroboratedFailure}" Value="True">
+                                                <Setter TargetName="CcBadge" Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                                <Setter TargetName="CcBadgeText" Property="Foreground" Value="{DynamicResource Error}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Compact KpiCard + KpiHeroValue (28-32px Bold) Summary Tiles -->
                     <UniformGrid x:Name="ReportStatsGrid" Columns="5" Margin="-4,0,-4,10">
                         <!-- Pass Rate -->

@@ -6,6 +6,8 @@ using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI;
 using LaptopTesterPro.UI.Views;
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows.Media;
 
 namespace LaptopTesterPro.UI.ViewModels;
@@ -22,6 +24,54 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
     private System.Timers.Timer? _realtimeTimer;
     private bool _disposed;
+    private bool _cpuRan;
+    private bool _gpuRan;
+    private double _cpuTempC;
+    private double _gpuTempC;
+    private bool _cpuOverheated;
+    private bool _gpuOverheated;
+    private bool _gpuIsWarp;
+    private string _cpuDetails = "";
+    private string _gpuDetails = "";
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_POWER_STATUS
+    {
+        public byte ACLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public uint BatteryLifeTime;
+        public uint BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS lpSystemPowerStatus);
+
+    private static bool? TryReadIsOnAcPower()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            if (GetSystemPowerStatus(out var s) && s.ACLineStatus is 0 or 1)
+                return s.ACLineStatus == 1;
+        }
+        catch { /* ignore */ }
+        return null;
+    }
+
+    private void UpdateCrossTestBenchmarkContext(double maxTempC)
+    {
+        var ac = TryReadIsOnAcPower();
+        TestResultsStore.Instance.UpdateContext(ctx =>
+        {
+            if (maxTempC > 0 && maxTempC <= 120)
+                ctx.PeakCpuTempC = ctx.PeakCpuTempC.HasValue ? Math.Max(ctx.PeakCpuTempC.Value, maxTempC) : maxTempC;
+            if (ac.HasValue)
+                ctx.IsOnAcPower = ac.Value;
+        });
+    }
 
     // Localization helper
     private string L(string key) => _localization?.Get(key) ?? key;
@@ -276,7 +326,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                         "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'"))
                     {
                         if (obj.GetValueOrDefault("PercentProcessorTime") is object val)
-                            cpu = Convert.ToDouble(val);
+                            cpu = Convert.ToDouble(val, CultureInfo.InvariantCulture);
                         break;
                     }
                 }
@@ -320,6 +370,11 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
                         ClockSpeed = liveClock;
                     }
                     IsOverheating = _lastTemperature > 90 && _lastTemperature <= 120;
+                    if (IsOverheating)
+                    {
+                        if (CurrentPhase == "CPU Benchmark") _cpuOverheated = true;
+                        else if (CurrentPhase == "GPU Benchmark") _gpuOverheated = true;
+                    }
                 }).ConfigureAwait(false);
 
                 await UpdateGpuLoadAsync().ConfigureAwait(false);
@@ -464,6 +519,10 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             StatusMessage = $"{L("common.error")}: {ex.Message}";
+            if (CurrentPhase == "CPU Benchmark")
+                TestResultsStore.Instance.UpdateResult(TestNames.CPUBenchmark, TestStatus.Failed, ex.Message);
+            else if (CurrentPhase == "GPU Benchmark")
+                TestResultsStore.Instance.UpdateResult(TestNames.GPUBenchmark, TestStatus.Failed, ex.Message);
         }
         finally
         {
@@ -491,6 +550,10 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         TestProgress = 0;
         SingleCoreScore = 0;
         MultiCoreScore = 0;
+        _cpuRan = false;
+        _cpuTempC = 0;
+        _cpuOverheated = false;
+        _cpuDetails = "";
         StartRealtimeMonitoring();
 
         try
@@ -506,6 +569,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             StatusMessage = $"{L("common.error")}: {ex.Message}";
+            TestResultsStore.Instance.UpdateResult(TestNames.CPUBenchmark, TestStatus.Failed, ex.Message);
         }
         finally
         {
@@ -532,6 +596,11 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         IsTesting = true;
         TestProgress = 0;
         GpuScore = 0;
+        _gpuRan = false;
+        _gpuTempC = 0;
+        _gpuOverheated = false;
+        _gpuIsWarp = false;
+        _gpuDetails = "";
         StartRealtimeMonitoring();
 
         try
@@ -547,6 +616,7 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             StatusMessage = $"{L("common.error")}: {ex.Message}";
+            TestResultsStore.Instance.UpdateResult(TestNames.GPUBenchmark, TestStatus.Failed, ex.Message);
         }
         finally
         {
@@ -615,15 +685,20 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
 
         var result = await _benchmarkService.RunCpuBenchmarkAsync(progress, ct);
+        _cpuRan = true;
         SingleCoreScore = result.SingleCoreScore;
         MultiCoreScore = result.MultiCoreScore;
+        _cpuTempC = result.MaxTempC;
         
         // Store real values from benchmark result
         _lastTemperature = result.MaxTempC > 0 ? result.MaxTempC : _lastTemperature;
         _lastClockSpeed = result.AvgClockMHz > 0 ? result.AvgClockMHz : _lastClockSpeed;
         Temperature = _lastTemperature;
         ClockSpeed = _lastClockSpeed;
-        IsOverheating = result.MaxTempC > 90;
+        var cpuOverheated = result.MaxTempC > 90 && result.MaxTempC <= 120;
+        _cpuOverheated |= cpuOverheated;
+        IsOverheating = cpuOverheated;
+        UpdateCrossTestBenchmarkContext(_lastTemperature);
 
         // Update ratings
         SingleCoreRating = GetSingleCoreRating(SingleCoreScore);
@@ -633,9 +708,14 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         UpdateCpuComparison(SingleCoreScore);
 
         StatusMessage = $"CPU: S:{SingleCoreScore:N0} M:{MultiCoreScore:N0}";
-        
-        TestResultsStore.Instance.UpdateResult(TestNames.CPUBenchmark, TestStatus.Passed, 
-            $"Single: {SingleCoreScore:N0} | Multi: {MultiCoreScore:N0}");
+        _cpuDetails = $"Single: {SingleCoreScore:N0} | Multi: {MultiCoreScore:N0}";
+
+        var cpuStatus = (SingleCoreScore <= 0 || MultiCoreScore <= 0)
+            ? TestStatus.Failed
+            : _cpuOverheated
+                ? TestStatus.Warning
+                : TestStatus.Passed;
+        TestResultsStore.Instance.UpdateResult(TestNames.CPUBenchmark, cpuStatus, _cpuDetails);
     }
 
     private async Task RunGpuBenchmarkInternalAsync(IProgress<int> progress, CancellationToken ct)
@@ -649,23 +729,34 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
 
         var result = await _benchmarkService.RunGpuBenchmarkAsync(progress, ct);
+        _gpuRan = true;
         GpuScore = result.Score;
+        _gpuTempC = result.MaxTempC;
+        _gpuIsWarp = result.IsWarpDevice;
         
         // Store real values from benchmark result
         _lastTemperature = result.MaxTempC > 0 ? result.MaxTempC : _lastTemperature;
         Temperature = _lastTemperature;
-        IsOverheating = result.MaxTempC > 85 && result.MaxTempC <= 120;
+        var gpuOverheated = result.MaxTempC > 90 && result.MaxTempC <= 120;
+        _gpuOverheated |= gpuOverheated;
+        IsOverheating = gpuOverheated;
+        UpdateCrossTestBenchmarkContext(_lastTemperature);
 
         // Prefer service rating (DX12 scale) localized when present; else map by score bands
         GpuRating = !string.IsNullOrWhiteSpace(result.Rating) ? LocalizeRating(result.Rating) : GetGpuRating(GpuScore);
         StatusMessage = string.IsNullOrWhiteSpace(result.Disclaimer)
             ? $"GPU: {GpuScore:N0} pts"
             : $"GPU: {GpuScore:N0} pts · {result.Disclaimer}";
-        
-        TestResultsStore.Instance.UpdateResult(TestNames.GPUBenchmark, TestStatus.Passed,
-            string.IsNullOrWhiteSpace(result.Disclaimer)
-                ? $"Score: {GpuScore:N0} | {GpuRating}"
-                : $"Score: {GpuScore:N0} | {GpuRating} | {result.Disclaimer}");
+        _gpuDetails = string.IsNullOrWhiteSpace(result.Disclaimer)
+            ? $"Score: {GpuScore:N0} | {GpuRating}"
+            : $"Score: {GpuScore:N0} | {GpuRating} | {result.Disclaimer}";
+
+        var gpuStatus = (GpuScore <= 0 || result.IsWarpDevice)
+            ? TestStatus.Failed
+            : _gpuOverheated
+                ? TestStatus.Warning
+                : TestStatus.Passed;
+        TestResultsStore.Instance.UpdateResult(TestNames.GPUBenchmark, gpuStatus, _gpuDetails);
     }
 
     private async Task RunMemoryBenchmarkInternalAsync(IProgress<int> progress, CancellationToken ct)
@@ -685,8 +776,9 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         MemoryLatency = result.LatencyNs;
 
         StatusMessage = $"RAM: R:{MemoryReadSpeed:N0} W:{MemoryWriteSpeed:N0} MB/s";
-        
-        TestResultsStore.Instance.UpdateResult(TestNames.RAM, TestStatus.Passed, 
+
+        var ramStatus = MemoryReadSpeed <= 0 ? TestStatus.Failed : TestStatus.Passed;
+        TestResultsStore.Instance.UpdateResult(TestNames.RAM, ramStatus, 
             $"R:{MemoryReadSpeed:N0} W:{MemoryWriteSpeed:N0} MB/s | {MemoryLatency:F1}ns");
     }
 
@@ -718,6 +810,15 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         MultiCoreRating = "";
         GpuRating = "";
         HasResult = false;
+        _cpuRan = false;
+        _gpuRan = false;
+        _cpuTempC = 0;
+        _gpuTempC = 0;
+        _cpuOverheated = false;
+        _gpuOverheated = false;
+        _gpuIsWarp = false;
+        _cpuDetails = "";
+        _gpuDetails = "";
         SuitableUseCases.Clear();
         Warnings.Clear();
     }
@@ -810,6 +911,37 @@ public partial class BenchmarkViewModel : ObservableObject, IDisposable
         }
         
         HasWarnings = Warnings.Count > 0;
+        UpdateCrossTestBenchmarkContext(_lastTemperature);
+
+        if (comparison != null)
+        {
+            bool cpuRegression = (comparison.SingleCorePercent is >= 15 and < 70) ||
+                                 (comparison.MultiCorePercent is >= 15 and < 70);
+            bool gpuRegression = comparison.GpuPercent is >= 15 and < 70;
+            bool hasPerfWarning = comparison.Warnings.Any(w =>
+                !w.Contains("GPU tích hợp", StringComparison.OrdinalIgnoreCase) &&
+                !w.Contains("CPU thế hệ cũ", StringComparison.OrdinalIgnoreCase));
+
+            if (_cpuRan)
+            {
+                var cpuFinalStatus = (SingleCoreScore <= 0 || MultiCoreScore <= 0)
+                    ? TestStatus.Failed
+                    : (_cpuOverheated || (_cpuTempC > 90 && _cpuTempC <= 120) || cpuRegression || (hasPerfWarning && !gpuRegression))
+                        ? TestStatus.Warning
+                        : TestStatus.Passed;
+                TestResultsStore.Instance.UpdateResult(TestNames.CPUBenchmark, cpuFinalStatus, _cpuDetails);
+            }
+
+            if (_gpuRan)
+            {
+                var gpuFinalStatus = (GpuScore <= 0 || _gpuIsWarp)
+                    ? TestStatus.Failed
+                    : (_gpuOverheated || (_gpuTempC > 90 && _gpuTempC <= 120) || gpuRegression || (hasPerfWarning && !cpuRegression))
+                        ? TestStatus.Warning
+                        : TestStatus.Passed;
+                TestResultsStore.Instance.UpdateResult(TestNames.GPUBenchmark, gpuFinalStatus, _gpuDetails);
+            }
+        }
         
         // Request AI advice asynchronously
         _ = GetAiAdviceAsync(benchmarkResult, comparison);

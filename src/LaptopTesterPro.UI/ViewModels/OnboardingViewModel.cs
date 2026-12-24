@@ -193,7 +193,9 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         CurrentStep = 0;
         UpdateNavigation();
 
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             // Persona-based landing

@@ -4,6 +4,7 @@ using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Media;
 
 namespace LaptopTesterPro.UI.ViewModels;
@@ -15,6 +16,10 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     private readonly IQuickTestNavigationService? _quickTestNav;
     private readonly Func<DisplaySessionContext> _displaySessionProvider;
     private bool _disposed;
+    private DisplayInfo? _primaryDisplay;
+    private PanelProvenanceStatus _provenanceStatus = PanelProvenanceStatus.InsufficientData;
+    private bool _isBasicOrErrorGpu;
+    internal Func<bool>? GpuDriverErrorLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
     // Rebuilds code-built text when the language changes (P2-04).
@@ -203,9 +208,17 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
             var dpHint = string.Join("\n", dpColors.Select(c => $"● {c.ColorName}: {c.Instruction}"));
             var primary = displays.FirstOrDefault(d => d.IsPrimary) ?? displays.FirstOrDefault();
             DisplaySessionContext? session = primary != null ? _displaySessionProvider() : null;
+            bool isBasicOrErrorGpu = primary?.Name?.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) == true;
+            if (!isBasicOrErrorGpu && _displayService is DisplayTestService)
+            {
+                isBasicOrErrorGpu = await Task.Run(ProbeGpuBasicOrError, CancellationToken.None);
+            }
 
             await RunOnUiAsync(() =>
             {
+                _primaryDisplay = primary;
+                _isBasicOrErrorGpu = isBasicOrErrorGpu;
+                _provenanceStatus = PanelProvenanceStatus.InsufficientData;
                 Displays.Clear();
                 foreach (var display in displays)
                 {
@@ -233,6 +246,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
                         primary,
                         sessionContext.IsVirtualMachine,
                         sessionContext.IsRemoteSession);
+                    _provenanceStatus = provenance.Status;
                     Texts.Set(nameof(ProvenanceSummary), () => BuildProvenanceSummary(provenance, sessionContext), v => ProvenanceSummary = v);
                     HasProvenance = true;
 
@@ -432,23 +446,58 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
         UpdateColor();
     }
 
+    private static bool ProbeGpuBasicOrError()
+    {
+        try
+        {
+            foreach (var gpu in NativeWmiClient.Query(
+                "SELECT Name, ConfigManagerErrorCode FROM Win32_VideoController", timeoutMs: 1500))
+            {
+                var name = gpu.GetValueOrDefault("Name")?.ToString() ?? "";
+                if (name.Contains("Microsoft Basic Display", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                var rawCode = gpu.GetValueOrDefault("ConfigManagerErrorCode");
+                if (rawCode != null && Convert.ToUInt32(rawCode, CultureInfo.InvariantCulture) != 0)
+                    return true;
+            }
+        }
+        catch { /* Non-fatal GPU probe */ }
+        return false;
+    }
+
+    private CrossVerificationResult BuildDisplayVerification()
+    {
+        var hasEdid = _primaryDisplay?.Panel != null && PanelProvenanceEvaluator.HasIdentity(_primaryDisplay.Panel);
+        var resolutionStr = _primaryDisplay != null && _primaryDisplay.Width > 0 && _primaryDisplay.Height > 0
+            ? $"{_primaryDisplay.Width} x {_primaryDisplay.Height}"
+            : (!string.IsNullOrWhiteSpace(Resolution) && Resolution != L("display.loading") ? Resolution : null);
+        var isBasicOrError = GpuDriverErrorLookup?.Invoke() ?? _isBasicOrErrorGpu;
+        var edidMatchesAntiFake = _provenanceStatus != PanelProvenanceStatus.MetadataModified;
+        return PerTestCrossVerifier.VerifyDisplay(
+            hasEdid: hasEdid,
+            resolution: resolutionStr,
+            isBasicAdapterOrDriverError: isBasicOrError,
+            edidMatchesAntiFake: edidMatchesAntiFake);
+    }
+
     [RelayCommand]
     private void ExitFullScreen()
     {
         IsFullScreenTest = false;
         IsDeadPixelTest = false;
+        var dispVer = BuildDisplayVerification();
 
         if (DeadPixelCount > 0)
         {
             Texts.Set(nameof(StatusMessage), () => "⚠ " + string.Format(L("display.deadPixelFound"), DeadPixelCount), v => StatusMessage = v);
             TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Failed,
-                $"{DeadPixelCount} dead pixels");
+                $"{DeadPixelCount} dead pixels", TestSource.Manual, dispVer);
         }
         else
         {
             Texts.Set(nameof(StatusMessage), () => L("display.testComplete"), v => StatusMessage = v);
             TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Passed,
-                L("display.noDeadPixels"));
+                L("display.noDeadPixels"), TestSource.Manual, dispVer);
         }
     }
 
@@ -472,7 +521,8 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     private void ConfirmPassed()
     {
         var msg = L("quickTest.displayGood");
-        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Passed, msg);
+        var dispVer = BuildDisplayVerification();
+        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Passed, msg, TestSource.Manual, dispVer);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Display,
@@ -485,7 +535,8 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     private void ConfirmFailed()
     {
         var msg = DeadPixelCount > 0 ? string.Format(L("quickTest.deadPixels"), DeadPixelCount) : L("quickTest.hasIssue");
-        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Failed, msg);
+        var dispVer = BuildDisplayVerification();
+        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Failed, msg, TestSource.Manual, dispVer);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Display,
@@ -498,7 +549,7 @@ public partial class DisplayTestViewModel : ObservableObject, IDisposable
     private void SkipTest()
     {
         var msg = L("quickTest.skip");
-        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Skipped, msg);
+        TestResultsStore.Instance.UpdateResult(TestNames.Display, TestStatus.Skipped, msg, TestSource.Manual);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Display,

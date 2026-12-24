@@ -34,4 +34,14 @@ public interface ISystemSettingsManager
     /// Unmute system volume after test.
     /// </summary>
     void UnmuteSystemVolume();
+
+    /// <summary>
+    /// Execute a powercfg query or setting command and return stdout.
+    /// </summary>
+    string RunPowercfgQuery(string arguments);
+
+    /// <summary>
+    /// Attempt to set monitor brightness percentage (0-100).
+    /// </summary>
+    bool TrySetMonitorBrightness(byte brightness);
 }

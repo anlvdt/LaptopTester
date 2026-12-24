@@ -68,4 +68,38 @@ public class ChargerTestServiceTests
         assessment.AssessmentKey.Should().Be("charger.needData");
         assessment.AssessmentColor.Should().Be("Muted");
     }
+
+    [Fact]
+    public void ParseBatteryStatusRows_IgnoresSentinelsAndPreservesActiveDualBatteryCharging()
+    {
+        var rows = new List<Dictionary<string, object?>>
+        {
+            // Battery 1: sentinel ChargeRate (0xFFFFFFFF), sentinel Voltage (0xFFFF), absurd rate (> 500_000 mW)
+            new()
+            {
+                ["Voltage"] = (uint)0xFFFF,
+                ["ChargeRate"] = (uint)0xFFFFFFFF,
+                ["DischargeRate"] = 600_000
+            },
+            // Battery 2: actively charging at 42.5W, 12.6V
+            new()
+            {
+                ["Voltage"] = 12600,
+                ["ChargeRate"] = 42500
+            },
+            // Battery 3: idle 0W row should NOT overwrite active wattage/voltage
+            new()
+            {
+                ["Voltage"] = 11400,
+                ["ChargeRate"] = 0
+            }
+        };
+
+        var (wattage, voltage) = ChargerTestService.ParseBatteryStatusRows(rows);
+
+        wattage.Should().BeApproximately(42.5, 0.01);
+        voltage.Should().BeApproximately(12.6, 0.01);
+        BatteryHealthMath.SanitizeChargePercent(255).Should().Be(-1);
+        ChargerTestService.SanitizeWmiChargeRateW(600_000).Should().Be(0);
+    }
 }

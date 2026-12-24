@@ -39,7 +39,7 @@ public class StorageTestViewModelTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
 
-        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
+        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object, smartDataReader: _ => null);
         await sut.RefreshDrivesCommand.ExecuteAsync(null);
         sut.SelectedDrive.Should().NotBeNull();
 
@@ -73,7 +73,7 @@ public class StorageTestViewModelTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
 
-        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
+        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object, smartDataReader: _ => null);
         await sut.RefreshDrivesCommand.ExecuteAsync(null);
         await sut.CheckHealthCommand.ExecuteAsync(null);
 
@@ -162,5 +162,84 @@ public class StorageTestViewModelTests
         sut.WriteSpeed.Should().Be(0);
         sut.RandomReadIOPS.Should().Be(0);
         sut.RandomWriteIOPS.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("NVMe", 180.0, 160.0, "Slow", TestStatus.Warning)]
+    [InlineData("HDD", 90.0, 85.0, "Good", TestStatus.Passed)]
+    public async Task RunSpeedTestAsync_GradesThroughputByBusAndUpdatesStore(
+        string driveType, double readMBps, double writeMBps, string expectedVerdict, TestStatus expectedStatus)
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var storageMock = new Mock<IStorageTestService>();
+            storageMock.Setup(s => s.GetDrivesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<StorageDriveInfo>
+                {
+                    new("C:", $"Test {driveType}", driveType, 512L * 1024 * 1024 * 1024, 256L * 1024 * 1024 * 1024, "NTFS")
+                });
+            storageMock.Setup(s => s.RunSpeedTestAsync("C:", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new StorageSpeedResult("C:", readMBps, writeMBps, 10000, 8000));
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object, smartDataReader: _ => null);
+            await sut.RefreshDrivesCommand.ExecuteAsync(null);
+            await sut.RunSpeedTestCommand.ExecuteAsync(null);
+
+            sut.ReadSpeedVerdictLevel.Should().Be(expectedVerdict);
+            var stored = TestResultsStore.Instance.GetResult(TestNames.Storage);
+            stored.Should().NotBeNull();
+            stored!.Status.Should().Be(expectedStatus);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public void ApplyWmiSmartData_ZeroHealthWithHasSmartData_RecordsFailedAndHighFailureRisk()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new StorageTestViewModel(null, localization: locMock.Object);
+            var applyWmi = typeof(StorageTestViewModel).GetMethod(
+                "ApplyWmiSmartData",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var updateStore = typeof(StorageTestViewModel).GetMethod(
+                "UpdateStoreFromSmartHealth",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+            var deadSsd = new SmartData
+            {
+                Model = "Worn SSD",
+                IsNVMe = true,
+                HasSmartData = true,
+                HealthPercent = 0,
+                HealthStatus = "Critical",
+                PercentageUsed = 100,
+                VerificationConfidence = SmartVerificationConfidence.High
+            };
+
+            deadSsd.FailureRiskLevel.Should().Be("High");
+
+            applyWmi.Invoke(sut, new object[] { deadSsd });
+            updateStore.Invoke(sut, Array.Empty<object>());
+
+            sut.HasSMARTData.Should().BeTrue();
+            sut.FailureRiskLevel.Should().Be("High");
+            TestResultsStore.Instance.GetResult(TestNames.Storage)!.Status.Should().Be(TestStatus.Failed);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
     }
 }

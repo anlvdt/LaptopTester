@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
 
@@ -154,7 +155,7 @@ public partial class SmartDataService
         {
             foreach (var disk in NativeWmiClient.Query("SELECT * FROM Win32_DiskDrive"))
             {
-                var index = Convert.ToInt32(disk.GetValueOrDefault("Index") ?? -1);
+                var index = Convert.ToInt32(disk.GetValueOrDefault("Index") ?? -1, CultureInfo.InvariantCulture);
                 if (index < 0) continue;
 
                 var data = new SmartData();
@@ -163,12 +164,14 @@ public partial class SmartDataService
                 data.FirmwareRevision = disk.GetValueOrDefault("FirmwareRevision")?.ToString()?.Trim() ?? "Unknown";
                 data.InterfaceType = disk.GetValueOrDefault("InterfaceType")?.ToString() ?? "Unknown";
                 data.MediaType = disk.GetValueOrDefault("MediaType")?.ToString() ?? "Unknown";
-                data.Size = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0);
+                data.Size = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0, CultureInfo.InvariantCulture);
                 data.DiskIndex = index;
                 data.PnpDeviceId = disk.GetValueOrDefault("PNPDeviceID")?.ToString();
 
                 // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
                 data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+                // Enrich BusType/Serial/Firmware from MSFT_PhysicalDisk so InterfaceType matches GetSmartData() (e.g. SATA instead of IDE)
+                TryGetPhysicalDiskInfo(index, data);
                 data.IsHdd = IsLikelyHddModel(data.Model, data.MediaType);
 
                 // Collect independent SMART readings across all available sources and cross-verify
@@ -249,7 +252,7 @@ public partial class SmartDataService
                 var letter = TryExtractDriveLetter(part.GetValueOrDefault("DriveLetter"));
                 if (letter is null) continue;
 
-                var num = Convert.ToInt32(part.GetValueOrDefault("DiskNumber") ?? -1);
+                var num = Convert.ToInt32(part.GetValueOrDefault("DiskNumber") ?? -1, CultureInfo.InvariantCulture);
                 if (num >= 0)
                     map[$"{letter.Value}:"] = num;
             }
@@ -278,7 +281,7 @@ public partial class SmartDataService
                     System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
                 if (driveMatch.Success && diskMatch.Success &&
-                    int.TryParse(diskMatch.Groups[1].Value, out var diskIdx))
+                    int.TryParse(diskMatch.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var diskIdx))
                 {
                     map[driveMatch.Groups[1].Value.ToUpperInvariant()] = diskIdx;
                 }
@@ -303,12 +306,13 @@ public partial class SmartDataService
                 data.FirmwareRevision = disk.GetValueOrDefault("FirmwareRevision")?.ToString()?.Trim() ?? "Unknown";
                 data.InterfaceType = disk.GetValueOrDefault("InterfaceType")?.ToString() ?? "Unknown";
                 data.MediaType = disk.GetValueOrDefault("MediaType")?.ToString() ?? "Unknown";
-                data.Size = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0);
+                data.Size = Convert.ToInt64(disk.GetValueOrDefault("Size") ?? 0, CultureInfo.InvariantCulture);
                 data.DiskIndex = diskIndex;
                 data.PnpDeviceId = disk.GetValueOrDefault("PNPDeviceID")?.ToString();
 
                 // Detect if NVMe based on interface or model
                 data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+                data.IsHdd = IsLikelyHddModel(data.Model, data.MediaType);
             }
             
             // Always enrich from MSFT_PhysicalDisk (firmware, serial, bus type)
@@ -326,7 +330,7 @@ public partial class SmartDataService
             foreach (var disk in NativeWmiClient.Query("SELECT * FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage"))
             {
                 var deviceId = disk.GetValueOrDefault("DeviceId")?.ToString() ?? "";
-                if (deviceId == diskIndex.ToString())
+                if (deviceId == diskIndex.ToString(CultureInfo.InvariantCulture))
                 {
                     // Get better serial number
                     var sn = disk.GetValueOrDefault("SerialNumber")?.ToString()?.Trim();
@@ -343,17 +347,9 @@ public partial class SmartDataService
                     if (!string.IsNullOrEmpty(model) && data.Model == "Unknown")
                         data.Model = model;
 
-                    // Bus type for interface
-                    var busType = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0);
-                    if (busType == 17) // NVMe
-                    {
-                        data.IsNVMe = true;
-                        data.InterfaceType = "NVMe";
-                    }
-                    else if (busType == 11) // SATA
-                    {
-                        data.InterfaceType = "SATA";
-                    }
+                    // Bus type for interface — definitive non-NVMe bus clears IsNVMe heuristic
+                    var busType = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0, CultureInfo.InvariantCulture);
+                    ApplyPhysicalDiskBusType(busType, data);
 
                     break;
                 }
@@ -362,6 +358,26 @@ public partial class SmartDataService
         catch {
                     // Intentionally empty - exception swallowed
                 }
+    }
+
+    internal static void ApplyPhysicalDiskBusType(int busType, SmartData data)
+    {
+        if (busType == 17) // NVMe
+        {
+            data.IsNVMe = true;
+            data.InterfaceType = "NVMe";
+        }
+        else if (busType == 11) // SATA
+        {
+            data.IsNVMe = false;
+            data.InterfaceType = "SATA";
+        }
+        else if (busType != 0) // Other definitive non-NVMe bus (e.g., 7=USB, 3=ATA, 8=RAID, 10=SAS)
+        {
+            data.IsNVMe = false;
+            if (busType == 7)
+                data.InterfaceType = "USB";
+        }
     }
 
     private static void GetSmartAttributes(int diskIndex, SmartData data)
@@ -441,11 +457,11 @@ public partial class SmartDataService
             foreach (var disk in NativeWmiClient.Query("SELECT * FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage"))
             {
                 var deviceId = disk.GetValueOrDefault("DeviceId")?.ToString() ?? "";
-                if (deviceId != diskIndex.ToString())
+                if (deviceId != diskIndex.ToString(CultureInfo.InvariantCulture))
                     continue;
 
                 // HealthStatus: 0=Healthy, 1=Warning, 2=Unhealthy, 5=Unknown
-                var healthStatus = Convert.ToInt32(disk.GetValueOrDefault("HealthStatus") ?? 5);
+                var healthStatus = Convert.ToInt32(disk.GetValueOrDefault("HealthStatus") ?? 5, CultureInfo.InvariantCulture);
                 var mappedStatus = healthStatus switch
                 {
                     0 => "Healthy",
@@ -463,7 +479,7 @@ public partial class SmartDataService
                 // OperationalStatus hint — only cap genuinely degraded/error codes, never Unknown/Other/PowerMode
                 if (disk.GetValueOrDefault("OperationalStatus") is Array opArr && opArr.Length > 0)
                 {
-                    var op0 = Convert.ToInt32(opArr.GetValue(0));
+                    var op0 = Convert.ToInt32(opArr.GetValue(0), CultureInfo.InvariantCulture);
                     var opHint = MapOperationalStatusToHealthHint(op0);
                     if (opHint > 0)
                     {
@@ -477,12 +493,12 @@ public partial class SmartDataService
                 }
 
                 // BusType 17 = NVMe, 11 = SATA
-                var busType = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0);
-                if (busType == 17) data.IsNVMe = true;
+                var busType = Convert.ToInt32(disk.GetValueOrDefault("BusType") ?? 0, CultureInfo.InvariantCulture);
+                ApplyPhysicalDiskBusType(busType, data);
 
                 // MediaType 3 = HDD when SpindleSpeed > 0
-                var mediaType = Convert.ToInt32(disk.GetValueOrDefault("MediaType") ?? 0);
-                var spindle = Convert.ToUInt32(disk.GetValueOrDefault("SpindleSpeed") ?? 0);
+                var mediaType = Convert.ToInt32(disk.GetValueOrDefault("MediaType") ?? 0, CultureInfo.InvariantCulture);
+                var spindle = Convert.ToUInt32(disk.GetValueOrDefault("SpindleSpeed") ?? 0, CultureInfo.InvariantCulture);
                 if (mediaType == 3 && spindle > 0) data.IsHdd = true;
 
                 // Enrich FirmwareRevision if still missing
@@ -522,7 +538,7 @@ public partial class SmartDataService
             var temp = counter.GetValueOrDefault("Temperature");
             if (temp != null)
             {
-                var t = Convert.ToInt32(temp);
+                var t = Convert.ToInt32(temp, CultureInfo.InvariantCulture);
                 if (t > 0 && t <= 120)
                 {
                     if (data.Temperature == 0) data.Temperature = t;
@@ -534,7 +550,7 @@ public partial class SmartDataService
             var wear = counter.GetValueOrDefault("Wear");
             if (wear != null)
             {
-                var w = Convert.ToInt32(wear);
+                var w = Convert.ToInt32(wear, CultureInfo.InvariantCulture);
                 if (w >= 1 && w <= 100)
                 {
                     if (data.PercentageUsed == 0) data.PercentageUsed = w;
@@ -545,7 +561,7 @@ public partial class SmartDataService
             var poh = counter.GetValueOrDefault("PowerOnHours");
             if (poh != null)
             {
-                var h = ClampRawToInt32(Convert.ToInt64(poh));
+                var h = ClampRawToInt32(Convert.ToInt64(poh, CultureInfo.InvariantCulture));
                 if (h > 0 && h <= 200_000)
                 {
                     if (data.PowerOnHours == 0)
@@ -557,7 +573,7 @@ public partial class SmartDataService
             var cycles = counter.GetValueOrDefault("StartStopCycleCount");
             if (cycles != null)
             {
-                var c = ClampRawToInt32(Convert.ToInt64(cycles));
+                var c = ClampRawToInt32(Convert.ToInt64(cycles, CultureInfo.InvariantCulture));
                 if (c > 0)
                 {
                     if (data.PowerCycleCount == 0)
@@ -567,9 +583,9 @@ public partial class SmartDataService
             }
 
             var readUncorrected = counter.GetValueOrDefault("ReadErrorsUncorrected") != null
-                ? ClampRawToInt32(Convert.ToInt64(counter["ReadErrorsUncorrected"])) : 0;
+                ? ClampRawToInt32(Convert.ToInt64(counter["ReadErrorsUncorrected"], CultureInfo.InvariantCulture)) : 0;
             var writeUncorrected = counter.GetValueOrDefault("WriteErrorsUncorrected") != null
-                ? ClampRawToInt32(Convert.ToInt64(counter["WriteErrorsUncorrected"])) : 0;
+                ? ClampRawToInt32(Convert.ToInt64(counter["WriteErrorsUncorrected"], CultureInfo.InvariantCulture)) : 0;
             if (readUncorrected > 0 || writeUncorrected > 0)
             {
                 data.MediaErrors = Math.Max(data.MediaErrors, readUncorrected + writeUncorrected);
@@ -1094,7 +1110,7 @@ public partial class SmartDataService
             var status = FindSmartWmiInstance(results, data.PnpDeviceId);
             if (status != null)
             {
-                var predictFailure = Convert.ToBoolean(status.GetValueOrDefault("PredictFailure") ?? false);
+                var predictFailure = Convert.ToBoolean(status.GetValueOrDefault("PredictFailure") ?? false, CultureInfo.InvariantCulture);
                 data.PredictFailure = predictFailure;
 
                 if (predictFailure)

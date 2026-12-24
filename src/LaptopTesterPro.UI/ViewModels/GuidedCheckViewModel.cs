@@ -48,6 +48,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
 
     private CancellationTokenSource? _cts;
     private ShopCheckoutSession? _session;
+    private CrossTestVerificationReport? _lastCrossCheckReport;
     private string? _lastExportPath;
     private int _activePeripheralIndex = -1;
     private volatile bool _isDeactivated;
@@ -156,6 +157,10 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     public ObservableCollection<GuidedModuleItem> Modules { get; } = new();
     public ObservableCollection<GuidedPeripheralItem> PeripheralItems { get; } = new();
     public ObservableCollection<string> PlainAdviceItems { get; } = new();
+    public ObservableCollection<CrossCheckFindingDisplay> CrossCheckFindings { get; } = new();
+
+    [ObservableProperty] private bool _hasCrossCheckFindings;
+    [ObservableProperty] private string _crossCheckSummaryText = "";
 
     public GuidedCheckViewModel(
         IShopCheckoutService checkoutService,
@@ -199,7 +204,9 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                 SetActivePeripheralInfo(_activePeripheralIndex, PeripheralItems[_activePeripheralIndex]);
             if (HasSession)
             {
-                BuildPlainSummaryAndVerdict();
+                RefreshFromStore();
+                if (CurrentStep != 4)
+                    BuildPlainSummaryAndVerdict();
             }
             else if (!IsRunning)
             {
@@ -611,6 +618,19 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         try
         {
             var store = TestResultsStore.Instance;
+            store.UpdateContext(ctx =>
+            {
+                if (session.Hardware != null) ctx.Hardware = session.Hardware;
+                if (session.AntiFake != null) ctx.AntiFake = session.AntiFake;
+                if (session.Drivers != null) ctx.Drivers = session.Drivers;
+                if (session.Startup != null) ctx.Startup = session.Startup;
+                if (session.Battery != null)
+                {
+                    ctx.Battery = session.Battery;
+                    ctx.IsOnAcPower = session.Battery.IsOnAcPower;
+                }
+                if (session.Storage != null) ctx.Storage = session.Storage;
+            });
             var hwSummary = FormatHardwareDetail(session);
             store.UpdateResult(
                 TestNames.Hardware,
@@ -680,7 +700,25 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                         : string.Format(L("shopCheckout.detail.battery"),
                             session.Battery.HealthPercent,
                             session.Battery.CycleCount);
-                store.UpdateResult(TestNames.Battery, batStatus, batMsg, TestSource.Workflow);
+                var batStatusForDetail = session.Battery.IsOnAcPower &&
+                                         !BatteryTestService.IsStatusOnAcPower(session.Battery.Status)
+                    ? $"{session.Battery.Status} (AC)".Trim()
+                    : session.Battery.Status;
+                var batDetail = new BatteryDetailInfo(
+                    "",
+                    "",
+                    session.Battery.DesignCapacity,
+                    session.Battery.FullChargeCapacity,
+                    0,
+                    session.Battery.CurrentCharge,
+                    session.Battery.CycleCount,
+                    session.Battery.HealthPercent,
+                    session.Battery.VoltageV,
+                    0,
+                    batStatusForDetail,
+                    null);
+                var batVer = PerTestCrossVerifier.VerifyBattery(batDetail);
+                store.UpdateResult(TestNames.Battery, batStatus, batMsg, TestSource.Workflow, batVer);
             }
             else
             {
@@ -701,11 +739,25 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
                         session.Storage.DriveLetter,
                         session.Storage.HealthPercent,
                         session.Storage.Status);
+                var storageSmart = new SmartData
+                {
+                    HealthPercent = session.Storage.HealthPercent,
+                    HealthStatus = session.Storage.Status,
+                    Temperature = session.Storage.Temperature,
+                    PowerOnHours = (int)Math.Clamp(session.Storage.PowerOnHours, 0, int.MaxValue),
+                    VerificationConfidence = session.Storage.Confidence,
+                    VerificationSummary = session.Storage.VerificationSummary ?? "",
+                    ConflictWarning = session.Storage.ConflictWarning,
+                    AgreeingSourceCount = session.Storage.Confidence == SmartVerificationConfidence.Unavailable ? 0 : 1,
+                    TotalSourceCount = session.Storage.Confidence == SmartVerificationConfidence.Unavailable ? 0 : 1
+                };
+                var storageVer = PerTestCrossVerifier.FromSmartData(storageSmart);
                 store.UpdateResult(
                     TestNames.Storage,
                     stoStatus,
                     stoMsg,
-                    TestSource.Workflow);
+                    TestSource.Workflow,
+                    storageVer);
             }
         }
         finally
@@ -797,6 +849,83 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
 
         foreach (var p in PeripheralItems.Where(p => p.Status == TestStatus.Failed))
             advice.Add(string.Format(LOr("guidedCheck.advice.peripheralFailed", "{0} reported an issue — inspect hardware physically or ask for a repair."), p.Title));
+
+        // Run Tier-1 Cross-Test Verification combining session modules + peripherals + live store context
+        var crossReport = EvaluateSessionCrossChecks(session);
+        _lastCrossCheckReport = crossReport;
+        CrossCheckFindings.Clear();
+        foreach (var f in crossReport.Findings)
+        {
+            var (ftitle, fexp) = CrossTestVerificationEngine.FormatFindingText(f, key => LOr(key, key));
+            var badge = f.Severity switch
+            {
+                CrossTestFindingSeverity.Verified => LOr("crossCheck.badge.verified", "Verified"),
+                CrossTestFindingSeverity.RootCauseExplained => LOr("crossCheck.badge.rootCause", "Root Cause"),
+                CrossTestFindingSeverity.Conflict => LOr("crossCheck.badge.conflict", "Needs Check"),
+                CrossTestFindingSeverity.CorroboratedFailure => LOr("crossCheck.badge.corroborated", "Confirmed"),
+                _ => f.Severity.ToString()
+            };
+            CrossCheckFindings.Add(new CrossCheckFindingDisplay(f.RuleId, f.Severity, ftitle, fexp, badge, f.RootCauseCategory));
+        }
+        HasCrossCheckFindings = CrossCheckFindings.Count > 0;
+        CrossCheckSummaryText = HasCrossCheckFindings
+            ? string.Format(
+                LOr("crossCheck.summaryFormat", "{0} verified · {1} root-cause · {2} conflicts"),
+                crossReport.VerifiedPairsCount,
+                crossReport.RootCauseCount,
+                crossReport.ConflictCount)
+            : "";
+
+        // Downgrade peripheral failure to warning when explained by upstream root cause (e.g. driver/privacy)
+        // and propagate AdjustedStatuses + notes back to PeripheralItems.
+        int pTested = 0, pPassed = 0, pFailed = 0;
+        bool hasExplainedPeripheralFailure = false;
+        foreach (var p in PeripheralItems)
+        {
+            var pk = CrossTestVerificationEngine.NormalizeKey(p.TestNameKey);
+            if (p.Status == TestStatus.Failed &&
+                crossReport.AdjustedStatuses.TryGetValue(pk, out var adj) &&
+                adj == TestStatus.Warning)
+            {
+                p.Status = TestStatus.Warning;
+                hasExplainedPeripheralFailure = true;
+                string? note = null;
+                if (crossReport.RootCauseNoteKeys.TryGetValue(pk, out var noteKey))
+                {
+                    var matchingFinding = crossReport.Findings.FirstOrDefault(f =>
+                        string.Equals(f.AffectedTestKey, pk, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(f.ExplanationKey, noteKey, StringComparison.OrdinalIgnoreCase));
+                    if (matchingFinding != null)
+                    {
+                        var (_, exp) = CrossTestVerificationEngine.FormatFindingText(matchingFinding, key => LOr(key, key));
+                        note = exp;
+                    }
+                }
+                p.CrossCheckNote = note;
+                if (!string.IsNullOrWhiteSpace(note) && !p.Details.Contains(note, StringComparison.Ordinal))
+                    p.Details = string.IsNullOrWhiteSpace(p.Details) ? note : $"{p.Details} — {note}";
+                p.NotifyStatusText(L);
+            }
+            else if (p.Status != TestStatus.Warning)
+            {
+                p.CrossCheckNote = null;
+            }
+
+            if (p.Status is TestStatus.Passed or TestStatus.Warning or TestStatus.Failed) pTested++;
+            if (p.Status == TestStatus.Passed) pPassed++;
+            if (p.Status == TestStatus.Failed) pFailed++;
+        }
+        PeripheralsTestedCount = pTested;
+        PeripheralsPassedCount = pPassed;
+        PeripheralsFailedCount = pFailed;
+        PeripheralsSummaryText = string.Format(
+            LOr("guidedCheck.periph.summaryFormat", "{0}/6 tested · {1} passed · {2} failed"),
+            pTested, pPassed, pFailed);
+
+        bool hasUnexplainedPeripheralFailure = PeripheralItems.Any(p => p.Status == TestStatus.Failed);
+        if (hasExplainedPeripheralFailure || PeripheralItems.Any(p => p.Status == TestStatus.Warning && !string.IsNullOrWhiteSpace(p.CrossCheckNote)))
+            hasPeripheralWarning = true;
+        hasPeripheralFailure = hasUnexplainedPeripheralFailure;
 
         if (advice.Count == 0)
             advice.Add(LOr("guidedCheck.advice.allGood", "No major hardware defects found. Main components passed inspection."));
@@ -976,6 +1105,7 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     private void StartNewCheck()
     {
         _session = null;
+        _lastCrossCheckReport = null;
         HasSession = false;
         _lastExportPath = null;
         HasExportPath = false;
@@ -988,6 +1118,9 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         VerdictSubtitle = "";
         AutoSummaryText = "";
         PlainAdviceItems.Clear();
+        CrossCheckFindings.Clear();
+        HasCrossCheckFindings = false;
+        CrossCheckSummaryText = "";
         ResetModules();
         CurrentStep = 1;
         StatusText = LOr("guidedCheck.ready", "Choose a scenario to begin automatic inspection.");
@@ -1110,17 +1243,105 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         }
     }
 
-    private FullTestReport BuildCombinedReport(ShopCheckoutSession session)
+    private CrossTestVerificationReport EvaluateSessionCrossChecks(ShopCheckoutSession session)
     {
+        var ccContext = TestResultsStore.Instance.GetContextSnapshot();
+        if (session.Hardware != null) ccContext.Hardware = session.Hardware;
+        if (session.AntiFake != null) ccContext.AntiFake = session.AntiFake;
+        if (session.Drivers != null) ccContext.Drivers = session.Drivers;
+        if (session.Startup != null) ccContext.Startup = session.Startup;
+        if (session.Battery != null)
+        {
+            ccContext.Battery = session.Battery;
+            ccContext.IsOnAcPower = session.Battery.IsOnAcPower;
+        }
+        if (session.Storage != null) ccContext.Storage = session.Storage;
+
+        var ccSnapshots = new List<CrossTestSnapshot>();
+        foreach (var kv in TestResultsStore.Instance.GetAllResults())
+            ccSnapshots.Add(new CrossTestSnapshot(kv.Key, kv.Value.Status, kv.Value.Details, kv.Value.CrossVerification));
+        foreach (var p in PeripheralItems.Where(x => x.Status is TestStatus.Passed or TestStatus.Warning or TestStatus.Failed))
+        {
+            var pk = CrossTestVerificationEngine.NormalizeKey(p.TestNameKey);
+            var stored = TestResultsStore.Instance.GetResult(p.TestNameKey);
+            var details = !string.IsNullOrWhiteSpace(p.Details)
+                ? p.Details
+                : stored?.Details ?? p.Title;
+            ccSnapshots.RemoveAll(s => string.Equals(CrossTestVerificationEngine.NormalizeKey(s.TestKey), pk, StringComparison.OrdinalIgnoreCase));
+            ccSnapshots.Add(new CrossTestSnapshot(pk, p.Status, details, stored?.CrossVerification));
+        }
+
+        return CrossTestVerificationEngine.Evaluate(ccSnapshots, ccContext);
+    }
+
+    internal FullTestReport BuildCombinedReport(ShopCheckoutSession session)
+    {
+        var crossReport = _lastCrossCheckReport ?? EvaluateSessionCrossChecks(session);
+
+        string AppendCrossCheckNote(string? baseText, string normalizedKey, string? preformattedNote = null)
+        {
+            var text = baseText ?? "";
+            var note = preformattedNote;
+            if (string.IsNullOrWhiteSpace(note) &&
+                crossReport.RootCauseNoteKeys.TryGetValue(normalizedKey, out var noteKey))
+            {
+                var matchingFinding = crossReport.Findings.FirstOrDefault(f =>
+                    string.Equals(f.AffectedTestKey, normalizedKey, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(f.ExplanationKey, noteKey, StringComparison.OrdinalIgnoreCase));
+                if (matchingFinding != null)
+                {
+                    var (_, exp) = CrossTestVerificationEngine.FormatFindingText(matchingFinding, L);
+                    note = exp;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(note) ||
+                (!string.IsNullOrWhiteSpace(text) && text.Contains(note, StringComparison.Ordinal)))
+            {
+                return text;
+            }
+
+            return string.IsNullOrWhiteSpace(text) ? note : $"{text} — {note}";
+        }
+
         var baseReport = ShopCheckoutViewModel.BuildBuyerReport(session);
-        var results = baseReport.TestResults.ToList();
+        var results = baseReport.TestResults.Select(r =>
+        {
+            var key = CrossTestVerificationEngine.NormalizeKey(r.TestName);
+            if (r.Status == TestStatus.Failed &&
+                crossReport.AdjustedStatuses.TryGetValue(key, out var adj) &&
+                adj == TestStatus.Warning)
+            {
+                return r with
+                {
+                    Status = TestStatus.Warning,
+                    Message = AppendCrossCheckNote(r.Message, key)
+                };
+            }
+            return r;
+        }).ToList();
+
         var now = DateTime.Now;
         foreach (var p in PeripheralItems.Where(i => i.Status != TestStatus.NotStarted))
         {
+            var pk = CrossTestVerificationEngine.NormalizeKey(p.TestNameKey);
+            var status = p.Status;
+            var msg = string.IsNullOrWhiteSpace(p.Details) ? p.StatusText : p.Details;
+            if (status == TestStatus.Failed &&
+                crossReport.AdjustedStatuses.TryGetValue(pk, out var adj) &&
+                adj == TestStatus.Warning)
+            {
+                status = TestStatus.Warning;
+                msg = AppendCrossCheckNote(msg, pk, p.CrossCheckNote);
+            }
+            else if (status == TestStatus.Warning && !string.IsNullOrWhiteSpace(p.CrossCheckNote))
+            {
+                msg = AppendCrossCheckNote(msg, pk, p.CrossCheckNote);
+            }
             results.Add(new TestResult(
                 p.Title,
-                p.Status,
-                string.IsNullOrWhiteSpace(p.Details) ? p.StatusText : p.Details,
+                status,
+                msg,
                 null,
                 now,
                 now));
@@ -1132,7 +1353,8 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
             TotalTests = results.Count,
             PassedTests = results.Count(r => r.Status == TestStatus.Passed),
             FailedTests = results.Count(r => r.Status == TestStatus.Failed),
-            WarningTests = results.Count(r => r.Status == TestStatus.Warning)
+            WarningTests = results.Count(r => r.Status == TestStatus.Warning),
+            CrossCheckFindings = crossReport.Findings
         };
     }
 
@@ -1298,6 +1520,10 @@ public sealed partial class GuidedPeripheralItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsFailed))]
     private TestStatus _status = TestStatus.NotStarted;
     [ObservableProperty] private string _details = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCrossCheckNote))]
+    private string? _crossCheckNote;
+    public bool HasCrossCheckNote => !string.IsNullOrWhiteSpace(CrossCheckNote);
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private string _openActionName = "";
     [ObservableProperty] private string _passActionName = "";

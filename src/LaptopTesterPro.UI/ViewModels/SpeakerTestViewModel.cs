@@ -15,9 +15,19 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     private long _playbackGeneration;
     private string? _activeChannelKey;
     private bool _disposed;
+    private bool _hasSpeakerDevice;
+    private bool _explicitFailure;
     internal Func<MissingDriverDevice?>? MissingDriverLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
+
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
 
     [ObservableProperty]
     private bool _isPlaying;
@@ -108,6 +118,15 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _audioJackWarning = "";
+
+    [ObservableProperty]
+    private SpeakerRenderEndpointKind _renderEndpointKind;
+
+    [ObservableProperty]
+    private bool _isVirtualEndpoint;
+
+    [ObservableProperty]
+    private string _endpointWarning = "";
 
     // Quick Test Mode
     public bool IsInQuickTestMode => _quickTestNav?.IsInQuickTestMode == true && _quickTestNav?.CurrentTestType == QuickTestType.Speaker;
@@ -220,6 +239,10 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     {
         if (_speakerService == null)
         {
+            _hasSpeakerDevice = false;
+            RenderEndpointKind = SpeakerRenderEndpointKind.Unknown;
+            IsVirtualEndpoint = false;
+            EndpointWarning = "";
             SpeakerInfo = L("speaker.serviceError");
             SampleRate = "---";
             Channels = "---";
@@ -231,12 +254,20 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         try
         {
             var info = await _speakerService.GetSpeakerInfoAsync();
-            if (info == null) return;
+            if (info == null)
+            {
+                _hasSpeakerDevice = false;
+                return;
+            }
             bool speakerUnavailable = !info.IsDefault || info.SampleRate <= 0 ||
                 string.Equals(info.DeviceName, "None", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(info.DeviceName, "Unknown", StringComparison.OrdinalIgnoreCase);
             if (speakerUnavailable)
             {
+                _hasSpeakerDevice = false;
+                RenderEndpointKind = SpeakerRenderEndpointKind.Unknown;
+                IsVirtualEndpoint = false;
+                EndpointWarning = "";
                 var missing = MissingDriverLookup?.Invoke() ?? (_speakerService as SpeakerTestService)?.LastMissingDriver;
                 if (missing != null)
                 {
@@ -255,11 +286,21 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
                 BitDepth = "---";
                 return;
             }
+            _hasSpeakerDevice = true;
             SpeakerInfo = info.DeviceName;
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels}.1 Surround";
             AudioInterface = DetectAudioInterface(info.DeviceName);
             BitDepth = DetectBitDepth(info.DeviceName, info.SampleRate);
+
+            RenderEndpointKind = (_speakerService as SpeakerTestService)?.LastRenderEndpointKind ??
+                                 SpeakerTestService.ClassifyRenderEndpoint(info.DeviceName);
+            IsVirtualEndpoint = RenderEndpointKind == SpeakerRenderEndpointKind.Virtual;
+            EndpointWarning = IsVirtualEndpoint
+                ? LOr("audio.virtualDeviceWarning", "Virtual audio device active — test may not reflect built-in hardware")
+                : "";
+            if (IsVirtualEndpoint)
+                StatusMessage = $"⚠ {EndpointWarning}";
             
             // Audio jack detection
             var jackStatus = SpeakerTestService.DetectAudioJackStatus();
@@ -269,10 +310,11 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
                 : jackStatus.JackDetected 
                     ? $"○ {jackStatus.DeviceName} (Not plugged)" 
                     : "No audio jack";
-            AudioJackWarning = jackStatus.Warning ?? "";
+            AudioJackWarning = !string.IsNullOrEmpty(EndpointWarning) ? EndpointWarning : (jackStatus.Warning ?? "");
         }
         catch (Exception ex)
         {
+            _hasSpeakerDevice = false;
             SpeakerInfo = $"Error: {ex.Message}";
         }
     }
@@ -352,6 +394,13 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
             catch (Exception ex)
             {
                 Serilog.Log.Warning(ex, "[Speaker] Audio playback failed");
+                if (!_disposed && Interlocked.Read(ref _playbackGeneration) == gen)
+                {
+                    var spkVer = BuildSpeakerVerification();
+                    var playbackStatus = spkVer.DowngradedToNeedsVerification ? TestStatus.Warning : TestStatus.Failed;
+                    TestResultsStore.Instance.UpdateResult(TestNames.Speaker, playbackStatus, ex.Message, TestSource.Manual, spkVer);
+                    await RunOnUiAsync(() => StatusMessage = $"⚠ {L("common.error")}: {ex.Message}");
+                }
             }
             finally
             {
@@ -501,6 +550,7 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void MarkLeftOk()
     {
+        _explicitFailure = false;
         LeftSpeakerOk = true;
         UpdateStatus();
     }
@@ -508,7 +558,17 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void MarkRightOk()
     {
+        _explicitFailure = false;
         RightSpeakerOk = true;
+        UpdateStatus();
+    }
+
+    [RelayCommand]
+    private void MarkFailed()
+    {
+        _explicitFailure = true;
+        LeftSpeakerOk = false;
+        RightSpeakerOk = false;
         UpdateStatus();
     }
 
@@ -516,20 +576,26 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     private void ResetTest()
     {
         _ = StopAsync();
+        _explicitFailure = false;
         LeftSpeakerOk = false;
         RightSpeakerOk = false;
         CurrentTest = L("speaker.notTested");
-        StatusMessage = L("speaker.clickToTest");
+        StatusMessage = !string.IsNullOrEmpty(EndpointWarning) ? $"⚠ {EndpointWarning}" : L("speaker.clickToTest");
     }
     
     [RelayCommand]
     private void ConfirmPassed()
     {
+        var msg = L("quickTest.speakerGood");
+        var spkVer = BuildSpeakerVerification();
+        var status = IsVirtualEndpoint ? TestStatus.Warning : TestStatus.Passed;
+        var details = IsVirtualEndpoint ? $"{EndpointWarning} | {msg}" : msg;
+        TestResultsStore.Instance.UpdateResult(TestNames.Speaker, status, details, TestSource.Manual, spkVer);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Speaker,
             Passed = true,
-            Message = L("quickTest.speakerGood")
+            Message = msg
         });
     }
     
@@ -539,6 +605,9 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
         var msg = !LeftSpeakerOk && !RightSpeakerOk ? L("quickTest.noSound") :
               !LeftSpeakerOk ? L("quickTest.leftSpeakerFailed") :
               !RightSpeakerOk ? L("quickTest.rightSpeakerFailed") : L("quickTest.hasIssue");
+        var spkVer = BuildSpeakerVerification();
+        var status = spkVer.DowngradedToNeedsVerification ? TestStatus.Warning : TestStatus.Failed;
+        TestResultsStore.Instance.UpdateResult(TestNames.Speaker, status, msg, TestSource.Manual, spkVer);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Speaker,
@@ -550,30 +619,66 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SkipTest()
     {
+        var msg = L("quickTest.skip");
+        TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Skipped, msg, TestSource.Manual);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Speaker,
             Skipped = true,
-            Message = L("quickTest.skip")
+            Message = msg
         });
+    }
+
+    private CrossVerificationResult BuildSpeakerVerification()
+    {
+        var (muted, vol, _) = WindowsAudioEndpointProbe.TryGetDefaultRenderMuteAndVolume();
+        TestResultsStore.Instance.UpdateContext(ctx =>
+        {
+            ctx.SpeakerEndpointMuted = muted;
+            ctx.SpeakerVolumeScalar = vol;
+        });
+        var missing = MissingDriverLookup?.Invoke() ?? (_speakerService as SpeakerTestService)?.LastMissingDriver;
+        return PerTestCrossVerifier.VerifySpeaker(
+            deviceDetected: _hasSpeakerDevice,
+            endpointMuted: muted,
+            volumeScalar: vol,
+            missingDriver: missing);
     }
 
     private void UpdateStatus()
     {
-        if (LeftSpeakerOk && RightSpeakerOk)
+        var spkVer = BuildSpeakerVerification();
+
+        if (_explicitFailure)
         {
-            StatusMessage = L("speaker.bothWorking");
-            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Passed, L("speaker.result.stereoOk"));
+            var failMsg = L("quickTest.noSound");
+            StatusMessage = $"⚠ {failMsg}";
+            var status = spkVer.DowngradedToNeedsVerification ? TestStatus.Warning : TestStatus.Failed;
+            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, status, failMsg, TestSource.Manual, spkVer);
+        }
+        else if (LeftSpeakerOk && RightSpeakerOk)
+        {
+            if (IsVirtualEndpoint)
+            {
+                StatusMessage = $"⚠ {EndpointWarning}";
+                TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning,
+                    $"{EndpointWarning} | {L("speaker.result.stereoOk")}", TestSource.Manual, spkVer);
+            }
+            else
+            {
+                StatusMessage = L("speaker.bothWorking");
+                TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Passed, L("speaker.result.stereoOk"), TestSource.Manual, spkVer);
+            }
         }
         else if (LeftSpeakerOk)
         {
             StatusMessage = L("speaker.leftOkTestRight");
-            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyLeftOk"));
+            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyLeftOk"), TestSource.Manual, spkVer);
         }
         else if (RightSpeakerOk)
         {
             StatusMessage = L("speaker.rightOkTestLeft");
-            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyRightOk"));
+            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyRightOk"), TestSource.Manual, spkVer);
         }
     }
 

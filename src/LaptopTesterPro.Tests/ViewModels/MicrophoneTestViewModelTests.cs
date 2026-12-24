@@ -170,4 +170,76 @@ public class MicrophoneTestViewModelTests
         result.Should().NotBeNull();
         result!.Status.Should().Be(TestStatus.Warning);
     }
+
+    [Fact]
+    public async Task RecordingExceptionOrMissingDriver_UpdatesStoreWithCrossVerification()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var micMock = new Mock<IMicrophoneTestService>();
+            micMock.Setup(m => m.GetMicrophoneInfoAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new MicrophoneInfo("None", 0, 0, false));
+            micMock.Setup(m => m.GetMicrophoneStatusAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new MicrophoneStatusSnapshot(
+                    MicrophoneMuteState.PrivacyBlocked, false, 1f, true, false, true, "Mic"));
+            micMock.Setup(m => m.StartRecordingAsync(It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new UnauthorizedAccessException("Access denied by privacy"));
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new MicrophoneTestViewModel(micMock.Object, locMock.Object)
+            {
+                MissingDriverLookup = () => new MissingDriverDevice("Conexant Audio", @"PCI\AUDIO", "MEDIA", 28, "No driver")
+            };
+            await sut.StartRecordingCommand.ExecuteAsync(null);
+
+            var entry = TestResultsStore.Instance.GetResult(TestNames.Microphone);
+            entry.Should().NotBeNull();
+            entry!.Status.Should().Be(TestStatus.Warning);
+            entry.CrossVerification.Should().NotBeNull();
+            entry.CrossVerification!.DowngradedToNeedsVerification.Should().BeTrue();
+            entry.CrossVerification.Sources.Should().Contain(s => s.SourceName == "PnP Audio Driver" && s.Status == "Error #28");
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public async Task ShortMissingMicRecording_RecordsFailedAndCrossVerificationInStore()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var micMock = new Mock<IMicrophoneTestService>();
+            micMock.Setup(m => m.GetMicrophoneInfoAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new MicrophoneInfo("None", 0, 0, false));
+            micMock.Setup(m => m.GetMicrophoneStatusAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new MicrophoneStatusSnapshot(
+                    MicrophoneMuteState.Unavailable, false, -1f, false, false, false, null, "No capture endpoint"));
+            micMock.Setup(m => m.StartRecordingAsync(It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask); // Immediate exit -> RecordingDuration <= 0.5 -> !HasRecording
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new MicrophoneTestViewModel(micMock.Object, locMock.Object)
+            {
+                MissingDriverLookup = () => null
+            };
+            await sut.StartRecordingCommand.ExecuteAsync(null);
+
+            var entry = TestResultsStore.Instance.GetResult(TestNames.Microphone);
+            entry.Should().NotBeNull();
+            entry!.Status.Should().Be(TestStatus.Failed);
+            entry.CrossVerification.Should().NotBeNull();
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
 }

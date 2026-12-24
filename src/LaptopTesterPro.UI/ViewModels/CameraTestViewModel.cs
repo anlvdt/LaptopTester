@@ -177,7 +177,7 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             {
                 ObstructionStatus = $"⚠ {L("camera.obstructionFound")}";
                 ObstructionStatusColor = "Error";
-                Brightness = 0.1;
+                Brightness = 25.0;
                 StatusMessage = $"⚠ {L("camera.cameraBlocked")}";
                 ShowTestResult = true;
             }
@@ -316,14 +316,14 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             {
                 ObstructionStatus = $"⚠ {L("camera.obstructionFound")}";
                 ObstructionStatusColor = "Error";
-                Brightness = 0.1;
+                Brightness = 25.0;
                 ShowTestResult = true;
             }
             else
             {
                 ObstructionStatus = $"✓ {L("camera.noObstruction")}";
                 ObstructionStatusColor = "Success";
-                Brightness = 0.7;
+                Brightness = 180.0;
             }
         }
     }
@@ -656,13 +656,13 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             {
                 ObstructionStatus = $"⚠ {L("camera.obstructionFound")}";
                 ObstructionStatusColor = "Error";
-                Brightness = 0.1;
+                Brightness = 25.0;
             }
             else
             {
                 ObstructionStatus = $"✓ {L("camera.noObstruction")}";
                 ObstructionStatusColor = "Success";
-                Brightness = 0.7;
+                Brightness = 180.0;
             }
 
             ShowTestResult = true;
@@ -674,14 +674,48 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private CrossVerificationResult BuildAndRecordCameraResult(
+        TestStatus status,
+        string details,
+        bool frameCaptured,
+        bool? privacyBlockedOverride = null)
+    {
+        var privacyBlocked = privacyBlockedOverride ?? WindowsPrivacyProbe.IsCameraPrivacyBlocked();
+        TestResultsStore.Instance.UpdateContext(ctx => ctx.CameraPrivacyBlocked = privacyBlocked);
+        var missing = _missingDriver ?? MissingDriverLookup?.Invoke() ?? (_cameraService as CameraTestService)?.LastMissingDriver;
+        var camVer = PerTestCrossVerifier.VerifyCamera(
+            cameraDetected: CameraDetected,
+            privacyBlocked: privacyBlocked,
+            missingDriver: missing,
+            frameCaptured: frameCaptured);
+        TestResultsStore.Instance.UpdateResult(TestNames.Camera, status, details, TestSource.Manual, camVer);
+        return camVer;
+    }
+
     [RelayCommand]
     private async Task RunFullTestAsync()
     {
-        if (_disposed || !CameraDetected)
+        if (_disposed) return;
+
+        if (!CameraDetected)
         {
-            StatusMessage = _missingDriver != null
-                ? $"⚠ {string.Format(L("camera.noDriverWarning"), _missingDriver.DeviceName, _missingDriver.ErrorCode)}"
-                : $"⚠ {L("camera.noCameraToTest")}";
+            var privacyBlocked = WindowsPrivacyProbe.IsCameraPrivacyBlocked();
+            var missing = _missingDriver ?? MissingDriverLookup?.Invoke() ?? (_cameraService as CameraTestService)?.LastMissingDriver;
+            if (privacyBlocked)
+            {
+                StatusMessage = $"⚠ {L("crossCheck.ct04.rootCause.title")}";
+                BuildAndRecordCameraResult(TestStatus.Warning, L("crossCheck.ct04.rootCause.title"), frameCaptured: false, privacyBlocked);
+            }
+            else if (missing != null)
+            {
+                StatusMessage = $"⚠ {string.Format(L("camera.noDriverWarning"), missing.DeviceName, missing.ErrorCode)}";
+                BuildAndRecordCameraResult(TestStatus.Warning, $"{missing.DeviceName} (Code {missing.ErrorCode})", frameCaptured: false, privacyBlocked);
+            }
+            else
+            {
+                StatusMessage = $"⚠ {L("camera.noCameraToTest")}";
+                BuildAndRecordCameraResult(TestStatus.Failed, L("camera.noCameraFound"), frameCaptured: false, privacyBlocked);
+            }
             return;
         }
 
@@ -698,7 +732,15 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
             if (!IsCameraActive)
             {
                 await StartCameraAsync();
-                if (_deactivated || _disposed || !IsCameraActive) return;
+                if (_deactivated || _disposed) return;
+                if (!IsCameraActive)
+                {
+                    var privacyBlocked = WindowsPrivacyProbe.IsCameraPrivacyBlocked();
+                    var failStatus = privacyBlocked ? TestStatus.Warning : TestStatus.Failed;
+                    var failDetails = privacyBlocked ? L("crossCheck.ct04.rootCause.title") : L("camera.cannotOpen");
+                    BuildAndRecordCameraResult(failStatus, failDetails, frameCaptured: false, privacyBlocked);
+                    return;
+                }
                 await Task.Delay(500);
             }
 
@@ -735,22 +777,30 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
             if (_deactivated || _disposed) return;
 
-            if (ObstructionDetected)
+            var privacy = WindowsPrivacyProbe.IsCameraPrivacyBlocked();
+            var hasFrame = PreviewImage != null || CapturedImage != null;
+
+            if (privacy)
+            {
+                StatusMessage = $"⚠ {L("crossCheck.ct04.rootCause.title")}";
+                BuildAndRecordCameraResult(TestStatus.Warning, L("camera.obstructionDetected"), hasFrame, privacy);
+            }
+            else if (ObstructionDetected)
             {
                 StatusMessage = $"⚠ {L("camera.hasIssueObstruction")}";
-                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Failed, L("camera.obstructionDetected"));
+                BuildAndRecordCameraResult(TestStatus.Failed, L("camera.obstructionDetected"), hasFrame, privacy);
             }
-            else if (Brightness < 0.3)
+            else if (Brightness < 15.0)
             {
                 StatusMessage = $"⚠ {L("camera.hasIssueDark")}";
-                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Warning, L("camera.imageTooDark"));
+                BuildAndRecordCameraResult(TestStatus.Warning, L("camera.imageTooDark"), hasFrame, privacy);
             }
             else
             {
                 StatusMessage = $"✓ {L("camera.working")}";
                 var qualityInfo = FrameSharpness > 0 ? $" | Sharp: {FrameSharpness:F0}" : "";
-                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Passed,
-                    $"{CameraResolution} | {CameraFps}{qualityInfo}");
+                BuildAndRecordCameraResult(TestStatus.Passed,
+                    $"{CameraResolution} | {CameraFps}{qualityInfo}", hasFrame, privacy);
             }
         }
         finally
@@ -808,33 +858,44 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ConfirmPassed()
     {
+        var msg = L("quickTest.cameraGood");
+        BuildAndRecordCameraResult(TestStatus.Passed, msg, frameCaptured: PreviewImage != null || CapturedImage != null);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Camera,
             Passed = true,
-            Message = L("quickTest.cameraGood")
+            Message = msg
         });
     }
     
     [RelayCommand]
     private void ConfirmFailed()
     {
+        var msg = ObstructionDetected ? L("quickTest.cameraBlocked") : L("quickTest.hasIssue");
+        var privacyBlocked = WindowsPrivacyProbe.IsCameraPrivacyBlocked();
+        BuildAndRecordCameraResult(
+            privacyBlocked ? TestStatus.Warning : TestStatus.Failed,
+            msg,
+            frameCaptured: PreviewImage != null || CapturedImage != null,
+            privacyBlocked);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Camera,
             Passed = false,
-            Message = ObstructionDetected ? L("quickTest.cameraBlocked") : L("quickTest.hasIssue")
+            Message = msg
         });
     }
     
     [RelayCommand]
     private void SkipTest()
     {
+        var msg = L("quickTest.skip");
+        BuildAndRecordCameraResult(TestStatus.Skipped, msg, frameCaptured: PreviewImage != null || CapturedImage != null);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Camera,
             Skipped = true,
-            Message = L("quickTest.skip")
+            Message = msg
         });
     }
 

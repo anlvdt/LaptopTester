@@ -1,6 +1,28 @@
+using System.Globalization;
 using System.Management;
 
 namespace LaptopTesterPro.Core.Services;
+
+public record UsbDeviceDiagnostic(
+    USBDeviceInfo Device,
+    uint ConfigManagerErrorCode,
+    string Status,
+    bool IsWorking);
+
+public record UsbControllerDiagnostic(
+    USBControllerInfo Controller,
+    uint ConfigManagerErrorCode,
+    string Status,
+    bool IsWorking);
+
+public record UsbDiagnosticsSnapshot(
+    IReadOnlyList<UsbDeviceDiagnostic> Devices,
+    IReadOnlyList<UsbControllerDiagnostic> Controllers)
+{
+    public int BrokenDeviceCount => Devices.Count(d => !d.IsWorking);
+    public int BrokenControllerCount => Controllers.Count(c => !c.IsWorking);
+    public bool HasErrors => BrokenDeviceCount > 0 || BrokenControllerCount > 0;
+}
 
 public class USBTestService : IUSBTestService, IDisposable
 {
@@ -10,6 +32,7 @@ public class USBTestService : IUSBTestService, IDisposable
     private EventHandler<USBDeviceInfo>? _deviceConnected;
     private EventHandler<USBDeviceInfo>? _deviceDisconnected;
     private bool _disposed;
+    public UsbDiagnosticsSnapshot? LastDiagnostics { get; private set; }
 
     public event EventHandler<USBDeviceInfo>? DeviceConnected
     {
@@ -57,37 +80,89 @@ public class USBTestService : IUSBTestService, IDisposable
     {
     }
 
+    internal static bool ClassifyPnpWorking(uint errorCode, string? status)
+    {
+        if (errorCode != 0)
+            return false;
+        if (string.IsNullOrWhiteSpace(status))
+            return true;
+        return string.Equals(status.Trim(), "OK", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static uint ParseErrorCode(object? raw)
+    {
+        if (raw == null) return 0;
+        try { return Convert.ToUInt32(raw, CultureInfo.InvariantCulture); }
+        catch { return 0; }
+    }
+
     public async Task<List<USBControllerInfo>> GetControllersAsync()
     {
-        return await Task.Run(() =>
+        return await Task.Run(() => GetControllerDiagnosticsSync().Select(c => c.Controller).ToList());
+    }
+
+    private List<UsbControllerDiagnostic> GetControllerDiagnosticsSync()
+    {
+        var controllers = new List<UsbControllerDiagnostic>();
+
+        try
         {
-            var controllers = new List<USBControllerInfo>();
-
-            try
+            foreach (var controller in NativeWmiClient.Query(
+                "SELECT Name, Status, ConfigManagerErrorCode FROM Win32_USBController"))
             {
-                foreach (var controller in NativeWmiClient.Query("SELECT Name FROM Win32_USBController"))
-                {
-                    var name = controller.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
-                    var type = DetectUSBType(name);
-                    var portCount = EstimatePortCount(name);
+                var name = controller.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
+                var status = controller.GetValueOrDefault("Status")?.ToString() ?? "";
+                var errorCode = ParseErrorCode(controller.GetValueOrDefault("ConfigManagerErrorCode"));
+                var type = DetectUSBType(name);
+                var portCount = EstimatePortCount(name);
 
-                    controllers.Add(new USBControllerInfo(name, type, portCount));
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[USBTestService] GetControllers error: {ex.Message}");
+                controllers.Add(new UsbControllerDiagnostic(
+                    new USBControllerInfo(name, type, portCount),
+                    errorCode,
+                    status,
+                    ClassifyPnpWorking(errorCode, status)));
             }
 
-            return controllers;
-        });
+            // Also surface USB host controllers in PnP error state that may be absent from Win32_USBController
+            foreach (var pnp in NativeWmiClient.Query(
+                "SELECT Name, Status, ConfigManagerErrorCode FROM Win32_PnPEntity " +
+                "WHERE PNPClass = 'USB' AND ConfigManagerErrorCode <> 0 AND " +
+                "(Name LIKE '%Host Controller%' OR Name LIKE '%xHCI%' OR Name LIKE '%EHCI%' OR Name LIKE '%OHCI%')"))
+            {
+                var name = pnp.GetValueOrDefault("Name")?.ToString() ?? "Unknown USB Controller";
+                if (controllers.Any(c => string.Equals(c.Controller.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                var status = pnp.GetValueOrDefault("Status")?.ToString() ?? "";
+                var errorCode = ParseErrorCode(pnp.GetValueOrDefault("ConfigManagerErrorCode"));
+                controllers.Add(new UsbControllerDiagnostic(
+                    new USBControllerInfo(name, DetectUSBType(name), EstimatePortCount(name)),
+                    errorCode,
+                    status,
+                    ClassifyPnpWorking(errorCode, status)));
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[USBTestService] GetControllers error: {ex.Message}");
+        }
+
+        return controllers;
     }
 
     public async Task<List<USBDeviceInfo>> GetConnectedDevicesAsync()
     {
+        var diag = await GetUsbDiagnosticsAsync().ConfigureAwait(false);
+        return diag.Devices.Select(d => d.Device).ToList();
+    }
+
+    public async Task<UsbDiagnosticsSnapshot> GetUsbDiagnosticsAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         return await Task.Run(() =>
         {
-            var devices = new List<USBDeviceInfo>();
+            cancellationToken.ThrowIfCancellationRequested();
+            var deviceDiagnostics = new List<UsbDeviceDiagnostic>();
+            var controllerDiagnostics = GetControllerDiagnosticsSync();
 
             try
             {
@@ -108,46 +183,58 @@ public class USBTestService : IUSBTestService, IDisposable
 
                 // Projected columns + USB filter (full PnP scan is heavy on shop PCs)
                 foreach (var device in NativeWmiClient.Query(
-                    "SELECT DeviceID, Name, Manufacturer FROM Win32_PnPEntity WHERE PNPClass = 'USB' OR DeviceID LIKE 'USB%'"))
+                    "SELECT DeviceID, Name, Manufacturer, Status, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE PNPClass = 'USB' OR DeviceID LIKE 'USB%'"))
                 {
                     var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
-                    if (!deviceIds.Contains(deviceId)) continue;
+                    var status = device.GetValueOrDefault("Status")?.ToString() ?? "";
+                    var errorCode = ParseErrorCode(device.GetValueOrDefault("ConfigManagerErrorCode"));
+                    var isWorking = ClassifyPnpWorking(errorCode, status);
+
+                    if (!deviceIds.Contains(deviceId) && isWorking)
+                        continue;
 
                     var name = device.GetValueOrDefault("Name")?.ToString() ?? "Unknown Device";
                     var manufacturer = device.GetValueOrDefault("Manufacturer")?.ToString() ?? "Unknown";
                     var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
                     var port = DetectPortName(deviceId);
 
-                    // Skip hubs and root hubs
+                    // Skip hubs, root hubs, and host controllers (controllers tracked separately)
                     if (name.Contains("Hub", StringComparison.OrdinalIgnoreCase) ||
-                        name.Contains("Root", StringComparison.OrdinalIgnoreCase))
+                        name.Contains("Root", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Host Controller", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    devices.Add(new USBDeviceInfo(name, deviceId, port, speed, manufacturer));
+                    var info = new USBDeviceInfo(name, deviceId, port, speed, manufacturer);
+                    deviceDiagnostics.Add(new UsbDeviceDiagnostic(info, errorCode, status, isWorking));
                 }
 
                 // Also get USB storage devices
                 foreach (var disk in NativeWmiClient.Query(
-                    "SELECT Model, DeviceID, Manufacturer FROM Win32_DiskDrive WHERE InterfaceType = 'USB'"))
+                    "SELECT Model, DeviceID, Manufacturer, Status FROM Win32_DiskDrive WHERE InterfaceType = 'USB'"))
                 {
                     var name = disk.GetValueOrDefault("Model")?.ToString() ?? "USB Storage";
                     var deviceId = disk.GetValueOrDefault("DeviceID")?.ToString() ?? "";
                     var manufacturer = disk.GetValueOrDefault("Manufacturer")?.ToString() ?? "Unknown";
+                    var status = disk.GetValueOrDefault("Status")?.ToString() ?? "";
+                    var isWorking = string.IsNullOrWhiteSpace(status) || string.Equals(status.Trim(), "OK", StringComparison.OrdinalIgnoreCase);
 
-                    if (!devices.Any(d => d.Name == name))
+                    if (!deviceDiagnostics.Any(d => d.Device.Name == name))
                     {
                         var speed = DetectUSBSpeedWithHubs(deviceId, name, hubVersions);
-                        devices.Add(new USBDeviceInfo(name, deviceId, "USB", speed, manufacturer));
+                        var info = new USBDeviceInfo(name, deviceId, "USB", speed, manufacturer);
+                        deviceDiagnostics.Add(new UsbDeviceDiagnostic(info, isWorking ? 0u : 31u, status, isWorking));
                     }
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[USBTestService] GetConnectedDevices error: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[USBTestService] GetUsbDiagnostics error: {ex.Message}");
             }
 
-            return devices;
-        });
+            var snapshot = new UsbDiagnosticsSnapshot(deviceDiagnostics, controllerDiagnostics);
+            LastDiagnostics = snapshot;
+            return snapshot;
+        }, cancellationToken);
     }
 
     private void EnsureWatchersStartedLocked()

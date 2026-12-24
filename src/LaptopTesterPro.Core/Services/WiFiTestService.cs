@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace LaptopTesterPro.Core.Services;
@@ -86,26 +88,41 @@ public class WiFiTestService : IWiFiTestService
                                     int count = Marshal.ReadInt32(pList);
                                     if (count > 0)
                                     {
-                                        // Offset 8 (4 bytes count + 4 bytes index) to first WLAN_INTERFACE_INFO
-                                        var infoPtr = pList + 8;
-                                        var info = Marshal.PtrToStructure<WLAN_INTERFACE_INFO>(infoPtr);
-                                        
-                                        // Get MAC from NetworkInterface matching this adapter
-                                        string mac = "Unknown";
-                                        bool enabled = info.isState > 0; // 0 = not_ready
-                                        
-                                        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                                        int structSize = Marshal.SizeOf<WLAN_INTERFACE_INFO>();
+                                        WLAN_INTERFACE_INFO? selected = null;
+                                        for (int i = 0; i < count; i++)
                                         {
-                                            if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 &&
-                                                ni.Description == info.strInterfaceDescription)
+                                            var infoPtr = pList + 8 + i * structSize;
+                                            var candidate = Marshal.PtrToStructure<WLAN_INTERFACE_INFO>(infoPtr);
+                                            if (IsVirtualWifiAdapter(candidate.strInterfaceDescription))
+                                                continue;
+                                            if (selected == null || candidate.isState > 0)
                                             {
-                                                mac = string.Join(":", ni.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")));
-                                                enabled = ni.OperationalStatus == OperationalStatus.Up;
-                                                break;
+                                                selected = candidate;
+                                                if (candidate.isState > 0)
+                                                    break;
                                             }
                                         }
-                                        
-                                        return new WiFiAdapterInfo(info.strInterfaceDescription, mac, enabled);
+
+                                        if (selected is WLAN_INTERFACE_INFO info)
+                                        {
+                                            // Get MAC from NetworkInterface matching this adapter
+                                            string mac = "Unknown";
+                                            bool enabled = info.isState > 0; // 0 = not_ready
+
+                                            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                                            {
+                                                if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 &&
+                                                    ni.Description == info.strInterfaceDescription)
+                                                {
+                                                    mac = string.Join(":", ni.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")));
+                                                    enabled = ni.OperationalStatus == OperationalStatus.Up;
+                                                    break;
+                                                }
+                                            }
+
+                                            return new WiFiAdapterInfo(info.strInterfaceDescription, mac, enabled);
+                                        }
                                     }
                                 }
                                 finally { WlanFreeMemory(pList); }
@@ -117,6 +134,7 @@ public class WiFiTestService : IWiFiTestService
                 catch { /* Native WiFi not available, try WMI */ }
 
                 // === Layer 2: WMI with AdapterTypeID=9 (language-independent) ===
+                WiFiAdapterInfo? firstPhysicalWmi = null;
                 foreach (var adapter in NativeWmiClient.Query(
                     "SELECT Name, MACAddress, NetEnabled FROM Win32_NetworkAdapter WHERE " +
                     "(AdapterTypeID = 9 OR Name LIKE '%Wi-Fi%' OR Name LIKE '%Wireless%' OR " +
@@ -124,11 +142,17 @@ public class WiFiTestService : IWiFiTestService
                     "AND PhysicalAdapter = TRUE"))
                 {
                     var name = adapter.GetValueOrDefault("Name")?.ToString() ?? "Unknown";
-                    var mac = adapter.GetValueOrDefault("MACAddress")?.ToString() ?? "Unknown";
-                    var enabled = Convert.ToBoolean(adapter.GetValueOrDefault("NetEnabled") ?? false);
+                    if (IsVirtualWifiAdapter(name)) continue;
 
-                    return new WiFiAdapterInfo(name, mac, enabled);
+                    var mac = adapter.GetValueOrDefault("MACAddress")?.ToString() ?? "Unknown";
+                    var enabled = Convert.ToBoolean(adapter.GetValueOrDefault("NetEnabled") ?? false, CultureInfo.InvariantCulture);
+
+                    var info = new WiFiAdapterInfo(name, mac, enabled);
+                    if (enabled) return info;
+                    firstPhysicalWmi ??= info;
                 }
+                if (firstPhysicalWmi != null)
+                    return firstPhysicalWmi;
 
                 // === Layer 3: .NET NetworkInterface (prefer physical & Up, skip Wi-Fi Direct virtual adapters) ===
                 var primaryWifi = SelectPrimaryWifiInterface(NetworkInterface.GetAllNetworkInterfaces());
@@ -155,6 +179,8 @@ public class WiFiTestService : IWiFiTestService
             Arguments = arguments,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true
         };
@@ -194,7 +220,7 @@ public class WiFiTestService : IWiFiTestService
         });
     }
 
-    internal static List<WiFiNetworkInfo> ParseNetshNetworksOutput(string output, string? connectedSsid, int connectedSignalStrength = 0)
+    public static List<WiFiNetworkInfo> ParseNetshNetworksOutput(string output, string? connectedSsid, int connectedSignalStrength = 0)
     {
         var networks = new Dictionary<string, WiFiNetworkInfo>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(output))
@@ -223,7 +249,7 @@ public class WiFiTestService : IWiFiTestService
             int bestSignal = 0;
             foreach (Match sm in signalPattern.Matches(block))
             {
-                if (int.TryParse(sm.Groups[1].Value, out int sig) && sig > bestSignal)
+                if (int.TryParse(sm.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sig) && sig > bestSignal)
                     bestSignal = sig;
             }
 
@@ -299,43 +325,66 @@ public class WiFiTestService : IWiFiTestService
         if (string.IsNullOrWhiteSpace(output))
             return null;
 
-        // Check both EN and VI disconnected states
-        if ((!output.Contains("State") && !output.Contains("Trạng thái") && !output.Contains("Tr\u1ea1ng th\u00e1i")) ||
-            output.Contains("disconnected", StringComparison.OrdinalIgnoreCase) ||
-            output.Contains("đã ngắt kết nối", StringComparison.OrdinalIgnoreCase) ||
-            output.Contains("\u0111\u00e3 ng\u1eaft k\u1ebft n\u1ed1i", StringComparison.OrdinalIgnoreCase))
-            return null;
+        // Split multi-interface output into per-interface blocks so one disconnected or virtual interface
+        // does not mask an active physical Wi-Fi connection.
+        var blocks = Regex.Split(output, @"(?=^[ \t]*(?:Name|T(?:ê|e)n)[ \t]*:)", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var namePattern = new Regex(@"^[ \t]*(?:Name|T(?:ê|e)n)[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var descPattern = new Regex(@"^[ \t]*(?:Description|M(?:ô|o)\s+t(?:ả|a))[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var disconnectedPattern = new Regex(
+            @"(?:State|Tr(?:ạ|a)ng\s+th(?:á|a)i)[ \t]*:[ \t]*(?:disconnected|đã\s+ngắt\s+kết\s+nối|\u0111\u00e3\s+ng\u1eaft\s+k\u1ebft\s+n\u1ed1i)\b",
+            RegexOptions.IgnoreCase);
 
-        // Bilingual regex patterns for EN and VI netsh output (horizontal whitespace + CRLF-safe \r?$)
-        var ssidMatch = Regex.Match(output, @"^[ \t]*SSID[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline);
-        var signalMatch = Regex.Match(output, @"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)[ \t]*:[ \t]*(\d+)%");
-        var speedMatch = Regex.Match(output, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))[ \t]*:[ \t]*(\d+)");
-        var channelMatch = Regex.Match(output, @"(?:Channel|K(?:ê|e)nh)[ \t]*:[ \t]*(\d+)");
-        var bandMatch = Regex.Match(output, @"(?:Band|B(?:ă|a)ng\s+t(?:ầ|a)n)[ \t]*:[ \t]*([^\r\n]+)");
-        var radioTypeMatch = Regex.Match(output, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)[ \t]*:[ \t]*([^\r\n]+)");
-
-        if (!ssidMatch.Success) return null;
-
-        var ssid = ssidMatch.Groups[1].Value.Trim();
-        var signal = signalMatch.Success ? int.Parse(signalMatch.Groups[1].Value) : 0;
-        var speed = speedMatch.Success ? int.Parse(speedMatch.Groups[1].Value) : 0;
-        var channel = channelMatch.Success ? int.Parse(channelMatch.Groups[1].Value) : 0;
-        var bandLine = bandMatch.Success ? bandMatch.Groups[1].Value.Trim() : null;
-        var radioType = radioTypeMatch.Success ? radioTypeMatch.Groups[1].Value.Trim() : null;
-
-        var band = DetermineWiFiBand(channel, bandLine, radioType, speed);
-
-        // Band warning: connected to 2.4GHz when adapter supports 5GHz
-        string? bandWarning = null;
-        if (band.StartsWith("2.4"))
+        foreach (var block in blocks)
         {
-            if (speed > 72) // If adapter supports high link speeds, it likely supports 5GHz
-                bandWarning = "ℹ️ Connected to 2.4 GHz band — try connecting to 5 GHz for better speed";
-            else
-                bandWarning = "ℹ️ Connected to 2.4 GHz band — range is good but speed is limited";
+            if (string.IsNullOrWhiteSpace(block))
+                continue;
+
+            if ((!block.Contains("State", StringComparison.OrdinalIgnoreCase) &&
+                 !block.Contains("Trạng thái", StringComparison.OrdinalIgnoreCase) &&
+                 !block.Contains("Tr\u1ea1ng th\u00e1i", StringComparison.OrdinalIgnoreCase)) ||
+                disconnectedPattern.IsMatch(block))
+            {
+                continue;
+            }
+
+            var ifaceName = namePattern.Match(block).Groups[1].Value.Trim();
+            var ifaceDesc = descPattern.Match(block).Groups[1].Value.Trim();
+            if (IsVirtualWifiAdapter(ifaceDesc, ifaceName))
+                continue;
+
+            // Bilingual regex patterns for EN and VI netsh output (horizontal whitespace + CRLF-safe \r?$)
+            var ssidMatch = Regex.Match(block, @"^[ \t]*SSID[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            if (!ssidMatch.Success) continue;
+
+            var signalMatch = Regex.Match(block, @"(?:Signal|T(?:í|i)n\s+hi(?:ệ|e)u)[ \t]*:[ \t]*(\d+)%", RegexOptions.IgnoreCase);
+            var speedMatch = Regex.Match(block, @"(?:Receive rate \(Mbps\)|T(?:ố|o)c đ(?:ộ|o) nh(?:ậ|a)n \(Mbps\))[ \t]*:[ \t]*(\d+)", RegexOptions.IgnoreCase);
+            var channelMatch = Regex.Match(block, @"(?:Channel|K(?:ê|e)nh)[ \t]*:[ \t]*(\d+)", RegexOptions.IgnoreCase);
+            var bandMatch = Regex.Match(block, @"(?:Band|B(?:ă|a)ng\s+t(?:ầ|a)n)[ \t]*:[ \t]*([^\r\n]+)", RegexOptions.IgnoreCase);
+            var radioTypeMatch = Regex.Match(block, @"(?:Radio type|Lo(?:ạ|a)i ph(?:á|a)t thanh)[ \t]*:[ \t]*([^\r\n]+)", RegexOptions.IgnoreCase);
+
+            var ssid = ssidMatch.Groups[1].Value.Trim();
+            var signal = signalMatch.Success ? int.Parse(signalMatch.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+            var speed = speedMatch.Success ? int.Parse(speedMatch.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+            var channel = channelMatch.Success ? int.Parse(channelMatch.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+            var bandLine = bandMatch.Success ? bandMatch.Groups[1].Value.Trim() : null;
+            var radioType = radioTypeMatch.Success ? radioTypeMatch.Groups[1].Value.Trim() : null;
+
+            var band = DetermineWiFiBand(channel, bandLine, radioType, speed);
+
+            // Band warning: connected to 2.4GHz when adapter supports 5GHz
+            string? bandWarning = null;
+            if (band.StartsWith("2.4"))
+            {
+                if (speed > 72) // If adapter supports high link speeds, it likely supports 5GHz
+                    bandWarning = "ℹ️ Connected to 2.4 GHz band — try connecting to 5 GHz for better speed";
+                else
+                    bandWarning = "ℹ️ Connected to 2.4 GHz band — range is good but speed is limited";
+            }
+
+            return new WiFiConnectionInfo(ssid, signal, ip, gateway, speed, band, channel, bandWarning);
         }
 
-        return new WiFiConnectionInfo(ssid, signal, ip, gateway, speed, band, channel, bandWarning);
+        return null;
     }
 
     internal static string DetermineWiFiBand(int channel, string? bandLine, string? radioType, int speedMbps)

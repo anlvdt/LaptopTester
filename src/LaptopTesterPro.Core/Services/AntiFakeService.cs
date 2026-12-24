@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -275,8 +276,8 @@ public class AntiFakeService : IAntiFakeService
             var biosAgeYears = (DateTime.Now - biosAge.BiosDate.Value).TotalDays / 365.25;
             sourceComparisons.Add(new SourceComparison(
                 "BIOS Date", 
-                biosAge.BiosDate.Value.ToString("yyyy-MM-dd"),
-                $"{biosAgeYears:F1} years old",
+                biosAge.BiosDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                string.Create(CultureInfo.InvariantCulture, $"{biosAgeYears:F1} years old"),
                 biosAge.Warning == null,
                 TrustLevel.High, 
                 "BIOS release date — helps detect mainboard swap or refurbished parts"));
@@ -398,7 +399,7 @@ public class AntiFakeService : IAntiFakeService
             long totalBytes = 0;
             foreach (var obj in ramItems)
             {
-                totalBytes += Convert.ToInt64(obj.GetValueOrDefault("Capacity") ?? 0);
+                totalBytes += Convert.ToInt64(obj.GetValueOrDefault("Capacity") ?? 0, CultureInfo.InvariantCulture);
             }
             if (totalBytes > 0)
             {
@@ -423,13 +424,106 @@ public class AntiFakeService : IAntiFakeService
     private bool CompareCpuNames(string wmi, string registry)
     {
         if (IsUnknownSource(wmi) || IsUnknownSource(registry)) return false;
-        
-        // Normalize: remove trademark symbols, spaces, dashes, @ symbols
+
+        var wmiSkuTokens = ExtractCpuSkuTokens(wmi);
+        var regSkuTokens = ExtractCpuSkuTokens(registry);
+
         var wmiNorm = NormalizeCpuName(wmi);
         var regNorm = NormalizeCpuName(registry);
-        
-        return wmiNorm.Contains(regNorm) || regNorm.Contains(wmiNorm) || 
+
+        // Enforce exact SKU/model token match ONLY when BOTH sides expose a concrete model token
+        // (e.g. i7-13700H vs i7-6500U -> false, Ryzen 5 5600 vs 5600H -> false),
+        // while still allowing generic tier strings like "Intel Core i5" vs "12th Gen Intel(R) Core(TM) i5-1235U".
+        if (wmiSkuTokens.Count > 0 && regSkuTokens.Count > 0)
+        {
+            if (!wmiSkuTokens.SetEquals(regSkuTokens))
+                return false;
+
+            var wmiTier = ExtractCpuTierToken(wmi);
+            var regTier = ExtractCpuTierToken(registry);
+            if (!string.IsNullOrEmpty(wmiTier) && !string.IsNullOrEmpty(regTier) &&
+                !string.Equals(wmiTier, regTier, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            bool wmiIntel = wmiNorm.Contains("intel");
+            bool regIntel = regNorm.Contains("intel");
+            bool wmiAmd = wmiNorm.Contains("amd") || wmiNorm.Contains("ryzen");
+            bool regAmd = regNorm.Contains("amd") || regNorm.Contains("ryzen");
+            if ((wmiIntel && regAmd) || (wmiAmd && regIntel))
+                return false;
+
+            return true;
+        }
+
+        return wmiNorm.Contains(regNorm) || regNorm.Contains(wmiNorm) ||
                wmiNorm == regNorm;
+    }
+
+    private static string CleanCpuBrandForTokens(string name)
+    {
+        var cleaned = Regex.Replace(
+            name,
+            @"\(Detection may be limited by Windows\)",
+            "",
+            RegexOptions.IgnoreCase);
+        cleaned = cleaned
+            .Replace("(r)", " ", StringComparison.OrdinalIgnoreCase)
+            .Replace("(tm)", " ", StringComparison.OrdinalIgnoreCase)
+            .Replace("®", " ")
+            .Replace("™", " ");
+        cleaned = Regex.Replace(cleaned, @"@\s*\d+(?:\.\d+)?\s*[GM]Hz", " ", RegexOptions.IgnoreCase);
+        cleaned = Regex.Replace(cleaned, @"\b\d+(?:st|nd|rd|th)\s+Gen\b", " ", RegexOptions.IgnoreCase);
+        cleaned = Regex.Replace(cleaned, @"\s+(?:with|w/)\s+Radeon.*$", " ", RegexOptions.IgnoreCase);
+        cleaned = Regex.Replace(cleaned, @"\bCPU\b", " ", RegexOptions.IgnoreCase);
+        return Regex.Replace(cleaned, @"\s+", " ").Trim();
+    }
+
+    private static HashSet<string> ExtractCpuSkuTokens(string name)
+    {
+        var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cleaned = CleanCpuBrandForTokens(name);
+
+        // Intel i-series / Core m / Xeon (e.g. i5-1235U, i3-N305, W-11855M)
+        foreach (Match m in Regex.Matches(cleaned, @"\b(?:i[3579]|m[357]|e[357]|w)[\s-]+([a-z]?\d{3,5}[a-z0-9]*)\b", RegexOptions.IgnoreCase))
+            tokens.Add(m.Groups[1].Value.ToLowerInvariant());
+
+        // Intel Core Ultra / Core 3/5/7/9 3-digit SKUs (e.g. Ultra 7 155H, Ultra 7 Processor 155H, Core 5 120U)
+        foreach (Match m in Regex.Matches(cleaned, @"\b(?:ultra|core)\s+[3579]\s+(?:processor\s+)?(\d{3}[a-z]{1,3})\b", RegexOptions.IgnoreCase))
+            tokens.Add(m.Groups[1].Value.ToLowerInvariant());
+
+        // Intel N/U-series (e.g. N100, N200, N305, U300)
+        foreach (Match m in Regex.Matches(cleaned, @"\b([nu]\d{3,4}|g\d{4}[a-z]?)\b", RegexOptions.IgnoreCase))
+            tokens.Add(m.Groups[1].Value.ToLowerInvariant());
+
+        // AMD Ryzen AI 300 (e.g. Ryzen AI 9 HX 370, Ryzen AI 7 350)
+        foreach (Match m in Regex.Matches(cleaned, @"\b(?:ai\s+[3579]\s+(?:hx|pro)?\s*)(\d{3})\b", RegexOptions.IgnoreCase))
+            tokens.Add(m.Groups[1].Value.ToLowerInvariant());
+
+        // General 4-5 digit CPU model tokens including X3D/HX3D (e.g. 5600, 5600H, 5800X3D, 7945HX3D, 7840HS, 1235U, 13700H, 1065G7)
+        foreach (Match m in Regex.Matches(cleaned, @"\b(\d{4,5}(?:[a-z]*3d|[a-z]{0,3}))\b", RegexOptions.IgnoreCase))
+            tokens.Add(m.Groups[1].Value.ToLowerInvariant());
+
+        return tokens;
+    }
+
+    private static string? ExtractCpuTierToken(string name)
+    {
+        var cleaned = CleanCpuBrandForTokens(name);
+        var iMatch = Regex.Match(cleaned, @"\b(i[3579])\b", RegexOptions.IgnoreCase);
+        if (iMatch.Success) return iMatch.Groups[1].Value.ToLowerInvariant();
+
+        var ultraMatch = Regex.Match(cleaned, @"\b(ultra\s+[579])\b", RegexOptions.IgnoreCase);
+        if (ultraMatch.Success) return Regex.Replace(ultraMatch.Groups[1].Value.ToLowerInvariant(), @"\s+", "");
+
+        var ryzenMatch = Regex.Match(cleaned, @"\bryzen\s+(?:ai\s+)?([3579])\b", RegexOptions.IgnoreCase);
+        if (ryzenMatch.Success) return "ryzen" + ryzenMatch.Groups[1].Value;
+
+        var coreMatch = Regex.Match(cleaned, @"\bcore\s+([3579])\b", RegexOptions.IgnoreCase);
+        if (coreMatch.Success) return "core" + coreMatch.Groups[1].Value;
+
+        return null;
     }
     
     private static string NormalizeCpuName(string name)
@@ -520,7 +614,7 @@ public class AntiFakeService : IAntiFakeService
     private long ExtractNumber(string s)
     {
         var numStr = new string(s.Where(char.IsDigit).ToArray());
-        return long.TryParse(numStr, out var num) ? num : 0;
+        return long.TryParse(numStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var num) ? num : 0;
     }
 
     public async Task<List<string>> DetectSpoofingSoftwareAsync()
@@ -860,7 +954,7 @@ public class AntiFakeService : IAntiFakeService
             if (releaseDateStr.Length >= 8)
             {
                 var dateStr = releaseDateStr[..8]; // YYYYMMDD
-                if (!DateTime.TryParseExact(dateStr, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out biosDate))
+                if (!DateTime.TryParseExact(dateStr, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out biosDate))
                     return new BiosAgeResult(null, null, "", SpoofingRisk.None);
             }
             else
@@ -918,7 +1012,7 @@ public class AntiFakeService : IAntiFakeService
                     foreach (var monitor in panelRows)
                     {
                         monitorIndex++;
-                        var year = Convert.ToInt32(monitor.GetValueOrDefault("YearOfManufacture") ?? 0);
+                        var year = Convert.ToInt32(monitor.GetValueOrDefault("YearOfManufacture") ?? 0, CultureInfo.InvariantCulture);
                         
                         // Build descriptive label from EDID data
                         var friendlyName = DecodeWmiCharArray(monitor.GetValueOrDefault("UserFriendlyName"));
@@ -932,9 +1026,8 @@ public class AntiFakeService : IAntiFakeService
                         else
                             displayLabel = $"Panel {monitorIndex}";
                         
-                        if (year > 0 && biosDate.HasValue)
+                        if (year > 0)
                         {
-                            var biosYear = biosDate.Value.Year;
                             var currentYear = DateTime.Now.Year;
                             var panelAge = currentYear - year;
                             var plausibleYear = IsPlausiblePanelManufactureYear(year, currentYear);
@@ -949,8 +1042,11 @@ public class AntiFakeService : IAntiFakeService
                                 ));
                             }
 
+                            var biosComparisonLabel = biosDate.HasValue
+                                ? $"BIOS year: {biosDate.Value.Year}"
+                                : "BIOS year: N/A";
                             comparisons.Add(new SourceComparison(
-                                displayLabel, $"Panel year: {year}", $"BIOS year: {biosYear}",
+                                displayLabel, $"Panel year: {year}", biosComparisonLabel,
                                 plausibleYear, TrustLevel.Low,
                                 $"EDID metadata only; reported panel age: {panelAge} years — not proof of factory origin"));
                         }

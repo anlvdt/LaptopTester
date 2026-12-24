@@ -4,8 +4,11 @@ using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
@@ -17,6 +20,8 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _speedCts;
     private bool _disposed;
+    private MissingDriverDevice? _missingWifiDriver;
+    private MissingDriverDevice? _missingBluetoothDriver;
     internal Func<MissingDriverDevice?>? MissingWifiDriverLookup { get; set; }
     internal Func<MissingDriverDevice?>? MissingBluetoothDriverLookup { get; set; }
 
@@ -498,6 +503,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                     scannedDisplays = await ScanNetworksWithNetshAsync(ct);
                 }
 
+                _missingWifiDriver = null;
                 await RunOnUiAsync(() =>
                 {
                     HasWiFi = true;
@@ -523,6 +529,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                     missingWifi = MissingWifiDriverLookup?.Invoke()
                         ?? await Task.Run(() => PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.WiFi), ct);
                 }
+                _missingWifiDriver = missingWifi;
 
                 await RunOnUiAsync(() =>
                 {
@@ -565,6 +572,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
             FileName = "netsh",
             Arguments = arguments,
             RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true
         };
@@ -601,95 +609,79 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         try
         {
             var output = await RunNetshWithTimeoutAsync("wlan show interfaces", ct);
-            if (string.IsNullOrEmpty(output)) return "";
-
-            // Parse SSID from output
-            foreach (var line in output.Split('\n'))
-            {
-                var trimmed = line.Trim();
-                if (trimmed.StartsWith("SSID") && !trimmed.StartsWith("BSSID"))
-                {
-                    var parts = trimmed.Split(':');
-                    if (parts.Length >= 2)
-                    {
-                        return parts[1].Trim();
-                    }
-                }
-            }
+            return ParseConnectedSsidFromNetshOutput(output);
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) { Serilog.Log.Debug(ex, "[Connectivity] GetConnectedSsid failed"); }
         return "";
     }
 
+    internal static string ParseConnectedSsidFromNetshOutput(string output)
+    {
+        if (string.IsNullOrWhiteSpace(output)) return "";
+
+        var blocks = Regex.Split(output, @"(?=^[ \t]*(?:Name|T(?:ê|e)n)[ \t]*:)", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var namePattern = new Regex(@"^[ \t]*(?:Name|T(?:ê|e)n)[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var descPattern = new Regex(@"^[ \t]*(?:Description|M(?:ô|o)\s+t(?:ả|a))[ \t]*:[ \t]*([^\r\n]+)\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var disconnectedPattern = new Regex(
+            @"(?:State|Tr(?:ạ|a)ng\s+th(?:á|a)i)[ \t]*:[ \t]*(?:disconnected|đã\s+ngắt\s+kết\s+nối|\u0111\u00e3\s+ng\u1eaft\s+k\u1ebft\s+n\u1ed1i)\b",
+            RegexOptions.IgnoreCase);
+
+        foreach (var block in blocks)
+        {
+            if (string.IsNullOrWhiteSpace(block)) continue;
+            if ((!block.Contains("State", StringComparison.OrdinalIgnoreCase) &&
+                 !block.Contains("Trạng thái", StringComparison.OrdinalIgnoreCase) &&
+                 !block.Contains("Tr\u1ea1ng th\u00e1i", StringComparison.OrdinalIgnoreCase)) ||
+                disconnectedPattern.IsMatch(block))
+            {
+                continue;
+            }
+
+            var ifaceName = namePattern.Match(block).Groups[1].Value.Trim();
+            var ifaceDesc = descPattern.Match(block).Groups[1].Value.Trim();
+            if (WiFiTestService.IsVirtualWifiAdapter(ifaceDesc, ifaceName))
+                continue;
+
+            foreach (var line in block.Split('\n'))
+            {
+                var trimmed = line.Trim();
+                if (trimmed.StartsWith("SSID", StringComparison.OrdinalIgnoreCase) &&
+                    !trimmed.StartsWith("BSSID", StringComparison.OrdinalIgnoreCase))
+                {
+                    var colonIdx = trimmed.IndexOf(':');
+                    if (colonIdx >= 0 && colonIdx + 1 < trimmed.Length)
+                    {
+                        var ssid = trimmed.Substring(colonIdx + 1).Trim();
+                        if (!string.IsNullOrEmpty(ssid))
+                            return ssid;
+                    }
+                }
+            }
+        }
+
+        return "";
+    }
+
     private static async Task<List<WiFiNetworkDisplay>> ScanNetworksWithNetshAsync(CancellationToken ct = default)
     {
-        var networks = new List<WiFiNetworkDisplay>();
         try
         {
             var output = await RunNetshWithTimeoutAsync("wlan show networks mode=bssid", ct);
-            if (string.IsNullOrEmpty(output)) return networks;
-            
-            string? currentSsid = null;
-            string? currentAuth = null;
-            int currentSignal = 0;
-            string? currentBand = null;
-            int currentChannel = 0;
-            
-            foreach (var line in output.Split('\n'))
-            {
-                var trimmed = line.Trim();
-                
-                if (trimmed.StartsWith("SSID") && !trimmed.StartsWith("BSSID"))
-                {
-                    // Save previous network if exists
-                    if (!string.IsNullOrEmpty(currentSsid))
-                    {
-                        networks.Add(new WiFiNetworkDisplay(currentSsid, currentSignal, currentAuth ?? "Open", false, currentBand ?? "", currentChannel));
-                    }
-                    
-                    var parts = trimmed.Split(':');
-                    currentSsid = parts.Length >= 2 ? parts[1].Trim() : "";
-                    currentAuth = null;
-                    currentSignal = 0;
-                    currentBand = null;
-                    currentChannel = 0;
-                }
-                else if (trimmed.StartsWith("Authentication") || trimmed.StartsWith("Xác thực"))
-                {
-                    var parts = trimmed.Split(':');
-                    currentAuth = parts.Length >= 2 ? parts[1].Trim() : "Open";
-                }
-                else if (trimmed.StartsWith("Signal") || trimmed.StartsWith("Tín hiệu"))
-                {
-                    var parts = trimmed.Split(':');
-                    if (parts.Length >= 2)
-                    {
-                        var signalStr = parts[1].Trim().Replace("%", "");
-                        int.TryParse(signalStr, out currentSignal);
-                    }
-                }
-                else if (trimmed.StartsWith("Channel") || trimmed.StartsWith("Kênh"))
-                {
-                    var parts = trimmed.Split(':');
-                    if (parts.Length >= 2)
-                    {
-                        int.TryParse(parts[1].Trim(), out currentChannel);
-                        currentBand = currentChannel > 14 ? "5GHz" : "2.4GHz";
-                    }
-                }
-            }
-            
-            // Add last network
-            if (!string.IsNullOrEmpty(currentSsid))
-            {
-                networks.Add(new WiFiNetworkDisplay(currentSsid, currentSignal, currentAuth ?? "Open", false, currentBand ?? "", currentChannel));
-            }
+            if (string.IsNullOrEmpty(output))
+                return new List<WiFiNetworkDisplay>();
+
+            var parsed = WiFiTestService.ParseNetshNetworksOutput(output, connectedSsid: null);
+            return parsed
+                .Select(n => new WiFiNetworkDisplay(n.Ssid, n.SignalStrength, n.Security, n.IsConnected))
+                .ToList();
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { Serilog.Log.Debug(ex, "[Connectivity] ScanNetworksWithNetsh failed"); }
-        
-        return networks.DistinctBy(n => n.Name).OrderByDescending(n => n.SignalStrength).ToList();
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[Connectivity] ScanNetworksWithNetsh failed");
+            return new List<WiFiNetworkDisplay>();
+        }
     }
 
     private static int EstimateSignalFromSpeed(int linkSpeedMbps)
@@ -769,6 +761,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                     }
                 }
 
+                _missingBluetoothDriver = null;
                 await RunOnUiAsync(() =>
                 {
                     HasBluetooth = true;
@@ -794,6 +787,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                     missingBt = MissingBluetoothDriverLookup?.Invoke()
                         ?? await Task.Run(() => PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Bluetooth), ct);
                 }
+                _missingBluetoothDriver = missingBt;
 
                 await RunOnUiAsync(() =>
                 {
@@ -852,7 +846,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                         // 1. Status is OK/Degraded with no error code, OR
                         // 2. ConfigManagerErrorCode is 0 (working properly), OR
                         // 3. Status is not explicitly "Error" or "Disabled"
-                        var errorCode = configManagerErrorCode != null ? Convert.ToUInt32(configManagerErrorCode) : 0;
+                        var errorCode = configManagerErrorCode != null ? Convert.ToUInt32(configManagerErrorCode, CultureInfo.InvariantCulture) : 0;
                         var isEnabled = errorCode == 0 ||
                                        status == "OK" ||
                                        status == "Degraded" ||
@@ -1101,6 +1095,7 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
 
         // WiFi result
         // Having a good WiFi adapter is PASSED, not being connected is just info
+        var missingWifi = MissingWifiDriverLookup?.Invoke() ?? _missingWifiDriver;
         if (HasWiFi)
         {
             var isWifiConnected = IsWiFiConnected;
@@ -1113,7 +1108,13 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
                 : isWifiConnected 
                     ? $"{WifiStandard} | {ConnectedNetwork}"
                     : $"{WifiStandard} | {LOr("connectivity.statusReady", "Ready")}";
-            TestResultsStore.Instance.UpdateResult(TestNames.WiFi, wifiStatus, wifiDetails);
+            var wifiVer = PerTestCrossVerifier.VerifyGenericDevice(
+                TestNames.WiFi,
+                "Wi-Fi Adapter",
+                primaryPassed: true,
+                pnpHasDriverError: missingWifi != null,
+                driverErrorSummary: missingWifi != null ? $"{missingWifi.DeviceName} (Code {missingWifi.ErrorCode})" : null);
+            TestResultsStore.Instance.UpdateResult(TestNames.WiFi, wifiStatus, wifiDetails, TestSource.Manual, wifiVer);
 
             // WiFi advice
             if (WifiStandard.Contains("WiFi 6") || WifiStandard.Contains("WiFi 7"))
@@ -1134,26 +1135,34 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         else
         {
             hasCriticalIssue = true;
-            TestResultsStore.Instance.UpdateResult(TestNames.WiFi, TestStatus.Failed, L("connectivity.noWiFiAdapter"));
+            var wifiVer = PerTestCrossVerifier.VerifyGenericDevice(
+                TestNames.WiFi,
+                "Wi-Fi Adapter",
+                primaryPassed: false,
+                pnpHasDriverError: missingWifi != null,
+                driverErrorSummary: missingWifi != null ? $"{missingWifi.DeviceName} (Code {missingWifi.ErrorCode})" : null);
+            TestResultsStore.Instance.UpdateResult(TestNames.WiFi, TestStatus.Failed, L("connectivity.noWiFiAdapter"), TestSource.Manual, wifiVer);
             advice.Add(L("connectivity.advice.noWifi"));
         }
 
-        // Bluetooth result
-        // If we have Bluetooth adapter with version detected, consider it working
-        // BluetoothEnabled from WMI can be unreliable
+        // Bluetooth result: require live active radio (BluetoothEnabled) rather than merely chip version
+        var missingBt = MissingBluetoothDriverLookup?.Invoke() ?? _missingBluetoothDriver;
         if (HasBluetooth)
         {
-            // If version is detected (contains "Bluetooth"), adapter is working
-            var hasValidVersion = !string.IsNullOrEmpty(BluetoothVersionLabel) && 
-                                  BluetoothVersionLabel.Contains("Bluetooth");
-            var btWorking = BluetoothEnabled || hasValidVersion;
+            var btWorking = BluetoothEnabled;
             var btStatus = btWorking ? TestStatus.Passed : TestStatus.Warning;
             if (!btWorking) hasIssue = true;
             
             var btDetails = btWorking 
                 ? $"{BluetoothVersionLabel} | {string.Format(LOr("connectivity.pairedShort", "{0} paired"), PairedDevices.Count)}"
                 : L("connectivity.bluetoothDisabled");
-            TestResultsStore.Instance.UpdateResult(TestNames.Bluetooth, btStatus, btDetails);
+            var btVer = PerTestCrossVerifier.VerifyGenericDevice(
+                TestNames.Bluetooth,
+                "Bluetooth Radio",
+                primaryPassed: btWorking,
+                pnpHasDriverError: missingBt != null,
+                driverErrorSummary: missingBt != null ? $"{missingBt.DeviceName} (Code {missingBt.ErrorCode})" : null);
+            TestResultsStore.Instance.UpdateResult(TestNames.Bluetooth, btStatus, btDetails, TestSource.Manual, btVer);
 
             // Bluetooth advice — only suggest LE Audio / modern BT 5.x when actually >= 5.2 (or 5.x)
             if (BluetoothVersionLabel.Contains("5.2") || BluetoothVersionLabel.Contains("5.3") ||
@@ -1165,7 +1174,13 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
         else
         {
             hasCriticalIssue = true;
-            TestResultsStore.Instance.UpdateResult(TestNames.Bluetooth, TestStatus.Failed, L("connectivity.noBluetoothAdapter"));
+            var btVer = PerTestCrossVerifier.VerifyGenericDevice(
+                TestNames.Bluetooth,
+                "Bluetooth Radio",
+                primaryPassed: false,
+                pnpHasDriverError: missingBt != null,
+                driverErrorSummary: missingBt != null ? $"{missingBt.DeviceName} (Code {missingBt.ErrorCode})" : null);
+            TestResultsStore.Instance.UpdateResult(TestNames.Bluetooth, TestStatus.Failed, L("connectivity.noBluetoothAdapter"), TestSource.Manual, btVer);
             advice.Add(L("connectivity.advice.noBluetooth"));
         }
 
@@ -1198,23 +1213,40 @@ public partial class ConnectivityViewModel : ObservableObject, IDisposable
     }
 
     // Helper methods
-    private static string DetectWiFiStandard(string adapterName)
+    internal static string DetectWiFiStandard(string adapterName)
     {
-        var name = adapterName.ToLower();
-        if (name.Contains("be") || name.Contains("wi-fi 7") || name.Contains("wifi 7")) return "WiFi 7 (802.11be)";
-        if (name.Contains("6e") || name.Contains("ax211") || name.Contains("ax411")) return "WiFi 6E (802.11ax)";
-        if (name.Contains("ax") || name.Contains("wi-fi 6") || name.Contains("wifi 6") || name.Contains("ax201") || name.Contains("ax200")) return "WiFi 6 (802.11ax)";
-        if (name.Contains("ac") || name.Contains("wi-fi 5") || name.Contains("wifi 5") || name.Contains("dual band")) return "WiFi 5 (802.11ac)";
-        if (name.Contains("wireless-n") || name.Contains("802.11n")) return "WiFi 4 (802.11n)";
-        return "WiFi 5 (802.11ac)";
+        if (string.IsNullOrWhiteSpace(adapterName))
+            return "Unknown";
+
+        if (Regex.IsMatch(adapterName, @"\bBE(?:\d+)?\b|802\.11be|\bwi-?fi\s*7\b", RegexOptions.IgnoreCase))
+            return "WiFi 7 (802.11be)";
+        if (Regex.IsMatch(adapterName, @"6E|\bAX211\b|\bAX411\b|\bAX210\b|\bwi-?fi\s*6E\b", RegexOptions.IgnoreCase))
+            return "WiFi 6E (802.11ax)";
+        if (Regex.IsMatch(adapterName, @"\bAX\d+\b|802\.11ax|\bwi-?fi\s*6\b", RegexOptions.IgnoreCase))
+            return "WiFi 6 (802.11ax)";
+        if (Regex.IsMatch(adapterName, @"\bAC\d*\b|802\.11ac|\bwi-?fi\s*5\b", RegexOptions.IgnoreCase))
+            return "WiFi 5 (802.11ac)";
+        // Check Wi-Fi 4 / N-series BEFORE generic "Dual Band" fallback so Centrino Advanced-N Dual Band classifies as WiFi 4
+        if (Regex.IsMatch(adapterName, @"(?:wireless|centrino|advanced)-n|802\.11n|\bwi-?fi\s*4\b", RegexOptions.IgnoreCase))
+            return "WiFi 4 (802.11n)";
+        if (Regex.IsMatch(adapterName, @"dual[\s-]?band", RegexOptions.IgnoreCase))
+            return "WiFi 5 (802.11ac)";
+        return "Unknown";
     }
 
-    private static string DetectSupportedBands(string adapterName)
+    internal static string DetectSupportedBands(string adapterName)
     {
-        var name = adapterName.ToLower();
-        if (name.Contains("6e") || name.Contains("ax211") || name.Contains("ax411")) return "2.4GHz, 5GHz, 6GHz";
-        if (name.Contains("ax") || name.Contains("ac") || name.Contains("dual band") || name.Contains("wi-fi 6") || name.Contains("wi-fi 5")) return "2.4GHz, 5GHz";
-        return "2.4GHz";
+        if (string.IsNullOrWhiteSpace(adapterName))
+            return "Unknown";
+
+        var standard = DetectWiFiStandard(adapterName);
+        if (standard.Contains("WiFi 7") || standard.Contains("WiFi 6E"))
+            return "2.4GHz, 5GHz, 6GHz";
+        if (standard.Contains("WiFi 6") || standard.Contains("WiFi 5"))
+            return "2.4GHz, 5GHz";
+        if (standard.Contains("WiFi 4"))
+            return "2.4GHz";
+        return "Unknown";
     }
 
     private string GetSignalQuality(int strength) => strength switch

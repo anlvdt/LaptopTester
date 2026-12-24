@@ -89,6 +89,18 @@ public partial class ReportService
         report.PassedTests,
         report.FailedTests,
         report.WarningTests,
+        CrossCheckFindings = (report.CrossCheckFindings ?? Array.Empty<CrossTestFinding>()).Select(f => new
+        {
+            f.RuleId,
+            Severity = f.Severity.ToString(),
+            f.InvolvedTestKeys,
+            f.AffectedTestKey,
+            RecommendedStatus = f.RecommendedStatus?.ToString(),
+            f.TitleKey,
+            f.ExplanationKey,
+            f.FormatArgs,
+            f.RootCauseCategory
+        }).ToList(),
         TestResults = (report.TestResults ?? new List<TestResult>()).Select(t => new
         {
             t.TestName,

@@ -5,6 +5,7 @@ using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.Views;
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace LaptopTesterPro.UI.ViewModels;
 
@@ -15,6 +16,7 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IAIAdvisorService? _aiAdvisor;
     private bool _hardwareInfoLoaded = false;
+    private GpuInfo? _primaryGpu;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
     private int _isEvaluating;
     private bool _disposed;
@@ -147,7 +149,8 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
             if (_disposed) return;
             
             CpuName = cpuInfo.Name;
-            GpuName = HardwareService.SelectPrimaryGpu(gpuList)?.Name ?? "Unknown GPU";
+            _primaryGpu = HardwareService.SelectPrimaryGpu(gpuList);
+            GpuName = _primaryGpu?.Name ?? "Unknown GPU";
             RamGB = (int)(ramInfo.TotalCapacity / 1024 / 1024 / 1024);
 
             // Detect real internal storage capacity (decimal GB matches marketing size e.g. 256 GB, 512 GB, 1000 GB)
@@ -272,11 +275,18 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
 
                 StatusMessage = string.Format(L("gamecompat.canPlay"), PlayableCount, TotalGames);
 
+                var (storeStatus, crossVerify, gpuWarning) = EvaluateGpuStoreStatus();
+                var baseDetails = $"{PlayableCount}/{TotalGames} | CPU: {CpuScore:N0} | GPU: {GpuScore:N0}";
+                var storeDetails = string.IsNullOrEmpty(gpuWarning)
+                    ? baseDetails
+                    : $"{baseDetails} ({gpuWarning})";
+
                 TestResultsStore.Instance.UpdateResult(
                     TestNames.GameCompat,
-                    TestStatus.Passed,
-                    $"{PlayableCount}/{TotalGames} | CPU: {CpuScore:N0} | GPU: {GpuScore:N0}",
-                    TestSource.Manual);
+                    storeStatus,
+                    storeDetails,
+                    TestSource.Manual,
+                    crossVerify);
 
                 // Get AI Advice asynchronously
                 _ = GetAiAdviceAsync();
@@ -370,6 +380,83 @@ public partial class GameCompatibilityViewModel : ObservableObject, IDisposable
                 Content = s.Content,
                 IconColor = s.IconColor
             }).ToList();
+    }
+
+    private (TestStatus Status, CrossVerificationResult CrossVerify, string? Warning) EvaluateGpuStoreStatus()
+    {
+        bool isBasicOrMissing = _primaryGpu == null || IsBasicDisplayAdapter(GpuName);
+        bool isZeroVram = _primaryGpu != null && _primaryGpu.VideoMemory <= 0;
+        bool hasDriverError = TryFindDisplayDriverError(out var driverErrorSummary);
+
+        if (isBasicOrMissing || isZeroVram || hasDriverError)
+        {
+            var reason = driverErrorSummary
+                ?? (isBasicOrMissing ? "Basic/Missing GPU" : "0 MB VRAM");
+
+            var verify = PerTestCrossVerifier.VerifyGenericDevice(
+                TestNames.GameCompat,
+                "GPU/Hardware",
+                primaryPassed: !isBasicOrMissing && !isZeroVram,
+                pnpHasDriverError: hasDriverError || isBasicOrMissing,
+                driverErrorSummary: reason);
+
+            return (TestStatus.Warning, verify, reason);
+        }
+
+        var healthyVerify = PerTestCrossVerifier.VerifyGenericDevice(
+            TestNames.GameCompat,
+            "GPU/Hardware",
+            primaryPassed: true,
+            pnpHasDriverError: false);
+        return (TestStatus.Passed, healthyVerify, null);
+    }
+
+    private static bool IsBasicDisplayAdapter(string? name) =>
+        string.IsNullOrWhiteSpace(name) ||
+        name.Equals("Unknown GPU", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("Basic Render", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("Standard VGA", StringComparison.OrdinalIgnoreCase);
+
+    private bool TryFindDisplayDriverError(out string? summary)
+    {
+        summary = null;
+        var ctx = TestResultsStore.Instance.GetContextSnapshot();
+        var ctxIssue = ctx.Drivers?.ProblemDevices.FirstOrDefault(d =>
+            string.Equals(d.PnpClass, "Display", StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrWhiteSpace(GpuName) && d.Name.Contains(GpuName, StringComparison.OrdinalIgnoreCase)));
+        if (ctxIssue != null)
+        {
+            summary = $"{ctxIssue.Name}: Code {ctxIssue.ConfigManagerErrorCode}";
+            return true;
+        }
+
+        // Only probe live WMI when running against the real HardwareService (avoids host WMI pollution in mocked unit tests).
+        if (ctx.Drivers == null && _hardwareService is HardwareService && OperatingSystem.IsWindows())
+        {
+            try
+            {
+                var rows = NativeWmiClient.Query(
+                    "SELECT Name, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE PNPClass = 'Display' AND ConfigManagerErrorCode <> 0",
+                    timeoutMs: 1500);
+                foreach (var row in rows)
+                {
+                    var rawCode = row.GetValueOrDefault("ConfigManagerErrorCode");
+                    if (rawCode == null) continue;
+                    var code = Convert.ToUInt32(rawCode, CultureInfo.InvariantCulture);
+                    if (code == 0 || code is 21 or 45 or 47) continue;
+                    var devName = row.GetValueOrDefault("Name")?.ToString()?.Trim() ?? "Display";
+                    summary = $"{devName}: Code {code}";
+                    return true;
+                }
+            }
+            catch
+            {
+                // Best-effort probe; fall back to adapter/VRAM checks.
+            }
+        }
+
+        return false;
     }
 
     [RelayCommand]

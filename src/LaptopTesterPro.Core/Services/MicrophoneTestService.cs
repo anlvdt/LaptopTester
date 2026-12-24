@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -9,6 +10,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private const int DefaultSampleRate = 44100;
     private const int MinDigitalSilenceSamplesForLiveWarning = 66150; // ~1.5s @ 44.1 kHz
     private const int MinDigitalSilenceSamplesForStop = 22050;        // ~0.5s @ 44.1 kHz
+    private const int QuantizationNoiseFloorAbs = 16;                 // ~ -66 dBFS
 
     private WaveInEvent? _waveIn;
     private WaveFileWriter? _writer;
@@ -27,11 +29,15 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private long _totalSamplesRecorded;
     private long _consecutiveZeroSamples;
     private int _maxRawSampleAbs;
+    private int _nonTransientActiveChunks;
+    private int _recordingChannels = 1;
+    private int _recordingSampleRate = DefaultSampleRate;
     private bool _suspectedHwMuteNotified;
     private byte[]? _recordedData;
     public byte[]? LastRecordedData => _recordedData;
     public MissingDriverDevice? LastMissingDriver { get; private set; }
     public bool LastRecordingWasDigitalSilence => _lastRecordingWasDigitalSilence;
+    public bool IsVirtualDevice { get; private set; }
 
     public event EventHandler<double>? InputLevelChanged;
     public event EventHandler<MicrophoneStatusSnapshot>? StatusChanged;
@@ -70,6 +76,37 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             string.Equals(value.Trim(), "Deny", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static readonly string[] VirtualAudioKeywords =
+    {
+        "NVIDIA Broadcast",
+        "Stereo Mix",
+        "VB-Audio",
+        "VB-Cable",
+        "CABLE Output",
+        "CABLE Input",
+        "Steam Streaming",
+        "Voicemeeter",
+        "Virtual Audio",
+        "Virtual Cable",
+        "BlackHole",
+        "Nahimic",
+        "Sonic Studio Virtual",
+        "SteelSeries Sonar"
+    };
+
+    public static bool IsVirtualAudioDevice(string? deviceName)
+    {
+        if (string.IsNullOrWhiteSpace(deviceName))
+            return false;
+
+        foreach (var keyword in VirtualAudioKeywords)
+        {
+            if (deviceName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     internal static bool IsAllZeroDigitalSilence(byte[]? pcm16Buffer, int bytesRecorded, int minSamples = 4410)
     {
         if (pcm16Buffer == null || bytesRecorded <= 0 || bytesRecorded > pcm16Buffer.Length)
@@ -86,6 +123,80 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                 return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// Detects true digital silence while ignoring brief (&lt; 5 ms) transient click pops
+    /// anywhere in the buffer and quantization noise &lt;= 16 (~ -66 dBFS).
+    /// Requires sustained signal (&gt;= 2 active 50 ms windows OR a single active window
+    /// spanning &gt;= 5 ms of frames above the noise floor) to classify as real audio.
+    /// </summary>
+    internal static bool IsSustainedDigitalSilenceOrTransientClick(
+        byte[]? pcm16Buffer,
+        int bytesRecorded,
+        int sampleRate = DefaultSampleRate,
+        int minSamples = MinDigitalSilenceSamplesForStop,
+        int channels = 1)
+    {
+        if (pcm16Buffer == null || bytesRecorded <= 0 || bytesRecorded > pcm16Buffer.Length)
+            return false;
+
+        int ch = Math.Max(1, channels);
+        int bytesPerFrame = 2 * ch;
+        int totalFrames = bytesRecorded / bytesPerFrame;
+        if (totalFrames < minSamples)
+            return false;
+
+        if (IsAllZeroDigitalSilence(pcm16Buffer, totalFrames * bytesPerFrame, minSamples * ch))
+            return true;
+
+        int effectiveSampleRate = Math.Max(1000, sampleRate);
+        int windowFrames = Math.Max(1, effectiveSampleRate / 20);          // 50 ms window
+        int minSustainedFrames = Math.Max(16, effectiveSampleRate / 200);  // 5 ms sustained span
+        int windowCount = (totalFrames + windowFrames - 1) / windowFrames;
+
+        int activeWindows = 0;
+        int sustainedWindows = 0;
+
+        for (int w = 0; w < windowCount; w++)
+        {
+            int startFrame = w * windowFrames;
+            int endFrame = Math.Min(totalFrames, startFrame + windowFrames);
+            int frameCount = endFrame - startFrame;
+            if (frameCount <= 0) continue;
+
+            double sumSq = 0;
+            int activeFramesInWindow = 0;
+
+            for (int f = startFrame; f < endFrame; f++)
+            {
+                bool frameActive = false;
+                int frameByteBase = f * bytesPerFrame;
+                for (int c = 0; c < ch; c++)
+                {
+                    int byteIdx = frameByteBase + c * 2;
+                    short sample = (short)(pcm16Buffer[byteIdx] | (pcm16Buffer[byteIdx + 1] << 8));
+                    int abs = sample == short.MinValue ? 32768 : Math.Abs((int)sample);
+                    if (abs > QuantizationNoiseFloorAbs)
+                    {
+                        frameActive = true;
+                        sumSq += (double)sample * sample;
+                    }
+                }
+                if (frameActive)
+                    activeFramesInWindow++;
+            }
+
+            double rmsNorm = Math.Sqrt(sumSq / ((double)frameCount * ch)) / 32768.0;
+            if (rmsNorm >= 0.0005 && activeFramesInWindow >= 16)
+            {
+                activeWindows++;
+                if (activeFramesInWindow >= minSustainedFrames)
+                    sustainedWindows++;
+            }
+        }
+
+        return activeWindows < 2 && sustainedWindows == 0;
     }
 
     private static bool CheckWindowsMicrophonePrivacyBlocked()
@@ -132,7 +243,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         {
             using var key = root.OpenSubKey(subKey);
             var raw = key?.GetValue(valueName);
-            return raw is int i ? i : (raw != null && int.TryParse(raw.ToString(), out var parsed) ? parsed : null);
+            return raw is int i ? i : (raw != null && int.TryParse(raw.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : null);
         }
         catch
         {
@@ -143,11 +254,20 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
     private void AttachVolumeMonitor(MMDevice? device, MMDeviceEnumerator? enumerator)
     {
         if (!OperatingSystem.IsWindows() || _disposed)
+        {
+            try { device?.Dispose(); } catch { }
+            try { enumerator?.Dispose(); } catch { }
             return;
+        }
 
         lock (_stateLock)
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                try { device?.Dispose(); } catch { }
+                try { enumerator?.Dispose(); } catch { }
+                return;
+            }
 
             string? newId = null;
             string? oldId = null;
@@ -155,12 +275,19 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             try { oldId = _monitoredDevice?.ID; } catch { }
 
             if (!string.IsNullOrEmpty(newId) && string.Equals(newId, oldId, StringComparison.OrdinalIgnoreCase))
+            {
+                try { device?.Dispose(); } catch { }
+                try { enumerator?.Dispose(); } catch { }
                 return;
+            }
 
             DetachVolumeMonitorLocked();
 
             if (device == null)
+            {
+                try { enumerator?.Dispose(); } catch { }
                 return;
+            }
 
             try
             {
@@ -451,6 +578,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                             var name = device.FriendlyName ?? "Default Microphone";
                             var channels = device.AudioClient?.MixFormat?.Channels ?? 1;
                             var sampleRate = device.AudioClient?.MixFormat?.SampleRate ?? DefaultSampleRate;
+                            IsVirtualDevice = IsVirtualAudioDevice(name);
                             return new MicrophoneInfo(name, sampleRate, channels, true, status);
                         }
                     }
@@ -500,7 +628,8 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         }
                     }
                     catch { /* Keep NAudio name if WMI fails */ }
-                    
+
+                    IsVirtualDevice = IsVirtualAudioDevice(fullName);
                     return new MicrophoneInfo(
                         fullName,
                         DefaultSampleRate,
@@ -523,6 +652,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         nameUpper.Contains("AUDIO INPUT") ||
                         nameUpper.Contains("CAPTURE"))
                     {
+                        IsVirtualDevice = IsVirtualAudioDevice(name);
                         return new MicrophoneInfo(name, DefaultSampleRate, 1, true, status);
                     }
                 }
@@ -534,14 +664,16 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                 {
                     LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
                 }
+                IsVirtualDevice = false;
                 return new MicrophoneInfo("Default Microphone", DefaultSampleRate, 1, available, status);
             }
             catch
             {
                 LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
+                IsVirtualDevice = false;
                 return new MicrophoneInfo("Unknown", DefaultSampleRate, 1, false, status);
             }
-        });
+        }, cancellationToken);
     }
 
     public async Task StartRecordingAsync(CancellationToken ct = default)
@@ -565,6 +697,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             _totalSamplesRecorded = 0;
             _consecutiveZeroSamples = 0;
             _maxRawSampleAbs = 0;
+            _nonTransientActiveChunks = 0;
             _suspectedHwMuteNotified = false;
             _lastRecordingWasDigitalSilence = false;
         }
@@ -574,6 +707,7 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
         {
             if (WaveIn.DeviceCount == 0)
             {
+                LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
                 var status = ProbeMicrophoneStatus(recordedDigitalSilence: false);
                 StatusChanged?.Invoke(this, status);
                 return;
@@ -592,6 +726,8 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             lock (_bufferLock)
             {
                 _writer = writer;
+                _recordingChannels = Math.Max(1, waveIn.WaveFormat.Channels);
+                _recordingSampleRate = Math.Max(1000, waveIn.WaveFormat.SampleRate);
             }
 
             waveIn.DataAvailable += (s, e) =>
@@ -606,29 +742,52 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
                         for (int i = 0; i < e.BytesRecorded; i++)
                             _recordingBuffer.Add(e.Buffer[i]);
 
-                        // Track exact digital silence to detect hardware/EC mute switches delivering zero PCM
-                        int sampleCount = e.BytesRecorded / 2;
-                        bool chunkAllZero = true;
-                        for (int i = 0; i + 1 < e.BytesRecorded; i += 2)
+                        // Track exact digital silence & ignore < 5 ms transient clicks and noise <= 16
+                        int ch = Math.Max(1, _recordingChannels);
+                        int bytesPerFrame = 2 * ch;
+                        int frameCount = e.BytesRecorded / bytesPerFrame;
+                        int activeFramesInChunk = 0;
+                        double sumSq = 0;
+
+                        for (int f = 0; f < frameCount; f++)
                         {
-                            short sample = (short)(e.Buffer[i] | (e.Buffer[i + 1] << 8));
-                            if (sample != 0)
+                            bool frameActive = false;
+                            int frameByteBase = f * bytesPerFrame;
+                            for (int c = 0; c < ch; c++)
                             {
-                                chunkAllZero = false;
-                                int abs = sample == short.MinValue ? 32768 : Math.Abs((int)sample);
-                                if (abs > _maxRawSampleAbs)
-                                    _maxRawSampleAbs = abs;
+                                int byteIdx = frameByteBase + c * 2;
+                                short sample = (short)(e.Buffer[byteIdx] | (e.Buffer[byteIdx + 1] << 8));
+                                if (sample != 0)
+                                {
+                                    int abs = sample == short.MinValue ? 32768 : Math.Abs((int)sample);
+                                    if (abs > _maxRawSampleAbs)
+                                        _maxRawSampleAbs = abs;
+                                    if (abs > QuantizationNoiseFloorAbs)
+                                    {
+                                        frameActive = true;
+                                        sumSq += (double)sample * sample;
+                                    }
+                                }
                             }
+                            if (frameActive)
+                                activeFramesInChunk++;
                         }
 
-                        _totalSamplesRecorded += sampleCount;
-                        if (chunkAllZero)
-                            _consecutiveZeroSamples += sampleCount;
+                        int minSustainedFrames = Math.Max(16, _recordingSampleRate / 200); // 5 ms
+                        double chunkRms = frameCount > 0 ? Math.Sqrt(sumSq / ((double)frameCount * ch)) / 32768.0 : 0;
+                        bool hasSubstantialAudio = chunkRms >= 0.0005 && activeFramesInChunk >= minSustainedFrames;
+
+                        _totalSamplesRecorded += frameCount;
+                        if (!hasSubstantialAudio)
+                            _consecutiveZeroSamples += frameCount;
                         else
+                        {
                             _consecutiveZeroSamples = 0;
+                            _nonTransientActiveChunks++;
+                        }
 
                         if (!_suspectedHwMuteNotified &&
-                            _maxRawSampleAbs == 0 &&
+                            _nonTransientActiveChunks == 0 &&
                             _consecutiveZeroSamples >= MinDigitalSilenceSamplesForLiveWarning)
                         {
                             _suspectedHwMuteNotified = true;
@@ -709,9 +868,15 @@ public class MicrophoneTestService : IMicrophoneTestService, IDisposable
             _writer?.Dispose();
             _writer = null;
 
-            // Save recorded data and finalize digital silence detection
+            // Save recorded data and finalize digital silence detection (click-transient immune)
             _recordedData = _recordingBuffer.Count > 0 ? _recordingBuffer.ToArray() : null;
-            _lastRecordingWasDigitalSilence = _totalSamplesRecorded >= MinDigitalSilenceSamplesForStop && _maxRawSampleAbs == 0;
+            _lastRecordingWasDigitalSilence = _totalSamplesRecorded >= MinDigitalSilenceSamplesForStop &&
+                (_maxRawSampleAbs == 0 || IsSustainedDigitalSilenceOrTransientClick(
+                    _recordedData,
+                    _recordedData?.Length ?? 0,
+                    _recordingSampleRate,
+                    MinDigitalSilenceSamplesForStop,
+                    _recordingChannels));
         }
 
         InputLevelChanged?.Invoke(this, 0);

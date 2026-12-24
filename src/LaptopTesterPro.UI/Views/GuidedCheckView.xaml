@@ -610,6 +610,64 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
+                        <!-- Cross-Check Verification Card (Tier 1) -->
+                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Accent}" BorderThickness="1"
+                                CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
+                                Visibility="{Binding HasCrossCheckFindings, Converter={StaticResource BoolToVisibility}}"
+                                AutomationProperties.AutomationId="GuidedCheckCrossCheckCard">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource GuidedCheck.CrossCheckTitle}" FontSize="{DynamicResource BodyFontSize}"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding CrossCheckSummaryText}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding CrossCheckFindings}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                    CornerRadius="6" Padding="8,6" Margin="0,0,0,4">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{Binding RuleId}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="Bold"
+                                                               Foreground="{DynamicResource TextMuted}" Margin="0,1,8,0"/>
+                                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource SmallFontSize}" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Explanation}" FontSize="{DynamicResource KpiLabelFontSize}"
+                                                                   Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                    <Border x:Name="GcCcBadge" Grid.Column="2" CornerRadius="4" Padding="6,2" VerticalAlignment="Center"
+                                                            Background="{DynamicResource WarningSubtle}">
+                                                        <TextBlock x:Name="GcCcBadgeText" Text="{Binding BadgeText}" FontSize="{DynamicResource KpiLabelFontSize}" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource Warning}"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                                                    <Setter TargetName="GcCcBadge" Property="Background" Value="{DynamicResource SuccessSubtle}"/>
+                                                    <Setter TargetName="GcCcBadgeText" Property="Foreground" Value="{DynamicResource Success}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsCorroboratedFailure}" Value="True">
+                                                    <Setter TargetName="GcCcBadge" Property="Background" Value="{DynamicResource ErrorSubtle}"/>
+                                                    <Setter TargetName="GcCcBadgeText" Property="Foreground" Value="{DynamicResource Error}"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="{Binding ExportMessage}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondary}"
                                    TextWrapping="Wrap" Margin="0,0,0,10"
                                    Visibility="{Binding ExportMessage, Converter={StaticResource StringToVisibility}}"/>

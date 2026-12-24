@@ -107,4 +107,73 @@ public class LicenseCheckServiceTests
         public byte[]? ReadAcpiTable(string tableSignature) =>
             string.Equals(tableSignature, "MSDM", StringComparison.OrdinalIgnoreCase) ? msdmTable : null;
     }
+
+    [Fact]
+    public void ParseActivationStatus_AndLocalizationKeys_RespectEnVsViLanguage()
+    {
+        var enLoc = new LocalizationService();
+        enLoc.SetLanguage("en");
+        var viLoc = new LocalizationService();
+        viLoc.SetLanguage("vi");
+
+        var parseStatus = typeof(LicenseCheckService).GetMethod(
+            "ParseActivationStatus", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        var enSut = new LicenseCheckService(enLoc);
+        var viSut = new LicenseCheckService(viLoc);
+
+        var enNotAct = new LicenseInfo();
+        var viNotAct = new LicenseInfo();
+        parseStatus.Invoke(enSut, new object[] { "Windows is in Notification mode", enNotAct });
+        parseStatus.Invoke(viSut, new object[] { "Windows is in Notification mode", viNotAct });
+
+        enNotAct.Status.Should().Be(enLoc.Get("license.status.notActivated"));
+        viNotAct.Status.Should().Be(viLoc.Get("license.status.notActivated"));
+        enNotAct.Status.Should().NotBe(viNotAct.Status);
+
+        var enUnknown = new LicenseInfo();
+        var viUnknown = new LicenseInfo();
+        parseStatus.Invoke(enSut, new object[] { "unrecognized output", enUnknown });
+        parseStatus.Invoke(viSut, new object[] { "unrecognized output", viUnknown });
+
+        enUnknown.Status.Should().Be(enLoc.Get("license.status.unknown"));
+        viUnknown.Status.Should().Be(viLoc.Get("license.status.unknown"));
+        enUnknown.Status.Should().NotBe(viUnknown.Status);
+
+        enLoc.Get("license.status.oemMsdmAvailable").Should().NotBe("license.status.oemMsdmAvailable");
+        viLoc.Get("license.status.oemMsdmAvailable").Should().NotBe("license.status.oemMsdmAvailable");
+        enLoc.Get("license.status.checkError").Should().Contain("{0}");
+        viLoc.Get("license.status.checkError").Should().Contain("{0}");
+    }
+
+    [Fact]
+    public async Task GraceMinutesClamp_HandlesLongMaxValueWithoutOverflow_AndCheckSurfacesOemMsdmKey()
+    {
+        var row = LicenseCheckService.SelectBestLicensingRow(new[]
+        {
+            new LicenseCheckService.LicensingProductRow("Win KMS", "VOLUME_KMSCLIENT", 1, "ABC12", long.MaxValue)
+        });
+        row.Should().NotBeNull();
+        var clampedMinutes = Math.Clamp(row!.GracePeriodRemaining, 0L, 525_600L * 10L);
+        var act = () => DateTime.Now.AddMinutes(clampedMinutes);
+        act.Should().NotThrow();
+
+        const string expectedKey = "ABCDE-12345-FGHIJ-67890-KLMNO";
+        var table = new byte[56 + 29];
+        table[0] = (byte)'M';
+        table[1] = (byte)'S';
+        table[2] = (byte)'D';
+        table[3] = (byte)'M';
+        BitConverter.GetBytes(29u).CopyTo(table, 52);
+        System.Text.Encoding.ASCII.GetBytes(expectedKey).CopyTo(table, 56);
+
+        var enLoc = new LocalizationService();
+        enLoc.SetLanguage("en");
+        var sut = new LicenseCheckService(enLoc, new MockFirmwareReader(table));
+        var result = await sut.CheckWindowsLicenseAsync();
+
+        result.HasFirmwareOemKey.Should().BeTrue();
+        result.ProductKey.Should().StartWith("*****-*****-*****-*****-");
+        result.Status.Should().NotBeNullOrWhiteSpace();
+    }
 }

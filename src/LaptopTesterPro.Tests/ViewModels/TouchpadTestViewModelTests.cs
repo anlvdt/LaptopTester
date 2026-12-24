@@ -109,4 +109,47 @@ public class TouchpadTestViewModelTests
         sut.TouchpadDriver.Should().NotBe("HID-compliant Driver");
         sut.StatusMessage.Should().Contain("touchpad.noTouchpadOrDriver");
     }
+
+    [Fact]
+    public async Task NotPresent_StopTest_RecordsFailedOrWarningInsteadOfNotStarted()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var tpMock = new Mock<ITouchpadTestService>();
+            tpMock.Setup(t => t.GetTouchpadInfoAsync())
+                .ReturnsAsync(new TouchpadInfo("Not Detected", false, false, 0));
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sutNoDriver = new TouchpadTestViewModel(tpMock.Object, locMock.Object)
+            {
+                MissingDriverLookup = () => new MissingDriverDevice("Synaptics TouchPad", @"ACPI\SYN", "Mouse", 28, "No driver")
+            };
+            await Task.Delay(60);
+            sutNoDriver.StopTestCommand.Execute(null);
+
+            var warnEntry = TestResultsStore.Instance.GetResult(TestNames.Touchpad);
+            warnEntry.Should().NotBeNull();
+            warnEntry!.Status.Should().Be(TestStatus.Warning);
+            warnEntry.CrossVerification.Should().NotBeNull();
+
+            using var sutMissing = new TouchpadTestViewModel(tpMock.Object, locMock.Object)
+            {
+                MissingDriverLookup = () => null
+            };
+            await Task.Delay(60);
+            sutMissing.StopTestCommand.Execute(null);
+
+            var failEntry = TestResultsStore.Instance.GetResult(TestNames.Touchpad);
+            failEntry.Should().NotBeNull();
+            failEntry!.Status.Should().Be(TestStatus.Failed);
+            failEntry.CrossVerification.Should().NotBeNull();
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
 }

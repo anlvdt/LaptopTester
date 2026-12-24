@@ -107,7 +107,13 @@ public partial class AntiFakeViewModel : ObservableObject
             var details = Report.IsSuspicious 
                 ? string.Format(L("antifake.riskLevel"), GetRiskText(Report.OverallRisk))
                 : Report.IsVirtualMachine ? L("antifake.vmNotPhysical") : L("antifake.noSpoofing");
-            TestResultsStore.Instance.UpdateResult(TestNames.AntiFake, status, details);
+            TestResultsStore.Instance.UpdateContext(ctx =>
+            {
+                ctx.Hardware = hardwareReport;
+                ctx.AntiFake = rawReport;
+            });
+            var crossVerification = BuildCrossVerification(rawReport, Report, details);
+            TestResultsStore.Instance.UpdateResult(TestNames.AntiFake, status, details, TestSource.Manual, crossVerification);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -213,6 +219,61 @@ public partial class AntiFakeViewModel : ObservableObject
             return L(value);
 
         return value;
+    }
+
+    private static CrossVerificationResult BuildCrossVerification(
+        AntiFakeReport rawReport,
+        AntiFakeReport localizedReport,
+        string details)
+    {
+        var sources = rawReport.SourceComparisons.Select(c => new VerificationSourceReading(
+            SourceName: c.Component,
+            Status: c.IsMatched ? "Matched" : "Mismatch",
+            ValueSummary: $"{c.WmiValue} | {c.RegistryValue}",
+            Priority: c.TrustLevel switch
+            {
+                TrustLevel.Hardware => 100,
+                TrustLevel.High => 85,
+                TrustLevel.Medium => 65,
+                _ => 45
+            },
+            IsDetailed: c.TrustLevel is TrustLevel.Hardware or TrustLevel.High,
+            AnomalyNote: c.IsMatched ? null : c.TrustNote)).ToList();
+
+        int agreeing = rawReport.SourceComparisons.Count(c => c.IsMatched);
+        int total = sources.Count;
+
+        var confidence = rawReport.IsVirtualMachine
+            ? VerificationConfidence.Low
+            : rawReport.IsSuspicious
+                ? (rawReport.OverallRisk >= SpoofingRisk.High || sources.Any(s => s.IsDetailed)
+                    ? VerificationConfidence.High
+                    : VerificationConfidence.Medium)
+                : total == 0
+                    ? VerificationConfidence.Low
+                    : rawReport.SourceComparisons.Any(c => c.TrustLevel == TrustLevel.Hardware && c.IsMatched)
+                        ? VerificationConfidence.High
+                        : agreeing >= 2
+                            ? VerificationConfidence.Medium
+                            : VerificationConfidence.Low;
+
+        var conflictWarning = rawReport.IsSuspicious
+            ? string.Join("; ", localizedReport.Indicators
+                .Where(i => !string.Equals(i.Component, "Environment", StringComparison.OrdinalIgnoreCase))
+                .Select(i => $"{i.Component}: {i.Issue}"))
+            : null;
+        if (string.IsNullOrWhiteSpace(conflictWarning))
+            conflictWarning = null;
+
+        return new CrossVerificationResult(
+            TestKey: TestNames.AntiFake,
+            Confidence: confidence,
+            AgreeingSourceCount: agreeing,
+            TotalSourceCount: total,
+            Summary: details,
+            ConflictWarning: conflictWarning,
+            DowngradedToNeedsVerification: false,
+            Sources: sources);
     }
 
     public string GetRiskText(SpoofingRisk risk) => risk switch

@@ -5,6 +5,16 @@ using NAudio.Wave.SampleProviders;
 
 namespace LaptopTesterPro.Core.Services;
 
+public enum SpeakerRenderEndpointKind
+{
+    Unknown = 0,
+    BuiltIn = 1,
+    Bluetooth = 2,
+    Hdmi = 3,
+    Usb = 4,
+    Virtual = 5
+}
+
 public class SpeakerTestService : ISpeakerTestService, IDisposable
 {
     private CancellationTokenSource? _cts;
@@ -12,6 +22,8 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
     private readonly object _playbackLock = new();
     private volatile bool _disposed;
     public MissingDriverDevice? LastMissingDriver { get; private set; }
+    public SpeakerRenderEndpointKind LastRenderEndpointKind { get; private set; }
+    public string? LastPlaybackError { get; private set; }
 
     public event EventHandler<double>? LeftLevelChanged;
     public event EventHandler<double>? RightLevelChanged;
@@ -36,6 +48,57 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         public uint dwSupport;
     }
 
+    public static bool IsVirtualRenderEndpoint(string? friendlyName) =>
+        ClassifyRenderEndpoint(friendlyName) == SpeakerRenderEndpointKind.Virtual;
+
+    public static SpeakerRenderEndpointKind ClassifyRenderEndpoint(string? friendlyName)
+    {
+        if (string.IsNullOrWhiteSpace(friendlyName) ||
+            string.Equals(friendlyName, "None", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(friendlyName, "Unknown", StringComparison.OrdinalIgnoreCase))
+        {
+            return SpeakerRenderEndpointKind.Unknown;
+        }
+
+        if (friendlyName.Contains("NVIDIA Broadcast", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("VB-Cable", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Steam Streaming", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Voicemeeter", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Virtual Audio", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Virtual Cable", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("BlackHole", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Nahimic", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Sonic Studio Virtual", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("SteelSeries Sonar", StringComparison.OrdinalIgnoreCase))
+        {
+            return SpeakerRenderEndpointKind.Virtual;
+        }
+
+        if (friendlyName.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Hands-Free", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("A2DP", StringComparison.OrdinalIgnoreCase))
+        {
+            return SpeakerRenderEndpointKind.Bluetooth;
+        }
+
+        if (friendlyName.Contains("HDMI", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("DisplayPort", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("Display Audio", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("NVIDIA High Definition Audio", StringComparison.OrdinalIgnoreCase) ||
+            friendlyName.Contains("AMD High Definition Audio", StringComparison.OrdinalIgnoreCase))
+        {
+            return SpeakerRenderEndpointKind.Hdmi;
+        }
+
+        if (friendlyName.Contains("USB", StringComparison.OrdinalIgnoreCase))
+            return SpeakerRenderEndpointKind.Usb;
+
+        return SpeakerRenderEndpointKind.BuiltIn;
+    }
+
     public async Task<SpeakerInfo> GetSpeakerInfoAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -52,12 +115,18 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                     string.Equals(info.DeviceName, "None", StringComparison.OrdinalIgnoreCase))
                 {
                     LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
+                    LastRenderEndpointKind = SpeakerRenderEndpointKind.Unknown;
+                }
+                else
+                {
+                    LastRenderEndpointKind = ClassifyRenderEndpoint(info.DeviceName);
                 }
                 return info;
             }
             catch
             {
                 LastMissingDriver = PnpDriverProbe.FindMissingDriver(PnpDeviceCategory.Audio);
+                LastRenderEndpointKind = SpeakerRenderEndpointKind.Unknown;
                 return new SpeakerInfo("None", 0, 0, false);
             }
         }, cancellationToken);
@@ -147,6 +216,7 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         {
             if (_disposed || externalCt.IsCancellationRequested)
                 return null;
+            LastPlaybackError = null;
             var cts = CancellationTokenSource.CreateLinkedTokenSource(externalCt);
             _cts = cts;
             return cts;
@@ -220,6 +290,7 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                 if (specificFile != null && File.Exists(specificFile))
                 {
                     WaveOutEvent? waveOut = null;
+                    bool playedFromFile = false;
                     try
                     {
                         using var reader = new AudioFileReader(specificFile);
@@ -249,7 +320,7 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                         var stepMs = 50;
                         var rnd = new Random();
 
-                        while ((isInfinite || elapsed < effectiveDuration) && waveOut.PlaybackState == PlaybackState.Playing && !token.IsCancellationRequested)
+                        while ((isInfinite || elapsed < effectiveDuration) && !token.IsCancellationRequested)
                         {
                             if (waveOut.PlaybackState == PlaybackState.Stopped)
                             {
@@ -269,18 +340,34 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                             await Task.Delay(stepMs, token);
                             elapsed += stepMs;
                         }
+                        playedFromFile = true;
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception) { }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
+                    {
+                        // Corrupt or unreadable asset falls back to synthesized tone below
+                    }
+                    catch (Exception ex)
+                    {
+                        LastPlaybackError = ex.Message;
+                        throw;
+                    }
                     finally
                     {
                         ReleaseWaveOut(waveOut);
                         if (ReferenceEquals(activeWaveOut, waveOut)) activeWaveOut = null;
                     }
+
+                    if (playedFromFile)
+                    {
+                        if (!isInfinite) break;
+                        await Task.Delay(500, token);
+                        continue;
+                    }
                 }
-                else
+
+                // Fallback: Technical Synth Tone (Mono Sine Wave panned to target channel)
                 {
-                    // Fallback: Technical Synth Tone (Mono Sine Wave panned to target channel)
                     WaveOutEvent? waveOut = null;
                     try
                     {
@@ -330,7 +417,11 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                         }
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        LastPlaybackError = ex.Message;
+                        throw;
+                    }
                     finally
                     {
                         ReleaseWaveOut(waveOut);
@@ -405,7 +496,9 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         }
         catch (Exception ex)
         {
-             System.Diagnostics.Debug.WriteLine($"Sweep Error: {ex.Message}");
+            LastPlaybackError = ex.Message;
+            System.Diagnostics.Debug.WriteLine($"Sweep Error: {ex.Message}");
+            throw;
         }
         finally
         {
@@ -468,8 +561,9 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         catch (OperationCanceledException) {
             // Intentionally empty - cancellation exits pink noise cleanly
         }
-        catch {
-            // Intentionally empty - audio failure swallowed
+        catch (Exception ex) {
+            LastPlaybackError = ex.Message;
+            throw;
         }
         finally
         {
@@ -560,9 +654,67 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
                     }
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception)
+                catch (Exception ex) when (ex is FileNotFoundException or IOException or InvalidDataException)
                 {
-                    // Intentionally empty - exception swallowed
+                    // Fallback to synthesized L/R/Both sweep when WAV assets are missing/unreadable
+                    WaveOutEvent? synthWaveOut = null;
+                    try
+                    {
+                        var sine = new SignalGenerator(44100, 1) { Gain = 0.4, Frequency = 440, Type = SignalGeneratorType.Sin };
+                        var panned = new PanningSampleProvider(sine) { Pan = -1.0f };
+                        synthWaveOut = new WaveOutEvent();
+                        synthWaveOut.Init(panned);
+                        if (!TryAttachWaveOut(synthWaveOut, cts))
+                        {
+                            synthWaveOut.Dispose();
+                            return;
+                        }
+                        activeWaveOut = synthWaveOut;
+                        synthWaveOut.Play();
+
+                        var t = 0;
+                        while ((isInfinite || t * 100 < effectiveDuration) && !token.IsCancellationRequested)
+                        {
+                            var segment = (t * 100) / Math.Max(1, effectiveDuration / 3);
+                            var level = 0.5;
+                            if (segment == 0)
+                            {
+                                panned.Pan = -1.0f;
+                                LeftLevelChanged?.Invoke(this, level);
+                                RightLevelChanged?.Invoke(this, 0);
+                            }
+                            else if (segment == 1)
+                            {
+                                panned.Pan = 1.0f;
+                                LeftLevelChanged?.Invoke(this, 0);
+                                RightLevelChanged?.Invoke(this, level);
+                            }
+                            else
+                            {
+                                panned.Pan = 0.0f;
+                                LeftLevelChanged?.Invoke(this, level);
+                                RightLevelChanged?.Invoke(this, level);
+                            }
+                            await Task.Delay(100, token);
+                            t++;
+                        }
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception synthEx)
+                    {
+                        LastPlaybackError = synthEx.Message;
+                        throw;
+                    }
+                    finally
+                    {
+                        ReleaseWaveOut(synthWaveOut);
+                        if (ReferenceEquals(activeWaveOut, synthWaveOut)) activeWaveOut = null;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LastPlaybackError = ex.Message;
+                    throw;
                 }
                 finally
                 {
@@ -708,8 +860,9 @@ public class SpeakerTestService : ISpeakerTestService, IDisposable
         catch (OperationCanceledException) {
             // Intentionally empty - cancellation exits demo cleanly
         }
-        catch {
-            // Intentionally empty - audio failure swallowed
+        catch (Exception ex) {
+            LastPlaybackError = ex.Message;
+            throw;
         }
         finally
         {

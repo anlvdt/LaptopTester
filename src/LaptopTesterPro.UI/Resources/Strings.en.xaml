@@ -3365,5 +3365,8 @@
     <system:String x:Key="Dashboard.Step3Desc">Buy / Negotiate score &amp; PDF export</system:String>
     <system:String x:Key="Dashboard.QuickStatusUntested">Not tested</system:String>
     <system:String x:Key="Dashboard.ViewReportShort">View Report</system:String>
+    <system:String x:Key="Report.CrossCheckTitle">Cross-Check Verification</system:String>
+    <system:String x:Key="GuidedCheck.CrossCheckTitle">Cross-Check Findings</system:String>
+    <system:String x:Key="Storage.FreeLabel">free</system:String>
 
 </ResourceDictionary>

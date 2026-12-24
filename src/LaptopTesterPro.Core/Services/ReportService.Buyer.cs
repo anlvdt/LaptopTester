@@ -67,6 +67,25 @@ public partial class ReportService
                 $"<td class=\"status\" style=\"color:{badgeColor}\">{badge}</td></tr>");
         }
 
+        var crossCheckHtml = "";
+        var notableFindings = report.CrossCheckFindings?
+            .Where(f => f.Severity != CrossTestFindingSeverity.Verified)
+            .ToList();
+        if (notableFindings is { Count: > 0 })
+        {
+            var ccHeading = isEn ? "Cross-Check Notes" : "Lưu ý kiểm chứng chéo";
+            var ccItems = new StringBuilder();
+            foreach (var finding in notableFindings)
+            {
+                var (ftitle, fexp) = CrossTestVerificationEngine.FormatFindingText(finding, key => _localization.Get(key));
+                ccItems.Append(
+                    $"<li><strong>[{EscapeHtml(finding.RuleId)}] {EscapeHtml(ftitle)}:</strong> {EscapeHtml(fexp)}</li>");
+            }
+            crossCheckHtml =
+                $"\n            <h2>{EscapeHtml(ccHeading)}</h2>\n" +
+                $"            <ul class=\"cc-notes\" style=\"margin:4px 0 0;padding-left:20px;font-size:13px;color:{palette.TextSecondary}\">{ccItems}</ul>";
+        }
+
         return $$"""
         <!DOCTYPE html>
         <html lang="{{(isEn ? "en" : "vi")}}">
@@ -128,7 +147,7 @@ public partial class ReportService
             </div>
             <table>
                 {{rows}}
-            </table>
+            </table>{{crossCheckHtml}}
 
             <div class="footer">
                 {{footerHtml}}
@@ -144,12 +163,14 @@ public partial class ReportService
         var completionRate = report.TotalTests > 0
             ? (double)testedCount / report.TotalTests * 100
             : 0;
-        if (testedCount == 0 || completionRate < VerdictBands.InsufficientCompletionPercent)
+        if (testedCount == 0)
             return (isEnglish ? "Insufficient test data" : "Chưa có đủ dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
         var hasFailedCritical = report.TestResults.Any(r =>
             r.Status == TestStatus.Failed && VerdictBands.IsDealBreakerTestName(r.TestName));
         if (hasFailedCritical)
             return (isEnglish ? "Not recommended — critical test failed" : "Không nên mua — hạng mục tới hạn không đạt", VerdictBands.ColorBad);
+        if (completionRate < VerdictBands.InsufficientCompletionPercent)
+            return (isEnglish ? "Insufficient test data" : "Chưa có đủ dữ liệu kiểm tra", VerdictBands.ColorInsufficient);
         var hasFailedFixableMajor = report.TestResults.Any(r =>
             r.Status == TestStatus.Failed && VerdictBands.IsFixableMajorTestName(r.TestName));
         if (hasFailedFixableMajor)

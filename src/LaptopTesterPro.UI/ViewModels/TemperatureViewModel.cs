@@ -557,10 +557,35 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
         }
         else
         {
-            status = MaxCpuTemp < 85 ? TestStatus.Passed : TestStatus.Warning;
+            status = MaxCpuTemp >= 100
+                ? TestStatus.Failed
+                : MaxCpuTemp >= 90
+                    ? TestStatus.Warning
+                    : TestStatus.Passed;
             details = $"CPU max: {MaxCpuTemp:F0}°C | GPU max: {MaxGpuTemp:F0}°C";
         }
-        TestResultsStore.Instance.UpdateResult(TestNames.Temperature, status, details);
+        bool usedHardwareMonitor = _temperatureService is not TemperatureService ts || ts.LastReadUsedHardwareMonitor;
+        var lhmDict = new Dictionary<string, float>();
+        if (usedHardwareMonitor)
+        {
+            if (MaxCpuTemp > 0) lhmDict["CPU Package"] = (float)MaxCpuTemp;
+            if (MaxGpuTemp > 0) lhmDict["GPU"] = (float)MaxGpuTemp;
+        }
+        var acpiZones = TemperatureService.ReadAcpiThermalZonesCelsius();
+        var tempVer = PerTestCrossVerifier.VerifyTemperature(lhmDict, acpiZones);
+        if (!usedHardwareMonitor && tempVer.Sources.Count == 1 && !tempVer.DowngradedToNeedsVerification)
+        {
+            tempVer = tempVer with
+            {
+                Summary = LOr("crossCheck.singleAcpiSource",
+                    "Single ACPI thermal sensor reported (no independent sensor cross-check)")
+            };
+        }
+        TestResultsStore.Instance.UpdateContext(ctx =>
+        {
+            if (MaxCpuTemp > 0) ctx.PeakCpuTempC = MaxCpuTemp;
+        });
+        TestResultsStore.Instance.UpdateResult(TestNames.Temperature, status, details, TestSource.Manual, tempVer);
     }
 
     [RelayCommand]
@@ -727,6 +752,10 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
                     MonitoringStatus = cancelled
                         ? L("temperature.stressStopped")
                         : L("temperature.stressComplete");
+                    RunOnUi(() =>
+                    {
+                        if (!_disposed) RecordTemperatureResult();
+                    });
                 }
             }
         }

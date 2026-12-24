@@ -147,7 +147,9 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         return Task.CompletedTask;
     }
 
-    private async Task LoadTouchpadInfoAsync()
+    private Task LoadTouchpadInfoAsync() => LoadTouchpadInfoAsync(forceRefresh: false);
+
+    private async Task LoadTouchpadInfoAsync(bool forceRefresh)
     {
         if (_disposed) return;
         if (_touchpadService == null)
@@ -165,7 +167,9 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
 
         try
         {
-            var info = await _touchpadService.GetTouchpadInfoAsync();
+            var info = forceRefresh && _touchpadService is TouchpadTestService concreteTp
+                ? await concreteTp.GetTouchpadInfoAsync(forceRefresh: true)
+                : await _touchpadService.GetTouchpadInfoAsync();
             if (_disposed) return;
 
             var missingDriver = !info.IsPresent
@@ -256,13 +260,45 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private Task RefreshTouchpadAsync() => LoadTouchpadInfoAsync(forceRefresh: true);
+
+    private CrossVerificationResult BuildTouchpadVerification(bool primaryPassed)
+    {
+        var missing = _missingDriver ?? MissingDriverLookup?.Invoke() ?? (_touchpadService as TouchpadTestService)?.LastMissingDriver;
+        return PerTestCrossVerifier.VerifyGenericDevice(
+            TestNames.Touchpad,
+            "Touchpad",
+            primaryPassed: primaryPassed,
+            pnpHasDriverError: missing != null,
+            driverErrorSummary: missing != null ? $"{missing.DeviceName} (Code {missing.ErrorCode})" : null);
+    }
+
+    [RelayCommand]
     private void StartTest()
     {
         if (!IsPresent)
         {
-            StatusMessage = _missingDriver != null
-                ? $"⚠ {string.Format(L("touchpad.noDriverWarning"), _missingDriver.DeviceName, _missingDriver.ErrorCode)}"
-                : $"⚠ {L("touchpad.noTouchpadOrDriver")}";
+            var missing = _missingDriver ?? MissingDriverLookup?.Invoke() ?? (_touchpadService as TouchpadTestService)?.LastMissingDriver;
+            if (missing != null)
+            {
+                StatusMessage = $"⚠ {string.Format(L("touchpad.noDriverWarning"), missing.DeviceName, missing.ErrorCode)}";
+                TestResultsStore.Instance.UpdateResult(
+                    TestNames.Touchpad,
+                    TestStatus.Warning,
+                    $"{missing.DeviceName} (Code {missing.ErrorCode})",
+                    TestSource.Manual,
+                    BuildTouchpadVerification(false));
+            }
+            else
+            {
+                StatusMessage = $"⚠ {L("touchpad.noTouchpadOrDriver")}";
+                TestResultsStore.Instance.UpdateResult(
+                    TestNames.Touchpad,
+                    TestStatus.Failed,
+                    L("touchpad.noTouchpadOrDriver"),
+                    TestSource.Manual,
+                    BuildTouchpadVerification(false));
+            }
             return;
         }
 
@@ -281,12 +317,33 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
         var passedCount = GestureTests.Count(g => g.IsPassed);
         StatusMessage = string.Format(L("touchpad.testStopped"), passedCount, GestureTests.Count);
 
+        if (!IsPresent)
+        {
+            var missing = _missingDriver ?? MissingDriverLookup?.Invoke() ?? (_touchpadService as TouchpadTestService)?.LastMissingDriver;
+            var absentStatus = missing != null ? TestStatus.Warning : TestStatus.Failed;
+            var absentDetails = missing != null
+                ? $"{missing.DeviceName} (Code {missing.ErrorCode})"
+                : L("touchpad.noTouchpadOrDriver");
+            TestResultsStore.Instance.UpdateResult(
+                TestNames.Touchpad,
+                absentStatus,
+                absentDetails,
+                TestSource.Manual,
+                BuildTouchpadVerification(false));
+            return;
+        }
+
         // Update TestResultsStore
         var status = passedCount == GestureTests.Count ? TestStatus.Passed
                    : passedCount > 0 ? TestStatus.Warning
                    : TestStatus.NotStarted;
         var details = $"{passedCount}/{GestureTests.Count} gesture OK";
-        TestResultsStore.Instance.UpdateResult(TestNames.Touchpad, status, details);
+        TestResultsStore.Instance.UpdateResult(
+            TestNames.Touchpad,
+            status,
+            details,
+            TestSource.Manual,
+            BuildTouchpadVerification(status == TestStatus.Passed));
     }
 
     [RelayCommand]
@@ -372,11 +429,18 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ConfirmPassed()
     {
+        var msg = L("quickTest.touchpadGood");
+        TestResultsStore.Instance.UpdateResult(
+            TestNames.Touchpad,
+            TestStatus.Passed,
+            msg,
+            TestSource.Manual,
+            BuildTouchpadVerification(true));
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Touchpad,
             Passed = true,
-            Message = L("quickTest.touchpadGood")
+            Message = msg
         });
     }
 
@@ -384,22 +448,33 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
     private void ConfirmFailed()
     {
         var passedCount = GestureTests.Count(g => g.IsPassed);
+        var msg = passedCount > 0 ? $"{passedCount}/{GestureTests.Count} gesture OK" : L("quickTest.hasIssue");
+        var missing = _missingDriver ?? MissingDriverLookup?.Invoke() ?? (_touchpadService as TouchpadTestService)?.LastMissingDriver;
+        var status = missing != null ? TestStatus.Warning : TestStatus.Failed;
+        TestResultsStore.Instance.UpdateResult(
+            TestNames.Touchpad,
+            status,
+            msg,
+            TestSource.Manual,
+            BuildTouchpadVerification(false));
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Touchpad,
             Passed = false,
-            Message = passedCount > 0 ? $"{passedCount}/{GestureTests.Count} gesture OK" : L("quickTest.hasIssue")
+            Message = msg
         });
     }
 
     [RelayCommand]
     private void SkipTest()
     {
+        var msg = L("quickTest.skip");
+        TestResultsStore.Instance.UpdateResult(TestNames.Touchpad, TestStatus.Skipped, msg, TestSource.Manual);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Touchpad,
             Skipped = true,
-            Message = L("quickTest.skip")
+            Message = msg
         });
     }
 
@@ -425,8 +500,12 @@ public partial class TouchpadTestViewModel : ObservableObject, IDisposable
             IsTesting = false;
 
             // Update TestResultsStore
-            TestResultsStore.Instance.UpdateResult(TestNames.Touchpad, TestStatus.Passed,
-                $"{GestureTests.Count}/{GestureTests.Count} gesture OK");
+            TestResultsStore.Instance.UpdateResult(
+                TestNames.Touchpad,
+                TestStatus.Passed,
+                $"{GestureTests.Count}/{GestureTests.Count} gesture OK",
+                TestSource.Manual,
+                BuildTouchpadVerification(true));
         }
     }
 

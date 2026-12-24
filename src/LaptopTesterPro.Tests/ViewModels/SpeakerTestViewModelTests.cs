@@ -5,9 +5,11 @@ using Moq;
 using Xunit;
 
 using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.UI.Services;
 
 namespace LaptopTesterPro.Tests.ViewModels;
 
+[Collection("TestResultsStore")]
 public class SpeakerTestViewModelTests
 {
     [Fact]
@@ -41,5 +43,39 @@ public class SpeakerTestViewModelTests
 
         sut.Dispose();
         sut.Dispose();
+    }
+
+    [Fact]
+    public async Task MarkFailedCommand_RecordsFailedOrSoftBlockedWarningInStore()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var speakerMock = new Mock<ISpeakerTestService>();
+            speakerMock.Setup(s => s.GetSpeakerInfoAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new SpeakerInfo("Realtek Audio", 48000, 2, true));
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new SpeakerTestViewModel(speakerMock.Object, locMock.Object);
+            await Task.Delay(50);
+
+            sut.MarkFailedCommand.Execute(null);
+
+            var entry = TestResultsStore.Instance.GetResult(TestNames.Speaker);
+            entry.Should().NotBeNull();
+            entry!.CrossVerification.Should().NotBeNull();
+            var expectedStatus = entry.CrossVerification!.DowngradedToNeedsVerification
+                ? TestStatus.Warning
+                : TestStatus.Failed;
+            entry.Status.Should().Be(expectedStatus);
+            sut.LeftSpeakerOk.Should().BeFalse();
+            sut.RightSpeakerOk.Should().BeFalse();
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
     }
 }

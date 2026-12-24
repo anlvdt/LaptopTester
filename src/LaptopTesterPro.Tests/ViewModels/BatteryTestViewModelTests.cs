@@ -1,6 +1,8 @@
 using FluentAssertions;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.Tests.Helpers;
+using LaptopTesterPro.UI.Services;
 using LaptopTesterPro.UI.ViewModels;
 using Moq;
 using Xunit;
@@ -104,5 +106,73 @@ public class BatteryTestViewModelTests
         sut.IsAbnormalBattery.Should().BeTrue();
         sut.IsZeroChargePending.Should().BeFalse();
         sut.HealthStatusKey.Should().Be("Poor");
+    }
+
+    [Fact]
+    public async Task AbnormalBattery_WithZeroCapacityAndVoltagePresent_RecordsFailedInsteadOfSkipped()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var batteryService = new Mock<IBatteryTestService>();
+            batteryService.Setup(x => x.DetectInstalledApps())
+                .Returns(new InstalledAppsInfo(new List<string>(), new List<string>(), false, false));
+            batteryService.Setup(x => x.GetBatteryInfoAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new BatteryDetailInfo(
+                    "HP", "Li-Ion", 0, 0, 0, 0, 20, 0.0, 4.2, 0,
+                    "Discharging", null));
+            batteryService.Setup(x => x.IsOnAcPower()).Returns(true);
+
+            using var sut = new BatteryTestViewModel(batteryService.Object);
+            await sut.RunBatteryTestCommand.ExecuteAsync(null);
+
+            sut.IsAbnormalBattery.Should().BeTrue();
+            sut.HealthStatusKey.Should().Be("Poor");
+            var stored = TestResultsStore.Instance.GetResult(TestNames.Battery);
+            stored.Should().NotBeNull();
+            stored!.Status.Should().Be(TestStatus.Failed);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public async Task ZeroChargePending_WithZeroDesignCapacityAndPresentVoltage_StaysPendingWarningNotSkipped()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            using var scope = ZeroChargeConfirmation.UseScoped(new ZeroChargeConfirmation(() => 0));
+
+            var batteryService = new Mock<IBatteryTestService>();
+            batteryService.Setup(x => x.DetectInstalledApps())
+                .Returns(new InstalledAppsInfo(new List<string>(), new List<string>(), false, false));
+            batteryService.Setup(x => x.GetBatteryInfoAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new BatteryDetailInfo(
+                    "HP", "Li-Ion", DesignCapacityMWh: 0, FullChargeCapacityMWh: 44095,
+                    CurrentChargeMWh: 0, ChargePercent: 0, CycleCount: 13, HealthPercent: 0.0,
+                    VoltageV: 6.563, CurrentRateW: 0, Status: "Charging", EstimatedRuntime: null));
+            batteryService.Setup(x => x.IsOnAcPower()).Returns(true);
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new BatteryTestViewModel(batteryService.Object, localization: locMock.Object);
+            await sut.RunBatteryTestCommand.ExecuteAsync(null);
+
+            sut.IsZeroChargePending.Should().BeTrue();
+            sut.HealthStatusKey.Should().Be("Pending");
+            sut.ChargingStatus.Should().NotBe("quickTest.battery.noBattery");
+
+            var stored = TestResultsStore.Instance.GetResult(TestNames.Battery);
+            stored.Should().NotBeNull();
+            stored!.Status.Should().Be(TestStatus.Warning);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
     }
 }

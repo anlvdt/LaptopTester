@@ -1012,7 +1012,9 @@
                                                    Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,0">
-                                            <Run Text="{Binding FreeSpace, StringFormat={}{0:F0} GB free, Mode=OneWay}"/>
+                                            <Run Text="{Binding FreeSpace, StringFormat={}{0:F0} GB, Mode=OneWay}"/>
+                                            <Run Text=" "/>
+                                            <Run Text="{DynamicResource Storage.FreeLabel}"/>
                                             <Run Text=" / "/>
                                             <Run Text="{Binding TotalSpace, StringFormat={}{0:F0} GB, Mode=OneWay}"/>
                                         </TextBlock>

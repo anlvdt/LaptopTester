@@ -145,6 +145,7 @@ public partial class DriverHealthViewModel : ObservableObject, IDisposable
             : ProblemCount > 0 || report.Verdict is "Fair" or "Poor"
                 ? TestStatus.Warning
                 : TestStatus.Passed;
+        TestResultsStore.Instance.UpdateContext(ctx => ctx.Drivers = report);
         TestResultsStore.Instance.UpdateResult(TestNames.DriverHealth, storeStatus, StatusMessage, TestSource.Manual);
     }
 

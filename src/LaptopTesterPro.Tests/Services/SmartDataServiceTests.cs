@@ -402,4 +402,69 @@ public class SmartDataServiceTests
         data.HealthStatus.Should().Be("Needs Verification");
         data.ConflictWarning.Should().NotBeNullOrWhiteSpace();
     }
+
+    [Fact]
+    public void ApplyPhysicalDiskBusType_BusType11Sata_ClearsIsNvmeEvenWhenModelHadNvmeToken()
+    {
+        var data = new SmartData { Model = "OEM NVMe-Bridged SATA SSD", IsNVMe = true, InterfaceType = "SCSI" };
+
+        SmartDataService.ApplyPhysicalDiskBusType(11, data);
+
+        data.IsNVMe.Should().BeFalse();
+        data.InterfaceType.Should().Be("SATA");
+    }
+
+    [Fact]
+    public void CrossVerifyAndReconcile_HighPohWithWmiWear100AndHealthySmart_ReconcilesCleanlyWithoutFalseConflict()
+    {
+        var data = new SmartData { Model = "Samsung 870 EVO", IsNVMe = false, WmiHealthStatus = "Healthy" };
+        var readings = new List<SmartSourceReading>
+        {
+            new("ATA WMI SMART", 80, true, 98, "Good", PercentageUsed: 2, PowerOnHours: 8000, TemperatureC: 37),
+            new("Windows Storage WMI", 60, true, 0, "Critical", PercentageUsed: 100, PowerOnHours: 8000,
+                AnomalyNote: "WMI Wear=100% conflicts with PhysicalDisk=Healthy (possible inverted/sentinel value)")
+        };
+
+        SmartDataService.CrossVerifyAndReconcile(data, readings);
+
+        data.HealthPercent.Should().Be(98);
+        data.PowerOnHours.Should().Be(8000);
+        data.VerificationConfidence.Should().NotBe(SmartVerificationConfidence.Conflict);
+        data.ConflictWarning.Should().BeNull();
+    }
+
+    [Fact]
+    public void FormatVerificationSummary_CitesAgreeingClusterRatherThanDissentingMidPriorityOutlier()
+    {
+        var data = new SmartData { Model = "NVMe Drive", IsNVMe = true, WmiHealthStatus = "Healthy" };
+        var readings = new List<SmartSourceReading>
+        {
+            new("NVMe IOCTL", 100, true, 98, "Good", PercentageUsed: 2),
+            new("LibreHardwareMonitor", 85, true, 40, "Critical", PercentageUsed: 60),
+            new("ATA WMI SMART", 80, true, 97, "Good", PercentageUsed: 3)
+        };
+
+        SmartDataService.CrossVerifyAndReconcile(data, readings);
+        var en = new LocalizationService();
+        en.SetLanguage("en");
+        var summary = SmartDataService.FormatVerificationSummary(data, en.Get);
+
+        summary.Should().Contain("NVMe IOCTL");
+        summary.Should().Contain("ATA WMI SMART");
+        summary.Should().NotContain("LibreHardwareMonitor");
+    }
+
+    [Fact]
+    public void FailureRiskLevel_WhenHasSmartDataAndZeroHealth_ReturnsHigh()
+    {
+        var data = new SmartData
+        {
+            HasSmartData = true,
+            HealthPercent = 0,
+            HealthStatus = "Critical",
+            VerificationConfidence = SmartVerificationConfidence.High
+        };
+
+        data.FailureRiskLevel.Should().Be("High");
+    }
 }

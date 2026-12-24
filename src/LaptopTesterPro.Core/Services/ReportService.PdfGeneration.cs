@@ -159,6 +159,43 @@ public partial class ReportService
             column.Item().Text(_localization.Get("report.export.details").ToUpperInvariant()).FontSize(11).Bold().FontColor(palette.TextSecondary);
             column.Item().PaddingTop(8).Element(c => PdfTestTable(c, tests, palette));
 
+            // Cross-Check Verification Section
+            if (report.CrossCheckFindings is { Count: > 0 } ccFindings)
+            {
+                var ccTitle = _localization.Get("crossCheck.sectionTitle");
+                if (string.IsNullOrEmpty(ccTitle) || ccTitle == "crossCheck.sectionTitle")
+                    ccTitle = _localization.CurrentLanguage == "en" ? "Cross-Check Verification" : "Kiểm chứng chéo giữa các bài test";
+                column.Item().PaddingTop(16).Column(ccCol =>
+                {
+                    ccCol.Item().Text(ccTitle.ToUpperInvariant()).FontSize(11).Bold().FontColor(palette.TextSecondary);
+                    ccCol.Item().PaddingTop(6).Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.ConstantColumn(44);
+                            columns.RelativeColumn(2.2f);
+                            columns.RelativeColumn(3.8f);
+                        });
+                        foreach (var f in ccFindings)
+                        {
+                            var (ftitle, fexp) = CrossTestVerificationEngine.FormatFindingText(f, key => _localization.Get(key));
+                            var color = f.Severity switch
+                            {
+                                CrossTestFindingSeverity.Verified => palette.Success,
+                                CrossTestFindingSeverity.CorroboratedFailure => palette.Error,
+                                _ => palette.Warning
+                            };
+                            table.Cell().Border(1).BorderColor(palette.Border).Padding(5)
+                                .Text(f.RuleId).FontSize(8).Bold().FontColor(palette.TextMuted);
+                            table.Cell().Border(1).BorderColor(palette.Border).Padding(5)
+                                .Text(TruncateForPdf(ftitle)).FontSize(8).SemiBold().FontColor(color);
+                            table.Cell().Border(1).BorderColor(palette.Border).Padding(5)
+                                .Text(TruncateForPdf(fexp)).FontSize(8).FontColor(palette.TextSecondary);
+                        }
+                    });
+                });
+            }
+
             // Notes Section
             if (!string.IsNullOrWhiteSpace(notes))
             {

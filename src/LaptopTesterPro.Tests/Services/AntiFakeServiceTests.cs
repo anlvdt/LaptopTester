@@ -92,6 +92,10 @@ public class AntiFakeServiceTests
     [InlineData("Intel Core i5", "12th Gen Intel(R) Core(TM) i5-1235U", true)]
     [InlineData("Intel Core i5 (Detection may be limited by Windows)", "12th Gen Intel(R) Core(TM) i5-1235U", true)]
     [InlineData("AMD Ryzen 7 5800H", "12th Gen Intel(R) Core(TM) i5-1235U", false)]
+    [InlineData("13th Gen Intel Core i7-13700H", "Intel Core i7-6500U", false)]
+    [InlineData("AMD Ryzen 5 5600", "AMD Ryzen 5 5600H", false)]
+    [InlineData("AMD Ryzen 7 5800X3D", "AMD Ryzen 7 5800X", false)]
+    [InlineData("Intel(R) Core(TM) Ultra 7 Processor 155H", "Intel(R) Core(TM) Ultra 7 155H", true)]
     public void CompareCpuNames_HandlesShortAndDiagnosticSuffixedNames(
         string wmiName, string truthName, bool expectedMatch)
     {
@@ -99,6 +103,22 @@ public class AntiFakeServiceTests
             "CompareCpuNames", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
         ((bool)method.Invoke(_service, new object[] { wmiName, truthName })!).Should().Be(expectedMatch);
+    }
+
+    [Fact]
+    public async Task CheckDisplayPanelAsync_WithNullBiosDate_StillCompletesAndChecksPlausibility()
+    {
+        var checkMethod = typeof(AntiFakeService).GetMethod(
+            "CheckDisplayPanelAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var antiFakeWithDisplay = new AntiFakeService(new Moq.Mock<IWmiService>().Object, new DisplayTestService());
+
+        var task = (Task)checkMethod.Invoke(antiFakeWithDisplay, new object?[] { null })!;
+        await task;
+        var resultObj = task.GetType().GetProperty("Result")!.GetValue(task);
+        resultObj.Should().NotBeNull();
+        AntiFakeService.IsPlausiblePanelManufactureYear(1989, 2026).Should().BeFalse();
+        AntiFakeService.IsPlausiblePanelManufactureYear(2028, 2026).Should().BeFalse();
+        AntiFakeService.IsPlausiblePanelManufactureYear(2024, 2026).Should().BeTrue();
     }
 
     [Fact]

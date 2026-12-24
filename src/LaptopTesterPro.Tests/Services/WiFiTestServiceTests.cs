@@ -69,4 +69,39 @@ public class WiFiTestServiceTests
         result.DownloadMbps.Should().Be(0);
         result.UploadMbps.Should().Be(0);
     }
+
+    [Fact]
+    public void ParseNetshInterfaceOutput_MultiInterfaceBlocks_SkipsDisconnectedAndVirtualToFindActivePhysical()
+    {
+        var multiOutput = """
+            There are 3 interfaces on the system:
+
+                Name                   : Local Area Connection* 10
+                Description            : Microsoft Wi-Fi Direct Virtual Adapter
+                State                  : connected
+                SSID                   : DIRECT-xy
+
+                Name                   : Wi-Fi 2
+                Description            : USB Wireless Adapter
+                State                  : disconnected
+
+                Name                   : Wi-Fi
+                Description            : Intel(R) Wi-Fi 6E AX211 160MHz
+                State                  : connected
+                SSID                   : Office_5G
+                Radio type             : 802.11ax
+                Band                   : 5 GHz
+                Channel                : 36
+                Receive rate (Mbps)    : 1201
+                Signal                 : 88%
+            """;
+
+        var info = WiFiTestService.ParseNetshInterfaceOutput(multiOutput, "10.0.0.5", "10.0.0.1");
+
+        info.Should().NotBeNull();
+        info!.Ssid.Should().Be("Office_5G");
+        info.Band.Should().Be("5 GHz");
+        info.SignalStrength.Should().Be(88);
+        info.LinkSpeed.Should().Be(1201);
+    }
 }

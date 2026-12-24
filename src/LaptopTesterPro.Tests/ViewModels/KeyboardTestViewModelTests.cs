@@ -8,6 +8,7 @@ using Xunit;
 
 namespace LaptopTesterPro.Tests.ViewModels;
 
+[Collection("TestResultsStore")]
 public class KeyboardTestViewModelTests
 {
     [Fact]
@@ -61,5 +62,70 @@ public class KeyboardTestViewModelTests
 
         sut.Dispose();
         sut.Dispose();
+    }
+
+    [Fact]
+    public void KeyBounceCountPositive_RecordsWarning_AndFailedKeysStayFailedOnPartialStopTest()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            // Case 1: All keys tested, KeyBounceCount > 0 -> Warning
+            var chatterKb = new Mock<IKeyboardTestService>();
+            chatterKb.Setup(k => k.GetCurrentReport()).Returns(new KeyboardTestReport(
+                new List<KeyTestResult>
+                {
+                    new(0x41, "A", KeyStatus.Working, DateTime.Now),
+                    new(0x42, "B", KeyStatus.Working, DateTime.Now)
+                },
+                TotalKeys: 2,
+                TestedKeys: 2,
+                WorkingKeys: 2,
+                FailedKeys: 0,
+                StartTime: DateTime.Now,
+                EndTime: DateTime.Now,
+                KeyBounceCount: 2,
+                ChatteredKeyNames: new List<string> { "A" }));
+
+            using var sutChatter = new KeyboardTestViewModel(chatterKb.Object, locMock.Object);
+            var updateReport = typeof(KeyboardTestViewModel).GetMethod(
+                "UpdateReport",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            updateReport.Invoke(sutChatter, new object[] { false });
+
+            var chatterEntry = TestResultsStore.Instance.GetResult(TestNames.Keyboard);
+            chatterEntry.Should().NotBeNull();
+            chatterEntry!.Status.Should().Be(TestStatus.Warning);
+            chatterEntry.Details.Should().Contain("Chatter");
+
+            // Case 2: Partial test (1/2) with FailedKeys > 0 -> StopTest stays Failed (not Warning)
+            var partialFailKb = new Mock<IKeyboardTestService>();
+            partialFailKb.Setup(k => k.GetCurrentReport()).Returns(new KeyboardTestReport(
+                new List<KeyTestResult>
+                {
+                    new(0x41, "A", KeyStatus.NotResponding, DateTime.Now),
+                    new(0x42, "B", KeyStatus.NotTested, null)
+                },
+                TotalKeys: 2,
+                TestedKeys: 1,
+                WorkingKeys: 0,
+                FailedKeys: 1,
+                StartTime: DateTime.Now,
+                EndTime: null));
+
+            using var sutFail = new KeyboardTestViewModel(partialFailKb.Object, locMock.Object);
+            sutFail.StopTestCommand.Execute(null);
+
+            var failEntry = TestResultsStore.Instance.GetResult(TestNames.Keyboard);
+            failEntry.Should().NotBeNull();
+            failEntry!.Status.Should().Be(TestStatus.Failed);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
     }
 }

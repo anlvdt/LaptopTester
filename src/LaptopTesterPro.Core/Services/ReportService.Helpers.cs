@@ -45,10 +45,12 @@ public partial class ReportService
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(r => VerdictBands.IsCriticalTestName(r.TestName));
 
-        if (completionRate < VerdictBands.InsufficientCompletionPercent)
+        if (testedCount == 0)
             return _localization.Get("report.statusInsufficientData");
         if (hasFailedCritical)
             return _localization.Get("report.statusFailed");
+        if (completionRate < VerdictBands.InsufficientCompletionPercent)
+            return _localization.Get("report.statusInsufficientData");
         if (report.FailedTests > 0 || report.WarningTests > 0 || actualPassRate < VerdictBands.GoodMin || criticalNotTested)
             return _localization.Get("report.statusWarning");
         return _localization.Get("report.statusPassed");
@@ -67,10 +69,12 @@ public partial class ReportService
             .Where(r => r.Status == TestStatus.NotStarted)
             .Any(r => VerdictBands.IsCriticalTestName(r.TestName));
 
-        if (completionRate < VerdictBands.InsufficientCompletionPercent)
+        if (testedCount == 0)
             return p.IsBlackAndWhite ? p.Neutral : VerdictBands.ColorInsufficient;
         if (hasFailedCritical)
             return p.Error;
+        if (completionRate < VerdictBands.InsufficientCompletionPercent)
+            return p.IsBlackAndWhite ? p.Neutral : VerdictBands.ColorInsufficient;
         if (report.FailedTests > 0 || report.WarningTests > 0 || actualPassRate < VerdictBands.GoodMin || criticalNotTested)
             return p.Warning;
         return p.Success;
@@ -118,6 +122,7 @@ public partial class ReportService
             { "Touchpad", "Kiểm tra touchpad" },
             { "Màn Hình", "Kiểm tra màn hình" },
             { "Loa", "Kiểm tra loa" },
+            { "Micro", "Kiểm tra microphone" },
             { "Microphone", "Kiểm tra microphone" },
             { "Camera", "Kiểm tra camera" },
             { "Cổng USB", "Kiểm tra cổng USB" },
@@ -129,6 +134,19 @@ public partial class ReportService
             { "GPU Benchmark", "Đánh giá hiệu năng GPU" },
             { "Nhiệt Độ", "Kiểm tra nhiệt độ" },
             { "Pin", "Kiểm tra pin" },
+            { "Tình trạng Driver", "Tình trạng Driver" },
+            { "Driver Health", "Tình trạng Driver" },
+            { "Kiểm tra Khởi động", "Kiểm tra Khởi động" },
+            { "Startup Audit", "Kiểm tra Khởi động" },
+            { "Bản quyền Windows", "Bản quyền Windows" },
+            { "Windows License", "Bản quyền Windows" },
+            { "Kiểm tra Ngoại hình", "Kiểm tra Ngoại hình" },
+            { "Physical Inspection", "Kiểm tra Ngoại hình" },
+            { "Sạc & Nguồn", "Sạc & Nguồn" },
+            { "Charger & Power", "Sạc & Nguồn" },
+            { "BIOS / UEFI", "BIOS / UEFI" },
+            { "Tương thích Game", "Tương thích Game" },
+            { "Game Compatibility", "Tương thích Game" },
             { "Hardware", "Kiểm tra phần cứng" },
             { "Anti-Fake", "Kiểm tra chống giả mạo" },
             { "Keyboard", "Kiểm tra bàn phím" },
@@ -199,9 +217,16 @@ public partial class ReportService
             ["Nhiệt Độ"] = "Temperature", ["Kiểm tra nhiệt độ"] = "Temperature",
             ["Pin"] = "Battery", ["Kiểm tra pin"] = "Battery",
             ["CPU Benchmark"] = "CPU Benchmark", ["GPU Benchmark"] = "GPU Benchmark",
-            ["Touchpad"] = "Touchpad", ["Microphone"] = "Microphone",
+            ["Touchpad"] = "Touchpad", ["Micro"] = "Microphone", ["Microphone"] = "Microphone", ["Kiểm tra microphone"] = "Microphone",
             ["Camera"] = "Camera", ["WiFi"] = "WiFi", ["Bluetooth"] = "Bluetooth",
-            ["RAM"] = "RAM"
+            ["RAM"] = "RAM",
+            ["Tình trạng Driver"] = "Driver Health", ["Driver Health"] = "Driver Health",
+            ["Kiểm tra Khởi động"] = "Startup Audit", ["Startup Audit"] = "Startup Audit",
+            ["Bản quyền Windows"] = "Windows License", ["Windows License"] = "Windows License",
+            ["Kiểm tra Ngoại hình"] = "Physical Inspection", ["Physical Inspection"] = "Physical Inspection",
+            ["Sạc & Nguồn"] = "Charger & Power", ["Charger & Power"] = "Charger & Power",
+            ["BIOS / UEFI"] = "BIOS / UEFI",
+            ["Tương thích Game"] = "Game Compatibility", ["Game Compatibility"] = "Game Compatibility"
         };
 
     private string GetLocalizedTestName(string testName)

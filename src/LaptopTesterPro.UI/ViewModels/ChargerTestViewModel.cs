@@ -71,6 +71,13 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
     }
 
     private string L(string key) => _loc.Get(key) ?? key;
+    private string LOr(string key, string fallback)
+    {
+        var val = L(key);
+        return !string.IsNullOrEmpty(val) && !string.Equals(val, key, StringComparison.Ordinal)
+            ? val
+            : fallback;
+    }
     // Rebuilds code-built text when the language changes (P2-04).
     private LocalizedTextTracker? _texts;
     private LocalizedTextTracker Texts => _texts ??= new LocalizedTextTracker(_loc);
@@ -151,6 +158,8 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
             BatteryPercent = power.BatteryPercent;
             Texts.Set(nameof(BatteryStatusText), () => power.HasBattery ? $"{power.BatteryPercent}%" : L("charger.noBattery"), v => BatteryStatusText = v);
             IsCharging = power.IsCharging;
+            if (power.HasBattery)
+                TestResultsStore.Instance.UpdateContext(ctx => ctx.IsOnAcPower = power.IsCharging);
 
             if (!power.HasBattery)
             {
@@ -188,6 +197,11 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                     Texts.Set(nameof(ChargingStatusText), () => L("charger.acBatteryFull"), v => ChargingStatusText = v);
                     ChargingStatusColor = "Success";
                 }
+                else if (wattage == 0 && power.IsActivelyCharging == false && power.BatteryPercent < 80)
+                {
+                    Texts.Set(nameof(ChargingStatusText), () => LOr("charger.noChargeOnAc", "AC connected but battery is not charging (0W)"), v => ChargingStatusText = v);
+                    ChargingStatusColor = "Warning";
+                }
                 else
                 {
                     Texts.Set(nameof(ChargingStatusText), () => L("dashboard.charging"), v => ChargingStatusText = v);
@@ -223,23 +237,43 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                 {
                     _wattageReadings.Add(wattage);
                     UpdateTestResults();
+                    if (_wattageReadings.Count >= 5)
+                        RunAssessment();
                 }
             }
-            else if (power.IsCharging && !power.EffectivelyCharging &&
-                     (power.BatteryPercent <= 5 || (voltage > 0 && voltage < 8.5)))
+            else if (power.IsCharging)
             {
                 CurrentWattageText = $"{0.0:F1} W";
                 CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
-                Texts.Set(nameof(StatusText), () => string.Format(
-                    L("charger.batteryNotAcceptingCharge"),
-                    power.BatteryPercent,
-                    CurrentVoltageText), v => StatusText = v);
-            }
-            else if (power.IsCharging && !power.EffectivelyCharging && power.BatteryPercent >= 80)
-            {
-                CurrentWattageText = $"{0.0:F1} W";
-                CurrentVoltageText = voltage > 0 ? $"{voltage:F1} V" : "-- V";
-                Texts.Set(nameof(StatusText), () => L("charger.batteryFullHint"), v => StatusText = v);
+
+                if (IsTesting)
+                {
+                    _wattageReadings.Add(0.0);
+                    UpdateTestResults();
+                    if (_wattageReadings.Count >= 5)
+                        RunAssessment();
+                }
+
+                if (!power.EffectivelyCharging &&
+                    (power.BatteryPercent <= 5 || (voltage > 0 && voltage < 8.5)))
+                {
+                    Texts.Set(nameof(StatusText), () => string.Format(
+                        L("charger.batteryNotAcceptingCharge"),
+                        power.BatteryPercent,
+                        CurrentVoltageText), v => StatusText = v);
+                }
+                else if (!power.EffectivelyCharging && power.BatteryPercent >= 80)
+                {
+                    Texts.Set(nameof(StatusText), () => L("charger.batteryFullHint"), v => StatusText = v);
+                }
+                else if (IsTesting && _wattageReadings.Count >= 5 && _wattageReadings.All(w => w <= 0.1))
+                {
+                    Texts.Set(nameof(StatusText), () => LOr("charger.noChargeOnAc", "AC connected but battery is not charging (0W)"), v => StatusText = v);
+                }
+                else if (IsTesting && _wattageReadings.All(w => w <= 0.1))
+                {
+                    Texts.Set(nameof(StatusText), () => L("charger.waitingData"), v => StatusText = v);
+                }
             }
             else
             {
@@ -330,10 +364,10 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
 
     private void RunAssessment()
     {
-        if (_wattageReadings.Count < 5 &&
-            _lastPowerStatus is { IsCharging: true, EffectivelyCharging: false } last)
+        bool noPowerFlow = _wattageReadings.Count == 0 || _wattageReadings.All(w => w <= 0.1);
+        if (noPowerFlow && _lastPowerStatus is { IsCharging: true } last)
         {
-            if (last.BatteryPercent <= 5 || (last.VoltageV > 0 && last.VoltageV < 8.5))
+            if (!last.EffectivelyCharging && (last.BatteryPercent <= 5 || (last.VoltageV > 0 && last.VoltageV < 8.5)))
             {
                 Texts.Set(nameof(AdapterAssessmentText), () => L("charger.assessBatteryNotCharging"), v => AdapterAssessmentText = v);
                 AdapterAssessmentColor = "Warning";
@@ -345,13 +379,27 @@ public partial class ChargerTestViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            if (last.BatteryPercent >= 80)
+            if (last.BatteryPercent >= 80 && (!last.EffectivelyCharging || _wattageReadings.Count >= 5))
             {
                 Texts.Set(nameof(AdapterAssessmentText), () => L("charger.assessBatteryFull"), v => AdapterAssessmentText = v);
                 AdapterAssessmentColor = "Warning";
                 TestResultsStore.Instance.UpdateResult(
                     TestNames.Charger,
                     TestStatus.Warning,
+                    AdapterAssessmentText,
+                    TestSource.Manual);
+                return;
+            }
+
+            if (last.BatteryPercent < 80 && (_wattageReadings.Count >= 5 || last.IsActivelyCharging == false))
+            {
+                Texts.Set(nameof(AdapterAssessmentText),
+                    () => LOr("charger.noChargeOnAc", "AC connected but battery is not charging (0W)"),
+                    v => AdapterAssessmentText = v);
+                AdapterAssessmentColor = "Error";
+                TestResultsStore.Instance.UpdateResult(
+                    TestNames.Charger,
+                    TestStatus.Failed,
                     AdapterAssessmentText,
                     TestSource.Manual);
                 return;

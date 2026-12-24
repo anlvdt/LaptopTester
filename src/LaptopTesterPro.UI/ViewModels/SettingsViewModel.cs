@@ -373,10 +373,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             : string.Format(_localization.Get("settings.lastTest"), LastTestDate);
         VersionDisplay = string.Format(_localization.Get("settings.version"), UpdateService.CurrentVersion);
         OnPropertyChanged(nameof(AppDisplayName));
+        OnPropertyChanged(nameof(StarButtonText));
         OnPropertyChanged(nameof(HasUnreadableDpapiTokens));
         OnPropertyChanged(nameof(DpapiWarningText));
         OnPropertyChanged(nameof(PortableStorageText));
         UpdateAiConfigStatus();
+        UpdateCommunityStatsDisplay();
     }
 
     private void RefreshFeedbackCategories()

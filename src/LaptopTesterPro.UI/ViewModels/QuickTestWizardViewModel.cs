@@ -384,12 +384,12 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    private void SyncStepToStore(string testName, string status, string details)
+    private void SyncStepToStore(string testName, string status, string details, CrossVerificationResult? crossVerification = null)
     {
         _isSyncingToStore = true;
         try
         {
-            _resultsStore.UpdateResult(testName, ToTestStatus(status), details, TestSource.QuickTest);
+            _resultsStore.UpdateResult(testName, ToTestStatus(status), details, TestSource.QuickTest, crossVerification);
         }
         finally
         {
@@ -505,6 +505,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         ProgressPercent = 12;
         await Task.Delay(800, ct);
 
+        CrossVerificationResult? storageVerification = null;
         if (_storageService != null)
         {
             try
@@ -519,14 +520,33 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                         string.Equals(d.Letter?.TrimEnd(':', '\\'), "C", StringComparison.OrdinalIgnoreCase))
                         ?? drives.First();
                     var health = await _storageService.GetHealthInfoAsync(mainDrive.Letter);
+                    _resultsStore.UpdateContext(ctx => ctx.Storage = health);
+
                     var rawStatus = health.Status ?? string.Empty;
                     var isConflict = health.Confidence == SmartVerificationConfidence.Conflict
                         || VerdictBands.IsStorageConflictStatus(rawStatus);
+                    var isCritical = VerdictBands.IsStorageCriticalStatus(rawStatus);
                     var hasSmartMetrics = health.Temperature > 0 || health.PowerOnHours > 0;
-                    var smartUnavailable = !isConflict && (rawStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
-                        || rawStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
-                        || rawStatus.Equals(L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase)
-                        || (health.HealthPercent <= 0 && !hasSmartMetrics));
+                    var smartUnavailable = !isConflict && !isCritical &&
+                        (health.Confidence == SmartVerificationConfidence.Unavailable
+                         || rawStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
+                         || rawStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
+                         || rawStatus.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
+                         || rawStatus.Equals(L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase)
+                         || (health.HealthPercent <= 0 && !hasSmartMetrics));
+
+                    storageVerification = PerTestCrossVerifier.FromSmartData(new SmartData
+                    {
+                        HealthPercent = health.HealthPercent,
+                        HealthStatus = rawStatus,
+                        Temperature = health.Temperature,
+                        PowerOnHours = (int)Math.Clamp(health.PowerOnHours, 0, int.MaxValue),
+                        VerificationConfidence = smartUnavailable ? SmartVerificationConfidence.Unavailable : health.Confidence,
+                        VerificationSummary = health.VerificationSummary ?? "",
+                        ConflictWarning = health.ConflictWarning,
+                        AgreeingSourceCount = smartUnavailable ? 0 : 1,
+                        TotalSourceCount = smartUnavailable ? 0 : 1
+                    });
 
                     if (isConflict)
                     {
@@ -547,8 +567,13 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                     else
                     {
                         StorageHealth = health.HealthPercent;
-                        StorageHealthStatus = health.HealthPercent >= 80 ? L("quickTest.storage.good") : health.HealthPercent >= 50 ? L("quickTest.storage.average") : L("quickTest.storage.weak");
-                        StorageStatus = health.HealthPercent >= 80 ? "Passed" : health.HealthPercent >= 50 ? "Warning" : "Failed";
+                        StorageStatus = VerdictBands.EvaluateStorageHealthStatus(health.HealthPercent, rawStatus);
+                        StorageHealthStatus = StorageStatus switch
+                        {
+                            "Passed" => L("quickTest.storage.good"),
+                            "Warning" => L("quickTest.storage.average"),
+                            _ => L("quickTest.storage.weak")
+                        };
                         StorageResult = $"{StorageType} - {StorageHealth}%";
                         StatusText = $"{L("quickTest.storage.label")}: {StorageHealthStatus} ({StorageHealth}%)";
                     }
@@ -577,7 +602,7 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         else { StorageStatus = "Skipped"; StorageResult = StorageType; }
 
         Steps[1].Status = StorageStatus;
-        SyncStepToStore(TestNames.Storage, StorageStatus, StorageResult);
+        SyncStepToStore(TestNames.Storage, StorageStatus, StorageResult, storageVerification);
         UpdateRunningScore(StorageStatus);
         ProgressPercent = 18;
     }
@@ -601,15 +626,39 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
 
         var battery = await Task.Run(() => _batteryService.GetBatteryInfoAsync(ct), ct);
         ct.ThrowIfCancellationRequested();
-        HasBattery = battery.DesignCapacityMWh > 0;
+        var isOnAc = _batteryService.IsOnAcPower();
+        _resultsStore.UpdateContext(ctx =>
+        {
+            ctx.BatteryDetail = battery;
+            ctx.IsOnAcPower = isOnAc;
+        });
+
+        HasBattery = battery.DesignCapacityMWh > 0 ||
+                     battery.FullChargeCapacityMWh > 0 ||
+                     battery.VoltageV > 0 ||
+                     battery.IsAbnormal ||
+                     battery.IsZeroChargePending;
         var isAbnormal = HasBattery &&
                          (battery.IsAbnormal ||
                           BatteryTestService.IsAbnormalBatteryState(
                               battery.ChargePercent,
-                              _batteryService.IsOnAcPower(),
+                              isOnAc,
                               battery.VoltageV));
-        BatteryHealth = HasBattery && !isAbnormal ? (int)battery.HealthPercent : 0;
-        BatteryCapacity = HasBattery ? $"{battery.FullChargeCapacityMWh / 1000.0:F1} / {battery.DesignCapacityMWh / 1000.0:F1} Wh" : L("quickTest.battery.noBattery");
+        var isZeroPending = HasBattery &&
+                            !isAbnormal &&
+                            (battery.IsZeroChargePending ||
+                             BatteryTestService.IsZeroChargePending(
+                                 battery.ChargePercent,
+                                 isOnAc,
+                                 battery.VoltageV));
+        BatteryHealth = HasBattery && !isAbnormal && battery.DesignCapacityMWh > 0
+            ? (int)battery.HealthPercent
+            : 0;
+        BatteryCapacity = HasBattery && battery.DesignCapacityMWh > 0
+            ? $"{battery.FullChargeCapacityMWh / 1000.0:F1} / {battery.DesignCapacityMWh / 1000.0:F1} Wh"
+            : HasBattery
+                ? L("quickTest.battery.unknownHealth")
+                : L("quickTest.battery.noBattery");
 
         if (!HasBattery) { BatteryStatus = "Skipped"; BatteryResult = L("quickTest.battery.noBattery"); }
         else if (isAbnormal)
@@ -619,18 +668,44 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                 ? $"{battery.ChargePercent}% · {battery.VoltageV:F1}V — {L("battery.abnormalStatus")}"
                 : $"{battery.ChargePercent}% — {L("battery.abnormalStatus")}";
         }
-        else if (BatteryTestService.IsZeroChargePending(battery.ChargePercent, _batteryService.IsOnAcPower(), battery.VoltageV))
+        else if (isZeroPending)
         {
             BatteryStatus = "Warning";
             BatteryResult = string.Format(L("battery.zeroChargePending"), BatteryTestService.ZeroChargeMinutesRemaining());
         }
+        else if (battery.DesignCapacityMWh <= 0)
+        {
+            if (battery.VoltageV > 0)
+            {
+                BatteryStatus = "Failed";
+                BatteryResult = $"{battery.ChargePercent}% · {battery.VoltageV:F1}V — {L("battery.abnormalStatus")}";
+            }
+            else if (battery.FullChargeCapacityMWh > 0)
+            {
+                BatteryStatus = "Warning";
+                BatteryResult = L("quickTest.battery.unknownHealth");
+            }
+            else
+            {
+                BatteryStatus = "Skipped";
+                BatteryResult = L("quickTest.battery.noBattery");
+            }
+        }
         else if (BatteryHealth < 0) { BatteryStatus = "Warning"; BatteryResult = L("quickTest.battery.unknownHealth"); }
-        else if (BatteryHealth >= 80) { BatteryStatus = "Passed"; BatteryResult = $"{L("quickTest.battery.good")} ({BatteryHealth}%)"; }
-        else if (BatteryHealth >= 50) { BatteryStatus = "Warning"; BatteryResult = $"{L("quickTest.battery.degraded")} ({BatteryHealth}%)"; }
-        else { BatteryStatus = "Failed"; BatteryResult = $"{L("quickTest.battery.weak")} ({BatteryHealth}%)"; }
+        else
+        {
+            BatteryStatus = VerdictBands.EvaluateBatteryHealthStatus(BatteryHealth);
+            BatteryResult = BatteryStatus switch
+            {
+                "Passed" => $"{L("quickTest.battery.good")} ({BatteryHealth}%)",
+                "Warning" => $"{L("quickTest.battery.degraded")} ({BatteryHealth}%)",
+                _ => $"{L("quickTest.battery.weak")} ({BatteryHealth}%)"
+            };
+        }
 
+        var batteryVerification = HasBattery ? PerTestCrossVerifier.VerifyBattery(battery) : null;
         Steps[2].Status = BatteryStatus;
-        SyncStepToStore(TestNames.Battery, BatteryStatus, BatteryResult);
+        SyncStepToStore(TestNames.Battery, BatteryStatus, BatteryResult, batteryVerification);
         UpdateRunningScore(BatteryStatus);
         ProgressPercent = 28;
         await Task.Delay(500, ct);
@@ -860,7 +935,11 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
             {
                 try { await playTask; }
                 catch (OperationCanceledException) { }
-                catch (Exception ex) { Serilog.Log.Debug(ex, "[QuickTest] Speaker playback task"); }
+                catch (Exception ex)
+                {
+                    Serilog.Log.Warning(ex, "[QuickTest] Speaker playback task failed");
+                    StatusText = $"{L("quickTest.error")}{ex.Message}";
+                }
             }
             IsSpeakerPlaying = false;
             SpeakerButtonIcon = "\xE768";
@@ -1120,8 +1199,11 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         StatusText = L("quickTest.status.summarizing");
         ProgressPercent = 94;
 
-        // Use QuickTestScoreEngine for consistent scoring
+        // Run Tier-1 cross-test consistency evaluation before final scoring
         var testStatuses = GetCurrentTestStatuses();
+        ApplyCrossTestAdjustments(testStatuses);
+
+        // Use QuickTestScoreEngine for consistent scoring
         var scoreResult = _scoreEngine.Calculate(testStatuses);
 
         OverallScore = scoreResult.TotalScore;
@@ -1218,13 +1300,72 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
         };
     }
     
+    private void ApplyCrossTestAdjustments(Dictionary<string, string> testStatuses)
+    {
+        var snapshots = new Dictionary<string, CrossTestSnapshot>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in _resultsStore.GetAllResults())
+        {
+            var normalized = CrossTestVerificationEngine.NormalizeKey(kv.Key);
+            snapshots[normalized] = new CrossTestSnapshot(normalized, kv.Value.Status, kv.Value.Details, kv.Value.CrossVerification);
+        }
+
+        void Overlay(string canonicalKey, string statusStr, string details)
+        {
+            if (_smartRetestReusedSteps.Contains(canonicalKey))
+                return;
+            snapshots[canonicalKey] = new CrossTestSnapshot(
+                canonicalKey,
+                ToTestStatus(statusStr),
+                details,
+                _resultsStore.GetResult(canonicalKey)?.CrossVerification);
+        }
+
+        Overlay(TestNames.Hardware, HardwareStatus, HardwareResult);
+        Overlay(TestNames.Storage, StorageStatus, StorageResult);
+        Overlay(TestNames.Battery, BatteryStatus, BatteryResult);
+        Overlay(TestNames.Display, DisplayStatus, DisplayResult);
+        Overlay(TestNames.Keyboard, KeyboardStatus, KeyboardResult);
+        Overlay(TestNames.Touchpad, TouchpadStatus, TouchpadResult);
+        Overlay(TestNames.Speaker, SpeakerStatus, SpeakerResult);
+        Overlay(TestNames.Microphone, MicrophoneStatus, MicrophoneResult);
+        Overlay(TestNames.Camera, CameraStatus, CameraResult);
+
+        var report = CrossTestVerificationEngine.Evaluate(snapshots.Values, _resultsStore.GetContextSnapshot());
+
+        void ApplyAdjusted(string canonicalKey, string scoreEngineKey, int stepIndex, Func<string> getStatus, Action<string> setStatus)
+        {
+            if (_smartRetestReusedSteps.Contains(canonicalKey))
+                return;
+            if (getStatus() == "Failed" &&
+                report.AdjustedStatuses.TryGetValue(canonicalKey, out var adjusted) &&
+                adjusted == TestStatus.Warning)
+            {
+                setStatus("Warning");
+                testStatuses[scoreEngineKey] = "Warning";
+                if (stepIndex >= 0 && stepIndex < Steps.Count)
+                    Steps[stepIndex].Status = "Warning";
+            }
+        }
+
+        ApplyAdjusted(TestNames.Hardware, "Hardware", 0, () => HardwareStatus, s => HardwareStatus = s);
+        ApplyAdjusted(TestNames.Storage, "Storage", 1, () => StorageStatus, s => StorageStatus = s);
+        ApplyAdjusted(TestNames.Battery, "Battery", 2, () => BatteryStatus, s => BatteryStatus = s);
+        ApplyAdjusted(TestNames.Display, "Display", 3, () => DisplayStatus, s => DisplayStatus = s);
+        ApplyAdjusted(TestNames.Keyboard, "Keyboard", 4, () => KeyboardStatus, s => KeyboardStatus = s);
+        ApplyAdjusted(TestNames.Touchpad, "Touchpad", 5, () => TouchpadStatus, s => TouchpadStatus = s);
+        ApplyAdjusted(TestNames.Speaker, "Speaker", 6, () => SpeakerStatus, s => SpeakerStatus = s);
+        ApplyAdjusted(TestNames.Microphone, "Microphone", 7, () => MicrophoneStatus, s => MicrophoneStatus = s);
+        ApplyAdjusted(TestNames.Camera, "Camera", 8, () => CameraStatus, s => CameraStatus = s);
+    }
+
     private void SaveResultsToStore()
     {
         void SyncIfNotReused(string testName, string status, string details)
         {
             if (_smartRetestReusedSteps.Contains(testName) && _resultsStore.GetResult(testName)?.Status == TestStatus.Passed)
                 return;
-            _resultsStore.UpdateResult(testName, ToTestStatus(status), details, TestSource.QuickTest);
+            var existingCv = _resultsStore.GetResult(testName)?.CrossVerification;
+            _resultsStore.UpdateResult(testName, ToTestStatus(status), details, TestSource.QuickTest, existingCv);
         }
 
         _isSyncingToStore = true;
@@ -1375,6 +1516,19 @@ public partial class QuickTestWizardViewModel : ObservableObject, IDisposable
                 catch (Exception ex)
                 {
                     Serilog.Log.Warning(ex, "[QuickTest] Speaker play error");
+                    var errMsg = $"{L("quickTest.error")}{ex.Message}";
+                    var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                    if (dispatcher != null &&
+                        !dispatcher.HasShutdownStarted &&
+                        !dispatcher.HasShutdownFinished &&
+                        !dispatcher.CheckAccess())
+                    {
+                        _ = dispatcher.BeginInvoke(() => { if (!_disposed) StatusText = errMsg; });
+                    }
+                    else if (dispatcher == null || dispatcher.CheckAccess())
+                    {
+                        StatusText = errMsg;
+                    }
                 }
                 finally
                 {

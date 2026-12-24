@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FluentAssertions;
 using LaptopTesterPro.Core.Services;
 using Moq;
@@ -301,7 +302,7 @@ public class BatteryStressTestTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns<string>(k => k);
 
-        var service = new BatteryTestService(locMock.Object);
+        using var service = new BatteryTestService(locMock.Object);
         var (wearLevel, cyclesRemaining, lifespan) =
             service.CalculateBatteryLifespan(designCapacity, fullChargeCapacity, cycleCount, chemistry);
 
@@ -321,7 +322,7 @@ public class BatteryStressTestTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns<string>(k => k);
 
-        var service = new BatteryTestService(locMock.Object);
+        using var service = new BatteryTestService(locMock.Object);
         var (wearLevel, _, _) = service.CalculateBatteryLifespan(50000, 50000, 0, "Lithium-ion");
 
         wearLevel.Should().BeApproximately(0, precision: 1.0,
@@ -334,7 +335,7 @@ public class BatteryStressTestTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns<string>(k => k);
 
-        var service = new BatteryTestService(locMock.Object);
+        using var service = new BatteryTestService(locMock.Object);
         var (wearLevel, _, _) = service.CalculateBatteryLifespan(50000, 25000, 400, "Lithium-ion");
 
         wearLevel.Should().BeGreaterThan(40,
@@ -401,6 +402,44 @@ public class BatteryStressUserSimulationTests
         return m;
     }
 
+    /// <summary>
+    /// Creates a BatteryTestService isolated from host side effects (no browser/Office launches,
+    /// no powercfg changes, no brightness flashes, and no system volume changes).
+    /// </summary>
+    private static BatteryTestService CreateIsolatedService()
+    {
+        var workload = new Mock<IWorkloadSimulationService>();
+        workload.SetupGet(w => w.WorkloadMessages).Returns(new ConcurrentQueue<string>());
+        workload.Setup(w => w.RunSequentialWorkloadLoopAsync(
+                It.IsAny<BatteryStressTestConfig>(),
+                It.IsAny<Func<bool>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        workload.Setup(w => w.RunBrowserWorkloadAsync(It.IsAny<InstalledAppsInfo>(), It.IsAny<CancellationToken>()))
+            .Returns(async (InstalledAppsInfo _, CancellationToken ct) =>
+            {
+                try { await Task.Delay(Timeout.Infinite, ct); }
+                catch (OperationCanceledException) { /* clean cancellation */ }
+            });
+        workload.Setup(w => w.RunOfficeWorkloadAsync(It.IsAny<InstalledAppsInfo>(), It.IsAny<CancellationToken>()))
+            .Returns(async (InstalledAppsInfo _, CancellationToken ct) =>
+            {
+                try { await Task.Delay(Timeout.Infinite, ct); }
+                catch (OperationCanceledException) { /* clean cancellation */ }
+            });
+        workload.Setup(w => w.SimulateScrollWorkAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        workload.Setup(w => w.SimulateOfficeWorkAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var settings = new Mock<ISystemSettingsManager>();
+        settings.SetupGet(s => s.Messages).Returns(new ConcurrentQueue<string>());
+        settings.Setup(s => s.RunPowercfgQuery(It.IsAny<string>())).Returns("");
+        settings.Setup(s => s.TrySetMonitorBrightness(It.IsAny<byte>())).Returns(true);
+
+        return new BatteryTestService(MakeLoc().Object, workload.Object, settings.Object);
+    }
+
     // =========================================================
     // Scenario 1: User bắt đầu test rồi hủy ngay sau 1 giây
     // =========================================================
@@ -409,7 +448,7 @@ public class BatteryStressUserSimulationTests
     public async Task UserCancelsImmediately_ProgressCallbackCalledAtLeastOnce()
     {
         // Arrange
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(
             EnableCpuLoad: false, EnableMemoryLoad: false,
             EnableBrowserTest: false, EnableOfficeTest: false, EnableYouTubeTest: false,
@@ -443,7 +482,7 @@ public class BatteryStressUserSimulationTests
     public async Task UserReceivesMultipleProgressUpdates_DuringShortRun()
     {
         // Arrange
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(
             EnableCpuLoad: false, EnableMemoryLoad: false,
             EnableBrowserTest: false, EnableOfficeTest: false, EnableYouTubeTest: false,
@@ -485,7 +524,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task ProgressTimestamps_AreMonotonicallyIncreasing()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(false, false, false, false, false, 0, 1);
         var progressCalls = new List<BatteryStressTestProgress>();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
@@ -517,7 +556,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task ProgressElapsedTime_IncreasesOverTime()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(false, false, false, false, false, 0, 1);
         var progressCalls = new List<BatteryStressTestProgress>();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
@@ -548,7 +587,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task ProgressStartTime_IsConsistentAcrossAllUpdates()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(false, false, false, false, false, 0, 1);
         var progressCalls = new List<BatteryStressTestProgress>();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
@@ -580,7 +619,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task WithCpuLoadEnabled_CurrentTask_ContainsCpuInfo()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(
             EnableCpuLoad: true, EnableMemoryLoad: false,
             EnableBrowserTest: false, EnableOfficeTest: false, EnableYouTubeTest: false,
@@ -627,7 +666,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task EstimatedTotalRuntime_IsAlwaysPositive_AfterTestStarts()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(false, false, false, false, false, 0, 1);
         var progressCalls = new List<BatteryStressTestProgress>();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
@@ -658,7 +697,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task LogEntries_AccumulateOverTime_NotReset()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(false, false, false, false, false, 0, 1);
         var progressCalls = new List<BatteryStressTestProgress>();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
@@ -691,7 +730,7 @@ public class BatteryStressUserSimulationTests
     public async Task RunOfficeWorkloadAsync_CompletesWithoutException_WhenOfficeNotInstalled()
     {
         // Arrange: service sẽ fallback sang CPU simulation nếu không có Office
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // Act & Assert: không được throw ngoại trừ OperationCanceledException/TaskCanceledException
@@ -714,7 +753,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task RunBrowserWorkloadAsync_CancelsCleanly_WhenTokenCancelled()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
 
         // Act & Assert: cancel không được throw unhandled exception
@@ -730,7 +769,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task AutoConfigureForTestAsync_ReturnsValidResult()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
 
         // Act
         var result = await service.AutoConfigureForTestAsync();
@@ -750,7 +789,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public void DetectInstalledApps_ReturnsConsistentResult_WithoutThrowing()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
 
         // Act
         var result = service.DetectInstalledApps();
@@ -780,7 +819,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public void IsOnAcPower_ReturnsValidBool_WithoutThrowing()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
 
         // Act & Assert
         var act = () => service.IsOnAcPower();
@@ -797,7 +836,7 @@ public class BatteryStressUserSimulationTests
     [Fact]
     public async Task Config_WithZeroInterval_DoesNotHangForever()
     {
-        var service = new BatteryTestService(MakeLoc().Object);
+        using var service = CreateIsolatedService();
         var config = new BatteryStressTestConfig(false, false, false, false, false, 0,
             IntervalSeconds: 0); // 0s interval — edge case
 
@@ -833,5 +872,41 @@ public class BatteryStressUserSimulationTests
         helper.StopAll();
 
         helper.IsRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WorkloadSimulationService_RunBrowserWorkloadAsync_AlreadyCancelled_DoesNotLaunchBrowser()
+    {
+        using var workload = new WorkloadSimulationService();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var apps = new InstalledAppsInfo(
+            new List<string> { "Microsoft Edge" },
+            new List<string>(),
+            HasBrowser: true,
+            HasOffice: false);
+
+        var act = async () => await workload.RunBrowserWorkloadAsync(apps, cts.Token);
+        await act.Should().NotThrowAsync();
+
+        workload.WorkloadMessages.Should().NotContain(
+            m => m.Contains("[Browser] Opening:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WorkloadSimulationService_RunBrowserWorkloadAsync_WhenNoBrowser_UsesScrollFallback()
+    {
+        using var workload = new WorkloadSimulationService();
+        var apps = new InstalledAppsInfo(
+            new List<string>(),
+            new List<string>(),
+            HasBrowser: false,
+            HasOffice: false);
+
+        await workload.RunBrowserWorkloadAsync(apps, CancellationToken.None);
+
+        workload.WorkloadMessages.Should().Contain(
+            m => m.Contains("No browser detected", StringComparison.Ordinal));
     }
 }

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Win32;
 
@@ -469,8 +470,8 @@ public class StartupAuditService : IStartupAuditService
         StartupLocationKind location)
     {
         var cmd = command ?? "";
-        var expanded = Environment.ExpandEnvironmentVariables(cmd).Trim().Trim('"');
-        var lower = expanded.ToLowerInvariant();
+        var expandedRaw = Environment.ExpandEnvironmentVariables(cmd).Trim();
+        var lower = expandedRaw.ToLowerInvariant();
         var nameLower = (name ?? "").ToLowerInvariant();
 
         // Medium: temp / download-ish paths
@@ -482,18 +483,23 @@ public class StartupAuditService : IStartupAuditService
             return (StartupRiskHint.Medium, "Runs from a temporary or download-like path");
         }
 
-        var filePart = ExtractExecutablePath(expanded);
+        var (filePart, argsPart) = SplitCommandAndArgs(expandedRaw);
         var filePartLower = filePart.ToLowerInvariant();
+        var exeName = string.IsNullOrEmpty(filePartLower) ? "" : Path.GetFileName(filePartLower);
+        var argsLower = argsPart.ToLowerInvariant();
 
-        // Medium: script / dual-extension suspicious launchers
-        if (EndsWithAny(filePartLower, ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".bat", ".cmd", ".ps1", ".scr") ||
-            EndsWithAny(lower, ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".bat", ".cmd", ".ps1", ".scr") ||
+        // Medium: script / dual-extension / LOLBin suspicious launchers
+        // Note: check before IsKnownSafePath so System32 LOLBins (cmd.exe /c, powershell -enc,
+        // rundll32, regsvr32, mshta, wscript) cannot hide behind \Windows\System32\.
+        if (EndsWithAny(filePartLower, ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".bat", ".cmd", ".ps1", ".scr", ".hta") ||
+            EndsWithAny(lower, ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".bat", ".cmd", ".ps1", ".scr", ".hta") ||
             (lower.Contains("powershell", StringComparison.Ordinal) && lower.Contains("-enc", StringComparison.Ordinal)) ||
             lower.Contains("mshta", StringComparison.Ordinal) ||
             lower.Contains("wscript", StringComparison.Ordinal) ||
-            lower.Contains("cscript", StringComparison.Ordinal))
+            lower.Contains("cscript", StringComparison.Ordinal) ||
+            IsSuspiciousLolBinInvocation(exeName, argsLower))
         {
-            return (StartupRiskHint.Medium, "Script or script-host launcher");
+            return (StartupRiskHint.Medium, "Script, LOLBin, or script-host launcher");
         }
 
         // Medium: deceptive double extension (e.g. invoice.pdf.exe, photo.jpg.exe),
@@ -515,6 +521,124 @@ public class StartupAuditService : IStartupAuditService
         }
 
         return (StartupRiskHint.Unknown, "Unrecognized path — review manually");
+    }
+
+    private static (string ExePath, string Args) SplitCommandAndArgs(string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            return ("", "");
+
+        var s = command.Trim();
+        if (s.StartsWith('"'))
+        {
+            var end = s.IndexOf('"', 1);
+            if (end > 1)
+            {
+                var exe = s[1..end];
+                var args = end + 1 < s.Length ? s[(end + 1)..].Trim() : "";
+                return (exe, args);
+            }
+        }
+
+        // Unquoted paths with spaces (e.g. C:\Program Files\PowerShell\7\pwsh.exe -Command ...)
+        var extMatch = Regex.Match(
+            s,
+            @"^(.+?\.(?:exe|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|scr|hta|msi))(?=\s|$)",
+            RegexOptions.IgnoreCase);
+        if (extMatch.Success)
+        {
+            var exe = extMatch.Groups[1].Value;
+            var args = exe.Length < s.Length ? s[exe.Length..].Trim() : "";
+            return (exe, args);
+        }
+
+        var space = s.IndexOf(' ');
+        return space > 0
+            ? (s[..space], s[(space + 1)..].Trim())
+            : (s, "");
+    }
+
+    private static bool IsSuspiciousLolBinInvocation(string exeName, string argsLower)
+    {
+        if (string.IsNullOrEmpty(exeName))
+            return false;
+
+        bool hasUrlOrUnc = Regex.IsMatch(argsLower, @"\b(?:https?|ftp)://", RegexOptions.IgnoreCase) ||
+                           argsLower.Contains(@"\\", StringComparison.Ordinal);
+        bool hasUserOrWritablePath = ContainsAny(argsLower,
+            @"\appdata\", @"\programdata\", @"\users\",
+            "%appdata%", "%localappdata%", "%userprofile%", "%programdata%", "%public%");
+        bool hasNonSystemDrivePath = argsLower.Contains(@":\", StringComparison.Ordinal) &&
+                                     !argsLower.Contains(@"\windows\", StringComparison.Ordinal) &&
+                                     !argsLower.Contains(@"\program files", StringComparison.Ordinal);
+        bool hasScriptExt = ContainsAny(argsLower,
+            ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".bat", ".cmd", ".ps1", ".hta", ".sct");
+
+        if (exeName is "mshta.exe" or "mshta" or "wscript.exe" or "wscript" or "cscript.exe" or "cscript")
+            return true;
+
+        if (exeName is "powershell.exe" or "powershell" or "pwsh.exe" or "pwsh")
+        {
+            // Bare shell in autostart or any flag/cmdlet invocation (including quoted flags like "-Command")
+            if (string.IsNullOrWhiteSpace(argsLower))
+                return true;
+
+            return Regex.IsMatch(argsLower, @"(?:^|\s|[""'])-(?:e|en|ec|enc|encodedcommand|c|command|f|file|w|windowstyle|nop|noprofile|noni|noninteractive|ep|executionpolicy)\b", RegexOptions.IgnoreCase) ||
+                   Regex.IsMatch(argsLower, @"\b(?:iex|irm|iwr|invoke-\w+|start-process|start-bitstransfer|downloadstring|downloadfile|frombase64string)\b", RegexOptions.IgnoreCase) ||
+                   argsLower.Contains("net.webclient", StringComparison.Ordinal) ||
+                   hasUrlOrUnc || hasUserOrWritablePath || hasNonSystemDrivePath || hasScriptExt;
+        }
+
+        if (exeName is "cmd.exe" or "cmd")
+        {
+            // Bare cmd.exe in autostart, /c /k /r (with or without space, e.g. /cecho), chaining, or LOLBins
+            if (string.IsNullOrWhiteSpace(argsLower))
+                return true;
+
+            return Regex.IsMatch(argsLower, @"(?:^|\s)/[ckr]", RegexOptions.IgnoreCase) ||
+                   ContainsAny(argsLower, "&&", "||", "|", "powershell", "pwsh", "mshta", "rundll32",
+                       "regsvr32", "certutil", "bitsadmin", "wscript", "cscript", "curl") ||
+                   hasUrlOrUnc || hasUserOrWritablePath || hasNonSystemDrivePath || hasScriptExt;
+        }
+
+        if (exeName is "rundll32.exe" or "rundll32")
+        {
+            if (string.IsNullOrWhiteSpace(argsLower))
+                return false;
+
+            return ContainsAny(argsLower, "javascript:", "vbscript:", "script:", "mshtml", "url.dll",
+                       "advpack", "ieadvpack", "pcwutl", "zipfldr", "comsvcs") ||
+                   hasUrlOrUnc || hasUserOrWritablePath || hasNonSystemDrivePath || hasScriptExt;
+        }
+
+        if (exeName is "regsvr32.exe" or "regsvr32")
+        {
+            if (string.IsNullOrWhiteSpace(argsLower))
+                return false;
+
+            return Regex.IsMatch(argsLower, @"(?:^|\s)[/-][sun]\b|[/-]i:", RegexOptions.IgnoreCase) ||
+                   ContainsAny(argsLower, "scrobj", "javascript:", "vbscript:", "script:") ||
+                   hasUrlOrUnc || hasUserOrWritablePath || hasNonSystemDrivePath || hasScriptExt;
+        }
+
+        if (exeName is "certutil.exe" or "certutil" or "bitsadmin.exe" or "bitsadmin" or
+            "wmic.exe" or "wmic" or "forfiles.exe" or "forfiles" or
+            "pcalua.exe" or "pcalua" or "installutil.exe" or "installutil" or
+            "msbuild.exe" or "msbuild" or "cmstp.exe" or "cmstp" or "hh.exe" or "hh")
+        {
+            return hasUrlOrUnc || hasUserOrWritablePath || hasNonSystemDrivePath || hasScriptExt ||
+                   Regex.IsMatch(argsLower, @"(?:^|\s)[/-](?:c|s|q)\b", RegexOptions.IgnoreCase) ||
+                   ContainsAny(argsLower, "-urlcache", "-decode", "-encode", "/transfer",
+                       "process call create");
+        }
+
+        if (exeName is "msiexec.exe" or "msiexec")
+        {
+            return hasUrlOrUnc || hasUserOrWritablePath || hasNonSystemDrivePath ||
+                   Regex.IsMatch(argsLower, @"(?:^|\s)/[iqx]\b", RegexOptions.IgnoreCase);
+        }
+
+        return false;
     }
 
     internal static int CalculateHealthScore(int totalItems, int mediumRiskCount, int unknownRiskCount)
@@ -564,22 +688,8 @@ public class StartupAuditService : IStartupAuditService
             or "adobe acrobat synchronizer" or "igfxtray" or "igfxem" or "igfxhk"
             or "rthdbal" or "realtek hd audio universal service";
 
-    private static string ExtractExecutablePath(string command)
-    {
-        if (string.IsNullOrWhiteSpace(command))
-            return "";
-
-        var s = command.Trim();
-        if (s.StartsWith('"'))
-        {
-            var end = s.IndexOf('"', 1);
-            if (end > 1)
-                return s[1..end];
-        }
-
-        var space = s.IndexOf(' ');
-        return space > 0 ? s[..space] : s;
-    }
+    private static string ExtractExecutablePath(string command) =>
+        SplitCommandAndArgs(command).ExePath;
 
     private static readonly string[] DeceptiveDecoyExtensions =
     [

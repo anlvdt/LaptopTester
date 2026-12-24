@@ -113,4 +113,145 @@ public class BenchmarkViewModelTests
 
         sut.MemoryInfo.Should().Be("16GB");
     }
+
+    [Fact]
+    public async Task RunGpuBenchmarkAsync_WhenWarpSoftwareDeviceOrZeroScore_RecordsFailedAndContext()
+    {
+        var benchMock = new Mock<IBenchmarkService>();
+        benchMock.Setup(b => b.RunGpuBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GpuBenchmarkResult(
+                Score: 800, MaxTempC: 68.0, Rating: "Poor",
+                GpuName: "Microsoft Basic Render Driver", IsWarpDevice: true));
+
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            using var sut = new BenchmarkViewModel(benchMock.Object, null, null, locMock.Object);
+            await sut.RunGpuBenchmarkCommand.ExecuteAsync(null);
+
+            var gpuResult = TestResultsStore.Instance.GetResult(TestNames.GPUBenchmark);
+            gpuResult.Should().NotBeNull();
+            gpuResult!.Status.Should().Be(TestStatus.Failed);
+            var ctx = TestResultsStore.Instance.GetContextSnapshot();
+            ctx.PeakCpuTempC.Should().Be(68.0);
+            ctx.IsOnAcPower.Should().NotBeNull();
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public async Task RunCpuBenchmarkAsync_ZeroScoreRecordsFailed_AndOverheatingOrLowRefRecordsWarning()
+    {
+        var locMock = new Mock<ILocalizationService>();
+        locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+        // 1) Score <= 0 -> Failed
+        var zeroBench = new Mock<IBenchmarkService>();
+        zeroBench.Setup(b => b.RunCpuBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CpuBenchmarkResult(0, 0, 55.0, 2400.0, "Poor"));
+
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            using var sutZero = new BenchmarkViewModel(zeroBench.Object, null, null, locMock.Object);
+            await sutZero.RunCpuBenchmarkCommand.ExecuteAsync(null);
+            TestResultsStore.Instance.GetResult(TestNames.CPUBenchmark)!.Status.Should().Be(TestStatus.Failed);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+
+        // 2) Overheating (> 90C) -> Warning + PeakCpuTempC recorded
+        var hotBench = new Mock<IBenchmarkService>();
+        hotBench.Setup(b => b.RunCpuBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CpuBenchmarkResult(2200, 12000, 95.0, 3800.0, "Good"));
+
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            using var sutHot = new BenchmarkViewModel(hotBench.Object, null, null, locMock.Object);
+            await sutHot.RunCpuBenchmarkCommand.ExecuteAsync(null);
+            sutHot.IsOverheating.Should().BeTrue();
+            TestResultsStore.Instance.GetResult(TestNames.CPUBenchmark)!.Status.Should().Be(TestStatus.Warning);
+            TestResultsStore.Instance.GetContextSnapshot().PeakCpuTempC.Should().Be(95.0);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+
+        // 3) < 70% reference score warning -> Warning
+        var slowBench = new Mock<IBenchmarkService>();
+        slowBench.Setup(b => b.RunCpuBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CpuBenchmarkResult(1200, 5000, 70.0, 2200.0, "Average"));
+
+        var refMock = new Mock<IBenchmarkReferenceService>();
+        refMock.Setup(r => r.CompareBenchmark(It.IsAny<BenchmarkTestResult>()))
+            .Returns(new BenchmarkComparison(
+                null, null, 55.0, 50.0, 0, "Mid",
+                new List<string>(), new List<string> { "CPU below 70% expected score" }));
+
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            using var sutSlow = new BenchmarkViewModel(slowBench.Object, null, null, locMock.Object, referenceService: refMock.Object);
+            await sutSlow.RunCpuBenchmarkCommand.ExecuteAsync(null);
+            TestResultsStore.Instance.GetResult(TestNames.CPUBenchmark)!.Status.Should().Be(TestStatus.Warning);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
+
+    [Fact]
+    public async Task RunAllBenchmarksAsync_CoolGpuPhaseNotMarkedWarningAfterCpuOverheated()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var benchMock = new Mock<IBenchmarkService>();
+            benchMock.Setup(b => b.RunCpuBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new CpuBenchmarkResult(2500, 14000, MaxTempC: 95.0, AvgClockMHz: 4000.0, "Excellent"));
+            benchMock.Setup(b => b.RunGpuBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new GpuBenchmarkResult(
+                    Score: 5500, MaxTempC: 65.0, Rating: "Excellent",
+                    GpuName: "NVIDIA GeForce RTX 4060", IsWarpDevice: false));
+            benchMock.Setup(b => b.RunMemoryBenchmarkAsync(It.IsAny<IProgress<int>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new MemoryBenchmarkResult(38000, 36000, 34000, 62.0, "Excellent"));
+
+            var refMock = new Mock<IBenchmarkReferenceService>();
+            refMock.Setup(r => r.CompareBenchmark(It.IsAny<BenchmarkTestResult>()))
+                .Returns(new BenchmarkComparison(
+                    null, null, 95.0, 95.0, 95.0, "High-End",
+                    new List<string> { "Gaming" }, new List<string>()));
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new BenchmarkViewModel(
+                benchMock.Object,
+                hardwareService: null,
+                advisorService: null,
+                localization: locMock.Object,
+                referenceService: refMock.Object);
+
+            await sut.RunAllBenchmarksCommand.ExecuteAsync(null);
+
+            sut.IsOverheating.Should().BeFalse();
+            TestResultsStore.Instance.GetResult(TestNames.CPUBenchmark)!.Status.Should().Be(TestStatus.Warning);
+            TestResultsStore.Instance.GetResult(TestNames.GPUBenchmark)!.Status.Should().Be(TestStatus.Passed);
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
+    }
 }

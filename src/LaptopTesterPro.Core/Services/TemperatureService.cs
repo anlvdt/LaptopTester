@@ -1,6 +1,7 @@
 using LibreHardwareMonitor.Hardware;
 using LaptopTesterPro.Core.Models;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -112,7 +113,7 @@ internal sealed class UserModeCpuFrequencyReader : IDisposable
         {
             foreach (var obj in NativeWmiClient.Query("SELECT MaxClockSpeed FROM Win32_Processor"))
             {
-                var mhz = Convert.ToUInt32(obj.GetValueOrDefault("MaxClockSpeed") ?? 0);
+                var mhz = Convert.ToUInt32(obj.GetValueOrDefault("MaxClockSpeed") ?? 0, CultureInfo.InvariantCulture);
                 if (mhz > 0) return mhz;
             }
         }
@@ -140,6 +141,13 @@ public class TemperatureService : ITemperatureService, IDisposable
     private readonly IHardwareMonitorProvider _monitorProvider;
     private readonly bool _ownsProvider;
     private readonly UserModeCpuFrequencyReader _freqReader = new();
+    private volatile bool _lastReadUsedHardwareMonitor;
+
+    /// <summary>
+    /// True when the most recent <see cref="GetTemperaturesAsync"/> call obtained CPU telemetry
+    /// from LibreHardwareMonitor rather than the WMI ACPI fallback.
+    /// </summary>
+    public bool LastReadUsedHardwareMonitor => _lastReadUsedHardwareMonitor;
 
     public TemperatureService(IHardwareMonitorProvider? monitorProvider = null)
     {
@@ -155,7 +163,7 @@ public class TemperatureService : ITemperatureService, IDisposable
             var temps = new Dictionary<string, float>();
             var hasCpuTemp = false;
 
-            _monitorProvider.Execute(computer =>
+            var lhmExecuted = _monitorProvider.Execute(computer =>
             {
                 foreach (var hardware in computer.Hardware)
                 {
@@ -214,6 +222,8 @@ public class TemperatureService : ITemperatureService, IDisposable
                 }
                 return true;
             }, false);
+
+            _lastReadUsedHardwareMonitor = lhmExecuted && hasCpuTemp;
 
             if (!hasCpuTemp)
             {
@@ -282,6 +292,58 @@ public class TemperatureService : ITemperatureService, IDisposable
         return System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim();
     }
 
+    internal readonly record struct AcpiThermalZoneEntry(string InstanceName, double Celsius);
+
+    internal static double? ConvertTenthsKelvinToCelsius(object? raw)
+    {
+        if (raw == null) return null;
+        try
+        {
+            var rawTenthsK = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+            if (double.IsNaN(rawTenthsK) || double.IsInfinity(rawTenthsK))
+                return null;
+            var celsius = (rawTenthsK - 2731.5) / 10.0;
+            // Filter sentinel / non-physical readings (e.g., 0 -> -273.15°C, 2732 -> 0.05°C, 30000 -> 2726.85°C)
+            if (celsius is < 1.0 or >= 130.0)
+                return null;
+            return celsius;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static double? ConvertThermalZoneCounterToCelsius(object? highPrecisionRaw, object? temperatureRaw)
+    {
+        if (highPrecisionRaw != null)
+        {
+            var hpCelsius = ConvertTenthsKelvinToCelsius(highPrecisionRaw);
+            if (hpCelsius.HasValue)
+                return hpCelsius;
+        }
+
+        if (temperatureRaw == null)
+            return null;
+
+        try
+        {
+            var raw = Convert.ToDouble(temperatureRaw, CultureInfo.InvariantCulture);
+            if (double.IsNaN(raw) || double.IsInfinity(raw) || raw <= 0)
+                return null;
+
+            if (raw >= 1000.0)
+                return ConvertTenthsKelvinToCelsius(raw);
+
+            var celsius = raw - 273.15;
+            return celsius is >= 1.0 and < 130.0 ? celsius : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     internal static float TryReadCpuTempFromWmi()
     {
         if (!OperatingSystem.IsWindows())
@@ -291,25 +353,14 @@ public class TemperatureService : ITemperatureService, IDisposable
         {
             // Try MSAcpi_ThermalZoneTemperature — prefer CPU zone (e.g. ACPI\ThermalZone\CPUZ_0)
             // over dummy 0°C zones like GFXZ_0=2732 (273.2K = 0.0°C)
-            var results = NativeWmiClient.Query(
-                "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature",
-                @"root\wmi");
             float firstValid = 0;
-            foreach (var obj in results)
+            foreach (var entry in ReadAcpiThermalZoneEntries())
             {
-                var rawTemp = obj.GetValueOrDefault("CurrentTemperature");
-                if (rawTemp == null) continue;
-                var temp = Convert.ToDouble(rawTemp);
-                // WMI returns temperature in tenths of Kelvin
-                var celsius = (temp - 2732) / 10.0;
-                if (celsius > 1.0 && celsius < 150) // Exclude 2732 (0.0°C dummy zone)
-                {
-                    var instanceName = obj.GetValueOrDefault("InstanceName")?.ToString() ?? "";
-                    if (instanceName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
-                        return (float)Math.Round(celsius, 1);
-                    if (firstValid <= 0)
-                        firstValid = (float)Math.Round(celsius, 1);
-                }
+                var rounded = (float)Math.Round(entry.Celsius, 1);
+                if (entry.InstanceName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
+                    return rounded;
+                if (firstValid <= 0)
+                    firstValid = rounded;
             }
             if (firstValid > 0)
                 return firstValid;
@@ -468,6 +519,72 @@ public class TemperatureService : ITemperatureService, IDisposable
             }
             return maxLoad;
         }, 0.0), cancellationToken);
+    }
+
+    internal static List<AcpiThermalZoneEntry> ReadAcpiThermalZoneEntries()
+    {
+        var entries = new List<AcpiThermalZoneEntry>();
+        if (!OperatingSystem.IsWindows())
+            return entries;
+
+        try
+        {
+            foreach (var obj in NativeWmiClient.Query(
+                "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature",
+                @"root\WMI"))
+            {
+                var celsius = ConvertTenthsKelvinToCelsius(obj.GetValueOrDefault("CurrentTemperature"));
+                if (!celsius.HasValue) continue;
+                var instanceName = obj.GetValueOrDefault("InstanceName")?.ToString() ?? "";
+                entries.Add(new AcpiThermalZoneEntry(instanceName, celsius.Value));
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TemperatureService] ACPI ThermalZone read failed: {ex.Message}");
+        }
+
+        if (entries.Count == 0)
+        {
+            try
+            {
+                foreach (var obj in NativeWmiClient.Query(
+                    "SELECT Name, HighPrecisionTemperature, Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation"))
+                {
+                    var celsius = ConvertThermalZoneCounterToCelsius(
+                        obj.GetValueOrDefault("HighPrecisionTemperature"),
+                        obj.GetValueOrDefault("Temperature"));
+                    if (!celsius.HasValue) continue;
+                    var name = obj.GetValueOrDefault("Name")?.ToString() ?? "";
+                    entries.Add(new AcpiThermalZoneEntry(name, celsius.Value));
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[TemperatureService] ThermalZoneInformation fallback failed: {ex.Message}");
+            }
+        }
+        return entries;
+    }
+
+    /// <summary>
+    /// Reads independent ACPI ThermalZone temperatures (MSAcpi_ThermalZoneTemperature)
+    /// converted from tenths-of-Kelvin to Celsius, filtered to physically valid 1..129.9°C.
+    /// Prefers explicit CPU zones when available so chassis/GPU/dummy zones do not skew verification.
+    /// </summary>
+    public static List<double> ReadAcpiThermalZonesCelsius()
+    {
+        var entries = ReadAcpiThermalZoneEntries();
+        if (entries.Count == 0)
+            return new List<double>();
+
+        var cpuZones = entries
+            .Where(e => e.InstanceName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
+            .Select(e => e.Celsius)
+            .ToList();
+        return cpuZones.Count > 0
+            ? cpuZones
+            : entries.Select(e => e.Celsius).ToList();
     }
 
     public void Dispose()
