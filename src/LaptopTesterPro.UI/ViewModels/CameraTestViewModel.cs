@@ -735,22 +735,35 @@ public partial class CameraTestViewModel : ObservableObject, IDisposable
 
             if (_deactivated || _disposed) return;
 
-            if (ObstructionDetected)
+            var privacyBlocked = WindowsPrivacyProbe.IsCameraPrivacyBlocked();
+            TestResultsStore.Instance.UpdateContext(ctx => ctx.CameraPrivacyBlocked = privacyBlocked);
+            var camVer = PerTestCrossVerifier.VerifyCamera(
+                cameraDetected: CameraDetected,
+                privacyBlocked: privacyBlocked,
+                missingDriver: _missingDriver ?? MissingDriverLookup?.Invoke(),
+                frameCaptured: PreviewImage != null || CapturedImage != null);
+
+            if (privacyBlocked)
+            {
+                StatusMessage = $"⚠ {L("crossCheck.ct04.rootCause.title")}";
+                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Warning, L("camera.obstructionDetected"), TestSource.Manual, camVer);
+            }
+            else if (ObstructionDetected)
             {
                 StatusMessage = $"⚠ {L("camera.hasIssueObstruction")}";
-                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Failed, L("camera.obstructionDetected"));
+                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Failed, L("camera.obstructionDetected"), TestSource.Manual, camVer);
             }
             else if (Brightness < 0.3)
             {
                 StatusMessage = $"⚠ {L("camera.hasIssueDark")}";
-                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Warning, L("camera.imageTooDark"));
+                TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Warning, L("camera.imageTooDark"), TestSource.Manual, camVer);
             }
             else
             {
                 StatusMessage = $"✓ {L("camera.working")}";
                 var qualityInfo = FrameSharpness > 0 ? $" | Sharp: {FrameSharpness:F0}" : "";
                 TestResultsStore.Instance.UpdateResult(TestNames.Camera, TestStatus.Passed,
-                    $"{CameraResolution} | {CameraFps}{qualityInfo}");
+                    $"{CameraResolution} | {CameraFps}{qualityInfo}", TestSource.Manual, camVer);
             }
         }
         finally

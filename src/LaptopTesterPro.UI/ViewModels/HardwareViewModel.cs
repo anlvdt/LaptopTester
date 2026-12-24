@@ -282,6 +282,7 @@ public partial class HardwareViewModel : ObservableObject
                 
                 // Update TestResultsStore
                 var ramCapacityGb = (Report.Ram?.TotalCapacity ?? 0) / (1024.0 * 1024 * 1024);
+                TestResultsStore.Instance.UpdateContext(ctx => ctx.Hardware = Report);
                 TestResultsStore.Instance.UpdateResult(TestNames.Hardware, TestStatus.Passed,
                     $"{Report.Cpu?.Name ?? "Unknown CPU"} | {ramCapacityGb:F0}GB RAM");
                 

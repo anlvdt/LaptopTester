@@ -408,8 +408,11 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private BatteryDetailInfo? _lastBatteryDetail;
+
     private void UpdateFromBatteryInfo(BatteryDetailInfo info)
     {
+        _lastBatteryDetail = info;
         // WMI often returns 255 / negative / absurd values on VMs or missing batteries
         var rawCharge = info.ChargePercent;
         var rawHealth = (int)info.HealthPercent;
@@ -584,7 +587,17 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
                        : TestStatus.Failed;
                 details = string.Format(L("battery.healthDetails"), HealthPercent, HealthStatus);
             }
-            TestResultsStore.Instance.UpdateResult(TestNames.Battery, status, details);
+            CrossVerificationResult? batteryCrossVerify = null;
+            if (_lastBatteryDetail != null)
+            {
+                batteryCrossVerify = PerTestCrossVerifier.VerifyBattery(_lastBatteryDetail);
+                TestResultsStore.Instance.UpdateContext(ctx =>
+                {
+                    ctx.BatteryDetail = _lastBatteryDetail;
+                    ctx.IsOnAcPower = _lastBatteryDetail.IsOnAcOrCharging;
+                });
+            }
+            TestResultsStore.Instance.UpdateResult(TestNames.Battery, status, details, TestSource.Manual, batteryCrossVerify);
 
             // Get AI Advice asynchronously
             _ = GetAiAdviceAsync();

@@ -297,6 +297,38 @@ body {{
         </table>
     </div>");
 
+        // Cross-Check Verification section
+        if (report.CrossCheckFindings is { Count: > 0 })
+        {
+            var ccTitle = _localization.Get("crossCheck.sectionTitle");
+            if (string.IsNullOrEmpty(ccTitle) || ccTitle == "crossCheck.sectionTitle")
+                ccTitle = _localization.CurrentLanguage == "en" ? "Cross-Check Verification" : "Kiểm chứng chéo giữa các bài test";
+            sb.AppendLine($@"
+    <!-- Cross-Check Verification -->
+    <div class=""test-section"">
+        <h2>{EscapeHtml(ccTitle)}</h2>
+        <table class=""test-table"">
+            <tbody>");
+            foreach (var f in report.CrossCheckFindings)
+            {
+                var (ftitle, fexp) = CrossTestVerificationEngine.FormatFindingText(f, key => _localization.Get(key));
+                var badgeClass = f.Severity switch
+                {
+                    CrossTestFindingSeverity.Verified => "passed",
+                    CrossTestFindingSeverity.CorroboratedFailure => "failed",
+                    _ => "warning"
+                };
+                sb.AppendLine($@"                <tr>
+                    <td class=""num"">{EscapeHtml(f.RuleId)}</td>
+                    <td class=""name {badgeClass}"">{EscapeHtml(ftitle)}</td>
+                    <td class=""details"">{EscapeHtml(fexp)}</td>
+                </tr>");
+            }
+            sb.AppendLine(@"            </tbody>
+        </table>
+    </div>");
+        }
+
         // Notes section
         if (!string.IsNullOrWhiteSpace(notes))
         {

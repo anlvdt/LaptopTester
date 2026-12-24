@@ -3381,5 +3381,8 @@
     <system:String x:Key="Dashboard.Step3Desc">Chấm điểm Mua / Thương lượng &amp; xuất PDF</system:String>
     <system:String x:Key="Dashboard.QuickStatusUntested">Chưa test</system:String>
     <system:String x:Key="Dashboard.ViewReportShort">Xem Báo Cáo</system:String>
+    <system:String x:Key="Report.CrossCheckTitle">Kiểm chứng chéo</system:String>
+    <system:String x:Key="GuidedCheck.CrossCheckTitle">Kết quả kiểm chứng chéo</system:String>
+    <system:String x:Key="Storage.FreeLabel">trống</system:String>
 
 </ResourceDictionary>

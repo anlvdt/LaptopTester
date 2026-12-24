@@ -471,7 +471,12 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             _lastSpeedTestSlow = ReadSpeed <= 100;
             var status = ReadSpeed > 100 ? TestStatus.Passed : TestStatus.Warning;
             var details = $"R:{ReadSpeed:F0} W:{WriteSpeed:F0} MB/s";
-            TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, details);
+            TestResultsStore.Instance.UpdateContext(ctx =>
+            {
+                ctx.StorageSeqReadMBps = ReadSpeed;
+                ctx.StorageSeqWriteMBps = WriteSpeed;
+            });
+            TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, details, TestSource.Manual, _lastCrossVerification);
             _lastSpeedTestSucceeded = true;
         }
         catch (UnauthorizedAccessException)
@@ -603,6 +608,9 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             || (HealthPercent <= 0 && !HasSMARTData);
     }
 
+    private SmartData? _lastSmartData;
+    private CrossVerificationResult? _lastCrossVerification;
+
     private void UpdateStoreFromSmartHealth()
     {
         var isConflict = VerificationConfidence == SmartVerificationConfidence.Conflict
@@ -613,7 +621,9 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             TestResultsStore.Instance.UpdateResult(
                 TestNames.Storage,
                 TestStatus.Warning,
-                $"{conflictSpeedPart}{L("storage.verify.storeConflict")}");
+                $"{conflictSpeedPart}{L("storage.verify.storeConflict")}",
+                TestSource.Manual,
+                _lastCrossVerification);
             return;
         }
 
@@ -653,7 +663,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         var healthPart = smartUnavailable
             ? (string.IsNullOrWhiteSpace(HealthStatus) ? L("storage.smartUnavailable") : HealthStatus)
             : $"SMART {HealthPercent}% ({FailureRiskLevel})";
-        TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, $"{speedPart}{healthPart}");
+        TestResultsStore.Instance.UpdateResult(TestNames.Storage, status, $"{speedPart}{healthPart}", TestSource.Manual, _lastCrossVerification);
     }
 
     private async Task ReadRealSMARTDataAsync(CancellationToken ct = default)
@@ -695,16 +705,19 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         Texts.Set(nameof(HealthStatus), () => smartData.HealthStatus, v => HealthStatus = v);
         FailureRiskLevel = smartData.FailureRiskLevel;
         Temperature = smartData.Temperature;
+        _lastSmartData = smartData;
+        _lastCrossVerification = PerTestCrossVerifier.FromSmartData(smartData);
+        TestResultsStore.Instance.UpdateContext(ctx => ctx.SmartData = smartData);
         VerificationConfidence = smartData.VerificationConfidence;
-        VerificationSummary = smartData.VerificationSummary ?? "";
-        VerificationBadgeText = smartData.VerificationConfidence switch
+        Texts.Set(nameof(VerificationSummary), () => SmartDataService.FormatVerificationSummary(smartData, L), v => VerificationSummary = v);
+        Texts.Set(nameof(VerificationBadgeText), () => smartData.VerificationConfidence switch
         {
             SmartVerificationConfidence.High => L("storage.verify.high"),
             SmartVerificationConfidence.Medium => L("storage.verify.medium"),
             SmartVerificationConfidence.Low => L("storage.verify.low"),
             SmartVerificationConfidence.Conflict => L("storage.verify.conflict"),
             _ => L("storage.verify.unavailable")
-        };
+        }, v => VerificationBadgeText = v);
         ConflictWarning = smartData.ConflictWarning ?? "";
         SmartResetWarning = smartData.SmartResetWarning ?? "";
         SourceReadingsDisplay.Clear();

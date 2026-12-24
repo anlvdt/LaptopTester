@@ -130,6 +130,15 @@ public partial class ReportViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<string> AttentionHighlights { get; } = new();
     public ObservableCollection<TestResultDisplay> AttentionItems { get; } = new();
+    public ObservableCollection<CrossCheckFindingDisplay> CrossCheckFindings { get; } = new();
+
+    [ObservableProperty]
+    private bool _hasCrossCheckFindings;
+
+    [ObservableProperty]
+    private string _crossCheckSummaryText = "";
+
+    private IReadOnlyList<CrossTestFinding> _lastRawCrossCheckFindings = Array.Empty<CrossTestFinding>();
 
     /// <summary>
     /// Selected source filter for report generation
@@ -608,6 +617,65 @@ public partial class ReportViewModel : ObservableObject, IDisposable
 
     private void UpdateSummary()
     {
+        // Run Tier-1 Cross-Test Verification across all currently displayed tests + store context
+        var crossReport = _resultsStore.EvaluateCrossChecks(
+            TestResults.Select(r => new CrossTestSnapshot(
+                r.TestKey,
+                r.Status,
+                r.Details,
+                _resultsStore.GetResult(r.TestKey)?.CrossVerification)));
+        _lastRawCrossCheckFindings = crossReport.Findings;
+
+        // Apply safe downgrades (Failed -> Warning) when cross-check identifies root cause or source conflict
+        foreach (var item in TestResults)
+        {
+            if (item.Status == TestStatus.Failed &&
+                crossReport.AdjustedStatuses.TryGetValue(CrossTestVerificationEngine.NormalizeKey(item.TestKey), out var adjusted) &&
+                adjusted == TestStatus.Warning)
+            {
+                item.Status = TestStatus.Warning;
+                if (crossReport.RootCauseNoteKeys.TryGetValue(CrossTestVerificationEngine.NormalizeKey(item.TestKey), out var noteKey))
+                {
+                    var matchingFinding = crossReport.Findings.FirstOrDefault(f =>
+                        string.Equals(f.AffectedTestKey, CrossTestVerificationEngine.NormalizeKey(item.TestKey), StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(f.ExplanationKey, noteKey, StringComparison.OrdinalIgnoreCase));
+                    if (matchingFinding != null)
+                    {
+                        var (_, exp) = CrossTestVerificationEngine.FormatFindingText(matchingFinding, L);
+                        item.CrossCheckNote = exp;
+                    }
+                }
+            }
+            else
+            {
+                item.CrossCheckNote = null;
+            }
+        }
+
+        // Rebuild CrossCheckFindings display collection
+        CrossCheckFindings.Clear();
+        foreach (var f in crossReport.Findings)
+        {
+            var (title, exp) = CrossTestVerificationEngine.FormatFindingText(f, L);
+            var badge = f.Severity switch
+            {
+                CrossTestFindingSeverity.Verified => L("crossCheck.badge.verified"),
+                CrossTestFindingSeverity.RootCauseExplained => L("crossCheck.badge.rootCause"),
+                CrossTestFindingSeverity.Conflict => L("crossCheck.badge.conflict"),
+                CrossTestFindingSeverity.CorroboratedFailure => L("crossCheck.badge.corroborated"),
+                _ => f.Severity.ToString()
+            };
+            CrossCheckFindings.Add(new CrossCheckFindingDisplay(f.RuleId, f.Severity, title, exp, badge, f.RootCauseCategory));
+        }
+        HasCrossCheckFindings = CrossCheckFindings.Count > 0;
+        CrossCheckSummaryText = HasCrossCheckFindings
+            ? string.Format(
+                L("crossCheck.summaryFormat"),
+                crossReport.VerifiedPairsCount,
+                crossReport.RootCauseCount,
+                crossReport.ConflictCount)
+            : "";
+
         TotalTests = TestResults.Count;
         PassedTests = TestResults.Count(r => r.Status == TestStatus.Passed);
         FailedTests = TestResults.Count(r => r.Status == TestStatus.Failed);
@@ -796,7 +864,8 @@ public partial class ReportViewModel : ObservableObject, IDisposable
                 testData[name] = new { Status = r.Status.ToString(), Details = r.Details ?? "" };
             }
 
-            CurrentReport = await _reportService.GenerateReportAsync(testData);
+            var generated = await _reportService.GenerateReportAsync(testData);
+            CurrentReport = generated with { CrossCheckFindings = _lastRawCrossCheckFindings };
         }
 
         UpdateSummary();
@@ -1365,7 +1434,11 @@ public partial class TestResultDisplay : ObservableObject
 
     public TestStatus Status { get; set; }
     public string Details { get; }
-    public string DiagnosisText => string.IsNullOrWhiteSpace(Details) ? StatusText : Details;
+    public string? CrossCheckNote { get; set; }
+    public string DiagnosisText =>
+        !string.IsNullOrWhiteSpace(CrossCheckNote)
+            ? $"{(string.IsNullOrWhiteSpace(Details) ? StatusText : Details)} — {CrossCheckNote}"
+            : (string.IsNullOrWhiteSpace(Details) ? StatusText : Details);
     public string Icon { get; set; } = "\uE9D9";
 
     public string TargetPage => ResolveTargetPage(TestKey);
@@ -1457,4 +1530,17 @@ public partial class TestResultDisplay : ObservableObject
         string.IsNullOrWhiteSpace(Details)
             ? $"{TestName} — {StatusText}"
             : $"{TestName} ({StatusText}): {Details}";
+}
+
+public record CrossCheckFindingDisplay(
+    string RuleId,
+    CrossTestFindingSeverity Severity,
+    string Title,
+    string Explanation,
+    string BadgeText,
+    string RootCauseCategory)
+{
+    public bool IsVerified => Severity == CrossTestFindingSeverity.Verified;
+    public bool IsCorroboratedFailure => Severity == CrossTestFindingSeverity.CorroboratedFailure;
+    public bool IsWarningLike => Severity is CrossTestFindingSeverity.RootCauseExplained or CrossTestFindingSeverity.Conflict;
 }

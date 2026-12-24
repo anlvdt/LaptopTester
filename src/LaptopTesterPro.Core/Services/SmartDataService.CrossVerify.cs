@@ -675,4 +675,76 @@ public partial class SmartDataService
             if (data.MediaErrors == 0 && r.MediaErrors is > 0) data.MediaErrors = r.MediaErrors.Value;
         }
     }
+
+    /// <summary>
+    /// Formats a localized summary string for a reconciled <see cref="SmartData"/> result,
+    /// falling back to the raw English <see cref="SmartData.VerificationSummary"/> when no localizer is supplied.
+    /// </summary>
+    public static string FormatVerificationSummary(SmartData data, Func<string, string>? localize)
+    {
+        if (localize == null)
+            return data.VerificationSummary ?? "";
+
+        string L(string key, string fallback)
+        {
+            var val = localize(key);
+            return !string.IsNullOrEmpty(val) && !string.Equals(val, key, StringComparison.Ordinal)
+                ? val
+                : fallback;
+        }
+
+        if (data.VerificationConfidence == SmartVerificationConfidence.Unavailable)
+        {
+            return data.Temperature > 0
+                ? L("storage.verify.summaryTempOnly", "Temperature only — no detailed SMART health attributes readable")
+                : L("storage.verify.summaryNoSources", "No readable SMART sources");
+        }
+
+        var detailed = data.SourceReadings
+            .Where(r => r.HasDetailedTelemetry && r.HealthPercent.HasValue)
+            .OrderByDescending(r => r.Priority)
+            .ToList();
+
+        if (data.VerificationConfidence == SmartVerificationConfidence.Conflict)
+        {
+            var detailList = detailed.Count > 0
+                ? string.Join(", ", detailed.Select(r => $"{r.SourceName} {r.HealthPercent}%"))
+                : data.VerificationSummary ?? "";
+            return string.Format(
+                L("storage.verify.summaryConflict", "Conflict ({0} sources disagree): {1}"),
+                Math.Max(detailed.Count, data.TotalSourceCount),
+                detailList);
+        }
+
+        if (detailed.Count == 1)
+        {
+            var single = detailed[0];
+            bool agreedWithWmi = data.AgreeingSourceCount >= 2 &&
+                                 string.Equals(data.WmiHealthStatus, "Healthy", StringComparison.OrdinalIgnoreCase);
+            if (agreedWithWmi)
+            {
+                return string.Format(
+                    L("storage.verify.summaryTwoAgreeWmi", "2 sources agree ({0} {1}% + Windows Storage WMI Healthy)"),
+                    single.SourceName,
+                    data.HealthPercent);
+            }
+            return string.Format(
+                L("storage.verify.summarySingle", "1 source ({0}: {1}%)"),
+                single.SourceName,
+                data.HealthPercent);
+        }
+
+        if (detailed.Count >= 2)
+        {
+            var names = string.Join(", ", detailed.Take(Math.Max(1, data.AgreeingSourceCount))
+                .Select(r => $"{r.SourceName} {r.HealthPercent}%"));
+            return string.Format(
+                L("storage.verify.summaryMultiAgree", "{0}/{1} sources agree ({2})"),
+                data.AgreeingSourceCount,
+                Math.Max(data.TotalSourceCount, data.SourceReadings.Count),
+                names);
+        }
+
+        return data.VerificationSummary ?? "";
+    }
 }

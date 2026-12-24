@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using LaptopTesterPro.Core.Models;
+using LaptopTesterPro.Core.Services;
 using System.Collections.Concurrent;
 
 namespace LaptopTesterPro.UI.Services;
@@ -26,6 +27,8 @@ public partial class TestResultsStore : ObservableObject
     public static TestResultsStore Instance => _instance ??= new TestResultsStore();
 
     private readonly ConcurrentDictionary<string, TestResultEntry> _results = new();
+    private readonly object _contextLock = new();
+    private CrossTestContext _context = new();
 
     public event EventHandler<TestResultEntry>? ResultUpdated;
     public event EventHandler? ResultsCleared;
@@ -38,7 +41,7 @@ public partial class TestResultsStore : ObservableObject
     /// </summary>
     public void UpdateResult(string testName, TestStatus status, string details)
     {
-        UpdateResult(testName, status, details, TestSource.Manual);
+        UpdateResult(testName, status, details, TestSource.Manual, null);
     }
 
     /// <summary>
@@ -46,10 +49,56 @@ public partial class TestResultsStore : ObservableObject
     /// </summary>
     public void UpdateResult(string testName, TestStatus status, string details, TestSource source)
     {
-        var entry = new TestResultEntry(testName, status, details, DateTime.Now, source);
+        UpdateResult(testName, status, details, source, null);
+    }
+
+    /// <summary>
+    /// Cập nhật kết quả test kèm dữ liệu kiểm chứng đa nguồn (Tier 2).
+    /// </summary>
+    public void UpdateResult(
+        string testName,
+        TestStatus status,
+        string details,
+        TestSource source,
+        CrossVerificationResult? crossVerification)
+    {
+        var entry = new TestResultEntry(testName, status, details, DateTime.Now, source, crossVerification);
         _results[testName] = entry;
         ResultUpdated?.Invoke(this, entry);
         ResultsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Cập nhật ngữ cảnh phần cứng/telemetry dùng cho kiểm chéo liên bài test (Tier 1).
+    /// </summary>
+    public void UpdateContext(Action<CrossTestContext> updater)
+    {
+        if (updater == null) return;
+        lock (_contextLock)
+        {
+            updater(_context);
+        }
+    }
+
+    /// <summary>
+    /// Lấy bản sao an toàn của ngữ cảnh kiểm chéo hiện tại.
+    /// </summary>
+    public CrossTestContext GetContextSnapshot()
+    {
+        lock (_contextLock)
+        {
+            return _context.Clone();
+        }
+    }
+
+    /// <summary>
+    /// Đánh giá toàn bộ 12 quy tắc kiểm chéo liên bài test (CT-01..CT-12).
+    /// </summary>
+    public CrossTestVerificationReport EvaluateCrossChecks(IEnumerable<CrossTestSnapshot>? overrideSnapshots = null)
+    {
+        var snapshots = overrideSnapshots ?? _results.Values.Select(v =>
+            new CrossTestSnapshot(v.TestName, v.Status, v.Details, v.CrossVerification));
+        return LaptopTesterPro.Core.Services.CrossTestVerificationEngine.Evaluate(snapshots, GetContextSnapshot());
     }
 
     /// <summary>
@@ -83,6 +132,10 @@ public partial class TestResultsStore : ObservableObject
     public void ClearAll()
     {
         _results.Clear();
+        lock (_contextLock)
+        {
+            _context = new CrossTestContext();
+        }
         ResultsCleared?.Invoke(this, EventArgs.Empty);
         ResultsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -101,7 +154,8 @@ public record TestResultEntry(
     TestStatus Status,
     string Details,
     DateTime Timestamp,
-    TestSource Source = TestSource.Manual
+    TestSource Source = TestSource.Manual,
+    CrossVerificationResult? CrossVerification = null
 )
 {
     public DateTime TimestampUtc => Timestamp.Kind == DateTimeKind.Utc ? Timestamp : Timestamp.ToUniversalTime();

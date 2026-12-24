@@ -157,6 +157,7 @@ public partial class StartupAuditViewModel : ObservableObject, IDisposable
             : MediumRiskCount > 0 || report.Verdict is "Fair" or "Poor"
                 ? TestStatus.Warning
                 : TestStatus.Passed;
+        TestResultsStore.Instance.UpdateContext(ctx => ctx.Startup = report);
         TestResultsStore.Instance.UpdateResult(TestNames.StartupAudit, storeStatus, StatusMessage, TestSource.Manual);
     }
 

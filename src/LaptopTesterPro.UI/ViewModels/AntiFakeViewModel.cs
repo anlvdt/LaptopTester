@@ -107,6 +107,11 @@ public partial class AntiFakeViewModel : ObservableObject
             var details = Report.IsSuspicious 
                 ? string.Format(L("antifake.riskLevel"), GetRiskText(Report.OverallRisk))
                 : Report.IsVirtualMachine ? L("antifake.vmNotPhysical") : L("antifake.noSpoofing");
+            TestResultsStore.Instance.UpdateContext(ctx =>
+            {
+                ctx.Hardware = hardwareReport;
+                ctx.AntiFake = rawReport;
+            });
             TestResultsStore.Instance.UpdateResult(TestNames.AntiFake, status, details);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

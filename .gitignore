@@ -127,3 +127,4 @@ _patch_ui.py
 fix_alignment.py
 test_pdf.csx
 tmp/
+e2e-artifacts/

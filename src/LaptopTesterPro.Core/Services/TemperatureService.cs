@@ -470,6 +470,37 @@ public class TemperatureService : ITemperatureService, IDisposable
         }, 0.0), cancellationToken);
     }
 
+    /// <summary>
+    /// Reads independent ACPI ThermalZone temperatures (MSAcpi_ThermalZoneTemperature)
+    /// converted from tenths-of-Kelvin to Celsius, filtered to physically valid 1..125°C.
+    /// </summary>
+    public static List<double> ReadAcpiThermalZonesCelsius()
+    {
+        var zones = new List<double>();
+        if (!OperatingSystem.IsWindows())
+            return zones;
+
+        try
+        {
+            foreach (var obj in NativeWmiClient.Query(
+                "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature",
+                @"root\WMI"))
+            {
+                var raw = obj.GetValueOrDefault("CurrentTemperature");
+                if (raw == null) continue;
+                var tenthsK = Convert.ToDouble(raw);
+                var celsius = (tenthsK / 10.0) - 273.15;
+                if (celsius is >= 1.0 and <= 125.0)
+                    zones.Add(celsius);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TemperatureService] ACPI ThermalZone read failed: {ex.Message}");
+        }
+        return zones;
+    }
+
     public void Dispose()
     {
         _freqReader.Dispose();

@@ -156,8 +156,12 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         }
     }
 
+    private MicrophoneStatusSnapshot? _lastStatus;
+
     private void ApplyMuteStatus(MicrophoneStatusSnapshot? status)
     {
+        _lastStatus = status;
+        TestResultsStore.Instance.UpdateContext(ctx => ctx.MicrophoneStatus = status);
         if (status == null)
         {
             MuteState = MicrophoneMuteState.Unmuted;
@@ -485,6 +489,9 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
 
                 if (!_disposed)
                 {
+                    var micVer = _lastStatus != null
+                        ? PerTestCrossVerifier.VerifyMicrophone(_lastStatus, MissingDriverLookup?.Invoke(), _microphoneService?.LastRecordingWasDigitalSilence)
+                        : null;
                     if (!HasRecording)
                     {
                         StatusMessage = L("microphone.tooShort");
@@ -494,19 +501,19 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
                         StatusMessage = L("microphone.recordingComplete");
                         var details = $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
                                       (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "");
-                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Passed, details);
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Passed, details, TestSource.Manual, micVer);
                     }
                     else if (IsMicBlockedOrMuted)
                     {
                         // Do NOT mark Failed when muted by OS/privacy/suspected hardware kill switch
                         StatusMessage = $"⚠ {MuteWarningTitle}";
-                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, MuteWarningTitle);
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, MuteWarningTitle, TestSource.Manual, micVer);
                     }
                     else
                     {
                         // Quiet-room capture reports Warning (consistent with v5.0.2)
                         StatusMessage = $"⚠ {L("microphone.noSound")}";
-                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, L("microphone.noSoundDetected"));
+                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, L("microphone.noSoundDetected"), TestSource.Manual, micVer);
                     }
                 }
             }

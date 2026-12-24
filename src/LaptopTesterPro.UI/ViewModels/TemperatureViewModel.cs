@@ -560,7 +560,16 @@ public partial class TemperatureViewModel : ObservableObject, IDisposable
             status = MaxCpuTemp < 85 ? TestStatus.Passed : TestStatus.Warning;
             details = $"CPU max: {MaxCpuTemp:F0}°C | GPU max: {MaxGpuTemp:F0}°C";
         }
-        TestResultsStore.Instance.UpdateResult(TestNames.Temperature, status, details);
+        var lhmDict = new Dictionary<string, float>();
+        if (MaxCpuTemp > 0) lhmDict["CPU Package"] = (float)MaxCpuTemp;
+        if (MaxGpuTemp > 0) lhmDict["GPU"] = (float)MaxGpuTemp;
+        var acpiZones = TemperatureService.ReadAcpiThermalZonesCelsius();
+        var tempVer = PerTestCrossVerifier.VerifyTemperature(lhmDict, acpiZones);
+        TestResultsStore.Instance.UpdateContext(ctx =>
+        {
+            if (MaxCpuTemp > 0) ctx.PeakCpuTempC = MaxCpuTemp;
+        });
+        TestResultsStore.Instance.UpdateResult(TestNames.Temperature, status, details, TestSource.Manual, tempVer);
     }
 
     [RelayCommand]

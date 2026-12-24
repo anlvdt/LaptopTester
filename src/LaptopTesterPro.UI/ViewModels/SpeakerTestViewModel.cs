@@ -560,20 +560,32 @@ public partial class SpeakerTestViewModel : ObservableObject, IDisposable
 
     private void UpdateStatus()
     {
+        var (muted, vol, _) = WindowsAudioEndpointProbe.TryGetDefaultRenderMuteAndVolume();
+        TestResultsStore.Instance.UpdateContext(ctx =>
+        {
+            ctx.SpeakerEndpointMuted = muted;
+            ctx.SpeakerVolumeScalar = vol;
+        });
+        var spkVer = PerTestCrossVerifier.VerifySpeaker(
+            deviceDetected: !string.IsNullOrWhiteSpace(SpeakerInfo) && SpeakerInfo != L("common.loading"),
+            endpointMuted: muted,
+            volumeScalar: vol,
+            missingDriver: MissingDriverLookup?.Invoke());
+
         if (LeftSpeakerOk && RightSpeakerOk)
         {
             StatusMessage = L("speaker.bothWorking");
-            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Passed, L("speaker.result.stereoOk"));
+            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Passed, L("speaker.result.stereoOk"), TestSource.Manual, spkVer);
         }
         else if (LeftSpeakerOk)
         {
             StatusMessage = L("speaker.leftOkTestRight");
-            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyLeftOk"));
+            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyLeftOk"), TestSource.Manual, spkVer);
         }
         else if (RightSpeakerOk)
         {
             StatusMessage = L("speaker.rightOkTestLeft");
-            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyRightOk"));
+            TestResultsStore.Instance.UpdateResult(TestNames.Speaker, TestStatus.Warning, L("speaker.result.onlyRightOk"), TestSource.Manual, spkVer);
         }
     }
 

@@ -169,6 +169,8 @@ public partial class SmartDataService
 
                 // Detect NVMe (tightened: avoid matching unrelated "NV" substrings)
                 data.IsNVMe = IsNvmeDrive(data.Model, data.InterfaceType);
+                // Enrich BusType/Serial/Firmware from MSFT_PhysicalDisk so InterfaceType matches GetSmartData() (e.g. SATA instead of IDE)
+                TryGetPhysicalDiskInfo(index, data);
                 data.IsHdd = IsLikelyHddModel(data.Model, data.MediaType);
 
                 // Collect independent SMART readings across all available sources and cross-verify

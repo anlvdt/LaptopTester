@@ -806,10 +806,12 @@ function Check-And-Handle-Dialogs {
 # Backup/Reset LocalAppData and ExeDir logs so Onboarding & Log Gate are clean
 # ---------------------------------------------------------------------------
 $ExeDir = Split-Path -Parent $ExePath
+$ExeDataDir = Join-Path $ExeDir "Data"
 $ExeLogsDir = Join-Path $ExeDir "logs"
 $ExeRootCrashLog = Join-Path $ExeDir "crash.log"
 $LocalAppDir = Join-Path $env:LOCALAPPDATA "LaptopTesterPro"
 $BackupDir = $null
+$ExeDataBackupDir = $null
 $ExeLogsBackupDir = $null
 $ExeCrashBackup = $null
 
@@ -819,6 +821,11 @@ if (-not $PreserveAppData) {
         $BackupDir = "$LocalAppDir.e2e-backup-$stamp"
         Move-Item -LiteralPath $LocalAppDir -Destination $BackupDir -Force
         Add-Info "Backed up existing %LOCALAPPDATA%\LaptopTesterPro -> $BackupDir"
+    }
+    if (Test-Path -LiteralPath $ExeDataDir) {
+        $ExeDataBackupDir = "$ExeDataDir.e2e-backup-$stamp"
+        Move-Item -LiteralPath $ExeDataDir -Destination $ExeDataBackupDir -Force
+        Add-Info "Backed up existing $ExeDataDir -> $ExeDataBackupDir"
     }
     if (Test-Path -LiteralPath $ExeLogsDir) {
         $ExeLogsBackupDir = "$ExeLogsDir.e2e-backup-$stamp"
@@ -1133,12 +1140,23 @@ try {
                 try {
                     if (-not $hadMicKey) { New-Item -Path $micRegPath -Force | Out-Null }
                     Set-ItemProperty -LiteralPath $micRegPath -Name "Value" -Value "Deny" -Type String
-                    [void](Click-Target -NativeId "MicRefreshStatusButton" -Optional -RequireEnabled)
+                    $refreshed = Click-Target -NativeId "MicRefreshStatusButton" -Optional -RequireEnabled
+                    if (-not $refreshed) {
+                        Add-Failure "MicRefreshStatusButton must remain visible and clickable while unmuted to refresh privacy status"
+                    }
                     [void](Invoke-AD -Args @("wait", "700") -AllowError)
                     $denySnap = Get-WindowSnapshot
+                    $bannerHits = Find-NodesInSnapshot -Snapshot $denySnap -NativeId "MicMuteWarningTitle" -VisibleOnly
+                    if ($bannerHits.Count -eq 0) {
+                        $bannerHits = Find-NodesInSnapshot -Snapshot $denySnap -NativeId "MicMuteWarningBanner" -VisibleOnly
+                    }
+                    if ($bannerHits.Count -eq 0) {
+                        Add-Failure "MicMuteWarningTitle/MicMuteWarningBanner did NOT appear after setting HKCU ConsentStore\\microphone=Deny and clicking MicRefreshStatusButton"
+                    } else {
+                        Add-Info "  [OK] Verified MicMuteWarningTitle appeared on live Privacy Deny"
+                    }
                     [void](Save-WindowScreenshot -FileName "dev-04b-microphone-privacy-deny.png")
                     Record-VisitedView -ViewName "DeviceHub/MicrophoneTestView_PrivacyDeny" -Snapshot $denySnap -ScreenshotFile "dev-04b-microphone-privacy-deny.png"
-                    Add-Info "  [OK] Captured live Windows mic Privacy Deny banner screenshot"
                 } catch {
                     Add-Info "  [WARN] Mic privacy deny E2E probe skipped: $($_.Exception.Message)"
                 } finally {
@@ -1515,6 +1533,12 @@ if ($null -ne $BackupDir -and (Test-Path -LiteralPath $BackupDir)) {
         Remove-Item -LiteralPath $LocalAppDir -Recurse -Force -ErrorAction SilentlyContinue
     }
     Move-Item -LiteralPath $BackupDir -Destination $LocalAppDir -Force
+}
+if ($null -ne $ExeDataBackupDir -and (Test-Path -LiteralPath $ExeDataBackupDir)) {
+    if (Test-Path -LiteralPath $ExeDataDir) {
+        Remove-Item -LiteralPath $ExeDataDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Move-Item -LiteralPath $ExeDataBackupDir -Destination $ExeDataDir -Force
 }
 if ($null -ne $ExeLogsBackupDir -and (Test-Path -LiteralPath $ExeLogsBackupDir)) {
     if (Test-Path -LiteralPath $ExeLogsDir) {

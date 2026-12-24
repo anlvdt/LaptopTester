@@ -156,6 +156,10 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
     public ObservableCollection<GuidedModuleItem> Modules { get; } = new();
     public ObservableCollection<GuidedPeripheralItem> PeripheralItems { get; } = new();
     public ObservableCollection<string> PlainAdviceItems { get; } = new();
+    public ObservableCollection<CrossCheckFindingDisplay> CrossCheckFindings { get; } = new();
+
+    [ObservableProperty] private bool _hasCrossCheckFindings;
+    [ObservableProperty] private string _crossCheckSummaryText = "";
 
     public GuidedCheckViewModel(
         IShopCheckoutService checkoutService,
@@ -611,6 +615,15 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
         try
         {
             var store = TestResultsStore.Instance;
+            store.UpdateContext(ctx =>
+            {
+                if (session.Hardware != null) ctx.Hardware = session.Hardware;
+                if (session.AntiFake != null) ctx.AntiFake = session.AntiFake;
+                if (session.Drivers != null) ctx.Drivers = session.Drivers;
+                if (session.Startup != null) ctx.Startup = session.Startup;
+                if (session.Battery != null) ctx.Battery = session.Battery;
+                if (session.Storage != null) ctx.Storage = session.Storage;
+            });
             var hwSummary = FormatHardwareDetail(session);
             store.UpdateResult(
                 TestNames.Hardware,
@@ -797,6 +810,61 @@ public partial class GuidedCheckViewModel : ObservableObject, IDisposable
 
         foreach (var p in PeripheralItems.Where(p => p.Status == TestStatus.Failed))
             advice.Add(string.Format(LOr("guidedCheck.advice.peripheralFailed", "{0} reported an issue — inspect hardware physically or ask for a repair."), p.Title));
+
+        // Run Tier-1 Cross-Test Verification combining session modules + peripherals + live store context
+        var ccContext = TestResultsStore.Instance.GetContextSnapshot();
+        if (session.Hardware != null) ccContext.Hardware = session.Hardware;
+        if (session.AntiFake != null) ccContext.AntiFake = session.AntiFake;
+        if (session.Drivers != null) ccContext.Drivers = session.Drivers;
+        if (session.Startup != null) ccContext.Startup = session.Startup;
+        if (session.Battery != null) ccContext.Battery = session.Battery;
+        if (session.Storage != null) ccContext.Storage = session.Storage;
+
+        var ccSnapshots = new List<CrossTestSnapshot>();
+        foreach (var kv in TestResultsStore.Instance.GetAllResults())
+            ccSnapshots.Add(new CrossTestSnapshot(kv.Key, kv.Value.Status, kv.Value.Details, kv.Value.CrossVerification));
+        foreach (var p in PeripheralItems.Where(x => x.Status is TestStatus.Passed or TestStatus.Warning or TestStatus.Failed))
+        {
+            var pk = CrossTestVerificationEngine.NormalizeKey(p.TestNameKey);
+            ccSnapshots.RemoveAll(s => string.Equals(CrossTestVerificationEngine.NormalizeKey(s.TestKey), pk, StringComparison.OrdinalIgnoreCase));
+            ccSnapshots.Add(new CrossTestSnapshot(pk, p.Status, p.Title, TestResultsStore.Instance.GetResult(p.TestNameKey)?.CrossVerification));
+        }
+
+        var crossReport = CrossTestVerificationEngine.Evaluate(ccSnapshots, ccContext);
+        CrossCheckFindings.Clear();
+        foreach (var f in crossReport.Findings)
+        {
+            var (ftitle, fexp) = CrossTestVerificationEngine.FormatFindingText(f, key => LOr(key, key));
+            var badge = f.Severity switch
+            {
+                CrossTestFindingSeverity.Verified => LOr("crossCheck.badge.verified", "Verified"),
+                CrossTestFindingSeverity.RootCauseExplained => LOr("crossCheck.badge.rootCause", "Root Cause"),
+                CrossTestFindingSeverity.Conflict => LOr("crossCheck.badge.conflict", "Needs Check"),
+                CrossTestFindingSeverity.CorroboratedFailure => LOr("crossCheck.badge.corroborated", "Confirmed"),
+                _ => f.Severity.ToString()
+            };
+            CrossCheckFindings.Add(new CrossCheckFindingDisplay(f.RuleId, f.Severity, ftitle, fexp, badge, f.RootCauseCategory));
+        }
+        HasCrossCheckFindings = CrossCheckFindings.Count > 0;
+        CrossCheckSummaryText = HasCrossCheckFindings
+            ? string.Format(
+                LOr("crossCheck.summaryFormat", "{0} verified · {1} root-cause · {2} conflicts"),
+                crossReport.VerifiedPairsCount,
+                crossReport.RootCauseCount,
+                crossReport.ConflictCount)
+            : "";
+
+        // Downgrade peripheral failure to warning when explained by upstream root cause (e.g. driver/privacy)
+        bool hasUnexplainedPeripheralFailure = PeripheralItems.Any(p =>
+            p.Status == TestStatus.Failed &&
+            !(crossReport.AdjustedStatuses.TryGetValue(CrossTestVerificationEngine.NormalizeKey(p.TestNameKey), out var adj) && adj == TestStatus.Warning));
+        bool hasExplainedPeripheralFailure = PeripheralItems.Any(p =>
+            p.Status == TestStatus.Failed &&
+            crossReport.AdjustedStatuses.TryGetValue(CrossTestVerificationEngine.NormalizeKey(p.TestNameKey), out var adj) && adj == TestStatus.Warning);
+
+        if (hasExplainedPeripheralFailure)
+            hasPeripheralWarning = true;
+        hasPeripheralFailure = hasUnexplainedPeripheralFailure;
 
         if (advice.Count == 0)
             advice.Add(LOr("guidedCheck.advice.allGood", "No major hardware defects found. Main components passed inspection."));
