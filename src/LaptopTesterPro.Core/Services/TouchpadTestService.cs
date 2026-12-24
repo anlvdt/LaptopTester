@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace LaptopTesterPro.Core.Services;
 
 public class TouchpadTestService : ITouchpadTestService
@@ -8,17 +10,27 @@ public class TouchpadTestService : ITouchpadTestService
     public bool IsMultiTouchSupported => _cachedInfo?.MaxTouchPoints > 1;
     public int MaxTouchPoints => _cachedInfo?.MaxTouchPoints ?? 0;
 
-    public async Task<TouchpadInfo> GetTouchpadInfoAsync()
+    public Task<TouchpadInfo> GetTouchpadInfoAsync() => GetTouchpadInfoAsync(forceRefresh: false);
+
+    public async Task<TouchpadInfo> GetTouchpadInfoAsync(bool forceRefresh)
     {
-        if (_cachedInfo != null) return _cachedInfo;
+        if (!forceRefresh && _cachedInfo != null) return _cachedInfo;
+
+        LastMissingDriver = null;
 
         return await Task.Run(() =>
         {
             try
             {
+                var pnpRows = NativeWmiClient.Query(
+                    "SELECT Name, DeviceID, HardwareID, CompatibleID FROM Win32_PnPEntity WHERE PNPClass = 'HIDClass' OR PNPClass = 'Mouse'");
+
+                bool hasPtpHidCollection = pnpRows.Any(row =>
+                    HasPrecisionTouchpadHidUsage(ExtractStringArray(row.GetValueOrDefault("HardwareID"))) ||
+                    HasPrecisionTouchpadHidUsage(ExtractStringArray(row.GetValueOrDefault("CompatibleID"))));
+
                 // Query HID devices for touchpad
-                foreach (var device in NativeWmiClient.Query(
-                    "SELECT Name, DeviceID FROM Win32_PnPEntity WHERE PNPClass = 'HIDClass' OR PNPClass = 'Mouse'"))
+                foreach (var device in pnpRows)
                 {
                     var name = device.GetValueOrDefault("Name")?.ToString() ?? "";
                     var deviceId = device.GetValueOrDefault("DeviceID")?.ToString() ?? "";
@@ -46,8 +58,15 @@ public class TouchpadTestService : ITouchpadTestService
                         name.Contains("FocalTech", StringComparison.OrdinalIgnoreCase) ||
                         name.Contains("Hynitron", StringComparison.OrdinalIgnoreCase))
                     {
-                        bool isPrecision = name.Contains("Precision", StringComparison.OrdinalIgnoreCase) ||
-                                          CheckPrecisionTouchpad();
+                        var hardwareIds = ExtractStringArray(device.GetValueOrDefault("HardwareID"))
+                            .Concat(ExtractStringArray(device.GetValueOrDefault("CompatibleID")));
+                        bool isPrecision = ClassifyPrecisionTouchpad(
+                            name,
+                            deviceId,
+                            hardwareIds,
+                            hasPtpHidCollection,
+                            CheckHklmPrecisionTouchpadValues(),
+                            CheckHkcuPrecisionTouchpadSettings());
                         int maxTouch = isPrecision ? 5 : 2;
 
                         _cachedInfo = new TouchpadInfo(name, true, isPrecision, maxTouch);
@@ -58,12 +77,19 @@ public class TouchpadTestService : ITouchpadTestService
                 // Fallback: check for any pointing device
                 foreach (var device in NativeWmiClient.Query("SELECT Name, PointingType FROM Win32_PointingDevice"))
                 {
-                    var type = Convert.ToInt32(device.GetValueOrDefault("PointingType") ?? 0);
+                    var type = Convert.ToInt32(device.GetValueOrDefault("PointingType") ?? 0, CultureInfo.InvariantCulture);
                     // Type 4 = Touch Pad, Type 6 = Touch Finger
                     if (type == 4 || type == 6)
                     {
                         var name = device.GetValueOrDefault("Name")?.ToString() ?? "Touchpad";
-                        _cachedInfo = new TouchpadInfo(name, true, false, 2);
+                        bool isPrecision = ClassifyPrecisionTouchpad(
+                            name,
+                            "",
+                            Array.Empty<string>(),
+                            hasPtpHidCollection,
+                            CheckHklmPrecisionTouchpadValues(),
+                            CheckHkcuPrecisionTouchpadSettings());
+                        _cachedInfo = new TouchpadInfo(name, true, isPrecision, isPrecision ? 5 : 2);
                         return _cachedInfo;
                     }
                 }
@@ -81,14 +107,69 @@ public class TouchpadTestService : ITouchpadTestService
         });
     }
 
-    private static bool CheckPrecisionTouchpad()
+    internal static bool HasPrecisionTouchpadHidUsage(IEnumerable<string>? ids)
+    {
+        if (ids == null) return false;
+        foreach (var id in ids)
+        {
+            if (id.Contains("HID_DEVICE_UP:000D_U:0005", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    internal static bool ClassifyPrecisionTouchpad(
+        string? name,
+        string? deviceId,
+        IEnumerable<string>? hardwareIds,
+        bool hasPtpHidCollection,
+        bool hasHklmKeyWithValues,
+        bool hasHkcuPrecisionSettings)
+    {
+        if (hasPtpHidCollection || HasPrecisionTouchpadHidUsage(hardwareIds))
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(name) &&
+            name.Contains("Precision", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(deviceId) &&
+            deviceId.Contains("MSFT", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Require actual populated PTP configuration rather than bare HKLM key existence
+        return hasHklmKeyWithValues && hasHkcuPrecisionSettings;
+    }
+
+    private static IEnumerable<string> ExtractStringArray(object? raw)
+    {
+        if (raw is string[] arr) return arr;
+        if (raw is IEnumerable<string> seq) return seq;
+        if (raw is string s && !string.IsNullOrWhiteSpace(s)) return new[] { s };
+        return Array.Empty<string>();
+    }
+
+    private static bool CheckHklmPrecisionTouchpadValues()
     {
         try
         {
-            // Check registry for Precision Touchpad
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
                 @"SOFTWARE\Microsoft\Windows\CurrentVersion\PrecisionTouchPad");
-            return key != null;
+            return key != null && (key.ValueCount > 0 || key.SubKeyCount > 0);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool CheckHkcuPrecisionTouchpadSettings()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\PrecisionTouchPad");
+            return key != null && key.ValueCount > 0;
         }
         catch
         {
@@ -130,31 +211,31 @@ public class TouchpadTestService : ITouchpadTestService
                     _ => aap?.ToString() ?? "Default"
                 };
 
-                // Tap gestures
-                var tapEnabled = key.GetValue("TapEnabled");
-                settings["TapToClick"] = tapEnabled?.ToString() == "1" ? "Enabled" : "Disabled";
+                // Tap gestures (Windows 10/11 stores plural "TapsEnabled"; legacy/OEM drivers may use "TapEnabled")
+                var tapEnabled = key.GetValue("TapsEnabled") ?? key.GetValue("TapEnabled");
+                settings["TapToClick"] = IsRegistryFlagEnabled(tapEnabled) ? "Enabled" : "Disabled";
 
                 // Multi-finger taps
                 var twoFingerTap = key.GetValue("TwoFingerTapEnabled");
-                settings["TwoFingerTap"] = twoFingerTap?.ToString() == "1" ? "Enabled" : "Disabled";
+                settings["TwoFingerTap"] = IsRegistryFlagEnabled(twoFingerTap) ? "Enabled" : "Disabled";
 
                 var threeFingerTap = key.GetValue("ThreeFingerTapEnabled");
-                settings["ThreeFingerTap"] = threeFingerTap?.ToString() == "1" ? "Enabled" : "Disabled";
+                settings["ThreeFingerTap"] = IsRegistryFlagEnabled(threeFingerTap) ? "Enabled" : "Disabled";
 
                 // Pan/Scroll
                 var panEnabled = key.GetValue("PanEnabled");
-                settings["TwoFingerScroll"] = panEnabled?.ToString() == "1" ? "Enabled" : "Disabled";
+                settings["TwoFingerScroll"] = IsRegistryFlagEnabled(panEnabled) ? "Enabled" : "Disabled";
 
                 // Pinch zoom
                 var zoomEnabled = key.GetValue("ZoomEnabled");
-                settings["PinchZoom"] = zoomEnabled?.ToString() == "1" ? "Enabled" : "Disabled";
+                settings["PinchZoom"] = IsRegistryFlagEnabled(zoomEnabled) ? "Enabled" : "Disabled";
 
                 // Three/Four finger gestures
                 var threeFingerSlide = key.GetValue("ThreeFingerSlideEnabled");
-                settings["ThreeFingerGestures"] = threeFingerSlide?.ToString() == "1" ? "Enabled" : "Disabled";
+                settings["ThreeFingerGestures"] = IsRegistryFlagEnabled(threeFingerSlide) ? "Enabled" : "Disabled";
 
                 var fourFingerSlide = key.GetValue("FourFingerSlideEnabled");
-                settings["FourFingerGestures"] = fourFingerSlide?.ToString() == "1" ? "Enabled" : "Disabled";
+                settings["FourFingerGestures"] = IsRegistryFlagEnabled(fourFingerSlide) ? "Enabled" : "Disabled";
 
                 // Touchpad speed
                 var cursorSpeed = key.GetValue("CursorSpeed");
@@ -166,5 +247,16 @@ public class TouchpadTestService : ITouchpadTestService
             }
             return settings;
         });
+    }
+
+    internal static bool IsRegistryFlagEnabled(object? value)
+    {
+        if (value == null) return false;
+        if (value is int i) return i != 0;
+        if (value is long l) return l != 0;
+        if (value is bool b) return b;
+        var s = value.ToString()?.Trim();
+        return string.Equals(s, "1", StringComparison.Ordinal) ||
+               string.Equals(s, "true", StringComparison.OrdinalIgnoreCase);
     }
 }

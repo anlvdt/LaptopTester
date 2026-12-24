@@ -409,6 +409,9 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
     }
 
     private BatteryDetailInfo? _lastBatteryDetail;
+    private BatteryReportData? _cachedBatteryReport;
+    private DateTime _cachedBatteryReportUtc = DateTime.MinValue;
+    private static readonly TimeSpan BatteryReportCacheTtl = TimeSpan.FromSeconds(60);
 
     private void UpdateFromBatteryInfo(BatteryDetailInfo info)
     {
@@ -437,13 +440,19 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         IsAbnormalBattery = isAbnormal;
         IsZeroChargePending = chargeValid && !isAbnormal && BatteryTestService.IsZeroChargePending(CurrentCharge, infoCharging, Voltage);
 
-        if (!healthValid || !capacityValid || VmDetectionService.IsVirtualMachine && !capacityValid)
+        // Distinguish genuine no-battery (desktop/VM 0/0/0V without abnormal flags) from a dead/corrupted-EEPROM battery
+        bool noBattery = info.DesignCapacityMWh == 0
+                         && info.FullChargeCapacityMWh == 0
+                         && info.VoltageV == 0
+                         && !info.IsAbnormal
+                         && !IsZeroChargePending;
+
+        if (noBattery)
         {
             HealthPercent = 0;
             HealthStatusKey = "Unavailable";
             Texts.Set(nameof(HealthStatus), () => L("battery.healthUnavailable"), v => HealthStatus = v);
-            if (!capacityValid)
-                Texts.Set(nameof(ChargingStatus), () => L("quickTest.battery.noBattery"), v => ChargingStatus = v);
+            Texts.Set(nameof(ChargingStatus), () => L("quickTest.battery.noBattery"), v => ChargingStatus = v);
         }
         else if (isAbnormal)
         {
@@ -454,9 +463,19 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         }
         else if (IsZeroChargePending)
         {
-            HealthPercent = rawHealth;
+            HealthPercent = (healthValid && capacityValid) ? rawHealth : 0;
             HealthStatusKey = "Pending";
-            Texts.Set(nameof(HealthStatus), () => GetHealthStatus(HealthPercent), v => HealthStatus = v);
+            Texts.Set(nameof(HealthStatus),
+                () => (healthValid && capacityValid) ? GetHealthStatus(HealthPercent) : L("battery.healthUnavailable"),
+                v => HealthStatus = v);
+        }
+        else if (!healthValid || !capacityValid || (VmDetectionService.IsVirtualMachine && !capacityValid))
+        {
+            HealthPercent = 0;
+            HealthStatusKey = "Unavailable";
+            Texts.Set(nameof(HealthStatus), () => L("battery.healthUnavailable"), v => HealthStatus = v);
+            if (info.DesignCapacityMWh == 0 && info.FullChargeCapacityMWh == 0 && info.VoltageV == 0)
+                Texts.Set(nameof(ChargingStatus), () => L("quickTest.battery.noBattery"), v => ChargingStatus = v);
         }
         else
         {
@@ -476,11 +495,7 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
         // Origin/recell heuristics are meaningful only when Windows reports a
         // real battery with usable capacity data. VMs and desktops otherwise
         // surface a false "suspicious battery" warning from Unknown/zero fields.
-        if (capacityValid && !string.IsNullOrEmpty(info.BatteryOriginWarning))
-        {
-            BatteryOriginWarning = info.BatteryOriginWarning;
-        }
-        else if (isAbnormal && !string.IsNullOrEmpty(info.BatteryOriginWarning))
+        if (!noBattery && (capacityValid || isAbnormal || IsZeroChargePending) && !string.IsNullOrEmpty(info.BatteryOriginWarning))
         {
             BatteryOriginWarning = info.BatteryOriginWarning;
         }
@@ -590,7 +605,29 @@ public partial class BatteryTestViewModel : ObservableObject, IDisposable
             CrossVerificationResult? batteryCrossVerify = null;
             if (_lastBatteryDetail != null)
             {
-                batteryCrossVerify = PerTestCrossVerifier.VerifyBattery(_lastBatteryDetail);
+                BatteryReportData? reportData = _cachedBatteryReport;
+                if (_batteryService != null &&
+                    (reportData == null || DateTime.UtcNow - _cachedBatteryReportUtc > BatteryReportCacheTtl))
+                {
+                    try
+                    {
+                        using var reportCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                        reportData = await _batteryService.ParseBatteryReportAsync(reportCts.Token);
+                        if (_disposed) return;
+                        if (reportData != null)
+                        {
+                            _cachedBatteryReport = reportData;
+                            _cachedBatteryReportUtc = DateTime.UtcNow;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Debug(ex, "[BatteryTestViewModel] ParseBatteryReportAsync unavailable for cross-verification");
+                    }
+                }
+
+                bool? ntPowerCharging = (_batteryService as BatteryTestService)?.GetNtPowerCharging();
+                batteryCrossVerify = PerTestCrossVerifier.VerifyBattery(_lastBatteryDetail, reportData, ntPowerCharging);
                 TestResultsStore.Instance.UpdateContext(ctx =>
                 {
                     ctx.BatteryDetail = _lastBatteryDetail;

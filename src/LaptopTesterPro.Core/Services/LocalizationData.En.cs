@@ -1561,6 +1561,10 @@ internal static partial class LocalizationData
             ["license.permanentlyActivated"] = "Permanently Activated",
             ["license.activatedExpires"] = "Activated (expires: {0})",
             ["license.activatedLimited"] = "Activated (limited time)",
+            ["license.status.unknown"] = "Unknown",
+            ["license.status.notActivated"] = "Not activated — Windows needs a valid license key",
+            ["license.status.checkError"] = "License check failed: {0}",
+            ["license.status.oemMsdmAvailable"] = "Not activated (OEM key found in firmware)",
             
             // ===== LICENSE VIEWMODEL =====
             ["license.notChecked"] = "Not checked",
@@ -1715,6 +1719,7 @@ internal static partial class LocalizationData
             ["charger.veryLow"] = "Very low power ({0}W) - May be a small USB-C PD charger",
             ["charger.tooLow"] = "Power too low ({0}W) - Check adapter",
             ["charger.noData"] = "Cannot read power data from system",
+            ["charger.noChargeOnAc"] = "AC connected but battery is not charging (0W)",
             
             // ===== LICENSE =====
             ["license.activateToUnlock"] = "Activate to unlock Pro features",
@@ -3547,6 +3552,8 @@ internal static partial class LocalizationData
             ["crossCheck.badge.corroborated"] = "Confirmed",
             ["crossCheck.ct01.batteryDeadCharger.title"] = "Dead battery explains 0W charger reading",
             ["crossCheck.ct01.batteryDeadCharger.explanation"] = "Battery is abnormal/0% on AC, so Windows reports 0W charging power. Check or replace the battery before blaming the adapter.",
+            ["crossCheck.ct01.batteryPendingCharger.title"] = "0% battery (pending confirmation) explains 0W charger reading",
+            ["crossCheck.ct01.batteryPendingCharger.explanation"] = "Battery is at 0% on AC awaiting confirmation, so Windows temporarily reports 0W. Keep charging and re-check the battery before blaming the adapter.",
             ["crossCheck.ct01.conflict.title"] = "Battery 0% conflicts with active charging power",
             ["crossCheck.ct01.conflict.explanation"] = "Battery reports 0% stuck while charge power is {0} — verify battery controller / EC reading.",
             ["crossCheck.ct01.verified.title"] = "Battery & charger readings are consistent",
@@ -3601,6 +3608,12 @@ internal static partial class LocalizationData
             ["crossCheck.ct11.verified.explanation"] = "Memory and core specs match independent Anti-Fake verification.",
             ["crossCheck.ct12.title"] = "Multi-source conflict — needs verification",
             ["crossCheck.ct12.explanation"] = "{0} downgraded to Warning due to uncertain/conflicting sources: {1}",
+            ["crossCheck.ct12.batteryWmiKernelConflict"] = "WMI reports {0}% capacity health while Kernel32 reports 0% stuck on AC.",
+            ["crossCheck.ct12.batteryWmiPowercfgDiverge"] = "WMI ({0}%) diverges from powercfg /batteryreport ({1}%) by >25%.",
+            ["crossCheck.ct12.batteryImpossibleHealth"] = "Battery telemetry reported physically impossible health (>120% or <0%).",
+            ["crossCheck.ct12.batteryNoTelemetry"] = "No readable battery telemetry sources.",
+            ["crossCheck.singleAcpiSource"] = "Single ACPI thermal sensor reported (no independent sensor cross-check)",
+            ["audio.virtualDeviceWarning"] = "Virtual audio device active — test may not reflect built-in hardware",
 
     };
 }

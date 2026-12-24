@@ -18,6 +18,14 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
+    private string LOr(string key, string fallback)
+    {
+        var value = _localization?.Get(key);
+        return !string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal)
+            ? value
+            : fallback;
+    }
+
     [ObservableProperty]
     private bool _isRecording;
 
@@ -80,6 +88,12 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _muteWarningMessage = "";
+
+    [ObservableProperty]
+    private bool _isVirtualDevice;
+
+    [ObservableProperty]
+    private string _virtualDeviceWarning = "";
 
     public MicrophoneTestViewModel() : this(null, null) { }
 
@@ -264,6 +278,13 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels} channels";
             MicrophoneInterface = DetectMicrophoneInterface(info.DeviceName);
+            IsVirtualDevice = (_microphoneService as MicrophoneTestService)?.IsVirtualDevice == true ||
+                              MicrophoneTestService.IsVirtualAudioDevice(info.DeviceName);
+            VirtualDeviceWarning = IsVirtualDevice
+                ? LOr("audio.virtualDeviceWarning", "Virtual audio device active — test may not reflect built-in hardware")
+                : "";
+            if (IsVirtualDevice)
+                StatusMessage = $"⚠ {VirtualDeviceWarning}";
 
             var status = info.Status ?? await _microphoneService.GetMicrophoneStatusAsync();
             if (!_disposed && status != null)
@@ -312,6 +333,13 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
             SampleRate = FormatSampleRate(info.SampleRate);
             Channels = info.Channels == 1 ? "Mono" : info.Channels == 2 ? "Stereo" : $"{info.Channels} channels";
             MicrophoneInterface = DetectMicrophoneInterface(info.DeviceName);
+            IsVirtualDevice = (_microphoneService as MicrophoneTestService)?.IsVirtualDevice == true ||
+                              MicrophoneTestService.IsVirtualAudioDevice(info.DeviceName);
+            VirtualDeviceWarning = IsVirtualDevice
+                ? LOr("audio.virtualDeviceWarning", "Virtual audio device active — test may not reflect built-in hardware")
+                : "";
+            if (IsVirtualDevice)
+                StatusMessage = $"⚠ {VirtualDeviceWarning}";
 
             var status = await _microphoneService.GetMicrophoneStatusAsync() ?? info.Status;
             if (!_disposed)
@@ -429,8 +457,30 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
         {
             failed = true;
             Serilog.Log.Warning(ex, "[Microphone] Recording failed");
-            StatusMessage = $"{L("common.error")}: {ex.Message}";
-            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Failed, ex.Message);
+            var privacyBlocked = _lastStatus?.IsPrivacyBlocked == true || WindowsPrivacyProbe.IsMicrophonePrivacyBlocked();
+            var missing = MissingDriverLookup?.Invoke() ?? (_microphoneService as MicrophoneTestService)?.LastMissingDriver;
+            var errStatus = _lastStatus ?? new MicrophoneStatusSnapshot(
+                privacyBlocked ? MicrophoneMuteState.PrivacyBlocked : MicrophoneMuteState.Unavailable,
+                IsEndpointMuted: false,
+                VolumeScalar: -1f,
+                IsPrivacyBlocked: privacyBlocked,
+                HasHardwareMuteSupport: false,
+                IsHardwareMuteReadable: privacyBlocked,
+                DeviceName: MicrophoneName,
+                DiagnosticNote: ex.Message);
+            if (privacyBlocked)
+                ApplyMuteStatus(errStatus);
+            var micVer = PerTestCrossVerifier.VerifyMicrophone(errStatus, missing, _microphoneService.LastRecordingWasDigitalSilence);
+            if (privacyBlocked)
+            {
+                StatusMessage = $"⚠ {L("microphone.mute.privacyTitle")}";
+                TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, L("microphone.mute.privacyTitle"), TestSource.Manual, micVer);
+            }
+            else
+            {
+                StatusMessage = $"{L("common.error")}: {ex.Message}";
+                TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Failed, ex.Message, TestSource.Manual, micVer);
+            }
         }
         finally
         {
@@ -446,34 +496,11 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
             if (!cancelledOrDisposed)
             {
                 HasRecording = RecordingDuration > 0.5;
-                MicrophoneWorking = PeakLevel > 0.05;
-
-                // Re-probe mute status if no sound was picked up (handles hardware mute / digital zero PCM)
-                if (HasRecording && !MicrophoneWorking)
-                {
-                    try
-                    {
-                        var postStatus = await _microphoneService.GetMicrophoneStatusAsync();
-                        if (!_disposed && postStatus != null)
-                            ApplyMuteStatus(postStatus);
-                    }
-                    catch { /* Non-fatal post-check */ }
-
-                    if (!_disposed && MuteState == MicrophoneMuteState.Unmuted && _microphoneService.LastRecordingWasDigitalSilence)
-                    {
-                        ApplyMuteStatus(new MicrophoneStatusSnapshot(
-                            MicrophoneMuteState.SuspectedHardwareMute,
-                            IsEndpointMuted: false,
-                            VolumeScalar: -1f,
-                            IsPrivacyBlocked: false,
-                            HasHardwareMuteSupport: false,
-                            IsHardwareMuteReadable: false,
-                            DeviceName: MicrophoneName));
-                    }
-                }
 
                 // Skip 2s ambient noise floor measurement when endpoint is muted or recording was pure silence
-                if (HasRecording && PeakLevel > 0.0001 && !IsMicBlockedOrMuted && _microphoneService is MicrophoneTestService micService)
+                if (HasRecording && PeakLevel > 0.0001 && !IsMicBlockedOrMuted &&
+                    !_microphoneService.LastRecordingWasDigitalSilence &&
+                    _microphoneService is MicrophoneTestService micService)
                 {
                     try
                     {
@@ -487,21 +514,81 @@ public partial class MicrophoneTestViewModel : ObservableObject, IDisposable
                     catch (Exception ex) { Serilog.Log.Debug(ex, "[Microphone] Noise floor measurement failed"); }
                 }
 
+                MicrophoneWorking = !_microphoneService.LastRecordingWasDigitalSilence &&
+                                    (PeakLevel > 0.05 || (PeakLevel > 0.01 && SignalToNoiseRatio >= 15.0));
+
+                // Re-probe mute status if no sound was picked up or recording failed to produce usable audio
+                if (!HasRecording || !MicrophoneWorking)
+                {
+                    try
+                    {
+                        var postStatus = await _microphoneService.GetMicrophoneStatusAsync();
+                        if (!_disposed && postStatus != null)
+                            ApplyMuteStatus(postStatus);
+                    }
+                    catch { /* Non-fatal post-check */ }
+
+                    if (!_disposed && HasRecording && MuteState == MicrophoneMuteState.Unmuted && _microphoneService.LastRecordingWasDigitalSilence)
+                    {
+                        ApplyMuteStatus(new MicrophoneStatusSnapshot(
+                            MicrophoneMuteState.SuspectedHardwareMute,
+                            IsEndpointMuted: false,
+                            VolumeScalar: -1f,
+                            IsPrivacyBlocked: false,
+                            HasHardwareMuteSupport: false,
+                            IsHardwareMuteReadable: false,
+                            DeviceName: MicrophoneName));
+                    }
+                }
+
                 if (!_disposed)
                 {
+                    var missing = MissingDriverLookup?.Invoke() ?? (_microphoneService as MicrophoneTestService)?.LastMissingDriver;
                     var micVer = _lastStatus != null
-                        ? PerTestCrossVerifier.VerifyMicrophone(_lastStatus, MissingDriverLookup?.Invoke(), _microphoneService?.LastRecordingWasDigitalSilence)
+                        ? PerTestCrossVerifier.VerifyMicrophone(_lastStatus, missing, _microphoneService.LastRecordingWasDigitalSilence)
                         : null;
                     if (!HasRecording)
                     {
-                        StatusMessage = L("microphone.tooShort");
+                        if (_lastStatus?.IsPrivacyBlocked == true || MuteState == MicrophoneMuteState.PrivacyBlocked)
+                        {
+                            StatusMessage = $"⚠ {MuteWarningTitle}";
+                            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, MuteWarningTitle, TestSource.Manual, micVer);
+                        }
+                        else if (MuteState is MicrophoneMuteState.Unavailable or MicrophoneMuteState.DeviceDisabled || missing != null)
+                        {
+                            var shortStatus = missing != null ? TestStatus.Warning : TestStatus.Failed;
+                            var shortDetail = missing != null
+                                ? $"{missing.DeviceName} (Code {missing.ErrorCode})"
+                                : (_lastStatus?.DiagnosticNote ?? L("microphone.noMicOrDriver"));
+                            StatusMessage = $"⚠ {shortDetail}";
+                            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, shortStatus, shortDetail, TestSource.Manual, micVer);
+                        }
+                        else if (IsMicBlockedOrMuted)
+                        {
+                            StatusMessage = $"⚠ {MuteWarningTitle}";
+                            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, MuteWarningTitle, TestSource.Manual, micVer);
+                        }
+                        else
+                        {
+                            StatusMessage = L("microphone.tooShort");
+                            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, L("microphone.tooShort"), TestSource.Manual, micVer);
+                        }
                     }
                     else if (MicrophoneWorking)
                     {
-                        StatusMessage = L("microphone.recordingComplete");
-                        var details = $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
-                                      (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "");
-                        TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Passed, details, TestSource.Manual, micVer);
+                        if (IsVirtualDevice)
+                        {
+                            StatusMessage = $"⚠ {VirtualDeviceWarning}";
+                            var details = $"{VirtualDeviceWarning} | Peak: {PeakLevel:P0} | {RecordingDuration:F1}s";
+                            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Warning, details, TestSource.Manual, micVer);
+                        }
+                        else
+                        {
+                            StatusMessage = L("microphone.recordingComplete");
+                            var details = $"Peak: {PeakLevel:P0} | {RecordingDuration:F1}s" +
+                                          (SignalToNoiseRatio > 0 ? $" | SNR: {SignalToNoiseRatio:F0}dB" : "");
+                            TestResultsStore.Instance.UpdateResult(TestNames.Microphone, TestStatus.Passed, details, TestSource.Manual, micVer);
+                        }
                     }
                     else if (IsMicBlockedOrMuted)
                     {

@@ -93,4 +93,21 @@ public class PerTestCrossVerifierTests
         viSummary.Should().Contain("đồng thuận");
         enSummary.Should().Contain("sources agree");
     }
+
+    [Theory]
+    [InlineData(0, "Charging", 11.4)]
+    [InlineData(0, "Discharging", 4.5)]
+    public void VerifyBattery_HealthyWmiVsKernel32ZeroPercentOnAcOrAbnormal_FlagsConflict(
+        int chargePercent, string status, double voltageV)
+    {
+        var detail = new BatteryDetailInfo(
+            "HP", "Li-Ion", 50000, 44000, 0, chargePercent, 50, 88.0,
+            voltageV, 0, status, null);
+
+        var res = PerTestCrossVerifier.VerifyBattery(detail);
+
+        res.Confidence.Should().Be(VerificationConfidence.Conflict);
+        res.DowngradedToNeedsVerification.Should().BeTrue();
+        res.ConflictWarning.Should().Contain("0%");
+    }
 }

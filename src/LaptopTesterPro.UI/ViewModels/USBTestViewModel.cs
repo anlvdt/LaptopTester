@@ -12,6 +12,7 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
     private readonly IUSBTestService? _usbService;
     private readonly ILocalizationService? _localization;
     private bool _disposed;
+    internal Func<UsbDiagnosticsSnapshot?>? DiagnosticsLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -100,11 +101,43 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
 
         try
         {
-            var devices = await _usbService.GetConnectedDevicesAsync();
+            UsbDiagnosticsSnapshot? diag = DiagnosticsLookup?.Invoke();
+            List<USBDeviceInfo> devices;
+            if (diag != null)
+            {
+                devices = diag.Devices.Select(d => d.Device).ToList();
+            }
+            else if (_usbService is USBTestService concreteUsb)
+            {
+                diag = await concreteUsb.GetUsbDiagnosticsAsync();
+                devices = diag.Devices.Select(d => d.Device).ToList();
+            }
+            else
+            {
+                devices = await _usbService.GetConnectedDevicesAsync();
+            }
+
+            if (diag != null && diag.Controllers.Count > 0)
+            {
+                Controllers.Clear();
+                foreach (var c in diag.Controllers)
+                {
+                    Controllers.Add(new USBControllerDisplay(c.Controller.Name, c.Controller.Type, c.Controller.PortCount));
+                }
+            }
+
             var index = 0;
             foreach (var device in devices)
             {
                 index++;
+                var diagEntry = diag?.Devices.FirstOrDefault(d =>
+                    string.Equals(d.Device.DeviceId, device.DeviceId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(d.Device.Name, device.Name, StringComparison.OrdinalIgnoreCase));
+                var isWorking = diagEntry?.IsWorking ?? true;
+                var displayDeviceName = !isWorking && diagEntry != null && diagEntry.ConfigManagerErrorCode != 0
+                    ? $"{device.Name} (Code {diagEntry.ConfigManagerErrorCode})"
+                    : device.Name;
+
                 ConnectedDevices.Add(new USBDeviceDisplay(
                     device.Name,
                     device.PortName,
@@ -117,23 +150,47 @@ public partial class USBTestViewModel : ObservableObject, IDisposable
                     string.IsNullOrWhiteSpace(device.PortName) ? L("usb.portUnknown") : device.PortName,
                     string.IsNullOrWhiteSpace(device.Speed) ? L("usb.speedUnknown") : device.Speed)
                 {
-                    IsWorking = true,
-                    DeviceName = device.Name
+                    IsWorking = isWorking,
+                    DeviceName = displayDeviceName
                 });
             }
 
             TotalPorts = UsbPorts.Count;
-            WorkingPorts = TotalPorts;
-            StatusMessage = string.Format(L("usb.detected"), ConnectedDevices.Count, WorkingPorts);
+            WorkingPorts = UsbPorts.Count(p => p.IsWorking);
+            int brokenDevices = UsbPorts.Count(p => !p.IsWorking);
+            int brokenControllers = diag?.BrokenControllerCount ?? 0;
+            bool hasUsbErrors = brokenDevices > 0 || brokenControllers > 0;
+            string? errSummary = brokenControllers > 0
+                ? $"USB controller error ({brokenControllers})"
+                : brokenDevices > 0
+                    ? $"USB device error ({brokenDevices})"
+                    : null;
+
+            StatusMessage = errSummary != null
+                ? $"⚠ {errSummary} — {string.Format(L("usb.detected"), ConnectedDevices.Count, WorkingPorts)}"
+                : string.Format(L("usb.detected"), ConnectedDevices.Count, WorkingPorts);
+
+            var usbVer = PerTestCrossVerifier.VerifyGenericDevice(
+                TestNames.USB,
+                "USB Enumeration",
+                primaryPassed: !hasUsbErrors && WorkingPorts > 0,
+                pnpHasDriverError: hasUsbErrors,
+                driverErrorSummary: errSummary);
 
             // Update TestResultsStore
             var status = IsVirtualMachine
                 ? TestStatus.Skipped
-                : WorkingPorts > 0 ? TestStatus.Passed : TestStatus.Warning;
+                : brokenControllers > 0 || (brokenDevices > 0 && WorkingPorts == 0)
+                    ? TestStatus.Failed
+                    : brokenDevices > 0
+                        ? TestStatus.Warning
+                        : WorkingPorts > 0 ? TestStatus.Passed : TestStatus.Warning;
             var details = IsVirtualMachine
                 ? string.Format(L("usb.vmResult"), ConnectedDevices.Count)
-                : string.Format(L("usb.resultObserved"), ConnectedDevices.Count);
-            TestResultsStore.Instance.UpdateResult(TestNames.USB, status, details);
+                : errSummary != null
+                    ? $"{errSummary} | {string.Format(L("usb.resultObserved"), ConnectedDevices.Count)}"
+                    : string.Format(L("usb.resultObserved"), ConnectedDevices.Count);
+            TestResultsStore.Instance.UpdateResult(TestNames.USB, status, details, TestSource.Manual, usbVer);
         }
         catch (Exception ex)
         {

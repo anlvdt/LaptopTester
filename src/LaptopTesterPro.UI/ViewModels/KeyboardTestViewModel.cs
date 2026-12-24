@@ -14,6 +14,7 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
     private readonly IQuickTestNavigationService? _quickTestNav;
     private CancellationTokenSource? _cts;
     private bool _disposed;
+    internal Func<MissingDriverDevice?>? MissingDriverLookup { get; set; }
 
     private string L(string key) => _localization?.Get(key) ?? key;
 
@@ -187,15 +188,29 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         StatusMessage = string.Format(stoppedTemplate, TestedKeys, TotalKeys);
 
         // A partial keyboard run must never remain "Running" after the user
-        // leaves the page. Keep its measured progress, but surface it as an
-        // incomplete warning so reports cannot imply that a background test
-        // is still active indefinitely.
-        if (TestedKeys > 0 && TestedKeys < TotalKeys)
+        // leaves the page. Preserve any FailedKeys > 0 as Failed rather than
+        // downgrading to Warning; otherwise record partial run / chatter as Warning.
+        if (FailedKeys > 0)
         {
+            var failDetails = $"{StatusMessage} | {string.Format(L("keyboard.keysFailed"), FailedKeys)}";
+            TestResultsStore.Instance.UpdateResult(
+                TestNames.Keyboard,
+                TestStatus.Failed,
+                failDetails,
+                TestSource.Manual,
+                BuildKeyboardVerification(primaryPassed: false));
+        }
+        else if (TestedKeys > 0 && TestedKeys < TotalKeys)
+        {
+            var warnDetails = KeyBounceCount > 0
+                ? $"{StatusMessage} | Chatter ({KeyBounceCount})"
+                : StatusMessage;
             TestResultsStore.Instance.UpdateResult(
                 TestNames.Keyboard,
                 TestStatus.Warning,
-                StatusMessage);
+                warnDetails,
+                TestSource.Manual,
+                BuildKeyboardVerification(primaryPassed: false));
         }
     }
 
@@ -213,36 +228,53 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
         StatusMessage = L("keyboard.startPrompt");
     }
 
+    private CrossVerificationResult BuildKeyboardVerification(bool primaryPassed)
+    {
+        var missing = MissingDriverLookup?.Invoke();
+        return PerTestCrossVerifier.VerifyGenericDevice(
+            TestNames.Keyboard,
+            "Keyboard Matrix",
+            primaryPassed: primaryPassed,
+            pnpHasDriverError: missing != null,
+            driverErrorSummary: missing != null ? $"{missing.DeviceName} (Code {missing.ErrorCode})" : null);
+    }
+
     [RelayCommand]
     private void ConfirmPassed()
     {
+        var msg = L("quickTest.keyboardGood");
+        TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, TestStatus.Passed, msg, TestSource.Manual, BuildKeyboardVerification(true));
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Keyboard,
             Passed = true,
-            Message = L("quickTest.keyboardGood")
+            Message = msg
         });
     }
 
     [RelayCommand]
     private void ConfirmFailed()
     {
+        var msg = FailedKeys > 0 ? string.Format(L("quickTest.keysFailed"), FailedKeys) : L("quickTest.hasIssue");
+        TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, TestStatus.Failed, msg, TestSource.Manual, BuildKeyboardVerification(false));
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Keyboard,
             Passed = false,
-            Message = FailedKeys > 0 ? string.Format(L("quickTest.keysFailed"), FailedKeys) : L("quickTest.hasIssue")
+            Message = msg
         });
     }
 
     [RelayCommand]
     private void SkipTest()
     {
+        var msg = L("quickTest.skip");
+        TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, TestStatus.Skipped, msg, TestSource.Manual);
         _quickTestNav?.ReportTestResult(new QuickTestResult
         {
             TestType = QuickTestType.Keyboard,
             Skipped = true,
-            Message = L("quickTest.skip")
+            Message = msg
         });
     }
 
@@ -301,17 +333,39 @@ public partial class KeyboardTestViewModel : ObservableObject, IDisposable
 
         if (TestedKeys == TotalKeys)
         {
-            StatusMessage = FailedKeys == 0
-                ? $"✓ {L("keyboard.allWorking")}"
-                : $"⚠ {string.Format(L("keyboard.someIssues"), FailedKeys)}";
-            CancelSafe(Volatile.Read(ref _cts));
+            var status = FailedKeys > 0
+                ? TestStatus.Failed
+                : KeyBounceCount > 0
+                    ? TestStatus.Warning
+                    : TestStatus.Passed;
 
-            // Update TestResultsStore
-            var status = FailedKeys == 0 ? TestStatus.Passed : TestStatus.Failed;
-            var details = FailedKeys == 0
-                ? string.Format(L("keyboard.keysOk"), WorkingKeys, TotalKeys)
-                : string.Format(L("keyboard.keysFailed"), FailedKeys);
-            TestResultsStore.Instance.UpdateResult(TestNames.Keyboard, status, details);
+            string details;
+            if (FailedKeys > 0)
+            {
+                StatusMessage = $"⚠ {string.Format(L("keyboard.someIssues"), FailedKeys)}";
+                details = string.Format(L("keyboard.keysFailed"), FailedKeys);
+            }
+            else if (KeyBounceCount > 0)
+            {
+                var chatterDetail = string.IsNullOrWhiteSpace(ChatteredKeyNames)
+                    ? $"Chatter ({KeyBounceCount})"
+                    : $"Chatter ({KeyBounceCount}: {ChatteredKeyNames})";
+                StatusMessage = $"⚠ {chatterDetail}";
+                details = $"{string.Format(L("keyboard.keysOk"), WorkingKeys, TotalKeys)} | {chatterDetail}";
+            }
+            else
+            {
+                StatusMessage = $"✓ {L("keyboard.allWorking")}";
+                details = string.Format(L("keyboard.keysOk"), WorkingKeys, TotalKeys);
+            }
+
+            CancelSafe(Volatile.Read(ref _cts));
+            TestResultsStore.Instance.UpdateResult(
+                TestNames.Keyboard,
+                status,
+                details,
+                TestSource.Manual,
+                BuildKeyboardVerification(status == TestStatus.Passed));
         }
         else if (TestedKeys > 0 && allowRunningStatus)
         {

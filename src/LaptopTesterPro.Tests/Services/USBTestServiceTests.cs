@@ -115,4 +115,17 @@ public class USBTestServiceTests
         USBTestService.LookupHubSpeedFromSnapshot(@"PCI\VEN_8086&DEV_1234", snapshot).Should().BeNull();
         USBTestService.LookupHubSpeedFromSnapshot(@"USB\VID_9999&PID_0001\RAW", snapshot).Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(0u, "OK", true)]
+    [InlineData(0u, "", true)]
+    [InlineData(43u, "Error", false)]
+    [InlineData(28u, "OK", false)]
+    [InlineData(0u, "Error", false)]
+    [InlineData(0u, "Degraded", false)]
+    public void ClassifyPnpWorking_RequiresZeroErrorCodeAndOkOrBlankStatus(
+        uint errorCode, string status, bool expectedWorking)
+    {
+        USBTestService.ClassifyPnpWorking(errorCode, status).Should().Be(expectedWorking);
+    }
 }

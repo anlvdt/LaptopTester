@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -102,7 +103,7 @@ internal sealed class WindowsFirmwareTableReader : IFirmwareTableReader
 
 public class LicenseInfo
 {
-    public string Status { get; set; } = "Không xác định";
+    public string Status { get; set; } = "Unknown";
     public string LicenseType { get; set; } = "N/A";
     public string ExpirationDate { get; set; } = "N/A";
     public string ProductKey { get; set; } = "N/A";
@@ -123,21 +124,37 @@ public class LicenseCheckService : ILicenseCheckService
         _localization = localization;
         _firmwareReader = firmwareReader ?? new WindowsFirmwareTableReader();
     }
+    private string LOr(string key, string enFallback, string viFallback)
+    {
+        var value = _localization?.Get(key);
+        if (!string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal))
+            return value;
+
+        return string.Equals(_localization?.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase)
+            ? enFallback
+            : viFallback;
+    }
+
     public async Task<LicenseInfo> CheckWindowsLicenseAsync()
     {
-        var info = new LicenseInfo();
+        var info = new LicenseInfo
+        {
+            Status = LOr("license.status.unknown", "Unknown", "Không xác định")
+        };
 
         try
         {
             // Prefer native WMI SoftwareLicensingProduct (works on Windows 11 24H2+ without VBScript)
             var checkedViaWmi = await Task.Run(() => TryCheckViaWmi(info));
+            string xprResult = "";
+            string dliResult = "";
             if (!checkedViaWmi)
             {
                 // Fallback: legacy slmgr.vbs when WMI returns no licensing row
-                var xprResult = await RunSlmgrCommandAsync("/xpr");
+                xprResult = await RunSlmgrCommandAsync("/xpr");
                 ParseActivationStatus(xprResult, info);
 
-                var dliResult = await RunSlmgrCommandAsync("/dli");
+                dliResult = await RunSlmgrCommandAsync("/dli");
                 ParseDetailedLicenseInfo(dliResult, info);
             }
 
@@ -150,15 +167,29 @@ public class LicenseCheckService : ILicenseCheckService
                 {
                     info.ProductKey = $"*****-*****-*****-*****-{oemKey[^5..]}";
                 }
-                if (!info.IsActivated && !checkedViaWmi)
+                if (!info.IsActivated)
                 {
-                    info.LicenseType = "OEM (BIOS/UEFI MSDM)";
-                    info.IsPermanent = true;
-                    info.IsActivated = true;
-                    var oemLabel = _localization.Get("license.permanentlyActivated");
-                    info.Status = string.IsNullOrEmpty(oemLabel) || oemLabel == "license.permanentlyActivated"
-                        ? "OEM Firmware Key (MSDM)"
-                        : oemLabel;
+                    if (!checkedViaWmi && string.IsNullOrWhiteSpace(xprResult) && string.IsNullOrWhiteSpace(dliResult))
+                    {
+                        // WinPE or environment without WMI/slmgr: firmware MSDM table confirms OEM license
+                        info.LicenseType = "OEM (BIOS/UEFI MSDM)";
+                        info.IsPermanent = true;
+                        info.IsActivated = true;
+                        var oemLabel = _localization.Get("license.permanentlyActivated");
+                        info.Status = string.IsNullOrEmpty(oemLabel) || oemLabel == "license.permanentlyActivated"
+                            ? "OEM Firmware Key (MSDM)"
+                            : oemLabel;
+                    }
+                    else
+                    {
+                        // Windows licensing responded as unlicensed, but OEM key is embedded in firmware
+                        info.Status = LOr(
+                            "license.status.oemMsdmAvailable",
+                            "Not activated (OEM key found in firmware)",
+                            "Chưa kích hoạt (tìm thấy key OEM trong firmware)");
+                        if (string.IsNullOrEmpty(info.LicenseType) || info.LicenseType == "N/A")
+                            info.LicenseType = "OEM (BIOS/UEFI MSDM)";
+                    }
                 }
             }
 
@@ -167,7 +198,11 @@ public class LicenseCheckService : ILicenseCheckService
         }
         catch (Exception ex)
         {
-            info.Status = $"Lỗi kiểm tra: {ex.Message}";
+            var errorFormat = LOr(
+                "license.status.checkError",
+                "License check failed: {0}",
+                "Lỗi kiểm tra bản quyền: {0}");
+            info.Status = string.Format(errorFormat, ex.Message);
             info.DetailedStatus = ex.ToString();
         }
 
@@ -246,10 +281,10 @@ public class LicenseCheckService : ILicenseCheckService
                 rows.Add(new LicensingProductRow(
                     Name: obj.GetValueOrDefault("Name")?.ToString() ?? "",
                     Description: obj.GetValueOrDefault("Description")?.ToString() ?? "",
-                    LicenseStatus: Convert.ToInt32(obj.GetValueOrDefault("LicenseStatus") ?? 0),
+                    LicenseStatus: Convert.ToInt32(obj.GetValueOrDefault("LicenseStatus") ?? 0, CultureInfo.InvariantCulture),
                     PartialProductKey: partialKey,
                     GracePeriodRemaining: obj.GetValueOrDefault("GracePeriodRemaining") is { } gp
-                        ? Convert.ToInt64(gp)
+                        ? Convert.ToInt64(gp, CultureInfo.InvariantCulture)
                         : 0L));
             }
 
@@ -277,7 +312,8 @@ public class LicenseCheckService : ILicenseCheckService
                 else
                 {
                     info.IsPermanent = false;
-                    var expiry = DateTime.Now.AddMinutes(graceMinutes).ToString("yyyy-MM-dd");
+                    var clampedMinutes = Math.Clamp(graceMinutes, 0L, 525_600L * 10L);
+                    var expiry = DateTime.Now.AddMinutes(clampedMinutes).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     info.ExpirationDate = expiry;
                     info.Status = string.Format(_localization.Get("license.activatedExpires"), expiry);
                 }
@@ -287,9 +323,10 @@ public class LicenseCheckService : ILicenseCheckService
                 info.IsActivated = false;
                 info.IsPermanent = false;
                 info.LicenseType = isVolume ? "Volume/KMS" : "Retail/OEM";
-                info.Status = statusCode is 2 or 3 or 5 or 6
-                    ? "Chưa kích hoạt (Grace/Notification)"
-                    : "Chưa kích hoạt";
+                info.Status = LOr(
+                    "license.status.notActivated",
+                    "Not activated — Windows needs a valid license key",
+                    "Chưa kích hoạt — Windows cần mã bản quyền hợp lệ");
             }
 
             info.DetailedStatus = description;
@@ -378,13 +415,16 @@ public class LicenseCheckService : ILicenseCheckService
         }
         else if (lowerOutput.Contains("notification") || lowerOutput.Contains("not activated"))
         {
-            info.Status = "Chưa kích hoạt";
+            info.Status = LOr(
+                "license.status.notActivated",
+                "Not activated — Windows needs a valid license key",
+                "Chưa kích hoạt — Windows cần mã bản quyền hợp lệ");
             info.IsActivated = false;
             info.IsPermanent = false;
         }
         else
         {
-            info.Status = "Không xác định";
+            info.Status = LOr("license.status.unknown", "Unknown", "Không xác định");
             info.DetailedStatus = output;
         }
     }

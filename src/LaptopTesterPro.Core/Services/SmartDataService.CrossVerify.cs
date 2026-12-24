@@ -105,7 +105,14 @@ public partial class SmartDataService
         bool hasAnyInfo = TryReadMsftPhysicalDiskAndReliability(diskIndex, temp);
 
         // Propagate hardware metadata updates (bus type, firmware, HDD flag) back to main SmartData
-        if (temp.IsNVMe) data.IsNVMe = true;
+        if (temp.IsNVMe)
+            data.IsNVMe = true;
+        else if (!string.Equals(temp.InterfaceType, "Unknown", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(temp.InterfaceType, data.InterfaceType, StringComparison.OrdinalIgnoreCase))
+        {
+            data.IsNVMe = false;
+            data.InterfaceType = temp.InterfaceType;
+        }
         if (temp.IsHdd) data.IsHdd = true;
         if (!string.IsNullOrEmpty(temp.FirmwareRevision) && temp.FirmwareRevision != "Unknown" &&
             (string.IsNullOrEmpty(data.FirmwareRevision) || data.FirmwareRevision == "Unknown"))
@@ -135,8 +142,7 @@ public partial class SmartDataService
             // Detect common WMI/VMD inverted-wear bug (Wear=100 while PhysicalDisk says Healthy)
             if (temp.PercentageUsed == 100 &&
                 string.Equals(temp.WmiHealthStatus, "Healthy", StringComparison.OrdinalIgnoreCase) &&
-                temp.MediaErrors == 0 &&
-                temp.PowerOnHours < 5000)
+                temp.MediaErrors == 0)
             {
                 anomaly = "WMI Wear=100% conflicts with PhysicalDisk=Healthy (possible inverted/sentinel value)";
             }
@@ -428,6 +434,7 @@ public partial class SmartDataService
     internal static void CrossVerifyAndReconcile(SmartData data, IReadOnlyList<SmartSourceReading> readings)
     {
         data.SourceReadings = readings.ToList();
+        data.AgreeingSources = new List<SmartSourceReading>();
         data.TotalSourceCount = readings.Count;
         data.AgreeingSourceCount = 0;
         data.ConflictWarning = null;
@@ -515,17 +522,26 @@ public partial class SmartDataService
 
         bool hasCorroboratedCritical = criticalCount >= 2 || nvmeDirectCritical || ataPredictFailureConfirmed;
 
-        // Filter out obvious WMI Wear=100% anomaly when another higher-priority detailed source is healthy
+        // Filter out obvious WMI Wear=100% inverted-health outlier when another higher-priority detailed source is healthy
         var credibleDetailed = detailedReadings.ToList();
         var rejectedOutliers = new List<SmartSourceReading>();
         if (credibleDetailed.Count >= 2)
         {
-            var anomalousWmi = credibleDetailed
-                .Where(r => r.SourceName == "Windows Storage WMI" &&
-                            r.PercentageUsed == 100 &&
-                            !string.IsNullOrEmpty(r.AnomalyNote))
-                .ToList();
-            if (anomalousWmi.Count > 0 && credibleDetailed.Any(r => r.SourceName != "Windows Storage WMI" && r.HealthPercent!.Value >= 70))
+            bool wmiNotUnhealthy = !string.Equals(data.WmiHealthStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase);
+            bool otherHealthy = credibleDetailed.Any(r =>
+                r.SourceName != "Windows Storage WMI" &&
+                r.HealthPercent!.Value >= 70 &&
+                !r.PredictFailure &&
+                !r.HasCriticalFlag);
+            var anomalousWmi = wmiNotUnhealthy && otherHealthy
+                ? credibleDetailed
+                    .Where(r => r.SourceName == "Windows Storage WMI" &&
+                                r.PercentageUsed == 100 &&
+                                (!string.IsNullOrEmpty(r.AnomalyNote) ||
+                                 (!r.HasCriticalFlag && (r.MediaErrors ?? 0) == 0)))
+                    .ToList()
+                : new List<SmartSourceReading>();
+            if (anomalousWmi.Count > 0)
             {
                 foreach (var bad in anomalousWmi)
                 {
@@ -567,6 +583,7 @@ public partial class SmartDataService
                 data.PredictFailure = true;
 
             bool agreedWithWmi = single.HealthPercent.Value >= 70 && wmiSaysHealthy;
+            data.AgreeingSources = new List<SmartSourceReading> { single };
             data.AgreeingSourceCount = agreedWithWmi ? 2 : 1;
             data.VerificationConfidence = agreedWithWmi
                 ? SmartVerificationConfidence.Medium
@@ -650,6 +667,7 @@ public partial class SmartDataService
                                 data.HealthPercent >= 70 ? "Caution" :
                                 data.HealthPercent >= 50 ? "Bad" : "Critical";
 
+        data.AgreeingSources = chosenCluster.ToList();
         data.AgreeingSourceCount = chosenCluster.Count;
         data.VerificationConfidence = chosenCluster.Count >= 2
             ? SmartVerificationConfidence.High
@@ -716,35 +734,56 @@ public partial class SmartDataService
                 detailList);
         }
 
-        if (detailed.Count == 1)
+        if (detailed.Count >= 1)
         {
-            var single = detailed[0];
-            bool agreedWithWmi = data.AgreeingSourceCount >= 2 &&
-                                 string.Equals(data.WmiHealthStatus, "Healthy", StringComparison.OrdinalIgnoreCase);
-            if (agreedWithWmi)
+            var agreeingSources = ResolveAgreeingSourcesForSummary(data, detailed);
+            if (agreeingSources.Count == 1)
             {
+                var single = agreeingSources[0];
+                bool agreedWithWmi = data.AgreeingSourceCount >= 2 &&
+                                     string.Equals(data.WmiHealthStatus, "Healthy", StringComparison.OrdinalIgnoreCase);
+                if (agreedWithWmi)
+                {
+                    return string.Format(
+                        L("storage.verify.summaryTwoAgreeWmi", "2 sources agree ({0} {1}% + Windows Storage WMI Healthy)"),
+                        single.SourceName,
+                        data.HealthPercent);
+                }
                 return string.Format(
-                    L("storage.verify.summaryTwoAgreeWmi", "2 sources agree ({0} {1}% + Windows Storage WMI Healthy)"),
+                    L("storage.verify.summarySingle", "1 source ({0}: {1}%)"),
                     single.SourceName,
                     data.HealthPercent);
             }
-            return string.Format(
-                L("storage.verify.summarySingle", "1 source ({0}: {1}%)"),
-                single.SourceName,
-                data.HealthPercent);
-        }
 
-        if (detailed.Count >= 2)
-        {
-            var names = string.Join(", ", detailed.Take(Math.Max(1, data.AgreeingSourceCount))
-                .Select(r => $"{r.SourceName} {r.HealthPercent}%"));
-            return string.Format(
-                L("storage.verify.summaryMultiAgree", "{0}/{1} sources agree ({2})"),
-                data.AgreeingSourceCount,
-                Math.Max(data.TotalSourceCount, data.SourceReadings.Count),
-                names);
+            if (agreeingSources.Count >= 2)
+            {
+                var names = string.Join(", ", agreeingSources
+                    .Select(r => $"{r.SourceName} {r.HealthPercent}%"));
+                return string.Format(
+                    L("storage.verify.summaryMultiAgree", "{0}/{1} sources agree ({2})"),
+                    data.AgreeingSourceCount,
+                    Math.Max(data.TotalSourceCount, data.SourceReadings.Count),
+                    names);
+            }
         }
 
         return data.VerificationSummary ?? "";
+    }
+
+    private static List<SmartSourceReading> ResolveAgreeingSourcesForSummary(
+        SmartData data,
+        List<SmartSourceReading> detailed)
+    {
+        if (data.AgreeingSources.Count > 0)
+            return data.AgreeingSources;
+
+        var cluster = detailed
+            .Where(r => Math.Abs(r.HealthPercent!.Value - data.HealthPercent) <= 15)
+            .OrderByDescending(r => r.Priority)
+            .ToList();
+        if (cluster.Count > 0)
+            return cluster;
+
+        return detailed.Take(Math.Max(1, Math.Min(data.AgreeingSourceCount, detailed.Count))).ToList();
     }
 }

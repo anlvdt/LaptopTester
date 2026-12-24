@@ -1,4 +1,5 @@
 using LaptopTesterPro.Core.Models;
+using System.Text.RegularExpressions;
 
 namespace LaptopTesterPro.Core.Services;
 
@@ -219,7 +220,7 @@ public static class CrossTestVerificationEngine
                         RecommendedStatus: TestStatus.Warning,
                         TitleKey: "crossCheck.ct12.title",
                         ExplanationKey: "crossCheck.ct12.explanation",
-                        FormatArgs: new[] { ShortName(key), ver.Summary },
+                        FormatArgs: new[] { key, ver.Summary },
                         RootCauseCategory: "SourceConflict"));
                 }
             }
@@ -247,21 +248,30 @@ public static class CrossTestVerificationEngine
         bool batDeadOrZeroOnAc = ctx.Battery?.IsAbnormal == true
                                  || ctx.BatteryDetail?.IsAbnormal == true
                                  || (ctx.Battery?.CurrentCharge == 0 && (ctx.IsOnAcPower == true || ctx.Battery.IsOnAcPower));
+        bool batPendingZeroOnly = (ctx.Battery?.IsZeroChargePending == true || ctx.BatteryDetail?.IsZeroChargePending == true)
+                                  && ctx.Battery?.IsAbnormal != true
+                                  && ctx.BatteryDetail?.IsAbnormal != true;
         bool chargerWarnOrFail = isWarnOrFail(KeyCharger);
         bool batFailed = isFailed(KeyBattery);
 
-        if (batDeadOrZeroOnAc && chargerWarnOrFail)
+        if ((batDeadOrZeroOnAc || batPendingZeroOnly) && chargerWarnOrFail)
         {
+            var titleKey = batPendingZeroOnly
+                ? "crossCheck.ct01.batteryPendingCharger.title"
+                : "crossCheck.ct01.batteryDeadCharger.title";
+            var explanationKey = batPendingZeroOnly
+                ? "crossCheck.ct01.batteryPendingCharger.explanation"
+                : "crossCheck.ct01.batteryDeadCharger.explanation";
             if (isFailed(KeyCharger))
-                downgrade(KeyCharger, "crossCheck.ct01.batteryDeadCharger.explanation");
+                downgrade(KeyCharger, explanationKey);
             findings.Add(new CrossTestFinding(
                 "CT-01",
                 CrossTestFindingSeverity.RootCauseExplained,
                 new[] { KeyBattery, KeyCharger },
                 KeyCharger,
                 TestStatus.Warning,
-                "crossCheck.ct01.batteryDeadCharger.title",
-                "crossCheck.ct01.batteryDeadCharger.explanation",
+                titleKey,
+                explanationKey,
                 Array.Empty<string>(),
                 "BatteryHardware"));
         }
@@ -325,6 +335,12 @@ public static class CrossTestVerificationEngine
         bool smartConflict = (smart?.VerificationConfidence == SmartVerificationConfidence.Conflict)
                              || (storageInfo != null && VerdictBands.IsStorageConflictStatus(storageInfo.Status));
 
+        int health = smart?.HealthPercent ?? storageInfo?.HealthPercent ?? 0;
+        bool isNvme = smart?.IsNVMe == true
+                      || (smart == null && ctx.Hardware?.Storages?.FirstOrDefault()?.InterfaceType?.Contains("NVMe", StringComparison.OrdinalIgnoreCase) == true);
+        double readSpeed = ctx.StorageSeqReadMBps ?? 0;
+        bool criticallySlow = readSpeed > 0 && ((isNvme && readSpeed < 500) || (!isNvme && readSpeed < 150));
+
         if (smartConflict || smartUnavailable)
         {
             downgrade(KeyStorage, "crossCheck.ct02.smartUncertain.explanation");
@@ -338,13 +354,22 @@ public static class CrossTestVerificationEngine
                 "crossCheck.ct02.smartUncertain.explanation",
                 new[] { storageInfo?.Status ?? smart?.HealthStatus ?? "Needs Verification" },
                 "SourceConflict"));
+
+            if (criticallySlow)
+            {
+                findings.Add(new CrossTestFinding(
+                    "CT-02",
+                    CrossTestFindingSeverity.Conflict,
+                    new[] { KeyStorage },
+                    KeyStorage,
+                    TestStatus.Warning,
+                    "crossCheck.ct02.speedMismatch.title",
+                    "crossCheck.ct02.speedMismatch.explanation",
+                    new[] { health > 0 ? $"{health}%" : "Unavailable", $"{readSpeed:F0} MB/s" },
+                    "PerformanceAnomaly"));
+            }
             return;
         }
-
-        int health = smart?.HealthPercent ?? storageInfo?.HealthPercent ?? 0;
-        bool isNvme = smart?.IsNVMe == true;
-        double readSpeed = ctx.StorageSeqReadMBps ?? 0;
-        bool criticallySlow = readSpeed > 0 && ((isNvme && readSpeed < 500) || (!isNvme && readSpeed < 150));
 
         if (health >= 90 && criticallySlow)
         {
@@ -360,7 +385,7 @@ public static class CrossTestVerificationEngine
                 new[] { $"{health}%", $"{readSpeed:F0} MB/s" },
                 "PerformanceAnomaly"));
         }
-        else if (health is > 0 and < 50 && isWarnOrFail(KeyAntiFake))
+        else if ((smart != null || storageInfo != null) && health < 50 && isWarnOrFail(KeyAntiFake))
         {
             findings.Add(new CrossTestFinding(
                 "CT-02",
@@ -375,16 +400,45 @@ public static class CrossTestVerificationEngine
         }
         else if (isPassed(KeyStorage) && health >= 90 && (readSpeed == 0 || !criticallySlow))
         {
-            findings.Add(new CrossTestFinding(
-                "CT-02",
-                CrossTestFindingSeverity.Verified,
-                new[] { KeyStorage, KeyAntiFake },
-                null,
-                null,
-                "crossCheck.ct02.verified.title",
-                "crossCheck.ct02.verified.explanation",
-                Array.Empty<string>(),
-                "Consistent"));
+            if (isPassed(KeyAntiFake))
+            {
+                findings.Add(new CrossTestFinding(
+                    "CT-02",
+                    CrossTestFindingSeverity.Verified,
+                    new[] { KeyStorage, KeyAntiFake },
+                    null,
+                    null,
+                    "crossCheck.ct02.verified.title",
+                    "crossCheck.ct02.verified.explanation",
+                    Array.Empty<string>(),
+                    "Consistent"));
+            }
+            else if (isWarnOrFail(KeyAntiFake))
+            {
+                findings.Add(new CrossTestFinding(
+                    "CT-02",
+                    CrossTestFindingSeverity.Conflict,
+                    new[] { KeyStorage, KeyAntiFake },
+                    null,
+                    null,
+                    "crossCheck.ct10.spoofMismatch.title",
+                    "crossCheck.ct10.spoofMismatch.explanation",
+                    Array.Empty<string>(),
+                    "IdentityConflict"));
+            }
+            else
+            {
+                findings.Add(new CrossTestFinding(
+                    "CT-02",
+                    CrossTestFindingSeverity.Verified,
+                    new[] { KeyStorage },
+                    null,
+                    null,
+                    "crossCheck.ct02.verified.title",
+                    "crossCheck.ct02.verified.explanation",
+                    Array.Empty<string>(),
+                    "Consistent"));
+            }
         }
     }
 
@@ -399,20 +453,25 @@ public static class CrossTestVerificationEngine
     {
         var audioDrivers = matchingDrivers(d =>
             ContainsAny(d.PnpClass, "MEDIA", "AudioEndpoint", "Sound") ||
-            ContainsAny(d.Name, "Audio", "Sound", "Conexant", "Realtek", "Microphone", "Speaker", "Intel(R) Smart Sound", "SST"));
+            ContainsAny(d.Name, "Audio", "Sound", "Conexant", "Realtek", "Microphone", "Speaker", "Intel(R) Smart Sound", "Intel Smart Sound", "Smart Sound Technology") ||
+            (!string.IsNullOrEmpty(d.Name) &&
+             Regex.IsMatch(d.Name, @"\bSST\b", RegexOptions.IgnoreCase) &&
+             !ContainsAny(d.Name, "ASUSTeK", "System", "Host")));
 
         var micStatus = ctx.MicrophoneStatus;
-        bool micSoftBlocked = micStatus != null &&
-                              (micStatus.IsPrivacyBlocked ||
-                               micStatus.MuteState is MicrophoneMuteState.PrivacyBlocked
-                                   or MicrophoneMuteState.EndpointMuted
-                                   or MicrophoneMuteState.VolumeZero
-                                   or MicrophoneMuteState.DeviceDisabled
-                                   or MicrophoneMuteState.SuspectedHardwareMute);
+        bool micOsSoftBlocked = micStatus != null &&
+                                (micStatus.IsPrivacyBlocked ||
+                                 micStatus.MuteState is MicrophoneMuteState.PrivacyBlocked
+                                     or MicrophoneMuteState.EndpointMuted
+                                     or MicrophoneMuteState.VolumeZero
+                                     or MicrophoneMuteState.DeviceDisabled);
+        bool micSoftBlocked = micOsSoftBlocked || micStatus?.MuteState == MicrophoneMuteState.SuspectedHardwareMute;
 
-        if (isFailed(KeyMicrophone) && (micSoftBlocked || audioDrivers.Count > 0))
+        if ((isFailed(KeyMicrophone) && (micSoftBlocked || audioDrivers.Count > 0)) ||
+            (isWarnOrFail(KeyMicrophone) && (micOsSoftBlocked || audioDrivers.Count > 0)))
         {
-            downgrade(KeyMicrophone, "crossCheck.ct03.micRootCause.explanation");
+            if (isFailed(KeyMicrophone))
+                downgrade(KeyMicrophone, "crossCheck.ct03.micRootCause.explanation");
             var reason = micStatus?.IsPrivacyBlocked == true
                 ? "Windows Privacy Deny"
                 : audioDrivers.Count > 0
@@ -429,7 +488,7 @@ public static class CrossTestVerificationEngine
                 new[] { reason },
                 micStatus?.IsPrivacyBlocked == true ? "PrivacyPolicy" : (audioDrivers.Count > 0 ? "Driver" : "OsMute")));
         }
-        else if (isWarnOrFail(KeyMicrophone) && isPassed(KeySpeaker) && audioDrivers.Count == 0 && micStatus?.IsPrivacyBlocked != true)
+        else if (isWarnOrFail(KeyMicrophone) && isPassed(KeySpeaker) && audioDrivers.Count == 0 && !micOsSoftBlocked)
         {
             if (isFailed(KeyMicrophone))
                 downgrade(KeyMicrophone, "crossCheck.ct03.hwMuteHint.explanation");
@@ -532,7 +591,8 @@ public static class CrossTestVerificationEngine
     {
         var gpuDrivers = matchingDrivers(d =>
             ContainsAny(d.PnpClass, "Display") ||
-            ContainsAny(d.Name, "Display Adapter", "Graphics", "GeForce", "Radeon", "Intel(R) HD", "Intel(R) UHD", "Iris"));
+            ContainsAny(d.Name, "Display Adapter", "Microsoft Basic Display", "Graphics", "GeForce", "Radeon", "NVIDIA", "AMD", "Intel(R) HD", "Intel(R) UHD", "Iris") ||
+            (!string.IsNullOrEmpty(d.Name) && Regex.IsMatch(d.Name, @"\bArc\b", RegexOptions.IgnoreCase)));
 
         if (isFailed(KeyDisplay) && gpuDrivers.Count > 0)
         {
@@ -547,6 +607,19 @@ public static class CrossTestVerificationEngine
                 "crossCheck.ct05.rootCause.explanation",
                 new[] { $"Code {gpuDrivers[0].ConfigManagerErrorCode}" },
                 "Driver"));
+        }
+        else if (isPassed(KeyDisplay) && gpuDrivers.Count > 0)
+        {
+            findings.Add(new CrossTestFinding(
+                "CT-05",
+                CrossTestFindingSeverity.RootCauseExplained,
+                new[] { KeyDisplay, KeyDriverHealth },
+                null,
+                null,
+                "crossCheck.ct05.rootCause.title",
+                "crossCheck.ct05.rootCause.explanation",
+                new[] { $"Code {gpuDrivers[0].ConfigManagerErrorCode}" },
+                "DriverAdvisory"));
         }
         else if (isPassed(KeyDisplay) && isPassed(KeyAntiFake) && gpuDrivers.Count == 0)
         {
@@ -570,14 +643,16 @@ public static class CrossTestVerificationEngine
         Func<string, bool> isPassed,
         Func<string, bool> isFailed)
     {
-        var netDrivers = matchingDrivers(d =>
-            ContainsAny(d.PnpClass, "Net") ||
-            ContainsAny(d.Name, "Wi-Fi", "Wireless", "802.11", "WLAN", "Ethernet"));
+        var wifiDrivers = matchingDrivers(d =>
+            !ContainsAny(d.Name, "Ethernet", "GbE", "Realtek PCIe", "WAN Miniport", "Hyper-V", "Virtual") &&
+            !(Regex.IsMatch(d.Name ?? "", @"\bLAN\b", RegexOptions.IgnoreCase) &&
+              !ContainsAny(d.Name, "Wireless", "WLAN", "Wi-Fi", "WiFi")) &&
+            ContainsAny(d.Name, "Wi-Fi", "WiFi", "Wireless", "WLAN", "802.11", "AX2", "BE2", "AC-", "Centrino"));
         var btDrivers = matchingDrivers(d =>
             ContainsAny(d.PnpClass, "Bluetooth") ||
             ContainsAny(d.Name, "Bluetooth"));
 
-        if (isFailed(KeyWiFi) && netDrivers.Count > 0)
+        if (isFailed(KeyWiFi) && wifiDrivers.Count > 0)
         {
             downgrade(KeyWiFi, "crossCheck.ct06.rootCause.explanation");
             findings.Add(new CrossTestFinding(
@@ -588,7 +663,7 @@ public static class CrossTestVerificationEngine
                 TestStatus.Warning,
                 "crossCheck.ct06.rootCause.title",
                 "crossCheck.ct06.rootCause.explanation",
-                new[] { "Wi-Fi", $"Code {netDrivers[0].ConfigManagerErrorCode}" },
+                new[] { "Wi-Fi", $"Code {wifiDrivers[0].ConfigManagerErrorCode}" },
                 "Driver"));
         }
 
@@ -607,7 +682,7 @@ public static class CrossTestVerificationEngine
                 "Driver"));
         }
 
-        if (isPassed(KeyWiFi) && isPassed(KeyBluetooth) && netDrivers.Count == 0 && btDrivers.Count == 0)
+        if (isPassed(KeyWiFi) && isPassed(KeyBluetooth) && wifiDrivers.Count == 0 && btDrivers.Count == 0)
         {
             findings.Add(new CrossTestFinding(
                 "CT-06",
@@ -630,11 +705,15 @@ public static class CrossTestVerificationEngine
         Func<string, bool> isFailed,
         Func<string, bool> isWarnOrFail)
     {
+        var usbDrivers = matchingDrivers(d =>
+            string.Equals(d.PnpClass, "USB", StringComparison.OrdinalIgnoreCase) ||
+            ContainsAny(d.Name, "USB", "xHCI", "EHCI", "OHCI", "Thunderbolt", "USB4"));
         var usbOrPciDrivers = matchingDrivers(d =>
-            ContainsAny(d.PnpClass, "USB", "System") ||
-            ContainsAny(d.Name, "USB", "xHCI", "Chipset", "PCI"));
+            string.Equals(d.PnpClass, "USB", StringComparison.OrdinalIgnoreCase) ||
+            ContainsAny(d.PnpClass, "System") ||
+            ContainsAny(d.Name, "USB", "xHCI", "EHCI", "OHCI", "Thunderbolt", "USB4", "Chipset", "PCI"));
 
-        if (isWarnOrFail(KeyUsb) && usbOrPciDrivers.Count > 0)
+        if (isWarnOrFail(KeyUsb) && usbDrivers.Count > 0)
         {
             if (isFailed(KeyUsb))
                 downgrade(KeyUsb, "crossCheck.ct07.rootCause.explanation");
@@ -646,7 +725,7 @@ public static class CrossTestVerificationEngine
                 TestStatus.Warning,
                 "crossCheck.ct07.rootCause.title",
                 "crossCheck.ct07.rootCause.explanation",
-                new[] { usbOrPciDrivers.Count.ToString(), $"Code {usbOrPciDrivers[0].ConfigManagerErrorCode}" },
+                new[] { usbDrivers.Count.ToString(), $"Code {usbDrivers[0].ConfigManagerErrorCode}" },
                 "Driver"));
         }
         else if (isPassed(KeyUsb) && usbOrPciDrivers.Count > 0)
@@ -671,11 +750,25 @@ public static class CrossTestVerificationEngine
         Func<string, bool> isPassed,
         Func<string, bool> isFailed)
     {
-        var inputDrivers = matchingDrivers(d =>
-            ContainsAny(d.PnpClass, "HIDClass", "Keyboard", "Mouse") ||
-            ContainsAny(d.Name, "Keyboard", "Touchpad", "TrackPoint", "HID", "I2C"));
+        static bool IsKeyboardDriver(DriverDeviceIssue d) =>
+            string.Equals(d.PnpClass, "Keyboard", StringComparison.OrdinalIgnoreCase) ||
+            ContainsAny(d.Name, "Keyboard", "i8042", "kbdhid", "kbdclass") ||
+            ContainsAny(d.Service, "i8042prt", "kbdhid", "kbdclass");
 
-        if (isFailed(KeyKeyboard) && inputDrivers.Count > 0)
+        static bool IsTouchpadDriver(DriverDeviceIssue d) =>
+            string.Equals(d.PnpClass, "Mouse", StringComparison.OrdinalIgnoreCase) ||
+            ContainsAny(d.Name, "Mouse", "Touchpad", "TrackPoint", "Synaptics", "ELAN", "ALPS", "Precision", "PTP") ||
+            ContainsAny(d.Service, "mouhid", "mouclass", "ETD", "SynTP");
+
+        static bool IsGenericHidBusDriver(DriverDeviceIssue d) =>
+            (ContainsAny(d.PnpClass, "HIDClass") || ContainsAny(d.Name, "I2C HID", "HID")) &&
+            !IsKeyboardDriver(d) &&
+            !IsTouchpadDriver(d);
+
+        var keyboardDrivers = matchingDrivers(d => IsKeyboardDriver(d) || IsGenericHidBusDriver(d));
+        var touchpadDrivers = matchingDrivers(d => IsTouchpadDriver(d) || IsGenericHidBusDriver(d));
+
+        if (isFailed(KeyKeyboard) && keyboardDrivers.Count > 0)
         {
             downgrade(KeyKeyboard, "crossCheck.ct08.driverRootCause.explanation");
             findings.Add(new CrossTestFinding(
@@ -686,11 +779,11 @@ public static class CrossTestVerificationEngine
                 TestStatus.Warning,
                 "crossCheck.ct08.driverRootCause.title",
                 "crossCheck.ct08.driverRootCause.explanation",
-                new[] { "Keyboard", $"Code {inputDrivers[0].ConfigManagerErrorCode}" },
+                new[] { "Keyboard", $"Code {keyboardDrivers[0].ConfigManagerErrorCode}" },
                 "Driver"));
         }
 
-        if (isFailed(KeyTouchpad) && inputDrivers.Count > 0)
+        if (isFailed(KeyTouchpad) && touchpadDrivers.Count > 0)
         {
             downgrade(KeyTouchpad, "crossCheck.ct08.driverRootCause.explanation");
             findings.Add(new CrossTestFinding(
@@ -701,7 +794,7 @@ public static class CrossTestVerificationEngine
                 TestStatus.Warning,
                 "crossCheck.ct08.driverRootCause.title",
                 "crossCheck.ct08.driverRootCause.explanation",
-                new[] { "Touchpad", $"Code {inputDrivers[0].ConfigManagerErrorCode}" },
+                new[] { "Touchpad", $"Code {touchpadDrivers[0].ConfigManagerErrorCode}" },
                 "Driver"));
         }
 
@@ -742,22 +835,38 @@ public static class CrossTestVerificationEngine
                     : "heavy background startup load";
 
             if (isFailed(KeyCpuBenchmark))
+            {
                 downgrade(KeyCpuBenchmark, "crossCheck.ct09.throttle.explanation");
+                findings.Add(new CrossTestFinding(
+                    "CT-09",
+                    CrossTestFindingSeverity.RootCauseExplained,
+                    new[] { KeyCpuBenchmark, KeyTemperature },
+                    KeyCpuBenchmark,
+                    TestStatus.Warning,
+                    "crossCheck.ct09.throttle.title",
+                    "crossCheck.ct09.throttle.explanation",
+                    new[] { reason },
+                    thermalHot ? "ThermalThrottle" : (onBattery ? "PowerMode" : "StartupLoad")));
+            }
             if (isFailed(KeyGpuBenchmark))
+            {
                 downgrade(KeyGpuBenchmark, "crossCheck.ct09.throttle.explanation");
-
-            findings.Add(new CrossTestFinding(
-                "CT-09",
-                CrossTestFindingSeverity.RootCauseExplained,
-                new[] { KeyCpuBenchmark, KeyTemperature },
-                isFailed(KeyCpuBenchmark) ? KeyCpuBenchmark : KeyGpuBenchmark,
-                TestStatus.Warning,
-                "crossCheck.ct09.throttle.title",
-                "crossCheck.ct09.throttle.explanation",
-                new[] { reason },
-                thermalHot ? "ThermalThrottle" : (onBattery ? "PowerMode" : "StartupLoad")));
+                findings.Add(new CrossTestFinding(
+                    "CT-09",
+                    CrossTestFindingSeverity.RootCauseExplained,
+                    new[] { KeyGpuBenchmark, KeyTemperature },
+                    KeyGpuBenchmark,
+                    TestStatus.Warning,
+                    "crossCheck.ct09.throttle.title",
+                    "crossCheck.ct09.throttle.explanation",
+                    new[] { reason },
+                    thermalHot ? "ThermalThrottle" : (onBattery ? "PowerMode" : "StartupLoad")));
+            }
         }
-        else if ((isPassed(KeyCpuBenchmark) || isPassed(KeyGpuBenchmark)) && isPassed(KeyTemperature))
+        else if ((isPassed(KeyCpuBenchmark) || isPassed(KeyGpuBenchmark)) &&
+                 !isWarnOrFail(KeyCpuBenchmark) &&
+                 !isWarnOrFail(KeyGpuBenchmark) &&
+                 isPassed(KeyTemperature))
         {
             findings.Add(new CrossTestFinding(
                 "CT-09",
@@ -861,14 +970,60 @@ public static class CrossTestVerificationEngine
             return !string.IsNullOrEmpty(val) && !string.Equals(val, key, StringComparison.Ordinal) ? val : key;
         }
 
+        string LocalizeCt12Summary(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return raw;
+
+            var mZero = Regex.Match(raw, @"^WMI reports (\d+(?:\.\d+)?)% capacity health while Kernel32 reports 0% stuck on AC\.$", RegexOptions.IgnoreCase);
+            if (mZero.Success)
+                return string.Format(L("crossCheck.ct12.batteryWmiKernelConflict"), mZero.Groups[1].Value);
+
+            var mDiv = Regex.Match(raw, @"^WMI \((\d+(?:\.\d+)?)%\) diverges from powercfg /batteryreport \((\d+(?:\.\d+)?)%\) by >25%\.$", RegexOptions.IgnoreCase);
+            if (mDiv.Success)
+                return string.Format(L("crossCheck.ct12.batteryWmiPowercfgDiverge"), mDiv.Groups[1].Value, mDiv.Groups[2].Value);
+
+            if (string.Equals(raw, "Battery telemetry reported physically impossible health (>120% or <0%).", StringComparison.OrdinalIgnoreCase))
+                return L("crossCheck.ct12.batteryImpossibleHealth");
+
+            if (string.Equals(raw, "No readable battery telemetry sources.", StringComparison.OrdinalIgnoreCase))
+                return L("crossCheck.ct12.batteryNoTelemetry");
+
+            return raw;
+        }
+
         var title = L(finding.TitleKey);
         var template = L(finding.ExplanationKey);
         string explanation;
         try
         {
-            explanation = finding.FormatArgs.Count > 0
-                ? string.Format(template, finding.FormatArgs.Cast<object>().ToArray())
-                : template;
+            if (finding.FormatArgs.Count > 0)
+            {
+                var resolvedArgs = new object[finding.FormatArgs.Count];
+                for (int i = 0; i < finding.FormatArgs.Count; i++)
+                {
+                    var arg = finding.FormatArgs[i];
+                    if (arg.StartsWith("testName.", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var localizedArg = L(arg);
+                        resolvedArgs[i] = string.Equals(localizedArg, arg, StringComparison.Ordinal)
+                            ? ShortName(arg)
+                            : localizedArg;
+                    }
+                    else if (string.Equals(finding.RuleId, "CT-12", StringComparison.OrdinalIgnoreCase))
+                    {
+                        resolvedArgs[i] = LocalizeCt12Summary(arg);
+                    }
+                    else
+                    {
+                        resolvedArgs[i] = arg;
+                    }
+                }
+                explanation = string.Format(template, resolvedArgs);
+            }
+            else
+            {
+                explanation = template;
+            }
         }
         catch (FormatException)
         {

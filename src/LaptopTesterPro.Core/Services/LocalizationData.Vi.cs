@@ -1595,6 +1595,10 @@ internal static partial class LocalizationData
             ["license.permanentlyActivated"] = "Đã kích hoạt vĩnh viễn",
             ["license.activatedExpires"] = "Đã kích hoạt (hết hạn: {0})",
             ["license.activatedLimited"] = "Đã kích hoạt (có thời hạn)",
+            ["license.status.unknown"] = "Không xác định",
+            ["license.status.notActivated"] = "Chưa kích hoạt — Windows cần mã bản quyền hợp lệ",
+            ["license.status.checkError"] = "Lỗi kiểm tra bản quyền: {0}",
+            ["license.status.oemMsdmAvailable"] = "Chưa kích hoạt (tìm thấy key OEM trong firmware)",
             
             // ===== LICENSE VIEWMODEL =====
             ["license.notChecked"] = "Chưa kiểm tra",
@@ -1767,6 +1771,7 @@ internal static partial class LocalizationData
             ["charger.veryLow"] = "Công suất rất thấp ({0}W) - Có thể là sạc USB-C PD nhỏ",
             ["charger.tooLow"] = "Công suất quá thấp ({0}W) - Kiểm tra lại adapter",
             ["charger.noData"] = "Không đọc được dữ liệu công suất từ hệ thống",
+            ["charger.noChargeOnAc"] = "Đã cắm sạc nhưng pin không nhận điện (0W)",
             
             // ===== QUICK TEST WIZARD =====
             ["quickTest.ready"] = "Sẵn sàng kiểm tra",
@@ -3542,6 +3547,8 @@ internal static partial class LocalizationData
             ["crossCheck.badge.corroborated"] = "Đã xác nhận",
             ["crossCheck.ct01.batteryDeadCharger.title"] = "Pin lỗi giải thích việc sạc báo 0W",
             ["crossCheck.ct01.batteryDeadCharger.explanation"] = "Pin đang lỗi/kẹt 0% khi cắm AC nên Windows báo 0W. Hãy kiểm tra hoặc thay pin trước khi kết luận hỏng củ sạc.",
+            ["crossCheck.ct01.batteryPendingCharger.title"] = "Pin 0% (chờ xác nhận) giải thích việc sạc báo 0W",
+            ["crossCheck.ct01.batteryPendingCharger.explanation"] = "Pin đang ở 0% khi cắm AC và chờ ổn định sau vài phút nên Windows tạm báo 0W. Hãy giữ sạc và kiểm tra lại pin trước khi kết luận hỏng củ sạc.",
             ["crossCheck.ct01.conflict.title"] = "Pin 0% mâu thuẫn với công suất sạc đang vào",
             ["crossCheck.ct01.conflict.explanation"] = "Pin báo kẹt 0% nhưng công suất sạc đạt {0} — cần kiểm tra lại mạch quản lý pin/EC.",
             ["crossCheck.ct01.verified.title"] = "Pin và sạc nhất quán",
@@ -3596,6 +3603,12 @@ internal static partial class LocalizationData
             ["crossCheck.ct11.verified.explanation"] = "Bộ nhớ và thông số chính khớp với kiểm chứng Anti-Fake.",
             ["crossCheck.ct12.title"] = "Xung đột đa nguồn — cần xác minh",
             ["crossCheck.ct12.explanation"] = "{0} đã hạ về Cảnh báo do nguồn dữ liệu mâu thuẫn/chưa đủ: {1}",
+            ["crossCheck.ct12.batteryWmiKernelConflict"] = "WMI báo sức khỏe dung lượng {0}% nhưng Kernel32 báo kẹt 0% khi cắm AC.",
+            ["crossCheck.ct12.batteryWmiPowercfgDiverge"] = "WMI ({0}%) lệch hơn 25% so với powercfg /batteryreport ({1}%).",
+            ["crossCheck.ct12.batteryImpossibleHealth"] = "Cảm biến pin báo mức sức khỏe bất hợp lý (>120% hoặc <0%).",
+            ["crossCheck.ct12.batteryNoTelemetry"] = "Không đọc được nguồn dữ liệu pin.",
+            ["crossCheck.singleAcpiSource"] = "Chỉ có một nguồn cảm biến nhiệt ACPI (không có cảm biến độc lập đối chiếu)",
+            ["audio.virtualDeviceWarning"] = "Thiết bị âm thanh ảo đang hoạt động — kết quả có thể không phản ánh phần cứng thật",
 
             };
 }

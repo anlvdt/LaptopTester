@@ -353,6 +353,7 @@ public class SmartData
     
     // Cross-verification metadata across independent SMART sources
     public List<SmartSourceReading> SourceReadings { get; set; } = new();
+    internal List<SmartSourceReading> AgreeingSources { get; set; } = new();
     public SmartVerificationConfidence VerificationConfidence { get; set; } = SmartVerificationConfidence.Unavailable;
     public int AgreeingSourceCount { get; set; }
     public int TotalSourceCount { get; set; }
@@ -427,7 +428,9 @@ public class SmartData
                 string.Equals(HealthStatus, "Unknown", StringComparison.OrdinalIgnoreCase))
                 return "Unknown";
             if (PredictFailure || HasCriticalAttribute ||
-                string.Equals(HealthStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase))
+                string.Equals(HealthStatus, "Unhealthy", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(HealthStatus, "Critical", StringComparison.OrdinalIgnoreCase) ||
+                (HasSmartData && HealthPercent < 50))
                 return "High";
             if (ReallocatedSectors > 0 || PendingSectors > 0 || UncorrectableSectors > 0) return "Medium";
             if (HealthPercent < 70) return "Medium";

@@ -358,8 +358,8 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             {
                 try
                 {
-                    IsNVMe = SelectedDrive.Type.Contains("NVMe");
-                    IsHDD = SelectedDrive.Type.Contains("HDD");
+                    IsNVMe = SelectedDrive.Type.Contains("NVMe", StringComparison.OrdinalIgnoreCase);
+                    IsHDD = SelectedDrive.Type.Contains("HDD", StringComparison.OrdinalIgnoreCase);
                     await ReadRealSMARTDataAsync();
                     if (!_disposed && (FirmwareVersion != "---" || PowerOnHours != "---" || HealthPercent > 0) && HasSMARTData)
                         HasSMARTData = true;
@@ -467,9 +467,34 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
 
             Texts.Set(nameof(StatusMessage), () => string.Format(L("storage.testComplete"), ReadSpeed, WriteSpeed), v => StatusMessage = v);
 
-            // Update TestResultsStore
-            _lastSpeedTestSlow = ReadSpeed <= 100;
-            var status = ReadSpeed > 100 ? TestStatus.Passed : TestStatus.Warning;
+            // Update TestResultsStore using interface-aware speed grading
+            var readVerdict = EvaluateSpeedVerdictLevel(ReadSpeed, isRead: true, InterfaceType, IsNVMe, IsHDD, SelectedDrive?.Type);
+            var writeVerdict = EvaluateSpeedVerdictLevel(WriteSpeed, isRead: false, InterfaceType, IsNVMe, IsHDD, SelectedDrive?.Type);
+
+            bool isSlow = readVerdict == "Slow" || writeVerdict == "Slow";
+            bool isNone = readVerdict == "None";
+            _lastSpeedTestSlow = isSlow || isNone;
+
+            TestStatus status;
+            if (isNone)
+            {
+                status = TestStatus.Warning;
+            }
+            else if (isSlow)
+            {
+                var driveTypeText = $"{InterfaceType} {SelectedDrive?.Type}";
+                bool isUsbOrHdd = IsHDD ||
+                                  driveTypeText.Contains("HDD", StringComparison.OrdinalIgnoreCase) ||
+                                  driveTypeText.Contains("USB", StringComparison.OrdinalIgnoreCase);
+                status = (!isUsbOrHdd && ReadSpeed > 0 && ReadSpeed < 50)
+                    ? TestStatus.Failed
+                    : TestStatus.Warning;
+            }
+            else
+            {
+                status = TestStatus.Passed;
+            }
+
             var details = $"R:{ReadSpeed:F0} W:{WriteSpeed:F0} MB/s";
             TestResultsStore.Instance.UpdateContext(ctx =>
             {
@@ -535,8 +560,8 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         try
         {
             // Determine if NVMe or HDD based on drive type
-            IsNVMe = SelectedDrive.Type.Contains("NVMe");
-            IsHDD = SelectedDrive.Type.Contains("HDD");
+            IsNVMe = SelectedDrive.Type.Contains("NVMe", StringComparison.OrdinalIgnoreCase);
+            IsHDD = SelectedDrive.Type.Contains("HDD", StringComparison.OrdinalIgnoreCase);
 
             // Read real SMART data using SmartDataService
             await ReadRealSMARTDataAsync(cts.Token);
@@ -551,7 +576,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             if (isConflict)
             {
                 StorageAssessment = null;
-                StatusMessage = L("storage.verify.needsVerificationStatus");
+                Texts.Set(nameof(StatusMessage), () => L("storage.verify.needsVerificationStatus"), v => StatusMessage = v);
             }
             else if (smartUnavailable)
             {
@@ -632,6 +657,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         var isCritical = UncorrectableSectors > 0
                          || PendingSectors > 0
                          || ReallocatedSectors > 10
+                         || (HasSMARTData && HealthPercent < 50)
                          || (HealthPercent > 0 && HealthPercent < 50)
                          || string.Equals(FailureRiskLevel, "Critical", StringComparison.OrdinalIgnoreCase)
                          || string.Equals(FailureRiskLevel, "High", StringComparison.OrdinalIgnoreCase);
@@ -695,6 +721,11 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             IsNVMe = true;
             IsHDD = false;
         }
+        else if (smartData.IsHdd || string.Equals(smartData.InterfaceType, "SATA", StringComparison.OrdinalIgnoreCase))
+        {
+            IsNVMe = false;
+            IsHDD = smartData.IsHdd;
+        }
         
         // Basic info
         FirmwareVersion = smartData.FirmwareRevision != "Unknown" ? smartData.FirmwareRevision : "---";
@@ -731,7 +762,9 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
             || smartData.HealthStatus.Contains("Unavailable", StringComparison.OrdinalIgnoreCase)
             || smartData.HealthStatus.Contains("Cannot read", StringComparison.OrdinalIgnoreCase)
             || string.Equals(smartData.HealthStatus, L("storage.smartUnavailable"), StringComparison.OrdinalIgnoreCase));
-        var hasTelemetry = smartData.HealthPercent > 0
+        var hasTelemetry = smartData.HasSmartData
+            || smartData.HealthPercent > 0
+            || smartData.PercentageUsed > 0
             || smartData.Temperature > 0
             || smartData.PowerOnHours > 0
             || smartData.PowerCycleCount > 0
@@ -835,7 +868,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         FailureRiskLevel = "Unknown";
         VerificationConfidence = SmartVerificationConfidence.Unavailable;
         VerificationSummary = "";
-        VerificationBadgeText = L("storage.verify.unavailable");
+        Texts.Set(nameof(VerificationBadgeText), () => L("storage.verify.unavailable"), v => VerificationBadgeText = v);
         ConflictWarning = "";
         SmartResetWarning = "";
         SourceReadingsDisplay.Clear();

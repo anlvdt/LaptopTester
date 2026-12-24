@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace LaptopTesterPro.Core.Services;
@@ -184,23 +185,29 @@ public class ChargerTestService : IChargerTestService
     {
         try
         {
+            double totalWh = 0;
             foreach (var obj in NativeWmiClient.Query("SELECT * FROM BatteryFullChargedCapacity", @"root\wmi"))
             {
-                var fullCapacity = Convert.ToDouble(obj.GetValueOrDefault("FullChargedCapacity") ?? 0);
+                var fullCapacity = SanitizeWmiCapacityMWh(obj.GetValueOrDefault("FullChargedCapacity"));
                 if (fullCapacity > 0)
-                    return fullCapacity / 1000.0; // mWh to Wh
+                    totalWh += fullCapacity / 1000.0; // mWh to Wh
             }
+            if (totalWh > 0)
+                return totalWh;
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] BatteryFullChargedCapacity WMI failed: {ex.Message}"); }
 
         try
         {
+            double totalWh = 0;
             foreach (var obj in NativeWmiClient.Query("SELECT * FROM Win32_Battery"))
             {
-                var designCapacity = Convert.ToDouble(obj.GetValueOrDefault("DesignCapacity") ?? 0);
+                var designCapacity = SanitizeWmiCapacityMWh(obj.GetValueOrDefault("DesignCapacity"));
                 if (designCapacity > 0)
-                    return designCapacity / 1000.0;
+                    totalWh += designCapacity / 1000.0;
             }
+            if (totalWh > 0)
+                return totalWh;
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] Win32_Battery capacity WMI failed: {ex.Message}"); }
 
@@ -209,28 +216,87 @@ public class ChargerTestService : IChargerTestService
         return 0;
     }
 
+    internal static double SanitizeWmiCapacityMWh(object? raw)
+    {
+        if (!TryReadDouble(raw, out var val)) return 0;
+        if (val <= 0 || val == uint.MaxValue || val == ushort.MaxValue || val > 1_000_000.0) return 0;
+        return val;
+    }
+
+    internal static double SanitizeWmiVoltageV(object? raw)
+    {
+        if (!TryReadDouble(raw, out var val)) return 0;
+        if (val <= 0 || val == uint.MaxValue || val == ushort.MaxValue || val > 35_000.0) return 0;
+        return val / 1000.0;
+    }
+
+    internal static double SanitizeWmiChargeRateW(object? raw)
+    {
+        if (!TryReadDouble(raw, out var val)) return 0;
+        if (val <= 0 || val == uint.MaxValue || val == ushort.MaxValue || val > 500_000.0) return 0;
+        return val / 1000.0;
+    }
+
+    internal static double SanitizeWmiNegativeDischargeChargeRateW(object? raw)
+    {
+        if (!TryReadDouble(raw, out var val)) return 0;
+        if (val >= 0) return 0;
+        var abs = Math.Abs(val);
+        if (abs == uint.MaxValue || abs == ushort.MaxValue || abs > 500_000.0) return 0;
+        return abs / 1000.0;
+    }
+
+    private static bool TryReadDouble(object? raw, out double value)
+    {
+        value = 0;
+        if (raw == null) return false;
+        try
+        {
+            value = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+            return !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static (double Wattage, double Voltage) ParseBatteryStatusRows(
+        IEnumerable<Dictionary<string, object?>> rows)
+    {
+        double totalWattage = 0;
+        double activeVoltage = 0;
+        double firstValidVoltage = 0;
+
+        foreach (var obj in rows)
+        {
+            var rowVoltage = SanitizeWmiVoltageV(obj.GetValueOrDefault("Voltage"));
+            if (rowVoltage > 0 && firstValidVoltage == 0)
+                firstValidVoltage = rowVoltage;
+
+            var rowWattage = SanitizeWmiChargeRateW(obj.GetValueOrDefault("ChargeRate"));
+            if (rowWattage == 0)
+                rowWattage = SanitizeWmiNegativeDischargeChargeRateW(obj.GetValueOrDefault("DischargeRate"));
+
+            if (rowWattage > 0)
+            {
+                totalWattage = Math.Min(500.0, totalWattage + rowWattage);
+                if (rowVoltage > 0 && activeVoltage == 0)
+                    activeVoltage = rowVoltage;
+            }
+        }
+
+        return (totalWattage, activeVoltage > 0 ? activeVoltage : firstValidVoltage);
+    }
+
     public (double Wattage, double Voltage) GetChargingPower()
     {
         double wattage = 0, voltage = 0;
 
         try
         {
-            foreach (var obj in NativeWmiClient.Query("SELECT * FROM BatteryStatus", @"root\wmi"))
-            {
-                var chargeRate = Convert.ToDouble(obj.GetValueOrDefault("ChargeRate") ?? 0);
-                voltage = Convert.ToDouble(obj.GetValueOrDefault("Voltage") ?? 0) / 1000.0; // mV to V
-
-                if (chargeRate > 0)
-                {
-                    wattage = chargeRate / 1000.0; // mW to W
-                }
-                else
-                {
-                    var dischargeRate = Convert.ToDouble(obj.GetValueOrDefault("DischargeRate") ?? 0);
-                    if (dischargeRate < 0)
-                        wattage = Math.Abs(dischargeRate) / 1000.0;
-                }
-            }
+            var rows = NativeWmiClient.Query("SELECT * FROM BatteryStatus", @"root\wmi");
+            (wattage, voltage) = ParseBatteryStatusRows(rows);
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] BatteryStatus WMI failed: {ex.Message}"); }
 
@@ -241,9 +307,12 @@ public class ChargerTestService : IChargerTestService
             {
                 foreach (var obj in NativeWmiClient.Query("SELECT * FROM Win32_Battery"))
                 {
-                    var designVoltage = Convert.ToDouble(obj.GetValueOrDefault("DesignVoltage") ?? 0) / 1000.0;
+                    var designVoltage = SanitizeWmiVoltageV(obj.GetValueOrDefault("DesignVoltage"));
                     if (designVoltage > 0)
+                    {
                         voltage = designVoltage;
+                        break;
+                    }
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] DesignVoltage WMI failed: {ex.Message}"); }
@@ -252,8 +321,11 @@ public class ChargerTestService : IChargerTestService
         // Method 3: Native Win32 CallNtPowerInformation(SystemBatteryState) fallback
         if (wattage == 0 && TryGetSystemBatteryState(out var batteryState))
         {
-            if (batteryState.Charging != 0 && batteryState.Rate > 0 && batteryState.Rate < 500_000)
+            if (batteryState.Charging != 0 && batteryState.Rate > 0 &&
+                batteryState.Rate != ushort.MaxValue && batteryState.Rate < 500_000)
+            {
                 wattage = batteryState.Rate / 1000.0;
+            }
         }
 
         // Method 4: Estimate from charge time if available
@@ -264,19 +336,35 @@ public class ChargerTestService : IChargerTestService
                 GetSystemPowerStatus(out var status);
                 if (status.ACLineStatus == 1)
                 {
+                    double estimatedTotalW = 0;
                     foreach (var obj in NativeWmiClient.Query("SELECT * FROM Win32_Battery"))
                     {
-                        var estimatedChargeRemaining = Convert.ToInt32(obj.GetValueOrDefault("EstimatedChargeRemaining") ?? 0);
-                        var timeToFullCharge = Convert.ToUInt32(obj.GetValueOrDefault("TimeToFullCharge") ?? 0);
-                        var designCapacity = Convert.ToDouble(obj.GetValueOrDefault("DesignCapacity") ?? 0);
+                        if (!TryReadDouble(obj.GetValueOrDefault("EstimatedChargeRemaining"), out var estRaw))
+                            continue;
+                        int estimatedChargeRemaining = (int)Math.Round(estRaw);
+                        if (estimatedChargeRemaining is < 0 or > 100) // Reject 255 unknown sentinel
+                            continue;
 
-                        if (timeToFullCharge > 0 && timeToFullCharge < 65535 && designCapacity > 0)
-                        {
-                            var remainingPercent = 100 - estimatedChargeRemaining;
-                            var remainingCapacity = designCapacity * remainingPercent / 100.0;
-                            wattage = (remainingCapacity / timeToFullCharge) * 60 / 1000.0;
-                        }
+                        if (!TryReadDouble(obj.GetValueOrDefault("TimeToFullCharge"), out var ttfRaw))
+                            continue;
+                        if (ttfRaw <= 0 || ttfRaw >= 65535)
+                            continue;
+
+                        var designCapacity = SanitizeWmiCapacityMWh(obj.GetValueOrDefault("DesignCapacity"));
+                        if (designCapacity <= 0)
+                            continue;
+
+                        var remainingPercent = 100 - estimatedChargeRemaining;
+                        if (remainingPercent <= 0)
+                            continue;
+
+                        var remainingCapacity = designCapacity * remainingPercent / 100.0;
+                        var estW = (remainingCapacity / ttfRaw) * 60.0 / 1000.0;
+                        if (estW is > 0 and <= 500.0)
+                            estimatedTotalW = Math.Min(500.0, estimatedTotalW + estW);
                     }
+                    if (estimatedTotalW > 0)
+                        wattage = estimatedTotalW;
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ChargerTestService] Charge-time estimate WMI failed: {ex.Message}"); }

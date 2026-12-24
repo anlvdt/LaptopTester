@@ -50,7 +50,10 @@ public class AntiFakeViewModelTests
             sut.Report!.IsSuspicious.Should().BeFalse();
             sut.HasNoSpoofingSoftware.Should().BeTrue();
             sut.HasNoIndicators.Should().BeTrue();
-            TestResultsStore.Instance.GetResult(TestNames.AntiFake)!.Status.Should().Be(TestStatus.Passed);
+            var stored = TestResultsStore.Instance.GetResult(TestNames.AntiFake);
+            stored.Should().NotBeNull();
+            stored!.Status.Should().Be(TestStatus.Passed);
+            stored.CrossVerification.Should().NotBeNull();
         }
         finally
         {

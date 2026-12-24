@@ -221,16 +221,21 @@ public static class PerTestCrossVerifier
                 false));
         }
 
-        // Check for material WMI vs powercfg divergence (> 25% capacity ratio)
+        // Check for material WMI vs powercfg divergence (> 25% capacity ratio) or WMI healthy vs Kernel32 0%-stuck
         bool hasCapacityConflict = hasWmiCap && reportHealth.HasValue && wmiHealth.HasValue &&
                                    Math.Abs(wmiHealth.Value - reportHealth.Value) > 25.0;
         bool hasBoundsConflict = wmiInvalid || (reportHealth is < 0 or > 120);
+        bool kernel32ZeroOnAc = detail.ChargePercent == 0 &&
+                                (detail.IsAbnormal || detail.IsOnAcOrCharging || detail.IsZeroChargePending);
+        bool hasZeroVsFullConflict = kernel32ZeroOnAc && wmiHealth is >= 80.0;
 
-        if (hasCapacityConflict || hasBoundsConflict)
+        if (hasCapacityConflict || hasBoundsConflict || hasZeroVsFullConflict)
         {
             var reason = hasBoundsConflict
                 ? "Battery telemetry reported physically impossible health (>120% or <0%)."
-                : $"WMI ({wmiHealth:F0}%) diverges from powercfg /batteryreport ({reportHealth:F0}%) by >25%.";
+                : hasZeroVsFullConflict
+                    ? $"WMI reports {wmiHealth:F0}% capacity health while Kernel32 reports 0% stuck on AC."
+                    : $"WMI ({wmiHealth:F0}%) diverges from powercfg /batteryreport ({reportHealth:F0}%) by >25%.";
             return new CrossVerificationResult(
                 BatteryKey,
                 VerificationConfidence.Conflict,
@@ -281,10 +286,10 @@ public static class PerTestCrossVerifier
         var sources = new List<VerificationSourceReading>();
 
         var validLhmCpu = lhmTemps
-            .Where(kv => kv.Key.Contains("CPU", StringComparison.OrdinalIgnoreCase) && kv.Value is > 0 and <= 125)
+            .Where(kv => kv.Key.Contains("CPU", StringComparison.OrdinalIgnoreCase) && kv.Value is >= 1f and <= 125f)
             .Select(kv => (double)kv.Value)
             .ToList();
-        var validAcpi = acpiZoneTempsC.Where(t => t is > 0 and <= 125).ToList();
+        var validAcpi = acpiZoneTempsC.Where(t => t is >= 1.0 and <= 125.0).ToList();
 
         double? lhmMax = validLhmCpu.Count > 0 ? validLhmCpu.Max() : null;
         double? acpiMax = validAcpi.Count > 0 ? validAcpi.Max() : null;
@@ -352,12 +357,15 @@ public static class PerTestCrossVerifier
         }
 
         var only = sources[0];
+        var singleSummary = !lhmMax.HasValue && acpiMax.HasValue
+            ? "Single ACPI thermal sensor reported (no independent sensor cross-check)"
+            : $"1 source ({only.SourceName}: {only.ValueSummary})";
         return new CrossVerificationResult(
             TemperatureKey,
             VerificationConfidence.Low,
             1,
             1,
-            $"1 source ({only.SourceName}: {only.ValueSummary})",
+            singleSummary,
             null,
             DowngradedToNeedsVerification: false,
             Sources: sources);

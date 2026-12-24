@@ -89,4 +89,18 @@ public class SpeakerTestServiceTests
         info.SampleRate.Should().Be(0);
         info.Channels.Should().Be(0);
     }
+
+    [Theory]
+    [InlineData("Speakers (Realtek(R) Audio)", SpeakerRenderEndpointKind.BuiltIn)]
+    [InlineData("Headphones (Sony WH-1000XM5 Bluetooth)", SpeakerRenderEndpointKind.Bluetooth)]
+    [InlineData("DELL U2723QE (NVIDIA High Definition Audio)", SpeakerRenderEndpointKind.Hdmi)]
+    [InlineData("Monitor (DisplayPort Audio)", SpeakerRenderEndpointKind.Hdmi)]
+    [InlineData("NVIDIA Broadcast", SpeakerRenderEndpointKind.Virtual)]
+    [InlineData("CABLE Input (VB-Audio Virtual Cable)", SpeakerRenderEndpointKind.Virtual)]
+    [InlineData("None", SpeakerRenderEndpointKind.Unknown)]
+    public void ClassifyRenderEndpoint_DistinguishesBuiltInBluetoothHdmiAndVirtual(
+        string friendlyName, SpeakerRenderEndpointKind expected)
+    {
+        SpeakerTestService.ClassifyRenderEndpoint(friendlyName).Should().Be(expected);
+    }
 }

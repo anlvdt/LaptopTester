@@ -86,4 +86,44 @@ public class GameCompatibilityServiceTests
         hd520.Should().Be(400);
         uhd620.Should().BeGreaterThan(hd630);
     }
+
+    [Fact]
+    public void EstimateCpuAndGpuScore_ScoresModernSkusAndPreventsAmdIntel6600UCollision()
+    {
+        var sut = CreateSut();
+
+        var ultra155H = sut.EstimateCpuScore("Intel(R) Core(TM) Ultra 7 155H");
+        var core5_120U = sut.EstimateCpuScore("Intel(R) Core(TM) 5 120U");
+        var i5_13420H = sut.EstimateCpuScore("13th Gen Intel(R) Core(TM) i5-13420H");
+        var ryzen7840HS = sut.EstimateCpuScore("AMD Ryzen 7 7840HS w/ Radeon 780M Graphics");
+        var ryzen6600U = sut.EstimateCpuScore("AMD Ryzen 5 6600U with Radeon Graphics");
+        var intel6600U = sut.EstimateCpuScore("Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz");
+
+        ultra155H.Should().Be(26000);
+        core5_120U.Should().Be(15000);
+        i5_13420H.Should().Be(18000);
+        ryzen7840HS.Should().Be(25000);
+        ryzen6600U.Should().Be(16000);
+        intel6600U.Should().Be(3500);
+        ryzen6600U.Should().BeGreaterThan(intel6600U * 3);
+
+        var rtx2050 = sut.EstimateGpuScore("NVIDIA GeForce RTX 2050 Laptop GPU");
+        var mx550 = sut.EstimateGpuScore("NVIDIA GeForce MX550");
+        var basicRender = sut.EstimateGpuScore("Microsoft Basic Render Driver");
+
+        rtx2050.Should().Be(7200);
+        mx550.Should().Be(3800);
+        basicRender.Should().Be(200);
+        rtx2050.Should().BeGreaterThan(mx550);
+        mx550.Should().BeGreaterThan(basicRender);
+
+        sut.EstimateCpuScore("Intel(R) Core(TM) i3-6100U").Should().Be(2400);
+        sut.EstimateCpuScore("Intel(R) Core(TM) i3-7100U").Should().Be(2600);
+        sut.EstimateCpuScore("Intel(R) Core(TM) i7-1255U").Should().Be(13500);
+        sut.EstimateCpuScore("Intel(R) Core(TM) 3 100U").Should().Be(11000);
+        sut.EstimateCpuScore("Intel(R) Core(TM) Ultra 7 255U").Should().Be(19000);
+
+        sut.EstimateGpuScore("AMD Radeon RX 7600M").Should().Be(9000).And.NotBe(11000);
+        sut.EstimateGpuScore("Intel(R) Arc(TM) A730M Graphics").Should().BeGreaterThan(3800);
+    }
 }

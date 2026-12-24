@@ -1,4 +1,5 @@
 using FluentAssertions;
+using LaptopTesterPro.Core.Models;
 using LaptopTesterPro.Core.Services;
 using LaptopTesterPro.UI.ViewModels;
 using LaptopTesterPro.UI.Services;
@@ -7,6 +8,7 @@ using Xunit;
 
 namespace LaptopTesterPro.Tests.ViewModels;
 
+[Collection("TestResultsStore")]
 public class DisplayTestViewModelTests
 {
     [Fact]
@@ -143,5 +145,52 @@ public class DisplayTestViewModelTests
         sut.ProvenanceSummary.Should().Be("Đã nhận diện thông số gốc màn hình");
         sut.QualitySummary.Should().NotBe(enQuality);
         sut.PanelType.Should().Be("Tấm nền (BOE)");
+    }
+
+    [Fact]
+    public void GpuDriverErrorLookup_AttachesVerifyDisplayAndFlagsNeedsVerification()
+    {
+        TestResultsStore.Instance.ClearAll();
+        try
+        {
+            var displayService = new Mock<IDisplayTestService>();
+            displayService
+                .Setup(service => service.GetAllDisplaysAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync([
+                    new DisplayInfo(
+                        "Microsoft Basic Display Adapter",
+                        1920,
+                        1080,
+                        60,
+                        32,
+                        true,
+                        new PanelInfo("BOE", "BOE Technology", "0876", "", 2022, 22, ModelName: "NT140FHM-N41"))
+                ]);
+
+            var locMock = new Mock<ILocalizationService>();
+            locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
+
+            using var sut = new DisplayTestViewModel(
+                displayService.Object,
+                localization: locMock.Object,
+                displaySessionProvider: () => new DisplaySessionContext(false, "", false))
+            {
+                GpuDriverErrorLookup = () => true
+            };
+
+            sut.ExitFullScreenCommand.Execute(null);
+
+            var entry = TestResultsStore.Instance.GetResult(TestNames.Display);
+            entry.Should().NotBeNull();
+            entry!.Status.Should().Be(TestStatus.Passed);
+            entry.CrossVerification.Should().NotBeNull();
+            entry.CrossVerification!.DowngradedToNeedsVerification.Should().BeTrue();
+            entry.CrossVerification.Sources.Should().Contain(s =>
+                s.SourceName == "GPU Driver" && s.Status == "Warning" && s.ValueSummary == "Basic/Error");
+        }
+        finally
+        {
+            TestResultsStore.Instance.ClearAll();
+        }
     }
 }
