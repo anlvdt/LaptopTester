@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.1.0 (2026-12-24)
+
+- Add dual-tier cross-verification (CT-01..CT-12) across all 21 diagnostic tests with localized root-cause explanations (including pending 0% battery CT-01 wording and Vietnamese CT-12 conflict summaries)
+- Fix live microphone privacy/mute status banner and multi-source SMART health cross-verification across drive switches
+- Align final report verdicts, counts, crossCheckFindings JSON export, Buyer Summary cross-check notes, and Guided Check/History persistence
+- Fix test suite host isolation (battery stress browser/powercfg/brightness mocks, UIA test without global App.Current, Dispatcher.Invoke overload, and StorageTestViewModel SMART reader injection)
+
 ## v5.0.8 (2026-12-11)
 
 - Enable community usage metrics sync in WinPE when internet is available (short 4-second timeout, silent when offline, live sidebar updates even on read-only USB/ISO media); upgrade sidebar community counter icon to pure WPF vector SVG (SvgIconKind.Users) so zero tofu glyphs appear on WinPE.
