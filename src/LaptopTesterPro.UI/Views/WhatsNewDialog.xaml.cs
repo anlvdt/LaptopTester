@@ -81,6 +81,18 @@ public partial class WhatsNewDialog : Window
 
         return version switch
         {
+            "5.1.0" => new[]
+            {
+                L("whatsnew.v510.1",
+                    "LaptopTester 5.1.0 (GNU GPL v3.0, miễn phí 100% bởi Lê Ẩn) — Kiểm chứng chéo 2 tầng (CT-01..CT-12) cho toàn bộ 21 bài test với giải thích nguyên nhân gốc tiếng Việt/Anh đầy đủ",
+                    "LaptopTester 5.1.0 (GNU GPL v3.0, 100% free & open-source by Lê Ẩn) — Dual-tier cross-verification (CT-01..CT-12) across all 21 diagnostic tests with localized Vietnamese/English root-cause explanations"),
+                L("whatsnew.v510.2",
+                    "Sửa banner cảnh báo quyền riêng tư/mute Micro trực tiếp và đồng bộ kiểm chứng chéo SMART đa nguồn khi chuyển ổ đĩa",
+                    "Fixed live microphone privacy/mute warning banner and multi-source SMART health cross-verification across drive switches"),
+                L("whatsnew.v510.3",
+                    "Đồng bộ phán quyết, số liệu và ghi chú kiểm chứng chéo trên Báo cáo, JSON, Buyer Summary HTML (ẩn serial), PDF và Lịch sử; cô lập toàn bộ test tự động không còn tự mở trình duyệt",
+                    "Aligned final report verdicts, counts, and cross-check notes across Report UI, JSON, Buyer Summary HTML (masked serial), PDF, and History; isolated automated tests from host side effects"),
+            },
             "5.0.8" => new[]
             {
                 L("whatsnew.v508.1",
