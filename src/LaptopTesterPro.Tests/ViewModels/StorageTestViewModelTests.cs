@@ -39,7 +39,7 @@ public class StorageTestViewModelTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
 
-        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
+        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object, smartDataReader: _ => null);
         await sut.RefreshDrivesCommand.ExecuteAsync(null);
         sut.SelectedDrive.Should().NotBeNull();
 
@@ -73,7 +73,7 @@ public class StorageTestViewModelTests
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
 
-        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
+        using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object, smartDataReader: _ => null);
         await sut.RefreshDrivesCommand.ExecuteAsync(null);
         await sut.CheckHealthCommand.ExecuteAsync(null);
 
@@ -185,7 +185,7 @@ public class StorageTestViewModelTests
             var locMock = new Mock<ILocalizationService>();
             locMock.Setup(l => l.Get(It.IsAny<string>())).Returns((string k) => k);
 
-            using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object);
+            using var sut = new StorageTestViewModel(storageMock.Object, localization: locMock.Object, smartDataReader: _ => null);
             await sut.RefreshDrivesCommand.ExecuteAsync(null);
             await sut.RunSpeedTestCommand.ExecuteAsync(null);
 

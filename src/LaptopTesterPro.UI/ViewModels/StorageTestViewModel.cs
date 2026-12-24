@@ -15,6 +15,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     private readonly IExpertAdvisorService? _expertAdvisor;
     private readonly ILocalizationService? _localization;
     private readonly IAIAdvisorService? _aiAdvisor;
+    private readonly Func<string, SmartData?> _smartDataReader;
     private bool _lastSpeedTestSucceeded;
     private bool _lastSpeedTestSlow;
     private bool _disposed;
@@ -299,12 +300,14 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
     public StorageTestViewModel() : this(null, null, null, null) { }
 
     public StorageTestViewModel(IStorageTestService? storageService, IExpertAdvisorService? expertAdvisor = null, 
-        ILocalizationService? localization = null, IAIAdvisorService? aiAdvisor = null)
+        ILocalizationService? localization = null, IAIAdvisorService? aiAdvisor = null,
+        Func<string, SmartData?>? smartDataReader = null)
     {
         _storageService = storageService;
         _expertAdvisor = expertAdvisor;
         _localization = localization;
         _aiAdvisor = aiAdvisor;
+        _smartDataReader = smartDataReader ?? SmartDataService.GetSmartData;
         Texts.Set(nameof(StatusMessage), () => L("storage.clickTest"), v => StatusMessage = v);
         
         // Don't auto-load in constructor - let the view trigger it
@@ -699,7 +702,7 @@ public partial class StorageTestViewModel : ObservableObject, IDisposable
         var driveLetter = SelectedDrive.Letter;
         
         // Use WMI-based SmartDataService (no third-party install required)
-        var smartData = await Task.Run(() => SmartDataService.GetSmartData(driveLetter), ct);
+        var smartData = await Task.Run(() => _smartDataReader(driveLetter), ct);
         ct.ThrowIfCancellationRequested();
         if (_disposed) return;
         
