@@ -46,7 +46,7 @@ public class ActiveWorkflowViewModelTests
         {
             try
             {
-                d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background, System.TimeSpan.FromSeconds(5));
+                d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background, System.Threading.CancellationToken.None, System.TimeSpan.FromSeconds(5));
             }
             catch (System.TimeoutException) { }
         }

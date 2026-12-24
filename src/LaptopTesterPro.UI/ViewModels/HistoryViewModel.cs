@@ -40,7 +40,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartGuidedCheck()
     {
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         if (mainWindow?.DataContext is MainViewModel mainVm)
             mainVm.NavigateToCommand.Execute(NavigationPages.GuidedCheck);
     }
@@ -49,7 +51,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartShopCheckout()
     {
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         if (mainWindow?.DataContext is MainViewModel mainVm)
             mainVm.NavigateToCommand.Execute("ShopCheckout");
     }
@@ -58,7 +62,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartQuickTest()
     {
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         if (mainWindow?.DataContext is MainViewModel mainVm)
             mainVm.NavigateToCommand.Execute("QuickTest");
     }
@@ -241,7 +247,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private static Window? GetLoadedOwner()
     {
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         return mainWindow is { IsLoaded: true } ? mainWindow : null;
     }
 
@@ -418,7 +426,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         }
 
         // Navigate to compare view with selected sessions
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             CompareData.Sessions = SelectedForCompare.ToList();
@@ -461,7 +471,9 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
         CompareData.Sessions = orderedForCompare;
 
-        var mainWindow = Application.Current?.MainWindow;
+        var mainWindow = Application.Current is { Dispatcher: var d } app && d.CheckAccess()
+            ? app.MainWindow
+            : null;
         if (mainWindow?.DataContext is MainViewModel mainVm)
         {
             mainVm.NavigateToCommand.Execute("Compare");

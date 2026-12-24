@@ -116,7 +116,7 @@ public class ViewModelAuditFixTests
         {
             try
             {
-                d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background, TimeSpan.FromSeconds(5));
+                d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background, CancellationToken.None, TimeSpan.FromSeconds(5));
             }
             catch (TimeoutException) { }
         }

@@ -205,7 +205,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         return fallback;
     }
 
-    internal void TrySetMonitorBrightness(byte brightness)
+    public bool TrySetMonitorBrightness(byte brightness)
     {
         try
         {
@@ -217,11 +217,12 @@ public class SystemSettingsManager : ISystemSettingsManager
                 CreateNoWindow = true
             };
             using var proc = System.Diagnostics.Process.Start(psi);
-            proc?.WaitForExit(3000);
+            return proc != null && proc.WaitForExit(5000) && proc.ExitCode == 0;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[SystemSettingsManager] Set brightness failed: {ex.Message}");
+            return false;
         }
     }
 }

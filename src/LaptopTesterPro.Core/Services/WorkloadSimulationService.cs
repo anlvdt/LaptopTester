@@ -289,6 +289,8 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
     public async Task RunBrowserWorkloadLoopAsync(CancellationToken ct, Func<bool> isRunning, bool singleCycle = false)
     {
+        if (ct.IsCancellationRequested) return;
+
         WorkloadMessages.Enqueue("[Browser] Starting browser workload...");
 
         var urls = GetBrowserUrls();
@@ -303,15 +305,19 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
                     WorkloadMessages.Enqueue($"[Browser] Opening: {url}");
                     var proc = StartProcess(url);
+                    try
+                    {
+                        await Task.Delay(2000, ct);
 
-                    await Task.Delay(2000, ct);
+                        FocusProcessWindow(proc);
+                        await Task.Delay(500, ct);
 
-                    FocusProcessWindow(proc);
-                    await Task.Delay(500, ct);
-
-                    await SimulateBrowsingBehaviorAsync(ct);
-
-                    CloseProcessWindow(proc);
+                        await SimulateBrowsingBehaviorAsync(ct);
+                    }
+                    finally
+                    {
+                        CloseProcessWindow(proc);
+                    }
 
                     await Task.Delay(2000, ct);
                 }
@@ -330,6 +336,8 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
     public async Task RunOfficeWorkloadLoopAsync(CancellationToken ct, Func<bool> isRunning, bool singleCycle = false)
     {
+        if (ct.IsCancellationRequested) return;
+
         WorkloadMessages.Enqueue("[Office] Starting office workload...");
 
         var assetsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "TestFiles", "Office");
@@ -377,32 +385,39 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
                     WorkloadMessages.Enqueue($"[Office] Opening: {Path.GetFileName(filePath)}");
                     var proc = StartProcess(filePath);
-
-                    await Task.Delay(2000, ct);
-
-                    FocusProcessWindow(proc);
-                    await Task.Delay(500, ct);
-                    await SimulateBrowsingBehaviorAsync(ct);
-
-                    CloseProcessWindow(proc);
-
-                    await Task.Delay(2000, ct);
-
                     try
                     {
-                        if (proc != null && !proc.HasExited)
+                        await Task.Delay(2000, ct);
+
+                        FocusProcessWindow(proc);
+                        await Task.Delay(500, ct);
+                        await SimulateBrowsingBehaviorAsync(ct);
+                    }
+                    finally
+                    {
+                        CloseProcessWindow(proc);
+                    }
+
+                    if (!ct.IsCancellationRequested)
+                    {
+                        await Task.Delay(2000, ct);
+
+                        try
                         {
-                            proc.Refresh();
-                            if (proc.MainWindowHandle != IntPtr.Zero &&
-                                GetForegroundWindow() == proc.MainWindowHandle)
+                            if (proc != null && !proc.HasExited)
                             {
-                                keybd_event(0x4E, 0, 0, UIntPtr.Zero); // 'N' key for "Don't Save"
-                                keybd_event(0x4E, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-                                await Task.Delay(1000, ct);
+                                proc.Refresh();
+                                if (proc.MainWindowHandle != IntPtr.Zero &&
+                                    GetForegroundWindow() == proc.MainWindowHandle)
+                                {
+                                    keybd_event(0x4E, 0, 0, UIntPtr.Zero); // 'N' key for "Don't Save"
+                                    keybd_event(0x4E, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                                    await Task.Delay(1000, ct);
+                                }
                             }
                         }
+                        catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Office Don't-Save keybd failed: {ex.Message}"); }
                     }
-                    catch (Exception ex) { Debug.WriteLine($"[WorkloadSimulationService] Office Don't-Save keybd failed: {ex.Message}"); }
                 }
 
                 await Task.Delay(2000, ct);
@@ -427,6 +442,8 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
     public async Task RunYouTubeWorkloadLoopAsync(CancellationToken ct, Func<bool> isRunning, bool singleCycle = false)
     {
+        if (ct.IsCancellationRequested) return;
+
         WorkloadMessages.Enqueue("[YouTube] Starting YouTube workload...");
 
         var videos = new[]
@@ -448,17 +465,21 @@ public class WorkloadSimulationService : IWorkloadSimulationService, IDisposable
 
                 WorkloadMessages.Enqueue($"[YouTube] Watching: {url}");
                 var proc = StartProcess(url);
-
-                for (int i = 0; i < 120; i++)
+                try
                 {
-                    if (ct.IsCancellationRequested || !isRunning()) break;
+                    for (int i = 0; i < 120; i++)
+                    {
+                        if (ct.IsCancellationRequested || !isRunning()) break;
 
-                    if (i % 12 == 0) SimulateMouseMoveToCenter();
+                        if (i % 12 == 0) SimulateMouseMoveToCenter();
 
-                    await Task.Delay(10000, ct);
+                        await Task.Delay(10000, ct);
+                    }
                 }
-
-                CloseProcessWindow(proc);
+                finally
+                {
+                    CloseProcessWindow(proc);
+                }
 
                 await Task.Delay(3000, ct);
 

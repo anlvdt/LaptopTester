@@ -621,33 +621,37 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         var crossReport = _resultsStore.EvaluateCrossChecks(
             TestResults.Select(r => new CrossTestSnapshot(
                 r.TestKey,
-                r.Status,
+                r.RawStatus,
                 r.Details,
                 _resultsStore.GetResult(r.TestKey)?.CrossVerification)));
         _lastRawCrossCheckFindings = crossReport.Findings;
 
-        // Apply safe downgrades (Failed -> Warning) when cross-check identifies root cause or source conflict
-        foreach (var item in TestResults)
+        // Apply safe downgrades (Failed -> Warning) across all three projections when cross-check identifies root cause or source conflict
+        foreach (var item in TestResults.Concat(HardwareResults).Concat(DeviceResults))
         {
-            if (item.Status == TestStatus.Failed &&
-                crossReport.AdjustedStatuses.TryGetValue(CrossTestVerificationEngine.NormalizeKey(item.TestKey), out var adjusted) &&
+            var normalizedKey = CrossTestVerificationEngine.NormalizeKey(item.TestKey);
+            if (item.RawStatus == TestStatus.Failed &&
+                crossReport.AdjustedStatuses.TryGetValue(normalizedKey, out var adjusted) &&
                 adjusted == TestStatus.Warning)
             {
                 item.Status = TestStatus.Warning;
-                if (crossReport.RootCauseNoteKeys.TryGetValue(CrossTestVerificationEngine.NormalizeKey(item.TestKey), out var noteKey))
+                string? note = null;
+                if (crossReport.RootCauseNoteKeys.TryGetValue(normalizedKey, out var noteKey))
                 {
                     var matchingFinding = crossReport.Findings.FirstOrDefault(f =>
-                        string.Equals(f.AffectedTestKey, CrossTestVerificationEngine.NormalizeKey(item.TestKey), StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(f.AffectedTestKey, normalizedKey, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(f.ExplanationKey, noteKey, StringComparison.OrdinalIgnoreCase));
                     if (matchingFinding != null)
                     {
                         var (_, exp) = CrossTestVerificationEngine.FormatFindingText(matchingFinding, L);
-                        item.CrossCheckNote = exp;
+                        note = exp;
                     }
                 }
+                item.CrossCheckNote = note;
             }
             else
             {
+                item.Status = item.RawStatus;
                 item.CrossCheckNote = null;
             }
         }
@@ -765,7 +769,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         }
         foreach (var item in attentionList.Take(3))
         {
-            var detail = string.IsNullOrWhiteSpace(item.Details) ? item.StatusText : item.Details;
+            var detail = item.DiagnosisText;
             AttentionHighlights.Add($"{item.TestName}: {detail}");
         }
 
@@ -861,7 +865,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             {
                 var name = string.IsNullOrWhiteSpace(r.TestName) ? r.TestKey : r.TestName;
                 if (string.IsNullOrWhiteSpace(name)) name = "Unknown";
-                testData[name] = new { Status = r.Status.ToString(), Details = r.Details ?? "" };
+                testData[name] = new { Status = r.Status.ToString(), Details = r.HasCrossCheckNote ? r.DiagnosisText : (r.Details ?? "") };
             }
 
             var generated = await _reportService.GenerateReportAsync(testData);
@@ -1254,6 +1258,13 @@ public partial class ReportViewModel : ObservableObject, IDisposable
         HasWorkflowResults = false;
         WorkflowName = "";
         WorkflowDuration = "";
+        _lastRawCrossCheckFindings = Array.Empty<CrossTestFinding>();
+        CrossCheckFindings.Clear();
+        HasCrossCheckFindings = false;
+        CrossCheckSummaryText = "";
+        TrafficLightLevel = "Yellow";
+        TrafficLightTitle = L("Report.NoData");
+        TrafficLightDescription = L("Report.EmptyDesc");
         OverallStatus = L("Report.NoData");
         OverallStatusColor = "TextMuted";
         OverallRating = L("Report.NotRated");
@@ -1296,7 +1307,7 @@ public partial class ReportViewModel : ObservableObject, IDisposable
             {
                 TestName = r.TestKey,
                 Status = r.Status.ToString(),
-                Details = r.Details ?? string.Empty,
+                Details = r.HasCrossCheckNote ? r.DiagnosisText : (r.Details ?? string.Empty),
                 Timestamp = DateTime.Now
             })
             .ToList();
@@ -1428,13 +1439,46 @@ public partial class TestResultDisplay : ObservableObject
     }
 
     public string TestKey { get; }
+    public TestStatus RawStatus { get; }
 
     [ObservableProperty]
     private string _testName = "";
 
-    public TestStatus Status { get; set; }
+    private TestStatus _status;
+    public TestStatus Status
+    {
+        get => _status;
+        set
+        {
+            if (SetProperty(ref _status, value))
+            {
+                OnPropertyChanged(nameof(StatusIcon));
+                OnPropertyChanged(nameof(StatusColor));
+                OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(DiagnosisText));
+                OnPropertyChanged(nameof(CanRetest));
+            }
+        }
+    }
+
     public string Details { get; }
-    public string? CrossCheckNote { get; set; }
+
+    private string? _crossCheckNote;
+    public string? CrossCheckNote
+    {
+        get => _crossCheckNote;
+        set
+        {
+            if (SetProperty(ref _crossCheckNote, value))
+            {
+                OnPropertyChanged(nameof(HasCrossCheckNote));
+                OnPropertyChanged(nameof(DiagnosisText));
+            }
+        }
+    }
+
+    public bool HasCrossCheckNote => !string.IsNullOrWhiteSpace(CrossCheckNote);
+
     public string DiagnosisText =>
         !string.IsNullOrWhiteSpace(CrossCheckNote)
             ? $"{(string.IsNullOrWhiteSpace(Details) ? StatusText : Details)} — {CrossCheckNote}"
@@ -1510,7 +1554,8 @@ public partial class TestResultDisplay : ObservableObject
     {
         TestKey = testKey;
         _testName = testName;
-        Status = status;
+        RawStatus = status;
+        _status = status;
         Details = details;
     }
 

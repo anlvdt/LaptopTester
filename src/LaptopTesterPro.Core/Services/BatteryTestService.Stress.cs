@@ -459,23 +459,7 @@ public partial class BatteryTestService
                 _settingsManager.RunPowercfgQuery("/change standby-timeout-dc 0");
                 _settingsManager.RunPowercfgQuery("/change monitor-timeout-dc 0");
 
-                try
-                {
-                    var brightnessPsi = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "powershell",
-                        Arguments = "-Command \"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1,75)\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    using var proc = System.Diagnostics.Process.Start(brightnessPsi);
-                    brightnessSet = proc != null && proc.WaitForExit(5000) && proc.ExitCode == 0;
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[BatteryTestService] AutoConfigure brightness failed: {ex.Message}");
-                    brightnessSet = false;
-                }
+                brightnessSet = _settingsManager.TrySetMonitorBrightness(75);
 
                 try
                 {

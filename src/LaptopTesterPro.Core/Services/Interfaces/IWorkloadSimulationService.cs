@@ -3,7 +3,7 @@ namespace LaptopTesterPro.Core.Services;
 /// <summary>
 /// Interface for workload simulation during battery stress tests.
 /// </summary>
-public interface IWorkloadSimulationService
+public interface IWorkloadSimulationService : IDisposable
 {
     /// <summary>
     /// Thread-safe message queue for workload status logging.
@@ -59,4 +59,14 @@ public interface IWorkloadSimulationService
     /// Run YouTube workload for specified duration.
     /// </summary>
     Task RunYouTubeWorkloadAsync(int durationMinutes, CancellationToken ct = default);
+
+    /// <summary>
+    /// Fallback CPU-only office workload simulation when Office apps are unavailable.
+    /// </summary>
+    Task SimulateOfficeWorkAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Fallback scroll/memory simulation when no browser is available.
+    /// </summary>
+    Task SimulateScrollWorkAsync(CancellationToken ct);
 }

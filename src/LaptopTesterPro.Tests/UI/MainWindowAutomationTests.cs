@@ -28,6 +28,7 @@ namespace LaptopTesterPro.Tests.UI;
 ///   - A dedicated background STA thread owns the window and pumps its
 ///     Dispatcher while the test thread inspects UIA through the native HWND.
 /// </summary>
+[Trait("Category", "UIAutomation")]
 public class MainWindowAutomationTests : IDisposable
 {
     private readonly Thread _uiThread;
@@ -60,74 +61,89 @@ public class MainWindowAutomationTests : IDisposable
 
     private void RunWindowThread(ManualResetEventSlim ready)
     {
-        App? app = null;
         try
         {
-            app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            // Do NOT instantiate `new App()` here — WPF permanently stores the first
+            // Application in the process-global Application.Current singleton, which
+            // makes parallel/subsequent headless ViewModel tests dispatch onto this
+            // STA thread and fail. Instead, register pack URIs & ResourceAssembly
+            // statically and inject App.xaml resources directly into Window.Resources.
+            if (!UriParser.IsKnownScheme("pack"))
+                _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
+            if (Application.ResourceAssembly is null
+                || Application.ResourceAssembly != typeof(App).Assembly)
+            {
+                try { Application.ResourceAssembly = typeof(App).Assembly; }
+                catch (InvalidOperationException) { /* already locked */ }
+            }
 
-        // The real MainWindow cannot be constructed directly under `dotnet test`
-        // — its XAML declares `Icon="pack://application:,,,/Assets/app-icon.ico"`
-        // and the pack URI resolver in a test host cannot locate application
-        // resources (the test host, not the app exe, is the entry assembly;
-        // ResourceAssembly assignment in App.xaml.cs does not help because the
-        // UI assembly is loaded under a different identity there). Instead we
-        // parse the same XAML at runtime with the Icon attribute stripped:
-        // the visual tree (title bar, navigation, content, automation names)
-        // is identical and that is exactly what this audit inspects.
-        var xaml = LoadMainWindowXamlWithoutIcon()
-            .Replace("Title=\"{Binding AppDisplayName}\"", "Title=\"LaptopTester Pro\"");
+            var repoRoot = FindRepoRoot();
+            var uiAssembly = typeof(App).Assembly;
+            var uiAssemblyName = uiAssembly.GetName().Name!;
 
-        // Under the test host, clr-namespace xmlns declarations without an
-        // explicit 'assembly=' part cannot be resolved (the UI assembly is
-        // loaded under a different identity). Anchor each project namespace
-        // to the UI assembly explicitly before parsing.
-        var uiAssemblyName = typeof(App).Assembly.GetName().Name!;
-        xaml = Regex.Replace(
-            xaml,
-            @"(xmlns:(?:controls|views|vm)\s*=\s*""clr-namespace:[^"";]+)(""\s*)",
-            m => m.Groups[1].Value + ";assembly=" + uiAssemblyName + m.Groups[2].Value);
+            // The real MainWindow cannot be constructed directly under `dotnet test`
+            // — its XAML declares `Icon="pack://application:,,,/Assets/app-icon.ico"`
+            // and the pack URI resolver in a test host cannot locate application
+            // resources (the test host, not the app exe, is the entry assembly;
+            // ResourceAssembly assignment in App.xaml.cs does not help because the
+            // UI assembly is loaded under a different identity there). Instead we
+            // parse the same XAML at runtime with the Icon attribute stripped:
+            // the visual tree (title bar, navigation, content, automation names)
+            // is identical and that is exactly what this audit inspects.
+            var xaml = LoadMainWindowXamlWithoutIcon(repoRoot)
+                .Replace("Title=\"{Binding AppDisplayName}\"", "Title=\"LaptopTester Pro\"");
 
-        // Type resolution for parsed XAML: without an explicit ParserContext,
-        // XamlReader.Parse cannot map clr-namespace declarations (e.g. the
-        // custom AppLogoMark control) to assemblies when the UI assembly is
-        // loaded under the test host's load context. Register the UI assembly
-        // explicitly and give the parser a pack URI anchored on it.
-        var context = new System.Windows.Markup.ParserContext();
-        var uiAssembly = typeof(App).Assembly;
-        context.XamlTypeMapper = new System.Windows.Markup.XamlTypeMapper(
-            Array.Empty<string>());
-        context.XamlTypeMapper.AddMappingProcessingInstruction(
-            "ltpui",
-            "LaptopTesterPro.UI",
-            uiAssembly.FullName);
-        context.XamlTypeMapper.AddMappingProcessingInstruction(
-            "ltpuic",
-            "LaptopTesterPro.UI.Controls",
-            uiAssembly.FullName);
-        context.BaseUri = new Uri(
-            $"pack://application:,,,/{uiAssembly.GetName().Name};component/");
-        context.XmlnsDictionary.Add("", "http://schemas.microsoft.com/winfx/2006/xaml/presentation");
-        context.XmlnsDictionary.Add("x", "http://schemas.microsoft.com/winfx/2006/xaml");
-        context.XmlnsDictionary.Add("controls", "clr-namespace:LaptopTesterPro.UI.Controls;assembly=" + uiAssembly.GetName().Name);
-        context.XmlnsDictionary.Add("views", "clr-namespace:LaptopTesterPro.UI.Views;assembly=" + uiAssembly.GetName().Name);
-        context.XmlnsDictionary.Add("vm", "clr-namespace:LaptopTesterPro.UI.ViewModels;assembly=" + uiAssembly.GetName().Name);
+            // Under the test host, clr-namespace xmlns declarations without an
+            // explicit 'assembly=' part cannot be resolved (the UI assembly is
+            // loaded under a different identity). Anchor each project namespace
+            // to the UI assembly explicitly before parsing.
+            xaml = Regex.Replace(
+                xaml,
+                @"(xmlns:(?:controls|views|vm)\s*=\s*""clr-namespace:[^"";]+)(""\s*)",
+                m => m.Groups[1].Value + ";assembly=" + uiAssemblyName + m.Groups[2].Value);
 
-        // XamlReader.Load(Stream, ParserContext) is the parse mode that
-        // honors an explicit ParserContext (type mappings + BaseUri).
-        var xamlBytes = System.Text.Encoding.UTF8.GetBytes(xaml);
-        using var stream = new System.IO.MemoryStream(xamlBytes);
-        _window = (System.Windows.Window)System.Windows.Markup.XamlReader.Load(stream, context);
-        app.MainWindow = _window;
+            xaml = InjectAppResourcesIntoWindowXaml(xaml, repoRoot, uiAssemblyName);
 
-        // Show creates the native HWND required by AutomationElement.FromHandle.
-        // The dedicated STA dispatcher keeps the in-process UIA provider
-        // responsive while the xUnit thread queries it through the HWND.
-        _window.WindowState = WindowState.Normal;
-        _window.ShowActivated = false;
-        _window.WindowStartupLocation = WindowStartupLocation.Manual;
-        _window.Left = -32000;
-        _window.Top = -32000;
-        _window.Show();
+            // Type resolution for parsed XAML: without an explicit ParserContext,
+            // XamlReader.Parse cannot map clr-namespace declarations (e.g. the
+            // custom AppLogoMark control) to assemblies when the UI assembly is
+            // loaded under the test host's load context. Register the UI assembly
+            // explicitly and give the parser a pack URI anchored on it.
+            var context = new System.Windows.Markup.ParserContext();
+            context.XamlTypeMapper = new System.Windows.Markup.XamlTypeMapper(
+                Array.Empty<string>());
+            context.XamlTypeMapper.AddMappingProcessingInstruction(
+                "ltpui",
+                "LaptopTesterPro.UI",
+                uiAssembly.FullName);
+            context.XamlTypeMapper.AddMappingProcessingInstruction(
+                "ltpuic",
+                "LaptopTesterPro.UI.Controls",
+                uiAssembly.FullName);
+            context.BaseUri = new Uri(
+                $"pack://application:,,,/{uiAssemblyName};component/");
+            context.XmlnsDictionary.Add("", "http://schemas.microsoft.com/winfx/2006/xaml/presentation");
+            context.XmlnsDictionary.Add("x", "http://schemas.microsoft.com/winfx/2006/xaml");
+            context.XmlnsDictionary.Add("controls", "clr-namespace:LaptopTesterPro.UI.Controls;assembly=" + uiAssemblyName);
+            context.XmlnsDictionary.Add("views", "clr-namespace:LaptopTesterPro.UI.Views;assembly=" + uiAssemblyName);
+            context.XmlnsDictionary.Add("vm", "clr-namespace:LaptopTesterPro.UI.ViewModels;assembly=" + uiAssemblyName);
+            context.XmlnsDictionary.Add("converters", "clr-namespace:LaptopTesterPro.UI.Converters;assembly=" + uiAssemblyName);
+
+            // XamlReader.Load(Stream, ParserContext) is the parse mode that
+            // honors an explicit ParserContext (type mappings + BaseUri).
+            var xamlBytes = System.Text.Encoding.UTF8.GetBytes(xaml);
+            using var stream = new System.IO.MemoryStream(xamlBytes);
+            _window = (System.Windows.Window)System.Windows.Markup.XamlReader.Load(stream, context);
+
+            // Show creates the native HWND required by AutomationElement.FromHandle.
+            // The dedicated STA dispatcher keeps the in-process UIA provider
+            // responsive while the xUnit thread queries it through the HWND.
+            _window.WindowState = WindowState.Normal;
+            _window.ShowActivated = false;
+            _window.WindowStartupLocation = WindowStartupLocation.Manual;
+            _window.Left = -32000;
+            _window.Top = -32000;
+            _window.Show();
             _windowHandle = new WindowInteropHelper(_window).Handle;
             if (_windowHandle == IntPtr.Zero)
                 throw new InvalidOperationException("MainWindow did not create a native HWND");
@@ -143,20 +159,11 @@ public class MainWindowAutomationTests : IDisposable
         finally
         {
             try { _window?.Close(); } catch { /* already closed */ }
-            try { app?.Shutdown(); } catch { /* dispatcher already stopping */ }
         }
     }
 
-    /// <summary>
-    /// Load MainWindow.xaml as text from the UI assembly and strip the Icon
-    /// attribute (see constructor rationale). The file is embedded as a
-    /// BAML resource, so we read the source project file instead — acceptable
-    /// because this is a CI-only audit test with a well-known repo layout.
-    /// </summary>
-    private static string LoadMainWindowXamlWithoutIcon()
+    private static string FindRepoRoot()
     {
-        // Assembly.Location may be empty under the test host's load context,
-        // so use AppContext.BaseDirectory (the bin output directory) instead.
         var binRoot = AppContext.BaseDirectory;
         // Walk up from Tests/bin/... to the source root. Release verification
         // also runs from exported source archives, which intentionally have no
@@ -172,6 +179,55 @@ public class MainWindowAutomationTests : IDisposable
             throw new InvalidOperationException(
                 $"Could not locate the repository root from '{binRoot}' " +
                 "(expected either a .git marker or the MainWindow XAML source above the test bin output)");
+        return repoRoot;
+    }
+
+    private static string InjectAppResourcesIntoWindowXaml(string windowXaml, string repoRoot, string uiAssemblyName)
+    {
+        var appXamlPath = Path.Combine(repoRoot, "src", "LaptopTesterPro.UI", "App.xaml");
+        var appXaml = File.ReadAllText(appXamlPath);
+        var match = Regex.Match(
+            appXaml,
+            @"<Application\.Resources>\s*(<ResourceDictionary>.*</ResourceDictionary>)\s*</Application\.Resources>",
+            RegexOptions.Singleline);
+        if (!match.Success)
+            throw new InvalidOperationException("Could not locate <Application.Resources><ResourceDictionary> in App.xaml");
+
+        var resourceDict = Regex.Replace(
+            match.Groups[1].Value,
+            @"(<ResourceDictionary\s+[^>]*Source="")([^""]+)(""\s*/>)",
+            m =>
+            {
+                var src = m.Groups[2].Value;
+                if (src.StartsWith("pack://", StringComparison.OrdinalIgnoreCase) || src.StartsWith("/", StringComparison.Ordinal))
+                    return m.Value;
+                return $"{m.Groups[1].Value}pack://application:,,,/{uiAssemblyName};component/{src}{m.Groups[3].Value}";
+            },
+            RegexOptions.IgnoreCase);
+
+        if (!windowXaml.Contains("xmlns:converters=", StringComparison.Ordinal))
+        {
+            windowXaml = windowXaml.Replace(
+                "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"",
+                $"xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:converters=\"clr-namespace:LaptopTesterPro.UI.Converters;assembly={uiAssemblyName}\"");
+        }
+
+        const string chromeMarker = "<WindowChrome.WindowChrome>";
+        var idx = windowXaml.IndexOf(chromeMarker, StringComparison.Ordinal);
+        if (idx < 0)
+            throw new InvalidOperationException($"Could not locate '{chromeMarker}' in MainWindow.xaml");
+
+        return windowXaml.Insert(idx, $"<Window.Resources>\n{resourceDict}\n</Window.Resources>\n    ");
+    }
+
+    /// <summary>
+    /// Load MainWindow.xaml as text from the UI assembly and strip the Icon
+    /// attribute (see constructor rationale). The file is embedded as a
+    /// BAML resource, so we read the source project file instead — acceptable
+    /// because this is a CI-only audit test with a well-known repo layout.
+    /// </summary>
+    private static string LoadMainWindowXamlWithoutIcon(string repoRoot)
+    {
         var xamlPath = Path.Combine(
             repoRoot, "src", "LaptopTesterPro.UI", "Views", "MainWindow.xaml");
         var xaml = File.ReadAllText(xamlPath);

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -9,8 +10,8 @@ namespace LaptopTesterPro.Core.Services;
 public partial class BatteryTestService : IBatteryTestService, IDisposable
 {
     private readonly ILocalizationService _localization;
-    private readonly WorkloadSimulationService _workloadService;
-    private readonly SystemSettingsManager _settingsManager;
+    private readonly IWorkloadSimulationService _workloadService;
+    private readonly ISystemSettingsManager _settingsManager;
     private readonly IBatteryLifePredictionService _predictionService;
     private readonly IWmiService _wmi;
     
@@ -27,8 +28,8 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
     public BatteryTestService(
         ILocalizationService localization,
-        WorkloadSimulationService? workloadService = null,
-        SystemSettingsManager? settingsManager = null,
+        IWorkloadSimulationService? workloadService = null,
+        ISystemSettingsManager? settingsManager = null,
         IBatteryLifePredictionService? predictionService = null,
         IWmiService? wmiService = null)
     {
@@ -52,6 +53,68 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
 
     [DllImport("kernel32.dll")]
     private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+
+    private const int SystemBatteryStateInformationLevel = 5;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_BATTERY_STATE
+    {
+        public byte AcOnLine;
+        public byte BatteryPresent;
+        public byte Charging;
+        public byte Discharging;
+        public byte Spare1;
+        public byte Spare2;
+        public byte Spare3;
+        public byte Tag;
+        public uint MaxCapacity;
+        public uint RemainingCapacity;
+        public int Rate;
+        public uint EstimatedTime;
+        public uint DefaultAlert1;
+        public uint DefaultAlert2;
+    }
+
+    [DllImport("powrprof.dll")]
+    private static extern uint CallNtPowerInformation(
+        int InformationLevel,
+        IntPtr lpInputBuffer,
+        uint nInputBufferSize,
+        out SYSTEM_BATTERY_STATE lpOutputBuffer,
+        uint nOutputBufferSize);
+
+    private static bool TryGetSystemBatteryState(out SYSTEM_BATTERY_STATE state)
+    {
+        state = default;
+        if (!OperatingSystem.IsWindows())
+            return false;
+        try
+        {
+            return CallNtPowerInformation(
+                SystemBatteryStateInformationLevel,
+                IntPtr.Zero,
+                0,
+                out state,
+                (uint)Marshal.SizeOf<SYSTEM_BATTERY_STATE>()) == 0;
+        }
+        catch
+        {
+            state = default;
+            return false;
+        }
+    }
+
+    /// <summary>Last NtPowerInformation(SystemBatteryState) charging flag observed on Windows, if readable.</summary>
+    public bool? LastNtPowerCharging { get; private set; }
+
+    /// <summary>Reads live NtPowerInformation(SystemBatteryState) charging state without modifying WMI capacity telemetry.</summary>
+    public bool? GetNtPowerCharging()
+    {
+        LastNtPowerCharging = TryGetSystemBatteryState(out var state) && state.BatteryPresent != 0
+            ? state.Charging != 0
+            : null;
+        return LastNtPowerCharging;
+    }
 
     private volatile bool _isStressTestRunning;
     private readonly BatteryStressHelper _stressHelper = new();
@@ -155,6 +218,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             var chargePercent = BatteryHealthMath.SanitizeChargePercent(powerStatus.BatteryLifePercent);
             var isCharging = powerStatus.ACLineStatus == 1;
             var status = isCharging ? _localization.Get("battery.charging") : _localization.Get("battery.discharging");
+            _ = GetNtPowerCharging();
 
             string manufacturer = "Unknown", chemistry = "Unknown";
             int designCapacity = 0, fullChargeCapacity = 0, currentCharge = 0, cycleCount = 0;
@@ -603,7 +667,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             foreach (var entry in historyEntries)
             {
                 var dateStr = entry.Element(ns + "StartDate")?.Value;
-                if (DateTime.TryParse(dateStr, out var date))
+                if (DateTime.TryParse(dateStr, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
                     var fullCharge = ParseInt(entry.Element(ns + "FullChargeCapacity")?.Value);
                     var design = ParseInt(entry.Element(ns + "DesignCapacity")?.Value);
@@ -619,7 +683,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             foreach (var entry in usageEntries.Take(50))
             {
                 var timestampStr = entry.Element(ns + "Timestamp")?.Value;
-                if (DateTime.TryParse(timestampStr, out var timestamp))
+                if (DateTime.TryParse(timestampStr, CultureInfo.InvariantCulture, DateTimeStyles.None, out var timestamp))
                 {
                     var state = entry.Element(ns + "State")?.Value ?? "";
                     var source = entry.Element(ns + "Source")?.Value ?? "";
@@ -693,7 +757,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
             if (string.IsNullOrEmpty(str))
                 return "Unknown";
 
-            if (uint.TryParse(str, out var parsed) && parsed > 255)
+            if (uint.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 255)
                 decoded = DecodeLittleEndianAscii(parsed);
             else
                 decoded = str;
@@ -805,7 +869,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                 if (u64 == uint.MaxValue || u64 > 500_000UL) return 0.0;
                 return u64 / 1000.0;
             }
-            var d = Convert.ToDouble(raw);
+            var d = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
             if (double.IsNaN(d) || double.IsInfinity(d)) return 0.0;
             var abs = Math.Abs(d);
             if (abs >= uint.MaxValue || abs > 500_000.0) return 0.0; // Guard 0xFFFFFFFF / >500W MW spikes
@@ -841,7 +905,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
                 case short i16 when i16 >= 0: value = (ulong)i16; return true;
                 default:
                     var s = raw.ToString()?.Trim();
-                    return ulong.TryParse(s, out value);
+                    return ulong.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
             }
         }
         catch
@@ -853,7 +917,7 @@ public partial class BatteryTestService : IBatteryTestService, IDisposable
     private static int ParseInt(string? value)
     {
         if (string.IsNullOrEmpty(value)) return 0;
-        return int.TryParse(value, out var result) ? result : 0;
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result) ? result : 0;
     }
 
 
